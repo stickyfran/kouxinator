@@ -1,0 +1,668 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}{{ taller.nombre }} — Kouxinator{% endblock %}
+{% block breadcrumb %}
+<span class="inline-flex items-center gap-2 text-xs font-bold ml-3 overflow-x-auto whitespace-nowrap">
+    <a href="?seccion=info" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+       style="{% if seccion_filter == 'info' %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+        <i class="fas fa-info-circle mr-1"></i>Info
+    </a>
+    <a href="?" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+       style="{% if not seccion_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+        Todo
+    </a>
+    {% if completadas %}
+    <a href="?seccion=historial" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+       style="{% if seccion_filter == 'historial' %}background-color:#b45309;color:#fff;border-color:#b45309{% else %}background-color:#fffbeb;color:#b45309;border-color:#fde68a{% endif %}">
+        <i class="fas fa-history mr-1"></i>Historial ({{ completadas_total }})
+    </a>
+    {% endif %}
+    {% if historial_pagos %}
+    <a href="?seccion=pagos" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+       style="{% if seccion_filter == 'pagos' %}background-color:#059669;color:#fff;border-color:#059669{% else %}background-color:#ecfdf5;color:#047857;border-color:#a7f3d0{% endif %}">
+        <i class="fas fa-receipt mr-1"></i>Pagos ({{ historial_pagos_total }})
+    </a>
+    {% endif %}
+</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+
+    {% if seccion_filter == 'info' %}
+    <!-- Header del Taller -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+            <div>
+                <div class="flex items-center gap-3 mb-2 flex-wrap">
+                    <h1 class="text-xl sm:text-3xl font-bold text-slate-800">{{ taller.nombre }}</h1>
+                    <span class="px-3 py-1.5 rounded-full text-xs font-bold {% if taller.tipo == 'CORTE' %}bg-amber-100 text-amber-700{% elif taller.tipo == 'CONFECCION' %}bg-blue-100 text-blue-700{% else %}bg-indigo-100 text-indigo-700{% endif %}">
+                        {{ taller.get_tipo_display }}
+                    </span>
+                </div>
+                {% if taller.contacto %}
+                <p class="text-slate-600"><i class="fas fa-phone text-slate-400 mr-2"></i>{{ taller.contacto }}</p>
+                {% endif %}
+                {% if taller.direccion %}
+                <p class="text-slate-600"><i class="fas fa-map-pin text-slate-400 mr-2"></i>{{ taller.direccion }}</p>
+                {% endif %}
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <a href="{% url 'produccion:taller_edit' taller.pk %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+                    <i class="fas fa-edit"></i> <span class="hidden sm:inline">Editar</span>
+                </a>
+                <a href="{% url 'produccion:taller_list' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+                    <i class="fas fa-arrow-left"></i> <span class="hidden sm:inline">Volver</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if seccion_filter != 'info' %}
+    <!-- En Corte -->
+    {% if en_corte %}
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden mb-6">
+        <form method="post" id="form-detail-en-corte">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-scissors text-amber-600"></i>
+                <h2 class="text-lg font-bold text-amber-900">En Corte ({{ en_corte|length }})</h2>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <select name="taller_confeccion_id"
+                        class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none w-full sm:w-auto">
+                    <option value="">Sin taller (solo marcar cortado)</option>
+                    {% for tc in talleres_confeccion %}
+                    <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" name="bulk_marcar_cortado" value="1"
+                        style="background-color: #2563eb; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                    <i class="fas fa-check-double"></i> Marcar cortado y enviar
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10">
+                            <input type="checkbox" id="select-all-detail-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-center">Costo</th>
+                        <th class="px-4 py-3 text-center">Fecha Ingreso</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in en_corte %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if unidad.fecha_corte %}
+                                {{ unidad.fecha_corte|date:"d/m/Y H:i" }}
+                            {% else %}
+                                <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    </div>
+
+    <script>
+    document.getElementById('select-all-detail-corte').addEventListener('change', function() {
+        document.querySelectorAll('.cb-detail-corte').forEach(cb => cb.checked = this.checked);
+    });
+    </script>
+    {% endif %}
+
+    <!-- Corte en Stock -->
+    {% if cortes_listos %}
+    <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden mb-6">
+        <form method="post" id="form-detail-corte-listo">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-green-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-green-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-boxes-stacked text-green-600"></i>
+                <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ cortes_listos|length }})</h2>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <select name="taller_confeccion_id" required
+                        class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none w-full sm:w-auto">
+                    <option value="">Taller de confección...</option>
+                    {% for tc in talleres_confeccion %}
+                    <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" name="bulk_enviar_confeccion" value="1"
+                        style="background-color: #2563eb; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                    <i class="fas fa-arrow-right"></i> Enviar a confección
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10">
+                            <input type="checkbox" id="select-all-detail-corte-listo" class="h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-center">Costo</th>
+                        <th class="px-4 py-3 text-center">Fecha Corte</th>
+                        <th class="px-4 py-3 text-center">Pago</th>
+                        <th class="px-4 py-3 text-center">Fecha Pago</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in cortes_listos %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte-listo h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if unidad.fecha_corte %}
+                                {{ unidad.fecha_corte|date:"d/m/Y H:i" }}
+                            {% else %}
+                                <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            {% if unidad.pagado_corte %}
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                    <i class="fas fa-check-circle"></i> Pagado
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-600">
+                                    <i class="fas fa-circle-xmark"></i> No
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if unidad.fecha_pago_corte %}
+                                {{ unidad.fecha_pago_corte|date:"d/m/Y H:i" }}
+                            {% else %}
+                                <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    </div>
+
+    <script>
+    document.getElementById('select-all-detail-corte-listo').addEventListener('change', function() {
+        document.querySelectorAll('.cb-detail-corte-listo').forEach(cb => cb.checked = this.checked);
+    });
+    </script>
+    {% endif %}
+
+    <!-- En Confección -->
+    {% if en_confeccion %}
+    <div class="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden mb-6">
+        <form method="post" id="form-bulk-a-stock">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-blue-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-blue-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-sewing-needle text-blue-500"></i>
+                <h2 class="text-lg font-bold text-blue-900">En Confección ({{ en_confeccion|length }})</h2>
+            </div>
+            <button type="submit" name="bulk_a_stock" value="1"
+                    style="background-color: #2563eb; color: #fff;"
+                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                <i class="fas fa-box-open"></i> Enviar a Stock
+            </button>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10">
+                            <input type="checkbox" id="select-all-confeccion" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-center">Costo</th>
+                        <th class="px-4 py-3 text-center">Fecha Ingreso</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in en_confeccion %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-semibold text-slate-800">${{ unidad.costo_confeccion_real }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if unidad.fecha_confeccion %}
+                                {{ unidad.fecha_confeccion|date:"d/m/Y H:i" }}
+                            {% else %}
+                                <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    </div>
+
+    <script>
+    document.getElementById('select-all-confeccion').addEventListener('change', function() {
+        document.querySelectorAll('.cb-confeccion').forEach(cb => cb.checked = this.checked);
+    });
+    </script>
+    {% endif %}
+
+    <!-- Cortes Pendientes de Pago -->
+    {% if cortes_pendientes_pago %}
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden mb-6">
+        <form method="post" id="form-bulk-pagar-corte">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-scissors text-amber-600"></i>
+                <h2 class="text-lg font-bold text-amber-900">Cortes Pendientes de Pago ({{ cortes_pendientes_pago|length }})</h2>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
+                    <i class="fas fa-dollar-sign mr-1"></i> Deuda corte: ${{ deuda_corte_pendiente }}
+                </span>
+                <span id="monto-seleccionado-corte" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
+                    <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor-corte">0</span>
+                </span>
+                <button type="submit" name="bulk_pagar_corte" value="1"
+                        style="background-color: #d97706; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                    <i class="fas fa-money-bill-wave"></i> Pagar cortes
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10">
+                            <input type="checkbox" id="select-all-pago-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-center">Costo Corte</th>
+                        <th class="px-4 py-3 text-center">Estado</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in cortes_pendientes_pago %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}"
+                                   data-monto="{{ unidad.costo_corte_real|unlocalize }}"
+                                   class="cb-pago-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs">
+                            <span class="px-2.5 py-1 rounded-full font-bold
+                                {% if unidad.estado_produccion == 'CORTE_LISTO' %}text-green-700 bg-green-100
+                                {% elif unidad.estado_produccion == 'CONFECCION' %}text-blue-700 bg-blue-100
+                                {% elif unidad.estado_produccion == 'STOCK' %}text-emerald-700 bg-emerald-100
+                                {% endif %}">
+                                {{ unidad.get_estado_produccion_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    </div>
+
+    <script>
+    (function() {
+        const selectAll = document.getElementById('select-all-pago-corte');
+        const cbs = document.querySelectorAll('.cb-pago-corte');
+        const montoEl = document.getElementById('monto-valor-corte');
+        const badge = document.getElementById('monto-seleccionado-corte');
+
+        function recalc() {
+            let total = 0;
+            cbs.forEach(cb => {
+                if (cb.checked) total += parseFloat(cb.dataset.monto || 0);
+            });
+            montoEl.textContent = total.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+            badge.classList.toggle('hidden', total === 0);
+        }
+
+        selectAll.addEventListener('change', function() {
+            cbs.forEach(cb => cb.checked = this.checked);
+            recalc();
+        });
+        cbs.forEach(cb => cb.addEventListener('change', recalc));
+    })();
+    </script>
+    {% endif %}
+
+    <!-- En Stock — Pendiente de Pago (Confección) -->
+    {% if stock_pendiente %}
+    <div class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden mb-6">
+        <form method="post" id="form-bulk-pagar">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-orange-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-orange-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-exclamation-circle text-orange-600"></i>
+                <h2 class="text-lg font-bold text-orange-900">Confección en Stock — Pendiente de Pago ({{ stock_pendiente|length }})</h2>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
+                    <i class="fas fa-dollar-sign mr-1"></i> Deuda confección: ${{ deuda_pendiente }}
+                </span>
+                <span id="monto-seleccionado" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
+                    <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor">0</span>
+                </span>
+                <button type="submit" name="bulk_pagar" value="1"
+                        style="background-color: #16a34a; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                    <i class="fas fa-money-bill-wave"></i> Pagar seleccionados
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10">
+                            <input type="checkbox" id="select-all-pago" class="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-center">Costo Confección</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in stock_pendiente %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}"
+                                   data-monto="{{ unidad.costo_confeccion_real|unlocalize }}"
+                                   class="cb-pago h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-semibold text-slate-800">${{ unidad.costo_confeccion_real }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    </div>
+
+    <script>
+    (function() {
+        const selectAll = document.getElementById('select-all-pago');
+        const cbs = document.querySelectorAll('.cb-pago');
+        const montoEl = document.getElementById('monto-valor');
+        const badge = document.getElementById('monto-seleccionado');
+
+        function recalc() {
+            let total = 0;
+            cbs.forEach(cb => {
+                if (cb.checked) total += parseFloat(cb.dataset.monto || 0);
+            });
+            montoEl.textContent = total.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+            badge.classList.toggle('hidden', total === 0);
+        }
+
+        selectAll.addEventListener('change', function() {
+            cbs.forEach(cb => cb.checked = this.checked);
+            recalc();
+        });
+        cbs.forEach(cb => cb.addEventListener('change', recalc));
+    })();
+    </script>
+    {% endif %}
+
+    <!-- Sin unidades en proceso -->
+    {% if not en_corte and not cortes_listos and not en_confeccion and not cortes_pendientes_pago and not stock_pendiente %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center mb-6">
+        <div class="h-14 w-14 rounded-2xl bg-green-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-check-circle text-green-500 text-2xl"></i>
+        </div>
+        <h3 class="text-lg font-semibold text-slate-800">Sin unidades en proceso</h3>
+        <p class="mt-1 text-sm text-slate-500">Este taller no tiene unidades pendientes en este momento.</p>
+    </div>
+    {% endif %}
+
+    <!-- Historial + Pagos en paralelo -->
+    {% if completadas or historial_pagos %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- Historial/Completadas -->
+    {% if completadas and seccion_filter != 'pagos' %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-history text-slate-500"></i>
+                <h2 class="text-base font-bold text-slate-800">
+                    Historial
+                    ({{ completadas_total }})
+                </h2>
+            </div>
+            {% if completadas.paginator.num_pages > 1 %}
+            <span class="text-xs text-slate-500">Pág. {{ completadas.number }}/{{ completadas.paginator.num_pages }}</span>
+            {% endif %}
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-3 py-2 text-left">ID</th>
+                        <th class="px-3 py-2 text-left">Modelo</th>
+                        <th class="px-3 py-2 text-left">Estado</th>
+                        <th class="px-3 py-2 text-center">Fecha de Realización</th>
+                        <th class="px-3 py-2 text-center">Detalle</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for unidad in completadas %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ unidad.pk }}</td>
+                        <td class="px-3 py-2">
+                            <div class="font-semibold text-slate-800 text-xs">{{ unidad.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        </td>
+                        <td class="px-3 py-2">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold inline-block
+                                {% if unidad.estado_produccion == 'PENDIENTE' %}bg-slate-100 text-slate-700
+                                {% elif unidad.estado_produccion == 'CORTE' %}bg-amber-100 text-amber-700
+                                {% elif unidad.estado_produccion == 'CONFECCION' %}bg-blue-100 text-blue-700
+                                {% elif unidad.estado_produccion == 'STOCK' %}bg-green-100 text-green-700
+                                {% elif unidad.estado_produccion == 'VENDIDO' %}bg-indigo-100 text-indigo-700
+                                {% endif %}">
+                                {{ unidad.get_estado_produccion_display }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-2 text-center text-slate-600 text-xs">
+                            {{ unidad.fecha_actualizacion|date:"d/m/Y H:i" }}
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold transition text-xs">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if completadas.paginator.num_pages > 1 %}
+        <div class="px-4 py-2 border-t border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                {% if completadas.has_previous %}
+                <a href="?historial_page={{ completadas.previous_page_number }}{% if request.GET.pagos_page %}&pagos_page={{ request.GET.pagos_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
+                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                    <i class="fas fa-chevron-left"></i> Ant.
+                </a>
+                {% endif %}
+            </div>
+            <span class="text-xs text-slate-500">{{ completadas.number }}/{{ completadas.paginator.num_pages }}</span>
+            <div class="flex items-center gap-2">
+                {% if completadas.has_next %}
+                <a href="?historial_page={{ completadas.next_page_number }}{% if request.GET.pagos_page %}&pagos_page={{ request.GET.pagos_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
+                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                    Sig. <i class="fas fa-chevron-right"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Historial de Pagos -->
+    {% if historial_pagos and seccion_filter != 'historial' %}
+    <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-emerald-200 flex items-center justify-between gap-2 bg-emerald-50">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-receipt text-emerald-600"></i>
+                <h2 class="text-base font-bold text-emerald-900">
+                    Historial de Pagos
+                    ({{ historial_pagos_total }})
+                </h2>
+            </div>
+            {% if historial_pagos.paginator.num_pages > 1 %}
+            <span class="text-xs text-slate-500">Pág. {{ historial_pagos.number }}/{{ historial_pagos.paginator.num_pages }}</span>
+            {% endif %}
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-3 py-2 text-left">#</th>
+                        <th class="px-3 py-2 text-left">Fecha</th>
+                        <th class="px-3 py-2 text-center">Tipo</th>
+                        <th class="px-3 py-2 text-center">Monto</th>
+                        <th class="px-3 py-2 text-center">Uds.</th>
+                        <th class="px-3 py-2 text-center">Registró</th>
+                        <th class="px-3 py-2 text-center">Comp.</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for pago in historial_pagos %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ pago.pk }}</td>
+                        <td class="px-3 py-2 text-slate-700 text-xs">{{ pago.fecha|date:"d/m/Y H:i" }}</td>
+                        <td class="px-3 py-2 text-center">
+                            {% if pago.tipo == 'CORTE' %}
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 bg-amber-100">Corte</span>
+                            {% elif pago.tipo == 'CONFECCION' %}
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold text-blue-700 bg-blue-100">Conf.</span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold text-indigo-700 bg-indigo-100">Mixto</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-3 py-2 text-center font-bold text-emerald-700 text-xs">${{ pago.monto_total }}</td>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ pago.unidades.count }}</td>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ pago.registrado_por.username|default:"—" }}</td>
+                        <td class="px-3 py-2 text-center">
+                            <a href="{% url 'produccion:pago_comprobante' pago.pk %}" target="_blank"
+                               class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                                <i class="fas fa-file-lines"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if historial_pagos.paginator.num_pages > 1 %}
+        <div class="px-4 py-2 border-t border-emerald-200 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                {% if historial_pagos.has_previous %}
+                <a href="?pagos_page={{ historial_pagos.previous_page_number }}{% if request.GET.historial_page %}&historial_page={{ request.GET.historial_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
+                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                    <i class="fas fa-chevron-left"></i> Ant.
+                </a>
+                {% endif %}
+            </div>
+            <span class="text-xs text-slate-500">{{ historial_pagos.number }}/{{ historial_pagos.paginator.num_pages }}</span>
+            <div class="flex items-center gap-2">
+                {% if historial_pagos.has_next %}
+                <a href="?pagos_page={{ historial_pagos.next_page_number }}{% if request.GET.historial_page %}&historial_page={{ request.GET.historial_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
+                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                    Sig. <i class="fas fa-chevron-right"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    </div>
+    {% endif %}
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

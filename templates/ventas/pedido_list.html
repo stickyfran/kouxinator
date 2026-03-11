@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% load ventas_tags %}
+
+{% block title %}Pedidos — Kouxinator{% endblock %}
+
+{% block header_filters %}
+<div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+    <!-- Canal badges -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+        <a href="{% url 'ventas:pedido_list' %}{% if estado_actual %}?estado={{ estado_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white border-transparent{% else %}bg-white text-slate-500 border-slate-200 hover:bg-slate-50{% endif %}"
+           {% if not canal_actual %}style="background-color: #6366f1;"{% endif %}>Todos</a>
+        {% for c in canales %}
+        <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if estado_actual %}&estado={{ estado_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
+           style="{% if canal_actual == c.pk|stringformat:'d' %}background-color: {{ c.color }};{% else %}color: {{ c.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ canal_counts|get_item:c.pk }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
+        </a>
+        {% endfor %}
+    </div>
+    <!-- Estado badges -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+        <a href="{% url 'ventas:pedido_list' %}{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not estado_actual %}text-white border-transparent{% else %}bg-white text-slate-500 border-slate-200 hover:bg-slate-50{% endif %}"
+           {% if not estado_actual %}style="background-color: #6366f1;"{% endif %}>Todos</a>
+        <a href="{% url 'ventas:pedido_list' %}?estado=procesando{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'procesando' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
+           style="{% if estado_actual == 'procesando' %}background-color: {{ procesando_color }};{% else %}color: {{ procesando_color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ procesando_count }}</span> <i class="fas fa-clock mr-0.5"></i> Procesando
+        </a>
+        <a href="{% url 'ventas:pedido_list' %}?estado=finalizados{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'finalizados' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
+           style="{% if estado_actual == 'finalizados' %}background-color: #8b5cf6;{% else %}color: #8b5cf6;{% endif %}">
+            <span class="text-[9px] font-bold">{{ finalizados_count }}</span> <i class="fas fa-check-circle mr-0.5"></i> Finalizados
+        </a>
+        {% for e in estados %}
+            {% if e.pk not in procesando_ids and e.pk not in finalizados_ids %}
+            <a href="{% url 'ventas:pedido_list' %}?estado={{ e.pk }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+               class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == e.pk|stringformat:'d' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
+               style="{% if estado_actual == e.pk|stringformat:'d' %}background-color: {{ e.color }};{% else %}color: {{ e.color }};{% endif %}">
+                <span class="text-[9px] font-bold">{{ estado_counts|get_item:e.pk }}</span> <i class="fas {{ e.icono }} mr-0.5"></i> {{ e.nombre }}
+            </a>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+
+{% if pedidos %}
+<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <table class="min-w-full divide-y divide-slate-200">
+        <thead class="bg-slate-50">
+            <tr>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Fecha</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Canal</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Estado</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Cliente</th>
+                <th class="px-3 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Envío</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Items Vendidos</th>
+                <th class="px-3 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Monto</th>
+                <th class="px-3 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Comprobante</th>
+                <th class="px-3 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for p in pedidos %}
+            <tr class="hover:bg-slate-50/60 transition cursor-pointer" onclick="toggleEnvioRow(this)">
+                <td class="px-3 py-4 text-slate-500 font-mono">
+                    <div class="leading-tight">
+                        <div class="text-sm">{{ p.fecha_creacion|date:"d/m/y" }}</div>
+                        <div class="text-xs text-slate-400">{{ p.fecha_creacion|date:"H:i" }}</div>
+                    </div>
+                </td>
+                <td class="px-3 py-4 text-sm">
+                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white whitespace-nowrap" style="background-color: {{ p.canal.color }};">
+                        <i class="fas fa-satellite-dish mr-0.5 text-[10px]"></i> {{ p.canal.nombre }}
+                    </span>
+                </td>
+                <td class="px-3 py-4 text-sm">
+                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white whitespace-nowrap" style="background-color: {{ p.estado_logistico.color }};">
+                        <i class="fas {{ p.estado_logistico.icono }} mr-1 text-[10px]"></i> {{ p.estado_logistico.nombre }}
+                    </span>
+                </td>
+                <td class="px-3 py-4 text-sm text-slate-600">{{ p.cliente.nombre|default:"—" }}</td>
+                <td class="px-3 py-4 text-sm text-center">
+                    {% if p.estado_envio %}
+                    <div class="flex flex-col items-center gap-1">
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap
+                            {% if p.estado_envio == 'ENVIAR' %}bg-yellow-100 text-yellow-700
+                            {% elif p.estado_envio == 'EN_CAMINO' %}bg-blue-100 text-blue-700
+                            {% elif p.estado_envio == 'ENTREGADO' %}bg-green-100 text-green-700
+                            {% elif p.estado_envio == 'DEVOLUCION' %}bg-orange-100 text-orange-700
+                            {% elif p.estado_envio == 'CAMBIO' %}bg-orange-100 text-orange-700
+                            {% elif p.estado_envio == 'ENVIO_KOUX' %}bg-purple-100 text-purple-700
+                            {% elif p.estado_envio == 'RECIBIDO_KOUX' %}bg-emerald-100 text-emerald-700
+                            {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-100 text-amber-700
+                            {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-cyan-100 text-cyan-700
+                            {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-100 text-green-700
+                            {% else %}bg-slate-100 text-slate-600{% endif %}">
+                            {% if p.estado_envio == 'ENVIAR' %}<i class="fas fa-box-open text-[8px]"></i>
+                            {% elif p.estado_envio == 'EN_CAMINO' %}<i class="fas fa-truck text-[8px]"></i>
+                            {% elif p.estado_envio == 'ENTREGADO' %}<i class="fas fa-check-circle text-[8px]"></i>
+                            {% elif p.estado_envio == 'DEVOLUCION' %}<i class="fas fa-undo text-[8px]"></i>
+                            {% elif p.estado_envio == 'CAMBIO' %}<i class="fas fa-exchange-alt text-[8px]"></i>
+                            {% elif p.estado_envio == 'ENVIO_KOUX' %}<i class="fas fa-truck text-[8px]"></i>
+                            {% elif p.estado_envio == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-[8px]"></i>
+                            {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-[8px]"></i>
+                            {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-[8px]"></i>
+                            {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-[8px]"></i>
+                            {% endif %}
+                            {{ p.get_estado_envio_display }}
+                        </span>
+                        {% with ultimo_mov=p.movimientos_envio.last %}
+                        {% if ultimo_mov.numero_seguimiento %}
+                        <span class="text-[9px] font-mono text-indigo-500 truncate max-w-24" title="{{ ultimo_mov.numero_seguimiento }}"><i class="fas fa-barcode mr-0.5"></i>{{ ultimo_mov.numero_seguimiento }}</span>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                    {% else %}
+                    <span class="text-slate-300 text-xs">—</span>
+                    {% endif %}
+                </td>
+                <td class="px-3 py-4 text-sm">
+                    <div class="flex flex-wrap gap-1">
+                        {% for detalle in p.items.all %}
+                        <span class="inline-flex items-center bg-slate-100 text-slate-600 rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                            {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400 ml-0.5">{{ detalle.unidad_fisica.modelo.talle }}</span>
+                        </span>
+                        {% empty %}
+                        <span class="text-slate-400 text-xs">—</span>
+                        {% endfor %}
+                    </div>
+                </td>
+                <td class="px-3 py-4 text-sm text-right font-bold text-emerald-600">${{ p.monto_total }}</td>
+                <td class="px-3 py-4 text-center text-sm" onclick="event.stopPropagation()">
+                    {% with cbte=comprobantes_map|get_item:p.pk %}
+                    {% if cbte %}
+                        {% if cbte.resultado == 'A' %}
+                        <a href="{% url 'fiscal:comprobantes_venta' %}?q={{ cbte.cae }}" title="CAE {{ cbte.cae }} — Vto. {{ cbte.cae_vto|date:'d/m/Y' }}"
+                           class="inline-flex flex-col items-center gap-0.5 group">
+                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700 group-hover:bg-green-200 transition">
+                                <i class="fas fa-check-circle text-[8px]"></i> {{ cbte.get_tipo_display }}
+                            </span>
+                            <span class="text-[9px] font-mono text-slate-400">{{ cbte.punto_venta|stringformat:"05d" }}-{{ cbte.numero|stringformat:"08d" }}</span>
+                        </a>
+                        {% elif cbte.resultado == 'R' %}
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-600" title="{{ cbte.obs_arca }}">
+                            <i class="fas fa-times-circle text-[8px]"></i> Rechazado
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-600">
+                            <i class="fas fa-clock text-[8px]"></i> Pendiente
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <a href="{% url 'fiscal:facturar_pedido_form' p.pk %}"
+                           class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-violet-100 text-violet-600 hover:bg-violet-200 transition"
+                           title="Emitir comprobante fiscal">
+                            <i class="fas fa-file-invoice-dollar text-[8px]"></i> Facturar
+                        </a>
+                    {% endif %}
+                    {% endwith %}
+                </td>
+                <td class="px-3 py-4 text-right text-sm space-x-3" onclick="event.stopPropagation()">
+                    <a href="{% url 'ventas:pedido_detail' p.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold"><i class="fas fa-eye"></i></a>
+                    <a href="{% url 'ventas:pedido_delete' p.pk %}" class="text-red-500 hover:text-red-700 font-semibold"><i class="fas fa-trash"></i></a>
+                </td>
+            </tr>
+            <!-- Fila expandible: timeline horizontal compacta de envío -->
+            <tr class="envio-detail-row hidden">
+                <td colspan="9" class="px-0 py-0">
+                    <div class="bg-gradient-to-r from-slate-50 to-white border-t border-slate-200">
+                        {% with movs=p.movimientos_envio.all %}
+                        {% if movs %}
+                        <div class="px-5 py-6">
+                            <!-- Header inline: titulo + link -->
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-route text-indigo-400 text-xs"></i>
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Historial de envío</span>
+                                    <span class="text-[9px] text-slate-300 font-medium">{{ movs|length }} paso{{ movs|length|pluralize:"s" }}</span>
+                                </div>
+                                <a href="{% url 'ventas:pedido_detail' p.pk %}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                                    <i class="fas fa-external-link-alt"></i> Detalle
+                                </a>
+                            </div>
+                            <!-- Stepper horizontal compacto -->
+                            <div class="overflow-x-auto pb-4">
+                                <div class="flex items-center min-w-max">
+                                    {% for m in movs %}
+                                    {# Step node #}
+                                    <div class="relative flex items-center">
+                                        <div class="flex flex-col items-center shrink-0" style="min-width: 7rem;">
+                                            {# Circle #}
+                                            <div class="h-7 w-7 rounded-full flex items-center justify-center border-2 shadow-sm
+                                                {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400
+                                                {% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400
+                                                {% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500
+                                                {% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400
+                                                {% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400
+                                                {% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400
+                                                {% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400
+                                                {% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400
+                                                {% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400
+                                                {% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500
+                                                {% else %}bg-slate-50 border-slate-300{% endif %}">
+                                                {% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-[10px]"></i>
+                                                {% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-[10px]"></i>
+                                                {% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-[10px]"></i>
+                                                {% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-[10px]"></i>
+                                                {% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-[10px]"></i>
+                                                {% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-[10px]"></i>
+                                                {% else %}<i class="fas fa-circle text-slate-400 text-[10px]"></i>{% endif %}
+                                            </div>
+                                            {# Label + meta #}
+                                            <span class="mt-1 text-[9px] font-bold text-slate-700 leading-tight whitespace-nowrap">{{ m.get_estado_display }}</span>
+                                            <span class="text-[8px] text-slate-400 tabular-nums">{{ m.fecha|date:"d/m H:i" }}</span>
+                                            {% if m.costo > 0 %}<span class="mt-0.5 text-[8px] font-bold text-emerald-600 bg-emerald-50 rounded px-1">${{ m.costo }}</span>{% endif %}
+                                            {% if m.numero_seguimiento %}<span class="mt-0.5 text-[8px] font-mono font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5 select-all text-center break-all">{{ m.numero_seguimiento }}</span>{% endif %}
+                                            {% if m.notas %}<span class="mt-1 text-[8px] text-slate-600 leading-snug text-center px-1.5 py-0.5 bg-slate-100 rounded">{{ m.notas }}</span>{% endif %}
+                                        </div>
+                                    </div>
+                                    {# Connector #}
+                                    {% if not forloop.last %}
+                                    <div class="flex items-start self-start mt-[0.6rem]">
+                                        <div class="w-3 h-[2px] bg-slate-300 rounded-full"></div>
+                                        <i class="fas fa-chevron-right text-[6px] text-slate-300 -ml-0.5 -mt-[1px]"></i>
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="px-5 py-3 flex items-center justify-between">
+                            <div class="flex items-center gap-2 text-xs text-slate-400">
+                                <i class="fas fa-info-circle"></i>
+                                {% if p.requiere_envio %}Sin movimientos de envío registrados.
+                                {% else %}Este pedido no requiere envío.{% endif %}
+                            </div>
+                            <a href="{% url 'ventas:pedido_detail' p.pk %}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                                <i class="fas fa-external-link-alt"></i> Detalle
+                            </a>
+                        </div>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% with page_obj=pedidos query_string="" %}{% include "includes/pagination.html" %}{% endwith %}
+
+<!-- Filtros de Fecha -->
+<form method="get" class="mt-6 mb-6 flex flex-col sm:flex-row sm:items-center gap-3 justify-center">
+    {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
+    {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <div class="flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500">Desde</label>
+        <input type="date" name="fecha_desde" value="{{ fecha_desde }}"
+               class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+    </div>
+    <div class="flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500">Hasta</label>
+        <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}"
+               class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+    </div>
+    <button type="submit" class="bg-slate-100 text-slate-600 font-semibold px-4 py-2 rounded-xl text-sm hover:bg-slate-200 transition">
+        <i class="fas fa-filter mr-1"></i> Filtrar
+    </button>
+</form>
+
+<div class="mt-6 flex justify-center">
+    <a href="{% url 'ventas:pedido_export' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+        <i class="fas fa-file-csv"></i> CSV
+    </a>
+</div>
+{% else %}
+<div class="text-center py-16 bg-white rounded-2xl border border-slate-200 shadow-sm">
+    <div class="w-16 h-16 rounded-2xl bg-indigo-100 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-clipboard-list text-2xl text-indigo-600"></i>
+    </div>
+    <h3 class="text-lg font-bold text-slate-800">Sin pedidos</h3>
+    <p class="mt-1 text-sm text-slate-500">Registrá tu primera venta.</p>
+    <a href="{% url 'ventas:venta_rapida' %}" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+        <i class="fas fa-bolt"></i> Nueva Venta
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleEnvioRow(tr) {
+    const detail = tr.nextElementSibling;
+    if (detail && detail.classList.contains('envio-detail-row')) {
+        detail.classList.toggle('hidden');
+        // Highlight the active row
+        tr.classList.toggle('bg-indigo-50/40');
+    }
+}
+</script>
+{% endblock %}

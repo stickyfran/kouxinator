@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Libro IVA Digital — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-book mr-2"></i> <a href="{% url 'fiscal:dashboard' %}" class="hover:text-slate-700">Fiscal</a> / Libro IVA Digital{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+    {% if es_monotributo %}
+    <!-- Monotributo: Libro IVA no aplica -->
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+        <i class="fas fa-info-circle text-amber-500 text-4xl"></i>
+        <h2 class="text-lg font-bold text-amber-800">Libro IVA Digital no aplica</h2>
+        <p class="text-sm text-amber-700 max-w-lg mx-auto">
+            El Libro IVA Digital (RG 4597) es una obligación exclusiva de Responsables Inscriptos.
+            Como Monotributo, no debés presentarlo.
+        </p>
+        <a href="{% url 'fiscal:dashboard' %}"
+           class="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 text-white font-bold rounded-xl hover:bg-amber-700 transition text-sm mt-2">
+            <i class="fas fa-arrow-left"></i> Volver al Dashboard
+        </a>
+    </div>
+    {% else %}
+
+    <!-- Selector de período -->
+    <div class="flex items-center justify-between flex-wrap gap-4">
+        <h2 class="text-lg font-bold text-slate-800">
+            <i class="fas fa-book text-orange-500 mr-2"></i> Libro IVA Digital (RG 4597)
+        </h2>
+        <form method="get" class="flex items-center gap-2">
+            <input type="month" name="periodo" value="{{ periodo }}"
+                   class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition">
+            <button type="submit" class="bg-orange-600 text-white font-bold px-4 py-2 rounded-xl hover:bg-orange-700 transition text-sm">
+                <i class="fas fa-search mr-1"></i> Ver
+            </button>
+        </form>
+    </div>
+
+    <!-- Resumen IVA -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Débito fiscal -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold text-slate-400 uppercase mb-1">Débito Fiscal</div>
+            <div class="text-2xl font-black text-red-600">${{ preview.debito_fiscal|floatformat:2|default:"0.00" }}</div>
+            <div class="text-xs text-slate-500 mt-1">IVA de ventas del período</div>
+        </div>
+        <!-- Crédito fiscal -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold text-slate-400 uppercase mb-1">Crédito Fiscal</div>
+            <div class="text-2xl font-black text-green-600">${{ preview.credito_fiscal|floatformat:2|default:"0.00" }}</div>
+            <div class="text-xs text-slate-500 mt-1">IVA de compras del período</div>
+        </div>
+        <!-- Saldo -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold text-slate-400 uppercase mb-1">Saldo IVA (Débito - Crédito)</div>
+            <div class="text-2xl font-black {% if preview.saldo_iva > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                ${{ preview.saldo_iva|floatformat:2|default:"0.00" }}
+            </div>
+            <div class="text-xs text-slate-500 mt-1">
+                {% if preview.saldo_iva > 0 %}A pagar (antes de retenciones){% else %}Saldo a favor{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Detalle Ventas / Compras -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Ventas -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                <i class="fas fa-arrow-up text-red-500"></i> Ventas
+            </h3>
+            <div class="grid grid-cols-2 gap-2 text-sm">
+                <div class="text-slate-500">Comprobantes</div>
+                <div class="text-right font-bold text-slate-800">{{ preview.ventas.cantidad|default:"0" }}</div>
+                <div class="text-slate-500">Total facturado</div>
+                <div class="text-right font-bold text-slate-800">${{ preview.ventas.total|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">Neto gravado</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.ventas.total_neto|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 21%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.ventas.total_iva_21|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 10.5%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.ventas.total_iva_105|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 27%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.ventas.total_iva_27|floatformat:2|default:"0.00" }}</div>
+            </div>
+        </div>
+        <!-- Compras -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                <i class="fas fa-arrow-down text-green-500"></i> Compras
+            </h3>
+            <div class="grid grid-cols-2 gap-2 text-sm">
+                <div class="text-slate-500">Comprobantes</div>
+                <div class="text-right font-bold text-slate-800">{{ preview.compras.cantidad|default:"0" }}</div>
+                <div class="text-slate-500">Total comprado</div>
+                <div class="text-right font-bold text-slate-800">${{ preview.compras.total|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">Neto gravado</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.compras.total_neto|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 21%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.compras.total_iva_21|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 10.5%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.compras.total_iva_105|floatformat:2|default:"0.00" }}</div>
+                <div class="text-slate-500">IVA 27%</div>
+                <div class="text-right font-mono text-slate-700">${{ preview.compras.total_iva_27|floatformat:2|default:"0.00" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Descarga -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center">
+        <p class="text-sm text-slate-600 mb-4">
+            El ZIP contiene 4 archivos TXT para importar en ARCA: 
+            <span class="font-mono text-xs text-slate-500">REGINFO_CV_VENTAS_CBTE</span>,
+            <span class="font-mono text-xs text-slate-500">REGINFO_CV_VENTAS_ALIC</span>,
+            <span class="font-mono text-xs text-slate-500">REGINFO_CV_COMPRAS_CBTE</span>,
+            <span class="font-mono text-xs text-slate-500">REGINFO_CV_COMPRAS_ALIC</span>
+        </p>
+        <a href="{% url 'fiscal:libro_iva' %}?periodo={{ periodo }}&download=1"
+           class="inline-flex items-center gap-2 px-6 py-3 bg-orange-600 text-white font-bold rounded-2xl hover:bg-orange-700 transition shadow-lg hover:shadow-xl">
+            <i class="fas fa-download"></i> Descargar Libro IVA (ZIP)
+        </a>
+    </div>
+
+    {% endif %}
+</div>
+{% endblock %}

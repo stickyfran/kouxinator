@@ -1,0 +1,520 @@
+{% extends "base.html" %}
+{% load widget_tweaks ventas_tags %}
+
+{% block title %}Pedido #{{ pedido.pk }} — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
+
+{% block content %}
+<style>
+#pedido-edit select, #pedido-edit input[type="text"], #pedido-edit textarea {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
+    outline: none;
+    transition: all 0.15s;
+}
+#pedido-edit select:focus, #pedido-edit input[type="text"]:focus, #pedido-edit textarea:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 2px rgba(99,102,241,0.2);
+}
+</style>
+<!-- Header del Pedido -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <!-- Vista normal (read-only) -->
+    <div id="pedido-view" class="sm:flex sm:items-start sm:justify-between">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800">Pedido #{{ pedido.pk }}</h1>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white" style="background-color: {{ pedido.canal.color }};">
+                    <i class="fas fa-satellite-dish mr-1.5 text-xs"></i> {{ pedido.canal.nombre }}
+                </span>
+                <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white" style="background-color: {{ pedido.estado_logistico.color }};">
+                    <i class="fas {{ pedido.estado_logistico.icono }} mr-1.5 text-xs"></i> {{ pedido.estado_logistico.nombre }}
+                </span>
+                {% if pedido.cliente %}
+                <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">
+                    <i class="fas fa-user mr-1.5 text-xs"></i> {{ pedido.cliente.nombre }}
+                </span>
+                {% endif %}
+                <span class="inline-flex items-center text-sm text-slate-500">
+                    <i class="fas fa-calendar mr-1.5 text-xs"></i> {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}
+                </span>
+            </div>
+            {% if pedido.notas %}
+            <p class="mt-3 text-sm text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100"><i class="fas fa-sticky-note mr-1 text-slate-400"></i> {{ pedido.notas }}</p>
+            {% endif %}
+        </div>
+        <div class="mt-4 sm:mt-0 text-right">
+            <div class="text-sm text-slate-500 font-medium">Monto Total</div>
+            <div class="text-3xl font-bold text-emerald-600">${{ pedido.monto_total|pesos }}</div>
+            <button onclick="document.getElementById('pedido-view').classList.add('hidden'); document.getElementById('pedido-edit').classList.remove('hidden');"
+                    class="mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
+                <i class="fas fa-pen-to-square"></i> Editar pedido
+            </button>
+            <button onclick="document.getElementById('delete-modal').classList.remove('hidden')"
+                    class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 font-semibold cursor-pointer">
+                <i class="fas fa-trash"></i> Eliminar
+            </button>
+        </div>
+    </div>
+
+    <!-- Vista edición (inline form) -->
+    <div id="pedido-edit" class="hidden">
+        <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="edit_pedido" value="1">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-pen-to-square text-indigo-500 mr-2"></i>Editar Pedido #{{ pedido.pk }}</h2>
+                <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
+                        class="text-sm text-slate-500 hover:text-slate-700 font-semibold">
+                    <i class="fas fa-times mr-1"></i> Cancelar
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                {% for field in edit_form %}
+                <div{% if field.name == 'notas' %} class="sm:col-span-2"{% endif %}>
+                    <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-1">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar cambios
+                </button>
+                <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
+                        class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Detalles del Pedido -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+        <i class="fas fa-box text-slate-400"></i>
+        <h2 class="text-lg font-bold text-slate-800">Items del pedido</h2>
+    </div>
+
+    {% if detalles %}
+    <table class="min-w-full divide-y divide-slate-200">
+        <thead class="bg-slate-50">
+            <tr>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Unidad</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Modelo</th>
+                <th class="px-6 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Precio Final</th>
+                <th class="px-6 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for d in detalles %}
+            <tr class="hover:bg-slate-50/60 transition">
+                <td class="px-6 py-4 text-sm font-bold text-slate-800">#{{ d.unidad_fisica.pk }}</td>
+                <td class="px-6 py-4 text-sm text-slate-600">{{ d.unidad_fisica.modelo }}</td>
+                <td class="px-6 py-4 text-sm text-right font-bold text-emerald-600">${{ d.precio_final_cobrado|pesos }}</td>
+                <td class="px-6 py-4 text-sm text-right">
+                    <a href="{% url 'ventas:detalle_delete' d.pk %}" class="text-red-500 hover:text-red-700 font-semibold"><i class="fas fa-trash mr-1"></i>Quitar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="p-8 text-center">
+        <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
+            <i class="fas fa-box-open text-slate-400"></i>
+        </div>
+        <p class="text-sm text-slate-500">Este pedido aún no tiene items. Agregá unidades abajo.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% if items_cambiados %}
+<!-- Camperas cambiadas (historial de cambios) -->
+<div class="bg-white rounded-2xl shadow-sm border border-orange-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-orange-200 bg-orange-50/60 flex items-center gap-2">
+        <i class="fas fa-exchange-alt text-orange-500"></i>
+        <h2 class="text-lg font-bold text-orange-800">Camperas cambiadas</h2>
+        <span class="ml-2 text-xs text-orange-500 font-medium">— camperas originales que fueron devueltas en un cambio</span>
+    </div>
+    <table class="min-w-full divide-y divide-orange-100">
+        <thead class="bg-orange-50/40">
+            <tr>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-orange-400 uppercase tracking-wider">Unidad</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-orange-400 uppercase tracking-wider">Modelo</th>
+                <th class="px-6 py-3 text-right text-xs font-semibold text-orange-400 uppercase tracking-wider">Precio cobrado</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-orange-50">
+            {% for d in items_cambiados %}
+            <tr class="bg-white/60">
+                <td class="px-6 py-3 text-sm font-bold text-slate-500">#{{ d.unidad_fisica.pk }}</td>
+                <td class="px-6 py-3 text-sm text-slate-500">{{ d.unidad_fisica.modelo.nombre }} · {{ d.unidad_fisica.modelo.talle }} · {{ d.unidad_fisica.modelo.color }}</td>
+                <td class="px-6 py-3 text-sm text-right font-bold text-slate-400">${{ d.precio_final_cobrado|pesos }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Agregar Detalle -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+    <h2 class="text-lg font-bold text-slate-800 mb-4"><i class="fas fa-plus-circle text-emerald-500 mr-2"></i>Agregar unidad al pedido</h2>
+    <form method="post" class="sm:flex sm:items-end sm:gap-4">
+        {% csrf_token %}
+        {% for field in detalle_form %}
+        <div class="flex-1 mb-3 sm:mb-0">
+            <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-1">{{ field.label }}</label>
+            {{ field|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+            {% for error in field.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="flex items-center gap-2 bg-emerald-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-emerald-700 transition whitespace-nowrap shadow-sm">
+            <i class="fas fa-plus"></i> Agregar
+        </button>
+    </form>
+</div>
+
+{% if pedido.estado_envio %}
+<!-- Flujo de Envío -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
+    <!-- Header compacto -->
+    <div class="px-6 py-8 border-b border-slate-200 flex items-center justify-between gap-3 bg-gradient-to-r
+        {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}from-green-50 to-emerald-50
+        {% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}from-blue-50 to-cyan-50
+        {% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}from-orange-50 to-amber-50
+        {% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}from-yellow-50 to-amber-50
+        {% elif pedido.estado_envio == 'RECIBIDO_KOUX' %}from-emerald-50 to-teal-50
+        {% elif pedido.estado_envio == 'ENVIO_KOUX' %}from-purple-50 to-indigo-50
+        {% else %}from-slate-50 to-gray-50{% endif %}">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-shipping-fast text-lg
+                {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}text-green-600
+                {% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}text-blue-600
+                {% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}text-orange-600
+                {% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}text-amber-600
+                {% elif pedido.estado_envio == 'RECIBIDO_KOUX' %}text-emerald-600
+                {% elif pedido.estado_envio == 'ENVIO_KOUX' %}text-purple-600
+                {% else %}text-slate-500{% endif %}"></i>
+            <h2 class="text-lg font-bold text-slate-800">Flujo de Envío</h2>
+            <span class="text-sm font-semibold px-2.5 py-0.5 rounded-full
+                {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-100 text-green-700
+                {% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-blue-100 text-blue-700
+                {% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}bg-orange-100 text-orange-700
+                {% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-100 text-amber-700
+                {% elif pedido.estado_envio == 'RECIBIDO_KOUX' %}bg-emerald-100 text-emerald-700
+                {% elif pedido.estado_envio == 'ENVIO_KOUX' %}bg-purple-100 text-purple-700
+                {% else %}bg-slate-100 text-slate-600{% endif %}">{{ pedido.get_estado_envio_display }}</span>
+        </div>
+        {% if movimientos %}
+        <span class="text-xs text-slate-500">{{ movimientos|length }} movimiento{{ movimientos|length|pluralize:"s" }}</span>
+        {% endif %}
+    </div>
+
+    <div class="p-8">
+        <!-- Timeline HORIZONTAL de movimientos -->
+        {% if movimientos %}
+        <div class="relative mb-6 overflow-x-auto pb-4">
+            <div class="flex items-start gap-0 min-w-max">
+                {% for m in movimientos %}
+                <div class="flex items-start">
+                    <!-- Step -->
+                    <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                        <!-- Icono circular -->
+                        <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 z-10 cursor-default
+                            {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400
+                            {% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400
+                            {% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500
+                            {% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400
+                            {% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400
+                            {% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400
+                            {% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400
+                            {% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400
+                            {% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400
+                            {% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500
+                            {% else %}bg-slate-50 border-slate-300{% endif %}">
+                            {% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-sm"></i>
+                            {% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>
+                            {% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>
+                            {% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>
+                            {% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>
+                            {% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>
+                            {% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>
+                            {% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>
+                            {% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>
+                            {% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>
+                            {% else %}<i class="fas fa-circle text-slate-400 text-sm"></i>{% endif %}
+                        </div>
+                        <!-- Label -->
+                        <span class="mt-2 text-[10px] font-bold text-slate-700 leading-tight">{{ m.get_estado_display }}</span>
+                        <span class="text-[9px] text-slate-400">{{ m.fecha|date:"d/m H:i" }}</span>
+                        {% if m.costo > 0 %}
+                        <span class="text-[9px] font-bold text-emerald-600">${{ m.costo|pesos }}</span>
+                        {% endif %}
+                        {% if m.numero_seguimiento %}
+                        <span class="mt-0.5 text-[8px] font-mono font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5 select-all text-center break-all max-w-[7rem]">{{ m.numero_seguimiento }}</span>
+                        {% endif %}
+                        {% if m.notas %}
+                        <span class="mt-1 text-[8px] text-slate-600 leading-snug text-center px-1.5 py-0.5 bg-slate-100 rounded max-w-[7rem]">{{ m.notas }}</span>
+                        {% endif %}
+                    </div>
+                    <!-- Connector line -->
+                    {% if not forloop.last %}
+                    <div class="flex items-center h-10">
+                        <div class="w-6 h-0.5 bg-slate-300"></div>
+                        <i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Acciones: avanzar al siguiente estado -->
+        {% if transiciones_posibles %}
+        <div class="{% if movimientos %}border-t border-slate-200 pt-5{% endif %}">
+            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <i class="fas fa-forward text-indigo-500"></i> Siguiente paso
+            </h3>
+            <div class="grid gap-3">
+                {% for t in transiciones_posibles %}
+                <form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="rounded-xl border-2 p-4 transition
+                    {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/50 hover:border-green-300
+                    {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/50 hover:border-orange-300
+                    {% elif t.key == 'RECIBIDO_KOUX' %}border-emerald-200 bg-emerald-50/50 hover:border-emerald-300
+                    {% elif t.key == 'ENVIO_KOUX' %}border-purple-200 bg-purple-50/50 hover:border-purple-300
+                    {% elif t.key == 'CAMBIO_ENVIAR' %}border-amber-200 bg-amber-50/50 hover:border-amber-300
+                    {% else %}border-slate-200 bg-slate-50/50 hover:border-indigo-300{% endif %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="nuevo_estado" value="{{ t.key }}">
+
+                    <!-- Layout horizontal: icon + label + fields + button en una fila -->
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <!-- Icon + label -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="h-8 w-8 rounded-lg flex items-center justify-center
+                                {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}bg-green-100
+                                {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}bg-orange-100
+                                {% elif t.key == 'RECIBIDO_KOUX' %}bg-emerald-100
+                                {% elif t.key == 'ENVIO_KOUX' %}bg-purple-100
+                                {% elif t.key == 'CAMBIO_ENVIAR' %}bg-amber-100
+                                {% elif t.key == 'EN_CAMINO' or t.key == 'CAMBIO_EN_CAMINO' %}bg-blue-100
+                                {% else %}bg-slate-100{% endif %}">
+                                {% if t.key == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>
+                                {% elif t.key == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>
+                                {% elif t.key == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>
+                                {% elif t.key == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>
+                                {% elif t.key == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>
+                                {% elif t.key == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>
+                                {% elif t.key == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>
+                                {% elif t.key == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>
+                                {% elif t.key == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>
+                                {% else %}<i class="fas fa-arrow-right text-slate-500 text-sm"></i>{% endif %}
+                            </div>
+                            <div class="min-w-24">
+                                <span class="text-sm font-bold text-slate-800">{{ t.label }}</span>
+                                {% if t.key == 'EN_CAMINO' %}
+                                <p class="text-[10px] text-slate-500">En camino al cliente</p>
+                                {% elif t.key == 'ENTREGADO' %}
+                                <p class="text-[10px] text-slate-500">Confirmar entrega</p>
+                                {% elif t.key == 'DEVOLUCION' %}
+                                <p class="text-[10px] text-slate-500">Solicita devolución</p>
+                                {% elif t.key == 'CAMBIO' %}
+                                <p class="text-[10px] text-slate-500">Solicita cambio</p>
+                                {% elif t.key == 'ENVIO_KOUX' %}
+                                <p class="text-[10px] text-slate-500">Vuelta a Koux</p>
+                                {% elif t.key == 'RECIBIDO_KOUX' %}
+                                <p class="text-[10px] text-slate-500">Recepción en Koux</p>
+                                {% elif t.key == 'CAMBIO_ENVIAR' %}
+                                <p class="text-[10px] text-slate-500">Preparar cambio</p>
+                                {% elif t.key == 'CAMBIO_EN_CAMINO' %}
+                                <p class="text-[10px] text-slate-500">Cambio en camino</p>
+                                {% elif t.key == 'CAMBIO_ENTREGADO' %}
+                                <p class="text-[10px] text-slate-500">Confirmar entrega cambio</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Fields inline -->
+                        {% if t.tramo %}
+                        <div class="w-24">
+                            <div class="relative">
+                                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+                                <input type="number" name="costo" value="{{ t.costo_std }}" step="0.01" min="0"
+                                    class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white" title="Costo">
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}
+                        <div class="flex-1 min-w-36">
+                            <div class="relative">
+                                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-barcode text-xs"></i></span>
+                                <input type="text" name="numero_seguimiento" placeholder="N° seguimiento" class="w-full border border-slate-300 rounded-lg pl-7 pr-3 py-1.5 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                            </div>
+                        </div>
+                        {% endif %}
+                        <div class="flex-1 min-w-28">
+                            <input type="text" name="notas" placeholder="Notas (opcional)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                        </div>
+                        {% if t.key == 'CAMBIO_ENVIAR' %}
+                        <div class="flex-1 min-w-44">
+                            <select name="unidad_cambio" required class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
+                                <option value="">— Reemplazo —</option>
+                                {% for u in unidades_disponibles_cambio %}
+                                <option value="{{ u.pk }}">#{{ u.pk }} · {{ u.modelo.nombre }} · {{ u.modelo.talle }} · {{ u.modelo.color }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                        {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #16a34a;" onmouseover="this.style.backgroundColor='#15803d'" onmouseout="this.style.backgroundColor='#16a34a'">
+                            <i class="fas fa-check-circle"></i> Avanzar
+                        </button>
+                        {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #ea580c;" onmouseover="this.style.backgroundColor='#c2410c'" onmouseout="this.style.backgroundColor='#ea580c'">
+                            <i class="fas fa-arrow-right"></i> Avanzar
+                        </button>
+                        {% elif t.key == 'RECIBIDO_KOUX' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #059669;" onmouseover="this.style.backgroundColor='#047857'" onmouseout="this.style.backgroundColor='#059669'">
+                            <i class="fas fa-store"></i> Avanzar
+                        </button>
+                        {% elif t.key == 'ENVIO_KOUX' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #a855f7;" onmouseover="this.style.backgroundColor='#9333ea'" onmouseout="this.style.backgroundColor='#a855f7'">
+                            <i class="fas fa-truck"></i> Avanzar
+                        </button>
+                        {% elif t.key == 'CAMBIO_ENVIAR' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #b45309;" onmouseover="this.style.backgroundColor='#92400e'" onmouseout="this.style.backgroundColor='#b45309'">
+                            <i class="fas fa-box-open"></i> Avanzar
+                        </button>
+                        {% elif t.key == 'EN_CAMINO' or t.key == 'CAMBIO_EN_CAMINO' %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #2563eb;" onmouseover="this.style.backgroundColor='#1d4ed8'" onmouseout="this.style.backgroundColor='#2563eb'">
+                            <i class="fas fa-truck"></i> Avanzar
+                        </button>
+                        {% else %}
+                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">
+                            <i class="fas fa-arrow-right"></i> Avanzar
+                        </button>
+                        {% endif %}
+                    </div>
+                </form>
+                {% endfor %}
+            </div>
+        </div>
+        {% elif not movimientos %}
+        <div class="text-center py-6">
+            <i class="fas fa-shipping-fast text-slate-300 text-2xl mb-2"></i>
+            <p class="text-sm text-slate-500 font-medium">Este pedido requiere envío pero aún no tiene movimientos.</p>
+        </div>
+        {% else %}
+        <!-- Estado terminal -->
+        <div class="border-t border-slate-200 pt-4">
+            <div class="flex items-center gap-3 text-sm">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center">
+                    <i class="fas fa-flag-checkered text-slate-500"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-slate-700">Flujo finalizado</span>
+                    <span class="text-xs text-slate-500 ml-2">No hay más transiciones disponibles.</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- ═══ Comprobante Fiscal ═══ -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+        <i class="fas fa-file-invoice-dollar text-orange-500"></i> Comprobante Fiscal
+    </h2>
+    {% if comprobante_fiscal %}
+    <div class="space-y-3">
+        <div class="flex items-center justify-between">
+            <span class="text-sm text-slate-500">Comprobante</span>
+            <span class="font-mono font-bold text-slate-800">{{ comprobante_fiscal }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+            <span class="text-sm text-slate-500">CAE</span>
+            <span class="font-mono font-bold text-orange-700">{{ comprobante_fiscal.cae }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+            <span class="text-sm text-slate-500">Vencimiento CAE</span>
+            <span class="text-sm font-semibold text-slate-700">{{ comprobante_fiscal.vencimiento_cae|date:"d/m/Y" }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+            <span class="text-sm text-slate-500">Estado</span>
+            {% if comprobante_fiscal.esta_aprobado %}
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                <i class="fas fa-check-circle"></i> Aprobado
+            </span>
+            {% elif comprobante_fiscal.resultado == 'R' %}
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
+                <i class="fas fa-times-circle"></i> Rechazado
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">
+                <i class="fas fa-clock"></i> Pendiente
+            </span>
+            {% endif %}
+        </div>
+        <div class="flex items-center justify-between">
+            <span class="text-sm text-slate-500">Total</span>
+            <span class="text-lg font-black text-emerald-600">${{ comprobante_fiscal.total|pesos }}</span>
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-4">
+        <p class="text-sm text-slate-500 mb-3">Este pedido no tiene comprobante fiscal.</p>
+        <a href="{% url 'fiscal:facturar_pedido_form' pedido.pk %}"
+           class="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition text-sm shadow-sm">
+            <i class="fas fa-paper-plane"></i> Facturar
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal de confirmación de eliminación -->
+<div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 w-full max-w-md mx-4">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="h-10 w-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-exclamation-triangle text-red-600"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-slate-800">Eliminar Pedido</h3>
+                <p class="text-sm text-slate-500">Esta acción no se puede deshacer.</p>
+            </div>
+        </div>
+        <p class="text-sm text-slate-600 mb-3">Para confirmar, escribí el número de pedido: <strong class="text-slate-800">#{{ pedido.pk }}</strong></p>
+        <input type="text" id="delete-confirm-input" placeholder="Ej: {{ pedido.pk }}" autocomplete="off"
+               class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition mb-4">
+        <p id="delete-error" class="hidden text-xs text-red-600 font-medium mb-3">El número ingresado no coincide.</p>
+        <div class="flex items-center gap-3 justify-end">
+            <button onclick="document.getElementById('delete-modal').classList.add('hidden'); document.getElementById('delete-confirm-input').value=''; document.getElementById('delete-error').classList.add('hidden');"
+                    class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
+                Cancelar
+            </button>
+            <form id="delete-form" method="post" action="{% url 'ventas:pedido_delete' pedido.pk %}" class="inline">
+                {% csrf_token %}
+                <button type="button" onclick="
+                    var val = document.getElementById('delete-confirm-input').value.replace('#','').trim();
+                    if(val === '{{ pedido.pk }}'){
+                        document.getElementById('delete-form').submit();
+                    } else {
+                        document.getElementById('delete-error').classList.remove('hidden');
+                    }
+                " class="text-sm text-white font-bold px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 transition shadow-sm">
+                    <i class="fas fa-trash mr-1"></i> Eliminar
+                </button>
+            </form>
+        </div>
+    </div>
+</div>{% endblock %}

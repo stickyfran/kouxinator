@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+
+{% block title %}{{ titulo }} — Kouxinator{% endblock %}
+{% block breadcrumb %}
+    <i class="fas fa-users-cog mr-2"></i>
+    <a href="{% url 'usuarios:user_list' %}" class="hover:text-indigo-600 transition">Usuarios</a>
+    <span class="mx-1">/</span> {{ titulo }}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-3xl font-bold text-slate-800 mb-6">{{ titulo }}</h1>
+
+    <form method="post" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        {% csrf_token %}
+
+        <!-- Username -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.username.label }}</label>
+            {{ form.username|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+            {% if form.username.help_text %}<p class="mt-1 text-xs text-slate-400">{{ form.username.help_text }}</p>{% endif %}
+            {% for error in form.username.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+
+        <!-- First / Last name -->
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.first_name.label }}</label>
+                {{ form.first_name|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+                {% for error in form.first_name.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.last_name.label }}</label>
+                {{ form.last_name|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+                {% for error in form.last_name.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+        </div>
+
+        <!-- Email -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.email.label }}</label>
+            {{ form.email|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+            {% for error in form.email.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+
+        <!-- Avatar -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.avatar.label }}</label>
+            {% if editando and object.perfil.avatar %}
+            <div class="mb-3 flex items-center gap-4">
+                <div class="relative">
+                    <img src="{{ object.perfil.avatar.url }}" alt="Avatar actual" class="h-20 w-20 rounded-xl object-cover border border-slate-200">
+                </div>
+                <div class="text-sm text-slate-600">
+                    <p class="font-medium">Avatar actual</p>
+                    <p class="text-xs text-slate-500 mt-1">{{ object.perfil.avatar.name }}</p>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- File input + preview -->
+            <div id="avatar-section" class="space-y-3">
+                {{ form.avatar|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none cursor-pointer" }}
+                {% if form.avatar.help_text %}<p class="mt-1 text-xs text-slate-400">{{ form.avatar.help_text }}</p>{% endif %}
+                {% for error in form.avatar.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                
+                <!-- Crop interface (hidden by default) -->
+                <div id="crop-container" class="hidden space-y-3">
+                    <div class="bg-slate-100 rounded-xl p-4 border border-slate-200">
+                        <p class="text-xs font-semibold text-slate-600 mb-3">Ajusta y centra tu avatar</p>
+                        <div class="relative bg-white rounded-lg overflow-hidden" style="height: 300px; max-width: 400px;">
+                            <img id="crop-image" style="max-width: 100%; display: block;">
+                        </div>
+                    </div>
+                    
+                    <!-- Crop controls -->
+                    <div class="flex items-center gap-2">
+                        <div class="flex-1 space-y-1">
+                            <label class="text-xs font-semibold text-slate-600">Zoom</label>
+                            <input type="range" id="zoom-slider" min="0.5" max="3" step="0.1" value="1" class="w-full">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="rotate-btn" class="flex items-center gap-1 px-3 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition text-sm">
+                                <i class="fas fa-rotate-right"></i> Rotar
+                            </button>
+                            <button type="button" id="cancel-crop-btn" class="px-3 py-2 border border-slate-300 text-slate-600 font-semibold rounded-lg hover:bg-slate-50 transition text-sm">
+                                Cancelar
+                            </button>
+                            <button type="button" id="apply-crop-btn" class="flex items-center gap-1 px-3 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition text-sm">
+                                <i class="fas fa-check"></i> Aplicar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+        </div>
+
+        <!-- Rol (dropdown styled) -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.rol.label }}</label>
+            <select name="rol" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none bg-white">
+                <option value="">— Sin rol —</option>
+                {% for rol in form.rol.field.queryset %}
+                <option value="{{ rol.pk }}" {% if form.rol.value|stringformat:"s" == rol.pk|stringformat:"s" %}selected{% endif %}>{{ rol.nombre }}</option>
+                {% endfor %}
+            </select>
+            <p class="mt-1 text-xs text-slate-400">Determina qué secciones puede ver y usar este usuario. <a href="{% url 'usuarios:rol_list' %}" class="text-indigo-500 hover:text-indigo-700 transition">Gestionar roles →</a></p>
+            {% for error in form.rol.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+
+        <!-- Contraseña -->
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.password1.label }}</label>
+                {{ form.password1|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+                {% if form.password1.help_text %}<p class="mt-1 text-xs text-slate-400">{{ form.password1.help_text }}</p>{% endif %}
+                {% for error in form.password1.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">{{ form.password2.label }}</label>
+                {{ form.password2|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none" }}
+                {% for error in form.password2.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+        </div>
+
+        {% if editando %}
+        <!-- is_active toggle -->
+        <div class="pt-2">
+            <label class="flex items-center gap-3 cursor-pointer">
+                {{ form.is_active }}
+                <span class="text-sm font-semibold text-slate-700">{{ form.is_active.label }}</span>
+                <span class="text-xs text-slate-400">— Los usuarios inactivos no pueden iniciar sesión.</span>
+            </label>
+        </div>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+            <button type="submit"
+                    class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm text-sm">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+            <a href="{% url 'usuarios:user_list' %}"
+               class="border border-slate-300 text-slate-600 font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+                Cancelar
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<script>
+(function() {
+    let cropper = null;
+    let currentRotation = 0;
+    let initialZoomRatio = null;
+    let croppedFileReady = false;
+
+    const avatarInput = document.getElementById('id_avatar');
+    const cropContainer = document.getElementById('crop-container');
+    const cropImage = document.getElementById('crop-image');
+    const zoomSlider = document.getElementById('zoom-slider');
+
+    // ── File selected → open cropper ──
+    avatarInput.addEventListener('change', function(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        croppedFileReady = false;
+        cropContainer.classList.remove('hidden');
+        zoomSlider.value = 1;
+        currentRotation = 0;
+        initialZoomRatio = null;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            cropImage.src = e.target.result;
+
+            if (cropper) cropper.destroy();
+
+            cropper = new Cropper(cropImage, {
+                aspectRatio: NaN,
+                viewMode: 1,
+                autoCropArea: 1,
+                responsive: true,
+                restore: true,
+                guides: true,
+                center: true,
+                highlight: true,
+                cropBoxMovable: true,
+                cropBoxResizable: true,
+                toggleDragModeOnDblclick: true,
+                ready: function() {
+                    const imgData = cropper.getImageData();
+                    initialZoomRatio = imgData.width / imgData.naturalWidth;
+                },
+            });
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // ── Zoom slider → relative zoom ──
+    zoomSlider.addEventListener('input', function() {
+        if (!cropper || !initialZoomRatio) return;
+        const multiplier = parseFloat(this.value);
+        cropper.zoomTo(initialZoomRatio * multiplier);
+    });
+
+    // ── Rotar ──
+    document.getElementById('rotate-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        if (cropper) {
+            currentRotation += 45;
+            cropper.rotateTo(currentRotation);
+        }
+    });
+
+    // ── Cancelar crop ──
+    document.getElementById('cancel-crop-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        cropContainer.classList.add('hidden');
+        avatarInput.value = '';
+        croppedFileReady = false;
+        if (cropper) {
+            cropper.destroy();
+            cropper = null;
+        }
+    });
+
+    // ── Aplicar crop → set cropped file on input immediately ──
+    document.getElementById('apply-crop-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        if (!cropper) return;
+
+        const canvas = cropper.getCroppedCanvas({
+            maxWidth: 4096,
+            maxHeight: 4096,
+            fillColor: '#fff',
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+        });
+
+        canvas.toBlob(function(blob) {
+            // Set the cropped file directly on the file input
+            const file = new File([blob], 'avatar.webp', { type: 'image/webp' });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            avatarInput.files = dt.files;
+            croppedFileReady = true;
+
+            // Show a small inline preview
+            const previewUrl = URL.createObjectURL(blob);
+            let previewEl = document.getElementById('crop-preview');
+            if (!previewEl) {
+                previewEl = document.createElement('div');
+                previewEl.id = 'crop-preview';
+                previewEl.className = 'mt-3 flex items-center gap-3';
+                cropContainer.parentNode.insertBefore(previewEl, cropContainer);
+            }
+            previewEl.innerHTML = `
+                <img src="${previewUrl}" class="h-16 w-16 rounded-xl object-cover border border-slate-200">
+                <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Recorte aplicado</span>
+            `;
+
+            // Hide crop interface & destroy cropper
+            cropContainer.classList.add('hidden');
+            cropper.destroy();
+            cropper = null;
+        }, 'image/webp', 0.85);
+    });
+
+    // ── Prevent submit if crop is open (user hasn't applied yet) ──
+    document.querySelector('form').addEventListener('submit', function(e) {
+        if (!cropContainer.classList.contains('hidden')) {
+            e.preventDefault();
+            alert('Aplicá o cancelá el recorte del avatar antes de guardar.');
+        }
+    });
+})();
+</script>
+{% endblock %}

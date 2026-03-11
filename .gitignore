@@ -1,0 +1,10 @@
+.env
+venv/
+node_modules/
+__pycache__/
+*.pyc
+db.sqlite3
+static/css/output.css
+media/
+staticfiles/
+.cache/

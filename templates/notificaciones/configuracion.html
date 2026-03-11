@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+
+{% block title %}Configuración de alertas — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-gear mr-2"></i> Notificaciones / Configuración{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-slate-800">Configuración de Alertas</h1>
+        <p class="mt-1 text-sm text-slate-500">Definí los umbrales para la generación automática de alertas</p>
+    </div>
+
+    <form method="post" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        {% csrf_token %}
+
+        <div>
+            <label for="stock_minimo" class="block text-sm font-semibold text-slate-700 mb-1">
+                <i class="fas fa-box-open mr-1 text-amber-500"></i> Stock mínimo por modelo
+            </label>
+            <input type="number" name="stock_minimo" id="stock_minimo" value="{{ config.stock_minimo_por_modelo }}" min="0" max="999" step="1"
+                   class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+            <p class="mt-1 text-xs text-slate-500">Se genera una alerta cuando un modelo tiene menos unidades en STOCK que este valor.</p>
+        </div>
+
+        <div>
+            <label for="dias_retraso" class="block text-sm font-semibold text-slate-700 mb-1">
+                <i class="fas fa-clock mr-1 text-red-500"></i> Días máximo en producción
+            </label>
+            <input type="number" name="dias_retraso" id="dias_retraso" value="{{ config.dias_retraso_produccion }}" min="1" max="365" step="1"
+                   class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+            <p class="mt-1 text-xs text-slate-500">Se genera una alerta cuando una unidad lleva más de estos días en CORTE o CONFECCIÓN sin cambiar de estado.</p>
+        </div>
+
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+            <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+            <a href="{% url 'notificaciones:notificacion_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

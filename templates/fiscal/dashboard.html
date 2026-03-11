@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Fiscal — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-chart-pie mr-2"></i> Dashboard Fiscal{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between flex-wrap gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-slate-800">
+                <i class="fas fa-chart-pie text-orange-500 mr-2"></i> Control Fiscal
+            </h2>
+            <p class="text-sm text-slate-500 mt-1">
+                {{ config.razon_social }} · CUIT {{ config.cuit }}
+                {% if config.es_monotributo %}
+                <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">
+                    <i class="fas fa-user"></i> Monotributo Cat. {{ config.categoria_monotributo }}
+                </span>
+                {% else %}
+                <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
+                    <i class="fas fa-building"></i> Resp. Inscripto
+                </span>
+                {% endif %}
+                {% if config.homologacion %}
+                <span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">
+                    <i class="fas fa-flask"></i> TESTING
+                </span>
+                {% endif %}
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <a href="{% url 'fiscal:manual_fiscal' %}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-100 text-violet-700 hover:bg-violet-200 text-sm font-semibold transition">
+                <i class="fas fa-book-open"></i> Manual
+            </a>
+            <div class="text-sm text-slate-500">
+                Período DDJJ: <span class="font-bold text-slate-800">{{ periodo_anterior }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas -->
+    {% if alertas %}
+    <div class="space-y-2">
+        {% for alerta in alertas %}
+        <div class="rounded-xl p-3 text-sm flex items-center gap-3
+            {% if alerta.tipo == 'danger' %}bg-red-50 border border-red-200 text-red-800
+            {% elif alerta.tipo == 'warning' %}bg-yellow-50 border border-yellow-200 text-yellow-800
+            {% else %}bg-blue-50 border border-blue-200 text-blue-800{% endif %}">
+            <i class="{{ alerta.icono }}"></i>
+            <span>{{ alerta.mensaje }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Facturación del mes actual -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between">
+            <div>
+                <div class="text-xs font-bold text-slate-400 uppercase">Facturación {{ periodo_actual }}</div>
+                <div class="text-3xl font-black text-slate-800 mt-1">
+                    ${{ facturacion_mes.total|floatformat:2|default:"0.00" }}
+                </div>
+                <div class="text-xs text-slate-500 mt-1">{{ facturacion_mes.cantidad|default:"0" }} comprobantes emitidos</div>
+            </div>
+            <a href="{% url 'fiscal:comprobantes_venta' %}"
+               class="text-sm text-orange-600 font-bold hover:underline">
+                Ver todos <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Vencimientos próximos -->
+    {% if vencimientos %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-700">
+                <i class="fas fa-calendar-days text-orange-500 mr-1"></i> Vencimientos Próximos
+            </h3>
+        </div>
+        <div class="divide-y divide-slate-100">
+            {% for v in vencimientos %}
+            <div class="flex items-center justify-between px-5 py-3 {% if v.estado == 'vencido' %}bg-red-50{% elif v.estado == 'proximo' %}bg-yellow-50{% endif %}">
+                <div class="flex items-center gap-3">
+                    <div class="h-8 w-8 rounded-lg flex items-center justify-center shrink-0
+                        {% if v.estado == 'vencido' %}bg-red-100{% elif v.estado == 'proximo' %}bg-yellow-100{% else %}bg-{{ v.color }}-100{% endif %}">
+                        <i class="{{ v.icono }} text-xs
+                            {% if v.estado == 'vencido' %}text-red-600{% elif v.estado == 'proximo' %}text-yellow-600{% else %}text-{{ v.color }}-600{% endif %}"></i>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">{{ v.nombre }}</div>
+                        <div class="text-xs text-slate-400">{{ v.formulario }} · Período {{ v.periodo_fiscal }}</div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm font-mono font-bold
+                        {% if v.estado == 'vencido' %}text-red-700{% elif v.estado == 'proximo' %}text-yellow-700{% else %}text-slate-600{% endif %}">
+                        {{ v.fecha_vto|date:"d/m/Y" }}
+                    </div>
+                    <div class="text-xs
+                        {% if v.estado == 'vencido' %}text-red-600 font-bold{% elif v.estado == 'proximo' %}text-yellow-600 font-bold{% else %}text-slate-400{% endif %}">
+                        {% if v.estado == 'vencido' %}Vencido hace {{ v.dias_restantes|floatformat:0 }} día(s)
+                        {% elif v.estado == 'proximo' %}En {{ v.dias_restantes }} día(s)
+                        {% else %}En {{ v.dias_restantes }} días{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Grid principal -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Posición IVA -->
+        {% if not config.es_monotributo %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-700">
+                    <i class="fas fa-scale-balanced text-orange-500 mr-1"></i> Posición IVA — {{ periodo_anterior }}
+                </h3>
+                <a href="{% url 'fiscal:libro_iva' %}?periodo={{ periodo_anterior }}" class="text-xs text-orange-600 font-bold hover:underline">
+                    Libro IVA <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500">Débito fiscal (ventas)</span>
+                    <span class="font-mono font-bold text-red-600">${{ iva_preview.debito_fiscal|floatformat:2|default:"0.00" }}</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500">Crédito fiscal (compras)</span>
+                    <span class="font-mono font-bold text-green-600">- ${{ iva_preview.credito_fiscal|floatformat:2|default:"0.00" }}</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500">Retenciones IVA sufridas</span>
+                    <span class="font-mono font-bold text-green-600">- ${{ retenciones_iva|floatformat:2 }}</span>
+                </div>
+                <hr class="border-slate-200">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700">Saldo IVA</span>
+                    <span class="text-xl font-black {% if saldo_iva > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                        ${{ saldo_iva|floatformat:2 }}
+                    </span>
+                </div>
+                <div class="text-xs text-slate-400">
+                    {% if saldo_iva > 0 %}A pagar en el vencimiento{% else %}Saldo a favor{% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- IIBB por Jurisdicción -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-700">
+                    <i class="fas fa-map text-orange-500 mr-1"></i> IIBB por Jurisdicción — {{ periodo_anterior }}
+                </h3>
+                <a href="{% url 'fiscal:sifere' %}?periodo={{ periodo_anterior }}" class="text-xs text-orange-600 font-bold hover:underline">
+                    SIFERE <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+
+            {% if iibb_data.jurisdicciones %}
+            <div class="space-y-2">
+                {% for j in iibb_data.jurisdicciones %}
+                <div class="flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs text-slate-400">{{ j.jurisdiccion.codigo }}</span>
+                        <span class="text-slate-700">{{ j.jurisdiccion.nombre }}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="font-mono text-slate-500 text-xs">${{ j.ingresos|floatformat:0 }}</span>
+                        <span class="font-mono font-bold {% if j.saldo > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                            ${{ j.saldo|floatformat:2 }}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+                <hr class="border-slate-200">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700">Total IIBB</span>
+                    <span class="font-bold text-lg {% if iibb_data.total_saldo > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                        ${{ iibb_data.total_saldo|floatformat:2 }}
+                    </span>
+                </div>
+            </div>
+            {% else %}
+            <p class="text-sm text-slate-500 text-center py-4">
+                No hay jurisdicciones activas. <a href="{% url 'fiscal:jurisdicciones' %}" class="text-orange-600 font-bold hover:underline">Configurar</a>.
+            </p>
+            {% endif %}
+        </div>
+
+        <!-- Retenciones pendientes -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-700">
+                    <i class="fas fa-hand-holding-dollar text-orange-500 mr-1"></i> Retenciones Pendientes
+                </h3>
+                <a href="{% url 'fiscal:retenciones' %}" class="text-xs text-orange-600 font-bold hover:underline">
+                    Ver todas <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+
+            <div class="text-center py-2">
+                <div class="text-3xl font-black text-slate-800">{{ retenciones_pendientes.cantidad|default:"0" }}</div>
+                <div class="text-xs text-slate-500 mt-1">sin aplicar en DDJJ</div>
+                {% if retenciones_pendientes.total %}
+                <div class="text-lg font-bold text-orange-600 mt-2">${{ retenciones_pendientes.total|floatformat:2 }}</div>
+                {% endif %}
+            </div>
+
+            <!-- Conciliación -->
+            {% if conciliacion.pendientes > 0 %}
+            <div class="border-t border-slate-100 pt-3 space-y-2">
+                <div class="flex items-center justify-between text-xs text-slate-500">
+                    <span>Vinculadas a cbte. compra</span>
+                    <span class="font-bold text-green-600">{{ conciliacion.conciliadas }}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500">
+                    <span>Sin comprobante asociado</span>
+                    <span class="font-bold text-amber-600">{{ conciliacion.pendientes }}</span>
+                </div>
+                <form method="post" action="{% url 'fiscal:conciliar_retenciones' %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="w-full mt-2 text-center px-4 py-2 bg-violet-100 text-violet-700 font-bold rounded-xl hover:bg-violet-200 transition text-xs">
+                        <i class="fas fa-link mr-1"></i> Conciliar automáticamente
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+
+            <a href="{% url 'fiscal:importar_retenciones' %}"
+               class="block text-center px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition text-sm">
+                <i class="fas fa-upload mr-1"></i> Importar retenciones
+            </a>
+        </div>
+
+        <!-- Acciones rápidas -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <h3 class="text-sm font-bold text-slate-700">
+                <i class="fas fa-bolt text-orange-500 mr-1"></i> Acciones Rápidas
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+                <a href="{% url 'fiscal:libro_iva' %}?periodo={{ periodo_anterior }}&download=1"
+                   class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
+                    <div class="h-8 w-8 rounded-lg bg-red-100 flex items-center justify-center shrink-0">
+                        <i class="fas fa-download text-red-600 text-xs"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800 group-hover:text-orange-700 text-xs">Libro IVA</div>
+                        <div class="text-[10px] text-slate-400">ZIP para ARCA</div>
+                    </div>
+                </a>
+                <a href="{% url 'fiscal:sifere' %}?periodo={{ periodo_anterior }}&download=sifere"
+                   class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
+                    <div class="h-8 w-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                        <i class="fas fa-file-export text-blue-600 text-xs"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800 group-hover:text-orange-700 text-xs">SIFERE</div>
+                        <div class="text-[10px] text-slate-400">TXT retenciones</div>
+                    </div>
+                </a>
+                <a href="{% url 'fiscal:importar_retenciones' %}"
+                   class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
+                    <div class="h-8 w-8 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
+                        <i class="fas fa-upload text-green-600 text-xs"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800 group-hover:text-orange-700 text-xs">Importar</div>
+                        <div class="text-[10px] text-slate-400">CSV retenciones</div>
+                    </div>
+                </a>
+                <a href="{% url 'fiscal:configuracion' %}"
+                   class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
+                    <div class="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                        <i class="fas fa-gear text-slate-600 text-xs"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800 group-hover:text-orange-700 text-xs">Configuración</div>
+                        <div class="text-[10px] text-slate-400">Contribuyente</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
