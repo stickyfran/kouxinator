@@ -240,6 +240,16 @@
                         {% if td.en_produccion > 0 %}
                         <span class="text-[10px] font-semibold text-amber-500">(+{{ td.en_produccion }})</span>
                         {% endif %}
+                        <form method="post" action="{% url 'produccion:unidad_quick_stock_remove' td.pk %}" class="inline quick-stock-form">
+                            {% csrf_token %}
+                            <button type="submit" title="Quitar 1 unidad de Stock Local"
+                                style="background-color:#dc2626;color:#fff;{% if td.en_stock == 0 %}opacity:0.3;pointer-events:none;{% endif %}"
+                                onmouseover="this.style.backgroundColor='#b91c1c'"
+                                onmouseout="this.style.backgroundColor='#dc2626'"
+                                class="h-6 w-6 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer">
+                                <i class="fas fa-minus text-[9px]"></i>
+                            </button>
+                        </form>
                         <form method="post" action="{% url 'produccion:unidad_quick_stock_add' td.pk %}" class="inline quick-stock-form">
                             {% csrf_token %}
                             <button type="submit" title="Agregar 1 unidad en Stock Local"

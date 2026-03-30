@@ -97,6 +97,18 @@
                 </div>
                 {% endif %}
 
+                {# Depósitos #}
+                {% if 'ventas.ver_stock' in user_permisos or is_admin or user.is_superuser %}
+                <a href="{% url 'produccion:deposito_list' %}"
+                   class="w-full flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'depositos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'depositos' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}
+                   {% if 'depositos' in request.path %}style="background-color: #ca8a04; box-shadow: 0 10px 15px -3px rgba(202,138,4,0.3);"{% endif %}>
+                    <i class="fas fa-warehouse w-5 text-center"></i>
+                    <span class="flex-1 text-left">Depósitos</span>
+                </a>
+                {% endif %}
+
                 <hr class="border-slate-700 my-2">
                 <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parametros</p>
 
@@ -195,9 +207,9 @@
                     </button>
                     <!-- Breadcrumb -->
                     <span class="text-slate-500 font-medium text-sm">{% block breadcrumb %}{% endblock %}</span>
+                    <!-- Filters block (badges) -->
+                    {% block header_filters %}{% endblock %}
                 </div>
-                <!-- Filters block (badges) -->
-                {% block header_filters %}{% endblock %}
                 <div class="flex items-center gap-4 shrink-0">
                     <!-- Search -->
                     <form method="get" action="" class="relative hidden sm:block">

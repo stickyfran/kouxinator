@@ -95,7 +95,7 @@ def _build_modelos_stock() -> list[list[str]]:
     modelos = (
         Modelo.objects
         .annotate(
-            en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK')),
+            en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
         )
         .filter(en_stock__gt=0)
         .order_by('nombre', 'talle', 'color')

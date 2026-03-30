@@ -152,24 +152,49 @@
                     <i class="fas fa-cubes text-amber-600"></i>
                     <h2 class="text-sm font-bold text-amber-800 uppercase tracking-wide">Insumos y Costos</h2>
                 </div>
-                {% if costo_total %}
-                <div class="flex items-center gap-2">
-                    {% if costo_talleres %}
-                    <span class="text-xs text-amber-700 hidden sm:inline">
-                        <i class="fas fa-cubes mr-0.5"></i>${{ costo_insumos|pesos }}
-                        <i class="fas fa-scissors ml-2 mr-0.5"></i>${{ costo_talleres|pesos }}
+                <div class="flex items-center gap-2 flex-wrap">
+                    {% if modelos_para_importar %}
+                    <div class="relative" id="importar-dropdown">
+                        <button type="button" onclick="document.getElementById('importar-lista').classList.toggle('hidden')" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-700 hover:bg-amber-100 transition">
+                            <i class="fas fa-file-import"></i> Importar de...
+                        </button>
+                        <div id="importar-lista" class="hidden absolute right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-white rounded-xl shadow-lg border border-slate-200 z-50">
+                            {% for m in modelos_para_importar %}
+                            <button type="button" onclick="importarInsumos({{ m.pk }}, '{{ m.nombre|escapejs }} - {{ m.color|escapejs }}')" class="w-full text-left px-4 py-2.5 text-sm hover:bg-amber-50 transition flex items-center gap-3 border-b border-slate-100 last:border-0">
+                                {% if m.imagen %}
+                                <img src="{{ m.imagen.url }}" class="h-8 w-8 rounded-lg object-cover border border-slate-200 flex-shrink-0">
+                                {% else %}
+                                <div class="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-tshirt text-xs text-slate-400"></i>
+                                </div>
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <span class="font-semibold text-slate-700 truncate block">{{ m.nombre }}</span>
+                                    <span class="text-xs text-slate-500">{{ m.color }}</span>
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if costo_total %}
+                    <div class="flex items-center gap-2">
+                        {% if costo_talleres %}
+                        <span class="text-xs text-amber-700 hidden sm:inline">
+                            <i class="fas fa-cubes mr-0.5"></i>${{ costo_insumos|pesos }}
+                            <i class="fas fa-scissors ml-2 mr-0.5"></i>${{ costo_talleres|pesos }}
+                        </span>
+                        {% endif %}
+                        <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
+                            Total: ${{ costo_total|pesos }}
+                        </span>
+                    </div>
+                    {% elif costo_insumos %}
+                    <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
+                        Costo insumos: ${{ costo_insumos|pesos }}
                     </span>
                     {% endif %}
-                    <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
-                        Total: ${{ costo_total|pesos }}
-                    </span>
                 </div>
-                {% elif costo_insumos %}
-                <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
-                    Costo insumos: ${{ costo_insumos|pesos }}
-                </span>
-                {% endif %}
-            </div>
             <div class="px-4 sm:px-6 py-4 sm:py-6">
                 <div class="mb-6 p-4 rounded-xl bg-sky-50 border border-sky-200">
                     <div class="flex items-center gap-2 mb-4">
@@ -319,4 +344,103 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if is_edit and insumo_formset %}
+<script>
+// Close importar dropdown when clicking outside
+document.addEventListener('click', function(e) {
+    const dd = document.getElementById('importar-dropdown');
+    const lista = document.getElementById('importar-lista');
+    if (dd && lista && !dd.contains(e.target)) {
+        lista.classList.add('hidden');
+    }
+});
+
+function importarInsumos(pk, nombre) {
+    if (!confirm('¿Importar insumos de "' + nombre + '"? Se reemplazarán los insumos actuales (no guardados).')) return;
+
+    document.getElementById('importar-lista').classList.add('hidden');
+
+    // Save select options before clearing
+    const templateSelect = document.querySelector('[name$="-insumo"]');
+    const optionsHTML = templateSelect ? templateSelect.innerHTML : '';
+
+    fetch('{% url "produccion:modelo_insumos_json" pk=0 %}'.replace('/0/', '/' + pk + '/'))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.length) {
+                alert('El modelo seleccionado no tiene insumos.');
+                return;
+            }
+
+            const container = document.getElementById('insumo-forms');
+            const prefix = 'insumos';
+
+            // Clear existing rows
+            container.innerHTML = '';
+
+            data.forEach(function(item, i) {
+                const row = document.createElement('div');
+                row.className = 'insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 border border-slate-200';
+                row.innerHTML =
+                    '<input type="hidden" name="' + prefix + '-' + i + '-id" value="">' +
+                    '<div class="flex-1 min-w-0">' +
+                        '<label class="block text-xs font-semibold text-slate-500 mb-1">Insumo</label>' +
+                        '<select name="' + prefix + '-' + i + '-insumo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                        optionsHTML +
+                        '</select>' +
+                    '</div>' +
+                    '<div class="w-full sm:w-32">' +
+                        '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
+                        '<input type="number" name="' + prefix + '-' + i + '-cantidad" value="' + item.cantidad + '" step="1" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                    '</div>' +
+                    '<div class="flex items-end pb-1">' +
+                        '<label class="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">' +
+                            '<input type="checkbox" name="' + prefix + '-' + i + '-DELETE" style="display:none">' +
+                            '<i class="fas fa-trash text-xs"></i>' +
+                        '</label>' +
+                    '</div>';
+                container.appendChild(row);
+
+                // Set the insumo select value
+                const sel = row.querySelector('select');
+                if (sel) sel.value = item.insumo_id;
+            });
+
+            // Add one extra empty row
+            const extra = data.length;
+            const extraRow = document.createElement('div');
+            extraRow.className = 'insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 border border-slate-200';
+            extraRow.innerHTML =
+                '<input type="hidden" name="' + prefix + '-' + extra + '-id" value="">' +
+                '<div class="flex-1 min-w-0">' +
+                    '<label class="block text-xs font-semibold text-slate-500 mb-1">Insumo</label>' +
+                    '<select name="' + prefix + '-' + extra + '-insumo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                    optionsHTML +
+                    '</select>' +
+                '</div>' +
+                '<div class="w-full sm:w-32">' +
+                    '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
+                    '<input type="number" name="' + prefix + '-' + extra + '-cantidad" value="" step="1" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                '</div>' +
+                '<div class="flex items-end pb-1">' +
+                    '<label class="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">' +
+                        '<input type="checkbox" name="' + prefix + '-' + extra + '-DELETE" style="display:none">' +
+                        '<i class="fas fa-trash text-xs"></i>' +
+                    '</label>' +
+                '</div>';
+            container.appendChild(extraRow);
+
+            // Update management form
+            document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]').value = data.length + 1;
+            document.querySelector('[name="' + prefix + '-INITIAL_FORMS"]').value = 0;
+        })
+        .catch(function() {
+            alert('Error al importar insumos.');
+        });
+}
+</script>
+{% endif %}
 {% endblock %}

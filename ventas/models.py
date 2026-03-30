@@ -170,7 +170,13 @@ class Pedido(SoftDeleteMixin):
 class DetallePedido(SoftDeleteMixin):
     pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
     unidad_fisica = models.OneToOneField(
-        UnidadFisica, on_delete=models.PROTECT, verbose_name="Unidad física"
+        UnidadFisica, on_delete=models.PROTECT, verbose_name="Unidad física",
+        null=True, blank=True,
+    )
+    descripcion = models.CharField(
+        max_length=255, blank=True, default='',
+        verbose_name="Descripción",
+        help_text="Para items personalizados sin modelo/unidad",
     )
     precio_final_cobrado = models.DecimalField(
         max_digits=10, decimal_places=2, verbose_name="Precio final cobrado",
@@ -189,7 +195,9 @@ class DetallePedido(SoftDeleteMixin):
         verbose_name_plural = 'Detalles de Pedido'
 
     def __str__(self):
-        return f"{self.unidad_fisica} - ${self.precio_final_cobrado}"
+        if self.unidad_fisica:
+            return f"{self.unidad_fisica} - ${self.precio_final_cobrado}"
+        return f"{self.descripcion} - ${self.precio_final_cobrado}"
 
 
 

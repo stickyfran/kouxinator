@@ -16,6 +16,16 @@ urlpatterns = [
     path('talleres/exportar/', views.taller_export, name='taller_export'),
     path('pagos/<int:pago_pk>/comprobante/', views.pago_comprobante, name='pago_comprobante'),
 
+    # Depósitos
+    path('depositos/', views.deposito_list, name='deposito_list'),
+    path('depositos/nuevo/', views.deposito_create, name='deposito_create'),
+    path('depositos/<int:pk>/', views.deposito_detail, name='deposito_detail'),
+    path('depositos/<int:pk>/editar/', views.deposito_edit, name='deposito_edit'),
+    path('depositos/<int:pk>/eliminar/', views.deposito_delete, name='deposito_delete'),
+    path('transferencias/a-deposito/', views.transferir_a_deposito, name='transferir_a_deposito'),
+    path('transferencias/<int:pk>/del-deposito/', views.transferir_del_deposito, name='transferir_del_deposito'),
+    path('transferencias/<int:pk>/vender-desde-deposito/', views.vender_desde_deposito, name='vender_desde_deposito'),
+
     # Modelos
     path('modelos/', views.modelo_list, name='modelo_list'),
     path('modelos/nuevo/', views.modelo_create, name='modelo_create'),
@@ -23,6 +33,7 @@ urlpatterns = [
     path('modelos/<int:pk>/eliminar/', views.modelo_delete, name='modelo_delete'),
     path('modelos/<int:pk>/quick-add/', views.modelo_quick_add, name='modelo_quick_add'),
     path('modelos/quick-add-talle/', views.modelo_quick_add_talle, name='modelo_quick_add_talle'),
+    path('modelos/<int:pk>/insumos-json/', views.modelo_insumos_json, name='modelo_insumos_json'),
     path('modelos/exportar/', views.modelo_export, name='modelo_export'),
 
     # Insumos
@@ -48,6 +59,7 @@ urlpatterns = [
     path('unidades/nueva/', views.unidad_create, name='unidad_create'),
     path('unidades/lote/', views.unidad_bulk_create, name='unidad_bulk_create'),
     path('unidades/<int:pk>/quick-stock/', views.unidad_quick_stock_add, name='unidad_quick_stock_add'),
+    path('unidades/<int:pk>/quick-stock-remove/', views.unidad_quick_stock_remove, name='unidad_quick_stock_remove'),
     path('unidades/<int:pk>/editar/', views.unidad_edit, name='unidad_edit'),
     path('unidades/<int:pk>/eliminar/', views.unidad_delete, name='unidad_delete'),
     path('unidades/exportar/', views.unidad_export, name='unidad_export'),

@@ -70,8 +70,12 @@
                         <div class="space-y-1">
                             {% for detalle in p.items.all %}
                             <div class="text-xs">
+                                {% if detalle.unidad_fisica %}
                                 <span class="font-semibold text-slate-700">{{ detalle.unidad_fisica.modelo.nombre }}</span>
                                 <span class="text-slate-500">· {{ detalle.unidad_fisica.modelo.color }} · {{ detalle.unidad_fisica.modelo.talle }}</span>
+                                {% else %}
+                                <span class="font-semibold text-slate-700">{{ detalle.descripcion }}</span>
+                                {% endif %}
                             </div>
                             {% empty %}
                             <span class="text-slate-400 text-xs">—</span>

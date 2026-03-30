@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Retornar del Depósito{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-8">
+    <div class="max-w-2xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8 flex items-center gap-4">
+            <a href="{% url 'produccion:deposito_detail' deposito.pk %}" class="text-slate-500 hover:text-slate-700 transition">
+                <i class="fas fa-arrow-left text-2xl"></i>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900">Retornar al Stock</h1>
+                <p class="text-slate-600 mt-1">Devolución de unidad del depósito</p>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 mb-8">
+            <h2 class="font-bold text-amber-900 mb-4">Información de la Unidad</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white rounded-lg p-4">
+                    <p class="text-xs text-slate-600 font-semibold uppercase">ID Unidad</p>
+                    <p class="text-2xl font-bold text-indigo-600 mt-2">#{{ unidad.pk }}</p>
+                </div>
+                <div class="bg-white rounded-lg p-4">
+                    <p class="text-xs text-slate-600 font-semibold uppercase">Estado</p>
+                    <p class="text-lg font-bold text-slate-900 mt-2">{{ unidad.get_estado_produccion_display }}</p>
+                </div>
+                <div class="bg-white rounded-lg p-4 col-span-2">
+                    <p class="text-xs text-slate-600 font-semibold uppercase">Modelo</p>
+                    <p class="text-lg font-bold text-slate-900 mt-2">{{ unidad.modelo.nombre }}</p>
+                </div>
+                <div class="bg-white rounded-lg p-4">
+                    <p class="text-xs text-slate-600 font-semibold uppercase">Depósito Actual</p>
+                    <p class="text-lg font-bold text-amber-600 mt-2">{{ deposito.nombre }}</p>
+                </div>
+                <div class="bg-white rounded-lg p-4">
+                    <p class="text-xs text-slate-600 font-semibold uppercase">Costo Total</p>
+                    <p class="text-lg font-bold text-slate-900 mt-2">${{ unidad.costo_total|floatformat:0 }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirmation Form -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-orange-50 to-orange-100">
+                <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fas fa-arrow-left text-orange-500"></i>
+                    Confirmar Devolución
+                </h2>
+            </div>
+
+            <form method="POST" class="p-8">
+                {% csrf_token %}
+
+                <div class="bg-orange-50 border border-orange-200 rounded-lg p-4 mb-6 flex items-start gap-3">
+                    <i class="fas fa-exclamation-triangle text-orange-600 text-xl mt-1"></i>
+                    <div class="text-sm text-orange-900">
+                        <p class="font-semibold mb-1">¿Estás seguro?</p>
+                        <p>La unidad <strong>#{{ unidad.pk }}</strong> será retornada al stock general desde el depósito <strong>{{ deposito.nombre }}</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button 
+                        type="submit" 
+                        class="flex-1 text-white font-bold py-3 px-4 rounded-lg hover:shadow-lg transition hover:scale-105 active:scale-95"
+                        style="background-color:#16a34a;"
+                    >
+                        <i class="fas fa-check mr-2"></i> Confirmar Devolución
+                    </button>
+                    <a 
+                        href="{% url 'produccion:deposito_detail' deposito.pk %}" 
+                        class="flex-1 bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-lg hover:bg-slate-300 transition text-center"
+                    >
+                        <i class="fas fa-times mr-2"></i> Cancelar
+                    </a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Info -->
+        <div class="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
+            <i class="fas fa-info-circle text-blue-500 text-xl mt-1"></i>
+            <div class="text-sm text-blue-900">
+                <p class="font-semibold mb-2">Qué sucede:</p>
+                <ul class="space-y-1 list-disc list-inside">
+                    <li>La unidad se retornará al stock general</li>
+                    <li>Se registrará un movimiento de salida del depósito</li>
+                    <li>La unidad estará disponible para futuras operaciones</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

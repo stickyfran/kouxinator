@@ -305,18 +305,18 @@ def dashboard(request):
 @login_required
 def taller_list(request):
     talleres = Taller.objects.annotate(
-        num_cortes=Count('cortes'),
-        num_confecciones=Count('confecciones'),
+        num_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)),
+        num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
         deuda_corte=Sum(
             Case(
-                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', then='cortes__costo_corte_real'),
+                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', cortes__is_deleted=False, then='cortes__costo_corte_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
         ),
         deuda_confeccion=Sum(
             Case(
-                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', then='confecciones__costo_confeccion_real'),
+                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', confecciones__is_deleted=False, then='confecciones__costo_confeccion_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
@@ -469,6 +469,22 @@ def taller_list(request):
         else:
             messages.warning(request, 'Seleccioná al menos una unidad y un taller.')
         return redirect('produccion:taller_list')
+
+    if request.method == 'POST' and 'cancelar_cortes' in request.POST:
+        unidad_ids = request.POST.getlist('unidad_ids')
+        if unidad_ids:
+            unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='PENDIENTE')
+            count = 0
+            with transaction.atomic():
+                for unidad in unidades:
+                    audit_eliminar(request, unidad)
+                    unidad.soft_delete(user=request.user)
+                    count += 1
+            if count:
+                messages.success(request, f'{count} corte{"s" if count > 1 else ""} pendiente{"s" if count > 1 else ""} cancelado{"s" if count > 1 else ""}.')
+        else:
+            messages.warning(request, 'Seleccioná al menos una unidad.')
+        return redirect('produccion:taller_list')
     
     # Unidades en proceso en todos los talleres (single query, split in Python)
     all_active_units = list(UnidadFisica.objects.filter(
@@ -549,18 +565,18 @@ def taller_list(request):
 def taller_config(request):
     """Página de configuración de talleres (CRUD table)."""
     talleres = Taller.objects.annotate(
-        num_cortes=Count('cortes'),
-        num_confecciones=Count('confecciones'),
+        num_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)),
+        num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
         deuda_corte=Sum(
             Case(
-                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', then='cortes__costo_corte_real'),
+                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', cortes__is_deleted=False, then='cortes__costo_corte_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
         ),
         deuda_confeccion=Sum(
             Case(
-                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', then='confecciones__costo_confeccion_real'),
+                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', confecciones__is_deleted=False, then='confecciones__costo_confeccion_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
@@ -697,6 +713,29 @@ def taller_detail(request, pk):
                 )
                 pago.unidades.set(paid_units)
                 messages.success(request, f'Pago de corte ${monto_total} registrado ({len(paid_units)} unidad{"es" if len(paid_units) > 1 else ""}).')
+        else:
+            messages.warning(request, 'Seleccioná al menos una unidad.')
+        return redirect('produccion:taller_detail', pk=pk)
+
+    # POST bulk: cancelar corte (revertir a PENDIENTE)
+    if request.method == 'POST' and 'cancel_corte' in request.POST:
+        unidad_ids = request.POST.getlist('unidad_ids')
+        if unidad_ids:
+            unidades = UnidadFisica.objects.filter(
+                pk__in=unidad_ids, estado_produccion='CORTE', taller_corte=taller
+            )
+            count = 0
+            for unidad in unidades:
+                antes = snapshot(unidad)
+                unidad.avanzar_estado('PENDIENTE')
+                unidad.taller_corte = None
+                unidad.costo_corte_real = 0
+                unidad.fecha_corte = None
+                unidad.save()
+                audit_editar(request, unidad, antes)
+                count += 1
+            if count:
+                messages.success(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a pendiente.')
         else:
             messages.warning(request, 'Seleccioná al menos una unidad.')
         return redirect('produccion:taller_detail', pk=pk)
@@ -936,7 +975,7 @@ def taller_delete(request, pk):
 @login_required
 def taller_export(request):
     talleres = Taller.objects.annotate(
-        num_cortes=Count('cortes'), num_confecciones=Count('confecciones')
+        num_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)), num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False))
     )
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="talleres.csv"'
@@ -956,10 +995,10 @@ def modelo_list(request):
     ).prefetch_related(
         'modelo_insumos__insumo'
     ).annotate(
-        num_unidades=Count('unidades'),
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK')),
-        en_corte=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'])),
-        en_confeccion=Count('unidades', filter=Q(unidades__estado_produccion='CONFECCION')),
+        num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
+        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False, unidades__deposito__isnull=True)),
+        en_corte=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'], unidades__is_deleted=False)),
+        en_confeccion=Count('unidades', filter=Q(unidades__estado_produccion='CONFECCION', unidades__is_deleted=False)),
     )
     q = request.GET.get('q', '').strip()
     estado_filter = request.GET.get('estado', '').strip()
@@ -1213,6 +1252,19 @@ def modelo_edit(request, pk):
             esquemas.append((esq.metodo_pago.nombre, esq.porcentaje, precio_calc))
         precios_matriz.append((canal, esquemas))
 
+    # Modelos disponibles para importar insumos (uno por grupo nombre+color, excluyendo el actual)
+    modelos_importar = (
+        Modelo.objects.exclude(nombre=original_nombre, color=original_color)
+        .values('nombre', 'color').distinct()
+        .order_by('nombre', 'color')
+    )
+    # Obtener un representante por grupo para tener el pk
+    modelos_para_importar = []
+    for grupo in modelos_importar:
+        rep = Modelo.objects.filter(nombre=grupo['nombre'], color=grupo['color']).first()
+        if rep:
+            modelos_para_importar.append(rep)
+
     return render(request, 'produccion/modelo_form.html', {
         'form': form,
         'titulo': f'Editar {modelo.nombre}',
@@ -1224,7 +1276,20 @@ def modelo_edit(request, pk):
         'costo_talleres': costo_talleres,
         'costo_total': costo_total,
         'precios_matriz': precios_matriz,
+        'modelos_para_importar': modelos_para_importar,
     })
+
+
+@login_required
+def modelo_insumos_json(request, pk):
+    """Retorna los insumos de un modelo como JSON para importar en otro."""
+    modelo = get_object_or_404(Modelo, pk=pk)
+    insumos = ModeloInsumo.objects.filter(modelo=modelo).select_related('insumo')
+    data = [
+        {'insumo_id': mi.insumo_id, 'cantidad': str(mi.cantidad)}
+        for mi in insumos
+    ]
+    return JsonResponse(data, safe=False)
 
 
 @login_required
@@ -1242,8 +1307,8 @@ def modelo_delete(request, pk):
 @login_required
 def modelo_export(request):
     modelos = Modelo.objects.annotate(
-        num_unidades=Count('unidades'),
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK')),
+        num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
+        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
     )
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="modelos.csv"'
@@ -1273,6 +1338,12 @@ def unidad_list(request):
         unidades = unidades.filter(
             Q(modelo__nombre__icontains=q) | Q(modelo__color__icontains=q) | Q(notas_medidas__icontains=q)
         )
+    # Excluir unidades en STOCK que ya están asignadas a un depósito
+    excluir_deposito = request.GET.get('excluir_deposito', '1')
+    if excluir_deposito != '0':
+        # Solo excluimos las de estado STOCK con depósito, el resto siempre se muestra
+        unidades = unidades.exclude(estado_produccion='STOCK', deposito__isnull=False)
+
     paginator = Paginator(unidades, 25)
     page = paginator.get_page(request.GET.get('page'))
     return render(request, 'produccion/unidad_list.html', {
@@ -1295,8 +1366,8 @@ def unidad_create(request):
 
     # Build modelos JSON for JS cascade and annotated grid in a single query
     modelos_ann = list(Modelo.objects.annotate(
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK')),
-        en_produccion=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'])),
+        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
+        en_produccion=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], unidades__is_deleted=False)),
     ).order_by('nombre', 'color', 'talle'))
 
     modelos_json = json.dumps([
@@ -1356,6 +1427,24 @@ def unidad_quick_stock_add(request, pk):
         unidad = UnidadFisica.objects.create(modelo=modelo, estado_produccion='STOCK')
         audit_crear(request, unidad)
         messages.success(request, f'✓ {modelo.nombre} {modelo.talle} {modelo.color} — unidad en stock creada.')
+    return redirect('produccion:unidad_create')
+
+
+@login_required
+@permiso_required('unidades.eliminar')
+def unidad_quick_stock_remove(request, pk):
+    """Soft-delete de la unidad en STOCK más reciente para el modelo dado."""
+    if request.method == 'POST':
+        modelo = get_object_or_404(Modelo, pk=pk)
+        unidad = UnidadFisica.objects.filter(
+            modelo=modelo, estado_produccion='STOCK'
+        ).order_by('-fecha_creacion').first()
+        if unidad:
+            audit_eliminar(request, unidad)
+            unidad.soft_delete(user=request.user)
+            messages.success(request, f'✗ {modelo.nombre} {modelo.talle} {modelo.color} — unidad de stock eliminada.')
+        else:
+            messages.warning(request, f'{modelo.nombre} {modelo.talle} {modelo.color} — no hay unidades en stock para eliminar.')
     return redirect('produccion:unidad_create')
 
 
@@ -1997,3 +2086,258 @@ def gsheets_exportar(request):
     else:
         messages.success(request, 'Exportación a Google Sheets completada exitosamente.')
     return redirect('produccion:gsheets_config')
+
+
+# ─── Depósitos ────────────────────────────────────────────────
+@login_required
+@permiso_required('ventas.ver_stock')
+def deposito_list(request):
+    """Lista de depósitos con stock (vista de grid 3 columnas)."""
+    from .models import Deposito
+    depositos = Deposito.objects.all()
+
+    # Total de unidades en todos los depósitos
+    from django.db.models import Count, Q
+    total_unidades = UnidadFisica.objects.filter(
+        deposito__isnull=False,
+        deposito__is_deleted=False,
+        is_deleted=False,
+    ).count()
+
+    # Pagination de depósitos (3 por página para la vista)
+    paginator = Paginator(depositos, 3)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
+    return render(request, 'produccion/deposito_list.html', {
+        'page_obj': page_obj,
+        'depositos': page_obj.object_list,
+        'total_unidades': total_unidades,
+    })
+
+
+@login_required
+@permiso_required('ventas.ver_stock')
+def deposito_detail(request, pk):
+    """Vista de detalle de un depósito con historial de movimientos."""
+    from .models import Deposito, DepositoMovimiento
+    deposito = get_object_or_404(Deposito.objects.prefetch_related('unidades'), pk=pk)
+
+    # Unidades en el depósito
+    unidades = deposito.unidades.filter(is_deleted=False).select_related('modelo')
+
+    # Movimientos (histórico)
+    movimientos = DepositoMovimiento.objects.filter(
+        deposito=deposito
+    ).select_related('unidad_fisica__modelo', 'usuario').order_by('-fecha')
+
+    # Paginar movimientos
+    paginator = Paginator(movimientos, 20)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
+    return render(request, 'produccion/deposito_detail.html', {
+        'deposito': deposito,
+        'unidades': unidades,
+        'page_obj': page_obj,
+        'movimientos': page_obj.object_list,
+    })
+
+
+@login_required
+@permiso_required('produccion.cambiar_deposito')
+def deposito_create(request):
+    """Crear un nuevo depósito."""
+    from .models import Deposito
+    if request.method == 'POST':
+        nombre = request.POST.get('nombre', '').strip()
+        descripcion = request.POST.get('descripcion', '').strip()
+
+        if not nombre:
+            messages.error(request, 'El nombre del depósito es requerido.')
+            return render(request, 'produccion/deposito_form.html')
+
+        deposito = Deposito.objects.create(
+            nombre=nombre,
+            descripcion=descripcion,
+        )
+        messages.success(request, f'Depósito "{deposito.nombre}" creado exitosamente.')
+        return redirect('produccion:deposito_detail', pk=deposito.pk)
+
+    return render(request, 'produccion/deposito_form.html', {
+        'titulo': 'Crear Depósito',
+    })
+
+
+@login_required
+@permiso_required('produccion.cambiar_deposito')
+def deposito_edit(request, pk):
+    """Editar un depósito."""
+    from .models import Deposito
+    deposito = get_object_or_404(Deposito, pk=pk)
+
+    if request.method == 'POST':
+        deposito.nombre = request.POST.get('nombre', '').strip()
+        deposito.descripcion = request.POST.get('descripcion', '').strip()
+
+        if not deposito.nombre:
+            messages.error(request, 'El nombre del depósito es requerido.')
+            return render(request, 'produccion/deposito_form.html', {
+                'deposito': deposito,
+                'titulo': 'Editar Depósito',
+            })
+
+        deposito.save()
+        messages.success(request, f'Depósito "{deposito.nombre}" actualizado exitosamente.')
+        return redirect('produccion:deposito_detail', pk=deposito.pk)
+
+    return render(request, 'produccion/deposito_form.html', {
+        'deposito': deposito,
+        'titulo': 'Editar Depósito',
+    })
+
+
+@login_required
+@permiso_required('produccion.cambiar_deposito')
+@require_POST
+def deposito_delete(request, pk):
+    """Eliminar (soft-delete) un depósito."""
+    from .models import Deposito
+    deposito = get_object_or_404(Deposito, pk=pk)
+
+    # No se puede borrar si tiene unidades
+    if deposito.unidades.filter(is_deleted=False).exists():
+        messages.error(request, 'No se puede eliminar un depósito que contiene unidades. Muévelas primero.')
+        return redirect('produccion:deposito_detail', pk=pk)
+
+    deposito.soft_delete(user=request.user)
+    messages.success(request, f'Depósito "{deposito.nombre}" eliminado.')
+    return redirect('produccion:deposito_list')
+
+
+@login_required
+@permiso_required('ventas.ver_stock')
+def transferir_a_deposito(request):
+    """Transferir unidades de stock a un depósito."""
+    from .models import Deposito, DepositoMovimiento
+
+    if request.method == 'POST':
+        unidad_ids = request.POST.getlist('unidad_ids')
+        deposito_id = request.POST.get('deposito_id')
+
+        if not unidad_ids or not deposito_id:
+            messages.error(request, 'Selecciona al menos una unidad y un depósito.')
+        else:
+            try:
+                deposito = Deposito.objects.get(pk=deposito_id, is_deleted=False)
+                unidades = UnidadFisica.objects.filter(
+                    pk__in=unidad_ids,
+                    estado_produccion='STOCK',
+                    is_deleted=False,
+                    deposito__isnull=True
+                )
+                count = unidades.count()
+                with transaction.atomic():
+                    for unidad in unidades:
+                        unidad.deposito = deposito
+                        unidad.save(update_fields=['deposito'])
+                        DepositoMovimiento.objects.create(
+                            deposito=deposito,
+                            unidad_fisica=unidad,
+                            tipo_movimiento='ENTRADA',
+                            usuario=request.user,
+                            notas='Transferencia desde stock',
+                        )
+                messages.success(request, f'{count} unidad(es) transferida(s) a "{deposito.nombre}".')
+                referer_deposito = request.POST.get('referer_deposito')
+                if referer_deposito:
+                    return redirect('produccion:deposito_detail', pk=referer_deposito)
+                return redirect('produccion:deposito_list')
+            except Deposito.DoesNotExist:
+                messages.error(request, 'Depósito no encontrado.')
+            except Exception as e:
+                messages.error(request, f'Error en la transferencia: {str(e)}')
+
+    # GET: listar unidades en stock sin depósito y todos los depósitos
+    depositos = Deposito.objects.filter(is_deleted=False).order_by('nombre')
+    unidades_stock = UnidadFisica.objects.filter(
+        estado_produccion='STOCK',
+        is_deleted=False,
+        deposito__isnull=True,
+    ).select_related('modelo').order_by('modelo__nombre')
+
+    deposito_presel = request.GET.get('deposito')
+
+    return render(request, 'produccion/transferir_a_deposito.html', {
+        'depositos': depositos,
+        'unidades_stock': unidades_stock,
+        'deposito_presel': deposito_presel,
+    })
+
+
+@login_required
+@permiso_required('ventas.ver_stock')
+def transferir_del_deposito(request, pk):
+    """Retornar una unidad del depósito al stock."""
+    from .models import DepositoMovimiento
+    
+    unidad = get_object_or_404(UnidadFisica, pk=pk, estado_produccion='STOCK', is_deleted=False)
+
+    if not unidad.deposito:
+        messages.error(request, 'Esta unidad no está en ningún depósito.')
+        return redirect('produccion:unidad_detail', pk=pk)
+
+    if request.method == 'POST':
+        deposito = unidad.deposito
+        unidad.deposito = None
+        unidad.save(update_fields=['deposito'])
+
+        # Registrar movimiento
+        DepositoMovimiento.objects.create(
+            deposito=deposito,
+            unidad_fisica=unidad,
+            tipo_movimiento='SALIDA',
+            usuario=request.user,
+            notas=f'Devolución al stock',
+        )
+
+        messages.success(request, f'Unidad retornada al stock desde "{deposito.nombre}".')
+        return redirect('produccion:deposito_detail', pk=deposito.pk)
+
+    return render(request, 'produccion/transferir_del_deposito.html', {
+        'unidad': unidad,
+        'deposito': unidad.deposito,
+    })
+
+
+@login_required
+def vender_desde_deposito(request, pk):
+    """Saca una unidad del depósito y redirige a venta rápida para completar la venta."""
+    from .models import DepositoMovimiento
+
+    unidad = get_object_or_404(UnidadFisica, pk=pk, estado_produccion='STOCK', is_deleted=False)
+
+    if not unidad.deposito:
+        messages.error(request, 'Esta unidad no está en ningún depósito.')
+        return redirect('produccion:deposito_list')
+
+    if request.method == 'POST':
+        deposito = unidad.deposito
+        unidad.deposito = None
+        unidad.save(update_fields=['deposito'])
+
+        DepositoMovimiento.objects.create(
+            deposito=deposito,
+            unidad_fisica=unidad,
+            tipo_movimiento='SALIDA',
+            usuario=request.user,
+            notas='Salida para venta',
+        )
+
+        return redirect('ventas:venta_rapida_modelo', modelo_pk=unidad.modelo.pk)
+
+    # GET: mostrar confirmación rápida
+    return render(request, 'produccion/vender_desde_deposito.html', {
+        'unidad': unidad,
+        'deposito': unidad.deposito,
+    })

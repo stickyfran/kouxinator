@@ -502,6 +502,12 @@ class UnidadFisica(SoftDeleteMixin):
         null=True, blank=True, verbose_name="Fecha de venta"
     )
 
+    # Depositos
+    deposito = models.ForeignKey(
+        'Deposito', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='unidades', verbose_name="Depósito"
+    )
+
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 
@@ -600,6 +606,64 @@ class UnidadFisica(SoftDeleteMixin):
             if fecha:
                 return (timezone.now() - fecha).days
         return (timezone.now() - self.fecha_creacion).days
+
+
+class Deposito(SoftDeleteMixin):
+    """Depósito para almacenamiento de unidades de stock."""
+    nombre = models.CharField(max_length=100, verbose_name="Nombre del depósito")
+    descripcion = models.TextField(blank=True, verbose_name="Descripción")
+    
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+    
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Depósito'
+        verbose_name_plural = 'Depósitos'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def cantidad_unidades(self):
+        """Cantidad de unidades en este depósito."""
+        return self.unidades.filter(is_deleted=False).count()
+
+
+class DepositoMovimiento(models.Model):
+    """Registro histórico de movimientos de unidades entre stock y depósitos."""
+    TIPO_MOVIMIENTO = [
+        ('ENTRADA', 'Entrada al depósito'),
+        ('SALIDA', 'Salida del depósito'),
+    ]
+
+    deposito = models.ForeignKey(
+        Deposito, on_delete=models.CASCADE, related_name='movimientos',
+        verbose_name="Depósito"
+    )
+    unidad_fisica = models.ForeignKey(
+        UnidadFisica, on_delete=models.CASCADE, related_name='movimientos_deposito',
+        verbose_name="Unidad física"
+    )
+    tipo_movimiento = models.CharField(
+        max_length=10, choices=TIPO_MOVIMIENTO, verbose_name="Tipo de movimiento"
+    )
+    fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, verbose_name="Usuario que realizó el movimiento"
+    )
+    notas = models.TextField(blank=True, verbose_name="Notas")
+
+    class Meta:
+        verbose_name = 'Movimiento de Depósito'
+        verbose_name_plural = 'Movimientos de Depósito'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f"{self.get_tipo_movimiento_display()} - {self.unidad_fisica} a {self.deposito}"
 
 
 class PagoTaller(models.Model):

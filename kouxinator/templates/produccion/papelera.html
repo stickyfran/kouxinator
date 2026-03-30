@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Papelera — Producción — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-trash-can mr-2"></i> Producción / Papelera{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-bold text-slate-800">Papelera — Producción</h1>
+    <p class="mt-1 text-sm text-slate-500">Elementos eliminados que pueden ser restaurados</p>
+</div>
+
+{% if talleres or modelos or unidades %}
+
+{% if talleres %}
+<h2 class="text-xl font-bold text-slate-700 mb-4"><i class="fas fa-industry mr-2 text-slate-400"></i>Talleres eliminados</h2>
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">Nombre</th><th class="p-4 text-left">Tipo</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        {% for t in talleres %}
+            <tr class="hover:bg-slate-50">
+                <td class="p-4 font-medium text-slate-800">{{ t.nombre }}</td>
+                <td class="p-4">{{ t.get_tipo_display }}</td>
+                <td class="p-4 text-slate-500">{{ t.deleted_at|date:"d/m/Y H:i" }}</td>
+                <td class="p-4 text-slate-500">{{ t.deleted_by|default:"—" }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="{% url 'produccion:restore_item' 'taller' t.pk %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if modelos %}
+<h2 class="text-xl font-bold text-slate-700 mb-4"><i class="fas fa-tshirt mr-2 text-slate-400"></i>Modelos eliminados</h2>
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">Modelo</th><th class="p-4 text-left">Talle</th><th class="p-4 text-left">Color</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        {% for m in modelos %}
+            <tr class="hover:bg-slate-50">
+                <td class="p-4 font-medium text-slate-800">{{ m.nombre }}</td>
+                <td class="p-4">{{ m.talle }}</td>
+                <td class="p-4">{{ m.color }}</td>
+                <td class="p-4 text-slate-500">{{ m.deleted_at|date:"d/m/Y H:i" }}</td>
+                <td class="p-4 text-slate-500">{{ m.deleted_by|default:"—" }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="{% url 'produccion:restore_item' 'modelo' m.pk %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if unidades %}
+<h2 class="text-xl font-bold text-slate-700 mb-4"><i class="fas fa-boxes-stacked mr-2 text-slate-400"></i>Unidades eliminadas</h2>
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">#</th><th class="p-4 text-left">Modelo</th><th class="p-4 text-left">Estado</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        {% for u in unidades %}
+            <tr class="hover:bg-slate-50">
+                <td class="p-4 font-medium text-slate-800">#{{ u.pk }}</td>
+                <td class="p-4">{{ u.modelo }}</td>
+                <td class="p-4">{{ u.get_estado_produccion_display }}</td>
+                <td class="p-4 text-slate-500">{{ u.deleted_at|date:"d/m/Y H:i" }}</td>
+                <td class="p-4 text-slate-500">{{ u.deleted_by|default:"—" }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="{% url 'produccion:restore_item' 'unidad' u.pk %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-trash-can text-slate-400 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800">Papelera vacía</h3>
+    <p class="mt-1 text-sm text-slate-500">No hay elementos eliminados en producción.</p>
+</div>
+{% endif %}
+{% endblock %}

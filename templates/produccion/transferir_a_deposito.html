@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Transferir a Depósito{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-8">
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8 flex items-center gap-4">
+            <a href="{% url 'produccion:deposito_list' %}" class="text-slate-500 hover:text-slate-700 transition">
+                <i class="fas fa-arrow-left text-2xl"></i>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-3">
+                    <i class="fas fa-arrow-right text-green-600"></i>
+                    Transferir a Depósito
+                </h1>
+                <p class="text-slate-600 mt-1">Seleccioná el depósito y las unidades a enviar</p>
+            </div>
+        </div>
+
+        <form method="POST" id="transferForm">
+            {% csrf_token %}
+            <input type="hidden" name="referer_deposito" value="{{ deposito_presel|default:'' }}">
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- Columna izquierda: selección de depósito -->
+                <div class="lg:col-span-1 space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden sticky top-6">
+                        <div class="px-5 py-4 border-b border-slate-200" style="background-color:#f0fdf4;">
+                            <h2 class="font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fas fa-warehouse text-green-600"></i>
+                                1. Elegir Depósito
+                            </h2>
+                        </div>
+                        <div class="p-4 space-y-2">
+                            {% for deposito in depositos %}
+                                <label class="flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition"
+                                       id="dep_label_{{ deposito.pk }}"
+                                       style="border-color:#e2e8f0;">
+                                    <input type="radio" name="deposito_id" value="{{ deposito.pk }}"
+                                           id="dep_{{ deposito.pk }}"
+                                           {% if deposito_presel == deposito.pk|stringformat:"s" %}checked{% endif %}
+                                           onchange="highlightDeposito({{ deposito.pk }})"
+                                           class="mt-1 accent-green-600" required>
+                                    <div>
+                                        <p class="font-semibold text-slate-900 text-sm">{{ deposito.nombre }}</p>
+                                        {% if deposito.descripcion %}
+                                            <p class="text-xs text-slate-500 mt-0.5">{{ deposito.descripcion|truncatewords:8 }}</p>
+                                        {% endif %}
+                                        <p class="text-xs font-medium text-green-700 mt-1">
+                                            {{ deposito.cantidad_unidades }} en depósito
+                                        </p>
+                                    </div>
+                                </label>
+                            {% empty %}
+                                <div class="text-center py-6">
+                                    <i class="fas fa-inbox text-3xl text-slate-300 mb-2"></i>
+                                    <p class="text-sm text-slate-600">Sin depósitos</p>
+                                    <a href="{% url 'produccion:deposito_create' %}" class="text-xs text-indigo-600 underline">Crear uno</a>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        {% if depositos %}
+                        <div class="px-4 pb-4">
+                            <button type="submit" id="btnTransferir"
+                                    class="w-full text-white font-bold py-3 px-4 rounded-lg transition"
+                                    style="background-color:#16a34a;"
+                                    onclick="return validateForm()">
+                                <i class="fas fa-arrow-right mr-2"></i>
+                                Transferir Seleccionadas
+                            </button>
+                            <p id="selCount" class="text-center text-xs text-slate-500 mt-2">0 unidades seleccionadas</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Columna derecha: lista de unidades -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between" style="background-color:#f0fdf4;">
+                            <h2 class="font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fas fa-boxes text-green-600"></i>
+                                2. Seleccionar Unidades
+                                <span class="text-sm font-normal text-slate-500">(Stock sin depósito)</span>
+                            </h2>
+                            {% if unidades_stock %}
+                            <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer select-none">
+                                <input type="checkbox" id="selectAll" onchange="toggleAll(this)" class="accent-green-600">
+                                Todas
+                            </label>
+                            {% endif %}
+                        </div>
+
+                        {% if unidades_stock %}
+                            <div class="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto">
+                                {% for unidad in unidades_stock %}
+                                    <label class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 cursor-pointer transition unidad-row">
+                                        <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}"
+                                               class="unidad-chk accent-green-600 w-4 h-4"
+                                               onchange="updateCount()">
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="font-bold text-indigo-600 text-sm">#{{ unidad.pk }}</span>
+                                                <span class="font-semibold text-slate-900 text-sm">{{ unidad.modelo.nombre }}</span>
+                                                {% if unidad.modelo.color %}
+                                                    <span class="text-xs text-slate-500">{{ unidad.modelo.color }}</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="flex items-center gap-3 mt-1">
+                                                {% if unidad.modelo.talle %}
+                                                    <span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">{{ unidad.modelo.talle }}</span>
+                                                {% endif %}
+                                                <span class="text-xs text-slate-500">Costo: ${{ unidad.costo_total|floatformat:0 }}</span>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs px-2 py-1 rounded-full font-semibold" style="background-color:#dcfce7;color:#166534;">Stock</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="px-6 py-14 text-center">
+                                <i class="fas fa-check-circle text-5xl text-slate-300 mb-4"></i>
+                                <p class="text-slate-600 font-medium">No hay unidades en stock disponibles para transferir</p>
+                                <p class="text-slate-500 text-sm mt-2">Todas las unidades están en depósito o no están en estado Stock</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function highlightDeposito(pk) {
+    document.querySelectorAll('[id^="dep_label_"]').forEach(el => {
+        el.style.borderColor = '#e2e8f0';
+        el.style.backgroundColor = '';
+    });
+    const lbl = document.getElementById('dep_label_' + pk);
+    if (lbl) { lbl.style.borderColor = '#16a34a'; lbl.style.backgroundColor = '#f0fdf4'; }
+}
+function toggleAll(chk) {
+    document.querySelectorAll('.unidad-chk').forEach(c => c.checked = chk.checked);
+    updateCount();
+}
+function updateCount() {
+    const n = document.querySelectorAll('.unidad-chk:checked').length;
+    const el = document.getElementById('selCount');
+    if (el) el.textContent = n + ' unidad' + (n !== 1 ? 'es' : '') + ' seleccionada' + (n !== 1 ? 's' : '');
+    const total = document.querySelectorAll('.unidad-chk').length;
+    const sa = document.getElementById('selectAll');
+    if (sa) sa.checked = (n === total && total > 0);
+}
+function validateForm() {
+    const dep = document.querySelector('input[name="deposito_id"]:checked');
+    const uds = document.querySelectorAll('.unidad-chk:checked');
+    if (!dep) { alert('Por favor seleccioná un depósito primero.'); return false; }
+    if (uds.length === 0) { alert('Por favor seleccioná al menos una unidad.'); return false; }
+    return confirm('¿Transferir ' + uds.length + ' unidad(es) al depósito seleccionado?');
+}
+document.addEventListener('DOMContentLoaded', function() {
+    const checked = document.querySelector('input[name="deposito_id"]:checked');
+    if (checked) highlightDeposito(checked.value);
+});
+</script>
+{% endblock %}

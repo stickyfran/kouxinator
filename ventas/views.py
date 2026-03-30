@@ -42,20 +42,29 @@ def dashboard(request):
     month_filter = request.GET.get('month', '').strip()  # Mes
     
     # Estados que forman parte de "Procesando"
-    procesando_states = ['EN_CAMINO', 'CAMBIO', 'DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO']
+    procesando_states = ['ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO']
     
     # Base querysets
     pedidos_qs = Pedido.objects.all()
+    
+    # Build per-dimension base querysets for badge counts
+    # Canal badges: filtered by estado_envio (but not canal) so counts stay correct when canal is active
+    # Envio badges: filtered by canal (but not estado_envio) so counts stay correct when estado is active
+    base_for_canal_badges = Pedido.objects.all()
+    base_for_envio_badges = Pedido.objects.all()
     
     # Apply filters
     if estado_envio_filter:
         if estado_envio_filter == 'procesando':
             pedidos_qs = pedidos_qs.filter(estado_envio__in=procesando_states)
+            base_for_canal_badges = base_for_canal_badges.filter(estado_envio__in=procesando_states)
         else:
             pedidos_qs = pedidos_qs.filter(estado_envio=estado_envio_filter)
+            base_for_canal_badges = base_for_canal_badges.filter(estado_envio=estado_envio_filter)
     
     if canal_filter:
         pedidos_qs = pedidos_qs.filter(canal_id=canal_filter)
+        base_for_envio_badges = base_for_envio_badges.filter(canal_id=canal_filter)
     
     # Búsqueda por cliente, notas o número de pedido
     if q:
@@ -67,8 +76,8 @@ def dashboard(request):
     monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
     
     por_canal = CanalVenta.objects.annotate(
-        num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
-        total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=pedidos_qs)),
+        num_pedidos=Count('pedido', filter=Q(pedido__in=base_for_canal_badges)),
+        total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=base_for_canal_badges)),
     )
     por_estado = EstadoPedido.objects.annotate(
         num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
@@ -134,7 +143,7 @@ def dashboard(request):
                 })
     
     # Clientes mayoristas
-    clientes_mayoristas = Cliente.objects.filter(es_mayorista=True).annotate(num_pedidos=Count('pedido'))
+    clientes_mayoristas = Cliente.objects.filter(es_mayorista=True).annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     
     # Unidades disponibles para cambio (se usan en formularios inline CAMBIO_ENVIAR)
     # Solo cargar si hay algún pedido con esa transición
@@ -154,16 +163,7 @@ def dashboard(request):
             id__in=unidades_con_pedido
         ).select_related('modelo').order_by('modelo__nombre')
     
-    # Get all envio estados for badges with counts (cached 30s)
-    envio_estados = ESTADO_ENVIO_CHOICES
-    envio_estados_con_conteo = []
-    estado_envio_dict = cache.get('estado_envio_counts_dict')
-    if estado_envio_dict is None:
-        estado_envio_counts = Pedido.objects.exclude(estado_envio='').values('estado_envio').annotate(count=Count('id'))
-        estado_envio_dict = {item['estado_envio']: item['count'] for item in estado_envio_counts}
-        cache.set('estado_envio_counts_dict', estado_envio_dict, 30)
-    
-    # Definir color de procesando (naranja por defecto, cached)
+    # Get procesando color (cached 5 min)
     procesando_color = cache.get('procesando_color')
     if procesando_color is None:
         procesando_color = '#f97316'
@@ -172,14 +172,14 @@ def dashboard(request):
             procesando_color = en_cambio
         cache.set('procesando_color', procesando_color, 300)
     
-    # Agregar badge "Procesando" agrupado (solo Todos y Procesando en dashboard)
-    procesando_count = sum(estado_envio_dict.get(state, 0) for state in procesando_states)
-    envio_estados_con_conteo.append({
+    # Procesando badge: count from the envio-dimension base (respects canal filter)
+    procesando_count = base_for_envio_badges.filter(estado_envio__in=procesando_states).count()
+    envio_estados_con_conteo = [{
         'key': 'procesando',
         'label': 'Procesando',
         'count': procesando_count,
         'color': procesando_color
-    })
+    }]
     
     # Total de envíos
     total_envios = sum(item['count'] for item in envio_estados_con_conteo)
@@ -232,7 +232,7 @@ def dashboard(request):
 # ─── Clientes ─────────────────────────────────────────────────
 @login_required
 def cliente_list(request):
-    clientes = Cliente.objects.annotate(num_pedidos=Count('pedido'))
+    clientes = Cliente.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     q = request.GET.get('q', '').strip()
     if q:
         clientes = clientes.filter(
@@ -272,7 +272,7 @@ def cliente_edit(request, pk):
 @login_required
 @permiso_required('clientes.eliminar')
 def cliente_delete(request, pk):
-    cliente = get_object_or_404(Cliente, pk=pk)
+    cliente = get_object_or_404(Cliente.all_objects, pk=pk)
     if request.method == 'POST':
         audit_eliminar(request, cliente)
         cliente.soft_delete(user=request.user)
@@ -283,7 +283,7 @@ def cliente_delete(request, pk):
 
 @login_required
 def cliente_export(request):
-    clientes = Cliente.objects.annotate(num_pedidos=Count('pedido'))
+    clientes = Cliente.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="clientes.csv"'
     response.write('\ufeff')
@@ -297,7 +297,7 @@ def cliente_export(request):
 # ─── Canales de Venta ────────────────────────────────────────
 @login_required
 def canal_list(request):
-    canales = CanalVenta.objects.annotate(num_pedidos=Count('pedido')).prefetch_related('esquemas_precio__metodo_pago')
+    canales = CanalVenta.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False))).prefetch_related('esquemas_precio__metodo_pago')
     return render(request, 'ventas/canal_list.html', {'canales': canales})
 
 
@@ -341,7 +341,7 @@ def canal_edit(request, pk):
 @login_required
 @permiso_required('canales.gestionar')
 def canal_delete(request, pk):
-    canal = get_object_or_404(CanalVenta, pk=pk)
+    canal = get_object_or_404(CanalVenta.all_objects, pk=pk)
     if request.method == 'POST':
         audit_eliminar(request, canal)
         canal.soft_delete(user=request.user)
@@ -353,7 +353,7 @@ def canal_delete(request, pk):
 # ─── Métodos de Pago ─────────────────────────────────────────
 @login_required
 def metodo_pago_list(request):
-    metodos = MetodoPago.objects.annotate(num_pedidos=Count('pedido'))
+    metodos = MetodoPago.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     return render(request, 'ventas/metodo_pago_list.html', {'metodos': metodos})
 
 
@@ -399,7 +399,7 @@ def metodo_pago_delete(request, pk):
 @login_required
 @permiso_required('estados.gestionar')
 def estado_list(request):
-    estados = EstadoPedido.objects.annotate(num_pedidos=Count('pedido'))
+    estados = EstadoPedido.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     return render(request, 'ventas/estado_list.html', {'estados': estados})
 
 
@@ -451,6 +451,7 @@ def estado_edit(request, pk):
 @login_required
 @permiso_required('estados.gestionar')
 def estado_delete(request, pk):
+    estado = get_object_or_404(EstadoPedido.all_objects, pk=pk)
     messages.error(request, 'Los estados de pedido no pueden eliminarse porque son gestionados por el sistema.')
     return redirect('ventas:estado_list')
 
@@ -692,13 +693,14 @@ def pedido_detail(request, pk):
 @login_required
 @permiso_required('ventas.eliminar')
 def pedido_delete(request, pk):
-    pedido = get_object_or_404(Pedido, pk=pk)
+    pedido = get_object_or_404(Pedido.all_objects, pk=pk)
     if request.method == 'POST':
         # Restaurar estado de todas las unidades y soft-delete detalles
         for detalle in pedido.items.select_related('unidad_fisica'):
-            unidad = detalle.unidad_fisica
-            unidad.estado_produccion = detalle.estado_previo or 'STOCK'
-            unidad.save()
+            if detalle.unidad_fisica:
+                unidad = detalle.unidad_fisica
+                unidad.estado_produccion = detalle.estado_previo or 'STOCK'
+                unidad.save()
             detalle.soft_delete(user=request.user)
         audit_eliminar(request, pedido)
         pedido.soft_delete(user=request.user)
@@ -710,13 +712,14 @@ def pedido_delete(request, pk):
 @login_required
 @permiso_required('ventas.editar')
 def detalle_delete(request, pk):
-    detalle = get_object_or_404(DetallePedido, pk=pk)
+    detalle = get_object_or_404(DetallePedido.all_objects, pk=pk)
     pedido = detalle.pedido
     if request.method == 'POST':
-        # Restaurar estado previo de la unidad
-        unidad = detalle.unidad_fisica
-        unidad.estado_produccion = detalle.estado_previo or 'STOCK'
-        unidad.save()
+        # Restaurar estado previo de la unidad (solo si tiene unidad física)
+        if detalle.unidad_fisica:
+            unidad = detalle.unidad_fisica
+            unidad.estado_produccion = detalle.estado_previo or 'STOCK'
+            unidad.save()
         audit_eliminar(request, detalle)
         detalle.soft_delete(user=request.user)
         pedido.calcular_total()
@@ -831,7 +834,7 @@ def venta_rapida(request, modelo_pk=None):
     stock_count = 0
     if modelo_pk:
         modelo = get_object_or_404(Modelo, pk=modelo_pk)
-        stock_count = modelo.unidades.filter(estado_produccion='STOCK').count()
+        stock_count = modelo.unidades.filter(estado_produccion='STOCK', deposito__isnull=True).count()
         # Block access if no stock at all
         if stock_count == 0 and request.method == 'GET':
             messages.error(request, f'No hay stock disponible de {modelo}.')
@@ -851,6 +854,8 @@ def venta_rapida(request, modelo_pk=None):
     modelos_con_stock = list(
         Modelo.objects.filter(
             unidades__estado_produccion='STOCK',
+            unidades__is_deleted=False,
+            unidades__deposito__isnull=True,
         ).exclude(
             unidades__detallepedido__isnull=False,
             unidades__detallepedido__is_deleted=False,
@@ -858,6 +863,8 @@ def venta_rapida(request, modelo_pk=None):
             stock_disponible=Count(
                 'unidades', filter=Q(
                     unidades__estado_produccion='STOCK',
+                    unidades__is_deleted=False,
+                    unidades__deposito__isnull=True,
                 ) & ~Q(
                     unidades__detallepedido__isnull=False,
                     unidades__detallepedido__is_deleted=False,
@@ -887,8 +894,8 @@ def venta_rapida(request, modelo_pk=None):
         cliente_id = request.POST.get('cliente')
         nombre_comprador = request.POST.get('nombre_comprador', '').strip()
         # Método de pago / moneda: use first item's values as pedido-level defaults
-        metodo_pago_id = request.POST.get('items[0][metodo_pago]', '')
-        moneda_pago = request.POST.get('items[0][moneda]', 'ARS')
+        metodo_pago_id = request.POST.get('items[0][metodo_pago]', '') or request.POST.get('custom[0][metodo_pago]', '')
+        moneda_pago = request.POST.get('items[0][moneda]', '') or request.POST.get('custom[0][moneda]', 'ARS') or 'ARS'
         telefono = request.POST.get('telefono_envio', '').strip()
         direccion = request.POST.get('direccion_envio', '').strip()
         notas = request.POST.get('notas', '').strip()
@@ -943,7 +950,29 @@ def venta_rapida(request, modelo_pk=None):
                     pass
             i += 1
 
-        if not items_data:
+        # Recoger items personalizados (sin modelo)
+        custom_items = []
+        j = 0
+        while f'custom[{j}][descripcion]' in request.POST:
+            desc = request.POST.get(f'custom[{j}][descripcion]', '').strip()
+            c_precio = request.POST.get(f'custom[{j}][precio]', '0')
+            c_cantidad = request.POST.get(f'custom[{j}][cantidad]', '1')
+            c_metodo = request.POST.get(f'custom[{j}][metodo_pago]', '')
+            c_moneda = request.POST.get(f'custom[{j}][moneda]', 'ARS')
+            if desc and c_precio:
+                try:
+                    custom_items.append({
+                        'descripcion': desc,
+                        'precio': Decimal(c_precio),
+                        'cantidad': int(c_cantidad),
+                        'metodo_pago': c_metodo,
+                        'moneda': c_moneda,
+                    })
+                except (ValueError, InvalidOperation):
+                    pass
+            j += 1
+
+        if not items_data and not custom_items:
             messages.error(request, 'Agregá al menos un item al pedido.')
             return _redirect_back()
 
@@ -960,6 +989,7 @@ def venta_rapida(request, modelo_pk=None):
                 continue
             available = item_modelo.unidades.filter(
                 estado_produccion='STOCK',
+                deposito__isnull=True,
             ).exclude(
                 detallepedido__isnull=False,
                 detallepedido__is_deleted=False,
@@ -1016,6 +1046,7 @@ def venta_rapida(request, modelo_pk=None):
                 for _ in range(item['cantidad']):
                     unidad = item_modelo.unidades.filter(
                         estado_produccion='STOCK',
+                        deposito__isnull=True,
                     ).exclude(
                         detallepedido__isnull=False,
                         detallepedido__is_deleted=False,
@@ -1038,6 +1069,15 @@ def venta_rapida(request, modelo_pk=None):
                     unidad.fecha_vendido = timezone.now()
                     unidad.save()
                     audit_crear(request, detalle)
+
+            # Crear items personalizados (sin unidad física)
+            for citem in custom_items:
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    descripcion=citem['descripcion'],
+                    precio_final_cobrado=citem['precio'] * citem['cantidad'],
+                )
+                audit_crear(request, detalle)
 
             pedido.calcular_total()
         messages.success(
@@ -1135,7 +1175,7 @@ def envio_avanzar(request, pk):
     if nuevo_estado == 'RECIBIDO_KOUX':
         for detalle in pedido.items.select_related('unidad_fisica').all():
             unidad = detalle.unidad_fisica
-            if unidad.estado_produccion == 'VENDIDO':
+            if unidad and unidad.estado_produccion == 'VENDIDO':
                 unidad.estado_produccion = 'STOCK'
                 unidad.fecha_vendido = None
                 unidad.save()
@@ -1164,6 +1204,8 @@ def envio_avanzar(request, pk):
         ).select_related('unidad_fisica__modelo')
         lineas_cambio = []
         for d in items_originales:
+            if not d.unidad_fisica:
+                continue
             m = d.unidad_fisica.modelo
             lineas_cambio.append(f'#{d.unidad_fisica.pk} {m.nombre} {m.talle} {m.color}')
         info_cambio = ''

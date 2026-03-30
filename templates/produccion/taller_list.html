@@ -32,6 +32,11 @@
                 <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_corte %} (${{ tc.precio_estandar_corte }}){% endif %}</option>
                 {% endfor %}
             </select>
+            <button type="submit" name="cancelar_cortes" value="1"
+                    onclick="return confirm('¿Cancelar los cortes seleccionados? Se eliminarán las unidades pendientes.')"
+                    class="text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg p-2 transition cursor-pointer" title="Cancelar seleccionados">
+                <i class="fas fa-times"></i>
+            </button>
             <button type="submit" name="asignar_corte" value="1"
                     style="background-color: #d97706; color: #fff;"
                     class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
@@ -185,7 +190,6 @@ document.getElementById('select-all-en-corte').addEventListener('change', functi
 {% endif %}
 
 <!-- Resumen: Cortes Listos (disponibles para asignar a confección) -->
-{% if unidades_corte_listo %}
 <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden mb-6">
     <form method="post" id="form-corte-listo">
     {% csrf_token %}
@@ -194,6 +198,7 @@ document.getElementById('select-all-en-corte').addEventListener('change', functi
             <i class="fas fa-boxes-stacked text-green-600"></i>
             <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ unidades_corte_listo|length }})</h2>
         </div>
+        {% if unidades_corte_listo %}
         <div class="flex items-center gap-2">
             <select name="taller_confeccion_id" required
                     class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none">
@@ -208,6 +213,7 @@ document.getElementById('select-all-en-corte').addEventListener('change', functi
                 <i class="fas fa-arrow-right"></i> Enviar a confección
             </button>
         </div>
+        {% endif %}
     </div>
 
     <div class="overflow-x-auto">
@@ -254,7 +260,12 @@ document.getElementById('select-all-en-corte').addEventListener('change', functi
         </table>
     </div>
 
-    {% if unidades_corte_listo|length > 30 %}
+    {% if not unidades_corte_listo %}
+    <div class="px-6 py-10 text-center text-slate-400">
+        <i class="fas fa-boxes-stacked text-3xl mb-2 opacity-30"></i>
+        <p class="text-sm">No hay prendas con corte listo para enviar a confección.</p>
+    </div>
+    {% elif unidades_corte_listo|length > 30 %}
     <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
         Mostrando 30 de {{ unidades_corte_listo|length }} cortes en stock
     </div>
@@ -263,14 +274,14 @@ document.getElementById('select-all-en-corte').addEventListener('change', functi
 </div>
 
 <script>
-document.getElementById('select-all-corte-listo').addEventListener('change', function() {
-    document.querySelectorAll('.cb-corte-listo').forEach(cb => cb.checked = this.checked);
-});
+if (document.getElementById('select-all-corte-listo')) {
+    document.getElementById('select-all-corte-listo').addEventListener('change', function() {
+        document.querySelectorAll('.cb-corte-listo').forEach(cb => cb.checked = this.checked);
+    });
+}
 </script>
-{% endif %}
 
 <!-- Resumen: Unidades en Confección -->
-{% if unidades_en_confeccion %}
 <div class="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden mb-6">
     <form method="post" id="form-confirmar-stock">
     {% csrf_token %}
@@ -279,6 +290,7 @@ document.getElementById('select-all-corte-listo').addEventListener('change', fun
             <i class="fas fa-shirt text-blue-600"></i>
             <h2 class="text-lg font-bold text-blue-900">En Confección Ahora ({{ unidades_en_confeccion|length }})</h2>
         </div>
+        {% if unidades_en_confeccion %}
         <div class="flex items-center gap-2">
             <button type="submit" name="confirmar_stock" value="1"
                     style="background-color: #16a34a; color: #fff;"
@@ -286,6 +298,7 @@ document.getElementById('select-all-corte-listo').addEventListener('change', fun
                 <i class="fas fa-box-open"></i> Confirmar en Stock
             </button>
         </div>
+        {% endif %}
     </div>
 
     <div class="overflow-x-auto">
@@ -344,7 +357,12 @@ document.getElementById('select-all-corte-listo').addEventListener('change', fun
         </table>
     </div>
 
-    {% if unidades_en_confeccion|length > 30 %}
+    {% if not unidades_en_confeccion %}
+    <div class="px-6 py-10 text-center text-slate-400">
+        <i class="fas fa-shirt text-3xl mb-2 opacity-30"></i>
+        <p class="text-sm">No hay prendas en confección en este momento.</p>
+    </div>
+    {% elif unidades_en_confeccion|length > 30 %}
     <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
         Mostrando 30 de {{ unidades_en_confeccion|length }} unidades en confección
     </div>
@@ -353,11 +371,12 @@ document.getElementById('select-all-corte-listo').addEventListener('change', fun
 </div>
 
 <script>
-document.getElementById('select-all-confeccion').addEventListener('change', function() {
-    document.querySelectorAll('.cb-confeccion').forEach(cb => cb.checked = this.checked);
-});
+if (document.getElementById('select-all-confeccion')) {
+    document.getElementById('select-all-confeccion').addEventListener('change', function() {
+        document.querySelectorAll('.cb-confeccion').forEach(cb => cb.checked = this.checked);
+    });
+}
 </script>
-{% endif %}
 
 <!-- Gestión de Talleres -->
 <div class="flex items-center gap-3 mt-8 justify-end">

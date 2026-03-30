@@ -13,15 +13,25 @@ Para mover el sistema a otra PC **manteniendo todos los datos**:
 - Asegurate de incluir **`db.sqlite3`** (la base de datos completa)
 - Asegurate de incluir **`media/`** (imágenes de modelos)
 
-> NO copiar `venv/` ni `node_modules/` — se recrean en destino.
+> ⚠️ **IMPORTANTE:** NO copiar `venv/` ni `node_modules/` — se recrean en destino.
 
-**En la PC DESTINO:**
+**En la PC DESTINO — Verificar:**
+
+Antes de continuar, asegurate de tener instalado:
+- Python 3.11+ (`python --version`)
+- Node.js 18+ (`node --version`)
+
+**En la PC DESTINO — Configurar:**
 
 ```powershell
 # Entrar a la carpeta del proyecto
 cd kouxinator
 
-# Crear entorno virtual nuevo
+# ⚠️ IMPORTANTE: Eliminar el venv viejo (si existe)
+# El venv tiene rutas hardcodeadas de la PC anterior - no funcionará
+Remove-Item -Recurse -Force venv
+
+# Crear entorno virtual NUEVO
 python -m venv venv
 
 # Activar
@@ -213,6 +223,45 @@ Abrí el navegador en: **http://127.0.0.1:8000**
 
 ---
 
+## Arranque rápido (Windows)
+
+Si querés evitar escribir comandos cada vez, usá los scripts incluidos:
+
+### start-server.ps1 (Con ventana visible)
+
+Por terminal PowerShell:
+```powershell
+.\start-server.ps1
+```
+
+Este script:
+- ✓ Activa el entorno virtual automáticamente
+- ✓ Verifica que exista el venv
+- ✓ Compila CSS si fue modificado
+- ✓ Aplica migraciones si es necesario
+- ✓ Inicia el servidor en http://localhost:8000
+
+### start-server.vbs (Silencioso)
+
+Doble-clic en `start-server.vbs` para arrancar **sin ventana visible** (background):
+- Útil si querés que el servidor esté siempre corriendo
+- No muestra preguntas ni errores en pantalla
+
+Para ver si está corriendo: http://localhost:8000
+
+Para detenerlo: Cierro la ventana de PowerShell (si la abrís) o ejecuto en otra terminal:
+```powershell
+Get-Process python | Stop-Process
+```
+
+### start-server-debug.vbs (Con ventana)
+
+Igual que `start-server.vbs` pero **mostra la ventana PowerShell** para debugging:
+- Útil para ver mensajes de error
+- Mantiene la ventana abierta después de cualquier error
+
+---
+
 ## Credenciales por defecto
 
 | Campo | Valor |
@@ -326,6 +375,16 @@ python manage.py runserver
 
 **Error: `No module named 'django'`**
 → El entorno virtual no está activado. Corré `.\venv\Scripts\activate` (Windows) o `source venv/bin/activate` (Mac/Linux).
+
+**Error: `python.exe: couldn't find executable at 'C:\Users\Franco\AppData\Local\Python\...'`**
+→ El `venv/` tiene rutas hardcodeadas de otra computadora. **Elimina y recrea el venv:**
+```powershell
+Remove-Item -Recurse -Force venv
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+```
+Esto ocurre SIEMPRE que copies el proyecto a otra PC — el venv no es portátil.
 
 **Error: `No such table`**
 → Faltan migraciones. Corré `python manage.py migrate`.

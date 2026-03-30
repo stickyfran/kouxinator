@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+
+{% block title %}Talleres — Kouxinator{% endblock %}
+{% block breadcrumb %}
+<span class="inline-flex items-center gap-2 text-xs font-bold ml-3 flex-wrap">
+    <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80" style="{% if not taller_filter %}background-color:#881337;color:#fff;border-color:#881337{% else %}background-color:#fff1f2;color:#881337;border-color:#fecdd3{% endif %}">{{ total_en_proceso }} total</a>
+    {% if total_sin_corte %}<a href="?taller=sin_corte{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80" style="{% if taller_filter == 'sin_corte' %}background-color:#ea580c;color:#fff;border-color:#ea580c{% else %}background-color:#fff7ed;color:#c2410c;border-color:#fed7aa{% endif %}"><i class="fas fa-clock mr-0.5"></i>{{ total_sin_corte }} sin corte</a>{% endif %}
+    {% if total_sin_confeccion %}<a href="?taller=sin_confeccion{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80" style="{% if taller_filter == 'sin_confeccion' %}background-color:#7c3aed;color:#fff;border-color:#7c3aed{% else %}background-color:#f5f3ff;color:#6d28d9;border-color:#ddd6fe{% endif %}"><i class="fas fa-boxes-stacked mr-0.5"></i>{{ total_sin_confeccion }} sin conf.</a>{% endif %}
+    {% for tb in talleres_badge %}
+    <a href="?taller={{ tb.pk }}{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80" style="{% if taller_filter == tb.pk|stringformat:'d' %}background-color:{% if tb.tipo == 'CORTE' %}#d97706{% elif tb.tipo == 'CONFECCION' %}#2563eb{% else %}#059669{% endif %};color:#fff;border-color:{% if tb.tipo == 'CORTE' %}#d97706{% elif tb.tipo == 'CONFECCION' %}#2563eb{% else %}#059669{% endif %}{% else %}background-color:{% if tb.tipo == 'CORTE' %}#fffbeb{% elif tb.tipo == 'CONFECCION' %}#eff6ff{% else %}#ecfdf5{% endif %};color:{% if tb.tipo == 'CORTE' %}#b45309{% elif tb.tipo == 'CONFECCION' %}#1d4ed8{% else %}#047857{% endif %};border-color:{% if tb.tipo == 'CORTE' %}#fde68a{% elif tb.tipo == 'CONFECCION' %}#bfdbfe{% else %}#a7f3d0{% endif %}{% endif %}"><i class="fas {% if tb.tipo == 'CORTE' %}fa-scissors{% elif tb.tipo == 'CONFECCION' %}fa-shirt{% else %}fa-arrows-rotate{% endif %} mr-0.5"></i>{{ tb.count }} {{ tb.nombre }}</a>
+    {% endfor %}
+</span>
+{% endblock %}
+
+{% block content %}
+
+
+<!-- Cortes por Asignar (PENDIENTES) -->
+{% if unidades_pendientes_corte %}
+<div class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden mb-6">
+    <form method="post" id="form-asignar-corte">
+    {% csrf_token %}
+    <div class="px-6 py-4 border-b border-orange-200 flex items-center justify-between flex-wrap gap-3 bg-orange-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-clock text-orange-600"></i>
+            <h2 class="text-lg font-bold text-orange-900">Cortes por Asignar ({{ unidades_pendientes_corte|length }})</h2>
+        </div>
+        <div class="flex items-center gap-2">
+            <select name="taller_corte_id" required
+                    class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none">
+                {% for tc in talleres_corte %}
+                <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_corte %} (${{ tc.precio_estandar_corte }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="asignar_corte" value="1"
+                    style="background-color: #d97706; color: #fff;"
+                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                <i class="fas fa-scissors"></i> Enviar seleccionados
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-center w-10">
+                        <input type="checkbox" id="select-all-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    </th>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Modelo</th>
+                    <th class="px-4 py-3 text-center">Creada</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for unidad in unidades_pendientes_corte|slice:":30" %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 text-center">
+                        <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    </td>
+                    <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                        <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600">
+                        {{ unidad.fecha_creacion|date:"d/m H:i" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if unidades_pendientes_corte|length > 30 %}
+    <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
+        Mostrando 30 de {{ unidades_pendientes_corte|length }} unidades pendientes
+    </div>
+    {% endif %}
+    </form>
+</div>
+
+<script>
+document.getElementById('select-all-corte').addEventListener('change', function() {
+    document.querySelectorAll('.cb-corte').forEach(cb => cb.checked = this.checked);
+});
+</script>
+{% endif %}
+
+<!-- Resumen: Unidades en Corte -->
+{% if unidades_en_corte %}
+<div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden mb-6">
+    <form method="post" id="form-marcar-cortado">
+    {% csrf_token %}
+    <div class="px-6 py-4 border-b border-amber-200 flex items-center justify-between flex-wrap gap-3 bg-amber-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-scissors text-amber-600"></i>
+            <h2 class="text-lg font-bold text-amber-900">En Corte Ahora ({{ unidades_en_corte|length }})</h2>
+        </div>
+        <div class="flex items-center gap-2">
+            <select name="taller_confeccion_id"
+                    class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="">Sin taller (solo marcar cortado)</option>
+                {% for tc in talleres_confeccion %}
+                <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="marcar_cortado_enviar" value="1"
+                    style="background-color: #2563eb; color: #fff;"
+                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                <i class="fas fa-check-double"></i> Marcar cortado y enviar
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-center w-10">
+                        <input type="checkbox" id="select-all-en-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    </th>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Modelo</th>
+                    <th class="px-4 py-3 text-left">Taller</th>
+                    <th class="px-4 py-3 text-center">Costo</th>
+                    <th class="px-4 py-3 text-center">Pago</th>
+                    <th class="px-4 py-3 text-center">Ingresó</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for unidad in unidades_en_corte|slice:":30" %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 text-center">
+                        <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-en-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    </td>
+                    <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                        <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if unidad.taller_corte %}
+                        <a href="{% url 'produccion:taller_detail' unidad.taller_corte.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                            {{ unidad.taller_corte.nombre }}
+                        </a>
+                        {% else %}
+                        <span class="text-slate-400 italic">Sin asignar</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center font-semibold text-slate-800">${{ unidad.costo_corte_real }}</td>
+                    <td class="px-4 py-3 text-center">
+                        {% if unidad.pagado_corte %}
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                            <i class="fas fa-check-circle"></i> Sí
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-600">
+                            <i class="fas fa-circle-xmark"></i> No
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600">
+                        {{ unidad.fecha_corte|date:"d/m H:i" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if unidades_en_corte|length > 30 %}
+    <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
+        Mostrando 30 de {{ unidades_en_corte|length }} unidades en corte
+    </div>
+    {% endif %}
+    </form>
+</div>
+
+<script>
+document.getElementById('select-all-en-corte').addEventListener('change', function() {
+    document.querySelectorAll('.cb-en-corte').forEach(cb => cb.checked = this.checked);
+});
+</script>
+{% endif %}
+
+<!-- Resumen: Cortes Listos (disponibles para asignar a confección) -->
+{% if unidades_corte_listo %}
+<div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden mb-6">
+    <form method="post" id="form-corte-listo">
+    {% csrf_token %}
+    <div class="px-6 py-4 border-b border-green-200 flex items-center justify-between flex-wrap gap-3 bg-green-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-boxes-stacked text-green-600"></i>
+            <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ unidades_corte_listo|length }})</h2>
+        </div>
+        <div class="flex items-center gap-2">
+            <select name="taller_confeccion_id" required
+                    class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none">
+                <option value="">Taller de confección...</option>
+                {% for tc in talleres_confeccion %}
+                <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="enviar_cortelisto_confeccion" value="1"
+                    style="background-color: #2563eb; color: #fff;"
+                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                <i class="fas fa-arrow-right"></i> Enviar a confección
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-center w-10">
+                        <input type="checkbox" id="select-all-corte-listo" class="h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                    </th>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Modelo</th>
+                    <th class="px-4 py-3 text-left">Cortado por</th>
+                    <th class="px-4 py-3 text-center">Costo Corte</th>
+                    <th class="px-4 py-3 text-center">Fecha Corte</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for unidad in unidades_corte_listo|slice:":30" %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 text-center">
+                        <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-corte-listo h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                    </td>
+                    <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                        <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if unidad.taller_corte %}
+                        <a href="{% url 'produccion:taller_detail' unidad.taller_corte.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                            {{ unidad.taller_corte.nombre }}
+                        </a>
+                        {% else %}
+                        <span class="text-slate-400 italic">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center font-semibold text-slate-800">${{ unidad.costo_corte_real }}</td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600">
+                        {% if unidad.fecha_corte %}{{ unidad.fecha_corte|date:"d/m H:i" }}{% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if unidades_corte_listo|length > 30 %}
+    <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
+        Mostrando 30 de {{ unidades_corte_listo|length }} cortes en stock
+    </div>
+    {% endif %}
+    </form>
+</div>
+
+<script>
+document.getElementById('select-all-corte-listo').addEventListener('change', function() {
+    document.querySelectorAll('.cb-corte-listo').forEach(cb => cb.checked = this.checked);
+});
+</script>
+{% endif %}
+
+<!-- Resumen: Unidades en Confección -->
+{% if unidades_en_confeccion %}
+<div class="bg-white rounded-2xl shadow-sm border border-blue-200 overflow-hidden mb-6">
+    <form method="post" id="form-confirmar-stock">
+    {% csrf_token %}
+    <div class="px-6 py-4 border-b border-blue-200 flex items-center justify-between flex-wrap gap-3 bg-blue-50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-shirt text-blue-600"></i>
+            <h2 class="text-lg font-bold text-blue-900">En Confección Ahora ({{ unidades_en_confeccion|length }})</h2>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="submit" name="confirmar_stock" value="1"
+                    style="background-color: #16a34a; color: #fff;"
+                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                <i class="fas fa-box-open"></i> Confirmar en Stock
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-center w-10">
+                        <input type="checkbox" id="select-all-confeccion" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                    </th>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Modelo</th>
+                    <th class="px-4 py-3 text-left">Taller</th>
+                    <th class="px-4 py-3 text-center">Costo</th>
+                    <th class="px-4 py-3 text-center">Pago</th>
+                    <th class="px-4 py-3 text-center">Ingresó</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for unidad in unidades_en_confeccion|slice:":30" %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 text-center">
+                        <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                    </td>
+                    <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                        <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if unidad.taller_confeccion %}
+                        <a href="{% url 'produccion:taller_detail' unidad.taller_confeccion.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                            {{ unidad.taller_confeccion.nombre }}
+                        </a>
+                        {% else %}
+                        <span class="text-slate-400 italic">Sin asignar</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center font-semibold text-slate-800">${{ unidad.costo_confeccion_real }}</td>
+                    <td class="px-4 py-3 text-center">
+                        {% if unidad.pagado_confeccion %}
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                            <i class="fas fa-check-circle"></i> Sí
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-600">
+                            <i class="fas fa-circle-xmark"></i> No
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600">
+                        {{ unidad.fecha_confeccion|date:"d/m H:i" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if unidades_en_confeccion|length > 30 %}
+    <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 text-center">
+        Mostrando 30 de {{ unidades_en_confeccion|length }} unidades en confección
+    </div>
+    {% endif %}
+    </form>
+</div>
+
+<script>
+document.getElementById('select-all-confeccion').addEventListener('change', function() {
+    document.querySelectorAll('.cb-confeccion').forEach(cb => cb.checked = this.checked);
+});
+</script>
+{% endif %}
+
+<!-- Gestión de Talleres -->
+<div class="flex items-center gap-3 mt-8 justify-end">
+    <a href="{% url 'produccion:taller_config' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+        <i class="fas fa-cog"></i> Configurar Talleres
+    </a>
+</div>
+{% endblock %}

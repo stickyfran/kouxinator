@@ -24,20 +24,21 @@ def reports_dashboard(request):
     # ─── Profit per model ───
     modelos = list(
         Modelo.objects.annotate(
-            total_unidades=Count('unidades'),
-            unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO')),
+            total_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
+            unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False)),
             costo_promedio=Avg(
                 F('unidades__costo_corte_real') + F('unidades__costo_confeccion_real'),
+                filter=Q(unidades__is_deleted=False),
                 output_field=DecimalField()
             ),
             ingreso_total=Coalesce(
-                Sum('unidades__detallepedido__precio_final_cobrado'),
+                Sum('unidades__detallepedido__precio_final_cobrado', filter=Q(unidades__is_deleted=False, unidades__detallepedido__is_deleted=False)),
                 0, output_field=DecimalField()
             ),
             costo_talleres_vendidos=Coalesce(
                 Sum(
                     F('unidades__costo_corte_real') + F('unidades__costo_confeccion_real'),
-                    filter=Q(unidades__estado_produccion='VENDIDO'),
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
                     output_field=DecimalField()
                 ),
                 0, output_field=DecimalField()
@@ -95,10 +96,10 @@ def reports_dashboard(request):
 
     # ─── Taller performance ───
     taller_stats = Taller.objects.annotate(
-        total_cortes=Count('cortes'),
-        total_confecciones=Count('confecciones'),
-        costo_cortes_total=Coalesce(Sum('cortes__costo_corte_real'), 0, output_field=DecimalField()),
-        costo_confecciones_total=Coalesce(Sum('confecciones__costo_confeccion_real'), 0, output_field=DecimalField()),
+        total_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)),
+        total_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
+        costo_cortes_total=Coalesce(Sum('cortes__costo_corte_real', filter=Q(cortes__is_deleted=False)), 0, output_field=DecimalField()),
+        costo_confecciones_total=Coalesce(Sum('confecciones__costo_confeccion_real', filter=Q(confecciones__is_deleted=False)), 0, output_field=DecimalField()),
     )
 
     # ─── Stock turnover (1 query instead of 3) ───
@@ -112,8 +113,8 @@ def reports_dashboard(request):
 
     # ─── Sales by canal ───
     canal_stats = CanalVenta.objects.annotate(
-        num_pedidos=Count('pedido'),
-        total_ventas=Coalesce(Sum('pedido__monto_total'), 0, output_field=DecimalField()),
+        num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)),
+        total_ventas=Coalesce(Sum('pedido__monto_total', filter=Q(pedido__is_deleted=False)), 0, output_field=DecimalField()),
     )
 
     # ─── Totals ───
@@ -161,11 +162,11 @@ def report_export(request):
     writer.writerow(['=== RENTABILIDAD POR MODELO ==='])
     writer.writerow(['Modelo', 'Talle', 'Color', 'Precio Lista', 'Unidades Vendidas', 'Ingreso Total', 'Costo Total', 'Ganancia', 'Margen %'])
     modelos = Modelo.objects.annotate(
-        unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO')),
-        ingreso_total=Coalesce(Sum('unidades__detallepedido__precio_final_cobrado'), 0, output_field=DecimalField()),
+        unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False)),
+        ingreso_total=Coalesce(Sum('unidades__detallepedido__precio_final_cobrado', filter=Q(unidades__is_deleted=False, unidades__detallepedido__is_deleted=False)), 0, output_field=DecimalField()),
         costo_total=Coalesce(
             Sum(F('unidades__costo_corte_real') + F('unidades__costo_confeccion_real'),
-                filter=Q(unidades__estado_produccion='VENDIDO'), output_field=DecimalField()),
+                filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False), output_field=DecimalField()),
             0, output_field=DecimalField()
         ),
     )

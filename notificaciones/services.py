@@ -14,7 +14,7 @@ def generar_alertas():
 
     # ─── Stock bajo por modelo ────────────────────────────────
     modelos_con_stock = Modelo.objects.annotate(
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK'))
+        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False))
     ).filter(en_stock__lt=config.stock_minimo_por_modelo)
 
     # Pre-fetch existing unread STOCK_BAJO notification titles to avoid N+1
