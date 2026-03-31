@@ -438,3 +438,173 @@
 </div>
 
 {% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // AJAX for envío state transitions — no full page reload
+    document.querySelectorAll('form[action*="envio/avanzar"]').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            // Skip AJAX for CAMBIO_ENVIAR (needs select, complex flow)
+            if (form.querySelector('select[name="unidad_cambio"]')) return;
+
+            e.preventDefault();
+            var btn = form.querySelector('button[type="submit"]');
+            var origHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>…';
+
+            var data = new FormData(form);
+            fetch(form.action, {
+                method: 'POST',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: data,
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (!d.ok) { location.reload(); return; }
+                // Show toast
+                showToast(d.msg);
+                // Update the envío badge in the row
+                var pk = d.pedido_pk;
+                var row = document.querySelector('tr[onclick*="envio-row-' + pk + '"]');
+                if (!row) { location.reload(); return; }
+
+                // Update estado envío badge
+                var envioCell = row.querySelectorAll('td')[5];
+                if (envioCell && d.nuevo_estado_display) {
+                    var cls = envioClass(d.nuevo_estado);
+                    var icon = envioIcon(d.nuevo_estado);
+                    envioCell.innerHTML = '<div class="flex items-center justify-center gap-1.5">' +
+                        '<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ' + cls + '">' +
+                        '<i class="fas ' + icon + ' text-[10px]"></i> ' + d.nuevo_estado_display +
+                        '</span><i class="fas fa-chevron-down text-[9px] text-slate-400"></i></div>';
+                }
+
+                // Update estado logístico badge
+                var estadoCell = row.querySelectorAll('td')[4];
+                if (estadoCell && d.estado_logistico) {
+                    var el = d.estado_logistico;
+                    estadoCell.innerHTML = '<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold text-white" style="background-color:' + el.color + ';">' +
+                        '<i class="fas ' + el.icono + ' mr-0.5 text-[9px]"></i> ' + el.nombre + '</span>';
+                }
+
+                // Update stepper: add new step
+                var expandRow = document.getElementById('envio-row-' + pk);
+                if (expandRow && d.ultimo_movimiento) {
+                    var stepper = expandRow.querySelector('.flex.items-center.min-w-max');
+                    if (stepper) {
+                        var m = d.ultimo_movimiento;
+                        var arrow = '<div class="flex items-start self-start" style="margin-top:0.6rem">' +
+                            '<div style="width:0.75rem;height:2px" class="bg-slate-300 rounded-full"></div>' +
+                            '<i class="fas fa-chevron-right text-[6px] text-slate-300" style="margin-left:-0.125rem;margin-top:-1px"></i></div>';
+                        var stepCls = stepperClass(m.estado);
+                        var stepIcon = stepperIcon(m.estado);
+                        var step = '<div class="relative flex items-center">' +
+                            '<div class="flex flex-col items-center shrink-0" style="min-width:7rem">' +
+                            '<div class="h-7 w-7 rounded-full flex items-center justify-center border-2 shadow-sm ' + stepCls + '">' +
+                            '<i class="fas ' + stepIcon + ' text-[10px]"></i></div>' +
+                            '<span class="mt-1 text-[9px] font-bold text-slate-700 leading-tight whitespace-nowrap">' + m.estado_display + '</span>' +
+                            '<span class="text-[8px] text-slate-400 tabular-nums">' + m.fecha + '</span>';
+                        if (parseFloat(m.costo) > 0) step += '<span class="mt-0.5 text-[8px] font-bold text-emerald-600 bg-emerald-50 rounded px-1">$' + m.costo + '</span>';
+                        if (m.numero_seguimiento) step += '<span class="mt-0.5 text-[8px] font-mono font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5 select-all text-center break-all">' + m.numero_seguimiento + '</span>';
+                        if (m.notas) step += '<span class="mt-1 text-[8px] text-slate-600 leading-snug text-center px-1.5 py-0.5 bg-slate-100 rounded">' + m.notas + '</span>';
+                        step += '</div></div>';
+                        stepper.innerHTML += arrow + step;
+                    }
+                }
+
+                // Update action forms
+                var actionsDiv = expandRow ? expandRow.querySelector('.w-72') : null;
+                if (actionsDiv) {
+                    if (d.transiciones.length === 0) {
+                        actionsDiv.remove();
+                    } else {
+                        var html = '<h4 class="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-1.5">' +
+                            '<i class="fas fa-forward text-indigo-400"></i> Acciones</h4><div class="space-y-2">';
+                        d.transiciones.forEach(function(t) {
+                            var borderCls = actionBorderClass(t.key);
+                            html += '<form method="post" action="/ventas/pedidos/' + pk + '/envio/avanzar/" onclick="event.stopPropagation()" class="rounded-lg border p-3 transition ' + borderCls + '">';
+                            html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + getCsrf() + '">';
+                            html += '<input type="hidden" name="nuevo_estado" value="' + t.key + '">';
+                            html += '<input type="hidden" name="next" value="{% url "ventas:dashboard" %}">';
+                            html += '<div class="flex items-center gap-2 mb-2">';
+                            html += '<i class="fas ' + envioIcon(t.key) + ' text-xs" style="color:' + actionIconColor(t.key) + '"></i>';
+                            html += '<span class="text-xs font-bold text-slate-700">' + t.label + '</span></div>';
+                            html += '<div class="flex items-center gap-2 flex-wrap">';
+                            if (t.tramo) html += '<input type="number" name="costo" value="' + t.costo_std + '" step="0.01" min="0" class="w-20 border border-slate-300 rounded px-2 py-1 text-[11px] font-bold text-right focus:ring-1 focus:ring-indigo-500 outline-none" placeholder="$">';
+                            if (t.key === 'EN_CAMINO' || t.key === 'ENVIO_KOUX' || t.key === 'CAMBIO_EN_CAMINO') html += '<input type="text" name="numero_seguimiento" placeholder="Tracking" class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] font-mono focus:ring-1 focus:ring-indigo-500 outline-none">';
+                            var btnColor = actionBtnColor(t.key);
+                            html += '<button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color:' + btnColor + ';border-color:' + btnColor + '"><i class="fas fa-arrow-right mr-1"></i>Avanzar</button>';
+                            html += '</div></form>';
+                        });
+                        html += '</div>';
+                        actionsDiv.innerHTML = html;
+                        // Re-bind AJAX on new forms
+                        actionsDiv.querySelectorAll('form[action*="envio/avanzar"]').forEach(bindAjaxForm);
+                    }
+                }
+            })
+            .catch(function() { location.reload(); })
+            .finally(function() { btn.disabled = false; btn.innerHTML = origHTML; });
+        });
+    });
+
+    function bindAjaxForm(form) {
+        form.addEventListener('submit', function(e) {
+            if (form.querySelector('select[name="unidad_cambio"]')) return;
+            e.preventDefault();
+            var btn = form.querySelector('button[type="submit"]');
+            var origHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>…';
+            fetch(form.action, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body: new FormData(form)})
+            .then(function(r){return r.json();}).then(function(){location.reload();})
+            .catch(function(){location.reload();});
+        });
+    }
+
+    function getCsrf() {
+        var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return el ? el.value : '';
+    }
+
+    function showToast(msg) {
+        var t = document.createElement('div');
+        t.className = 'fixed bottom-4 right-4 z-50 bg-green-600 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold flex items-center gap-2 transition-all';
+        t.innerHTML = '<i class="fas fa-check-circle"></i> ' + msg;
+        document.body.appendChild(t);
+        setTimeout(function(){ t.style.opacity='0'; setTimeout(function(){ t.remove(); }, 300); }, 3000);
+    }
+
+    function envioClass(s) {
+        var m = {'ENTREGADO':'bg-green-100 text-green-700','CAMBIO_ENTREGADO':'bg-green-100 text-green-700','EN_CAMINO':'bg-blue-100 text-blue-700','CAMBIO_EN_CAMINO':'bg-blue-100 text-blue-700','DEVOLUCION':'bg-orange-100 text-orange-700','CAMBIO':'bg-orange-100 text-orange-700','ENVIAR':'bg-yellow-100 text-yellow-700','CAMBIO_ENVIAR':'bg-yellow-100 text-yellow-700','RECIBIDO_KOUX':'bg-emerald-100 text-emerald-700','ENVIO_KOUX':'bg-purple-100 text-purple-700'};
+        return m[s] || 'bg-slate-100 text-slate-600';
+    }
+    function envioIcon(s) {
+        var m = {'ENVIAR':'fa-box-open','EN_CAMINO':'fa-truck','ENTREGADO':'fa-check-circle','DEVOLUCION':'fa-undo','CAMBIO':'fa-exchange-alt','ENVIO_KOUX':'fa-truck','RECIBIDO_KOUX':'fa-store','CAMBIO_ENVIAR':'fa-box-open','CAMBIO_EN_CAMINO':'fa-shipping-fast','CAMBIO_ENTREGADO':'fa-check-double'};
+        return m[s] || 'fa-arrow-right';
+    }
+    function stepperClass(s) {
+        var m = {'ENVIAR':'bg-yellow-50 border-yellow-400','EN_CAMINO':'bg-blue-50 border-blue-400','ENTREGADO':'bg-green-50 border-green-500','DEVOLUCION':'bg-orange-50 border-orange-400','CAMBIO':'bg-orange-50 border-orange-400','ENVIO_KOUX':'bg-purple-50 border-purple-400','RECIBIDO_KOUX':'bg-emerald-50 border-emerald-400','CAMBIO_ENVIAR':'bg-amber-50 border-amber-400','CAMBIO_EN_CAMINO':'bg-cyan-50 border-cyan-400','CAMBIO_ENTREGADO':'bg-green-50 border-green-500'};
+        return m[s] || 'bg-slate-50 border-slate-300';
+    }
+    function stepperIcon(s) {
+        var m = {'ENVIAR':'fa-box-open text-yellow-600','EN_CAMINO':'fa-truck text-blue-600','ENTREGADO':'fa-check-circle text-green-600','DEVOLUCION':'fa-undo text-orange-600','CAMBIO':'fa-exchange-alt text-orange-600','ENVIO_KOUX':'fa-truck text-purple-600','RECIBIDO_KOUX':'fa-store text-emerald-600','CAMBIO_ENVIAR':'fa-box-open text-amber-600','CAMBIO_EN_CAMINO':'fa-shipping-fast text-cyan-600','CAMBIO_ENTREGADO':'fa-check-double text-green-600'};
+        return m[s] || 'fa-circle text-slate-400';
+    }
+    function actionBorderClass(k) {
+        var m = {'ENTREGADO':'border-green-200 bg-green-50/60','CAMBIO_ENTREGADO':'border-green-200 bg-green-50/60','DEVOLUCION':'border-orange-200 bg-orange-50/60','CAMBIO':'border-orange-200 bg-orange-50/60','RECIBIDO_KOUX':'border-emerald-200 bg-emerald-50/60','ENVIO_KOUX':'border-purple-200 bg-purple-50/60','CAMBIO_ENVIAR':'border-amber-200 bg-amber-50/60'};
+        return m[k] || 'border-slate-200 bg-white';
+    }
+    function actionIconColor(k) {
+        var m = {'DEVOLUCION':'#f97316','CAMBIO':'#f97316','ENTREGADO':'#22c55e','CAMBIO_ENTREGADO':'#22c55e','ENVIO_KOUX':'#a855f7','RECIBIDO_KOUX':'#059669','CAMBIO_ENVIAR':'#f59e0b','EN_CAMINO':'#3b82f6','CAMBIO_EN_CAMINO':'#06b6d4'};
+        return m[k] || '#94a3b8';
+    }
+    function actionBtnColor(k) {
+        var m = {'ENTREGADO':'#16a34a','CAMBIO_ENTREGADO':'#16a34a','DEVOLUCION':'#ea580c','CAMBIO':'#ea580c','RECIBIDO_KOUX':'#059669','ENVIO_KOUX':'#a855f7','CAMBIO_ENVIAR':'#b45309','EN_CAMINO':'#2563eb','CAMBIO_EN_CAMINO':'#2563eb'};
+        return m[k] || '#4f46e5';
+    }
+});
+</script>
+{% endblock %}

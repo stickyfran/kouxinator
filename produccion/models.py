@@ -129,15 +129,38 @@ class TipoCambio(models.Model):
 
     @classmethod
     def dolar_actual(cls):
-        """Retorna el valor del dólar oficial más reciente."""
+        """Retorna el valor del dólar oficial más reciente (cached 1h)."""
+        from django.core.cache import cache
+        cached = cache.get('tc_dolar_actual')
+        if cached is not None:
+            return cached
         tc = cls.ultimo()
-        return tc.dolar_oficial if tc else Decimal('1')
+        valor = tc.dolar_oficial if tc else Decimal('1')
+        cache.set('tc_dolar_actual', valor, 3600)
+        return valor
+
+    @classmethod
+    def invalidar_cache(cls):
+        """Invalida caches de TC al guardar un nuevo registro."""
+        from django.core.cache import cache
+        cache.delete('tc_dolar_actual')
+        cache.delete('tc_ipc_actual')
 
     @classmethod
     def ipc_actual(cls):
-        """Retorna el IPC acumulado más reciente."""
+        """Retorna el IPC acumulado más reciente (cached 1h)."""
+        from django.core.cache import cache
+        cached = cache.get('tc_ipc_actual')
+        if cached is not None:
+            return cached
         tc = cls.objects.filter(ipc_acumulado__isnull=False).first()
-        return tc.ipc_acumulado if tc else None
+        valor = tc.ipc_acumulado if tc else None
+        cache.set('tc_ipc_actual', valor, 3600)
+        return valor
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        TipoCambio.invalidar_cache()
 
 
 class HistorialPrecioInsumo(models.Model):

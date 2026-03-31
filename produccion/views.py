@@ -16,9 +16,40 @@ from decimal import Decimal
 from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
-from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, snapshot
+from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
 from notificaciones.models import Notificacion
+from simple_history.utils import bulk_update_with_history
+
+
+def _ajax_or_redirect(request, msg, redirect_url, **kwargs):
+    """Return JSON for AJAX requests, or redirect with message."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'msg': msg})
+    messages.success(request, msg)
+    if isinstance(redirect_url, tuple):
+        return redirect(redirect_url[0], *redirect_url[1:])
+    return redirect(redirect_url, **kwargs)
+
+
+def _ajax_warn(request, msg, redirect_url, **kwargs):
+    """Return JSON warning for AJAX requests, or redirect with warning."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': False, 'msg': msg})
+    messages.warning(request, msg)
+    if isinstance(redirect_url, tuple):
+        return redirect(redirect_url[0], *redirect_url[1:])
+    return redirect(redirect_url, **kwargs)
+
+
+def _ajax_error(request, msg, redirect_url, **kwargs):
+    """Return JSON error for AJAX requests, or redirect with error."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': False, 'msg': msg})
+    messages.error(request, msg)
+    if isinstance(redirect_url, tuple):
+        return redirect(redirect_url[0], *redirect_url[1:])
+    return redirect(redirect_url, **kwargs)
 
 # ─── Transiciones de estado válidas ──────────────────────────
 VALID_TRANSITIONS = UnidadFisica.VALID_TRANSITIONS
@@ -130,6 +161,8 @@ def insumo_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, insumo)
         insumo.soft_delete(user=request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': 'Insumo eliminado.'})
         messages.success(request, 'Insumo eliminado.')
         return redirect('produccion:insumo_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': insumo, 'tipo': 'Insumo'})
@@ -356,27 +389,28 @@ def taller_list(request):
                 unidad.avanzar_estado('CONFECCION')
                 unidad.save()
                 audit_editar(request, unidad, antes)
-                messages.success(request, f'Unidad #{unidad.pk} enviada a confección en {taller_conf.nombre}.')
+                return _ajax_or_redirect(request, f'Unidad #{unidad.pk} enviada a confección en {taller_conf.nombre}.', 'produccion:taller_list')
             else:
-                messages.error(request, 'Taller de confección no válido.')
+                return _ajax_error(request, 'Taller de confección no válido.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
     
     if request.method == 'POST' and 'confirmar_stock' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='CONFECCION')
-            count = 0
             with transaction.atomic():
-                for unidad in unidades:
-                    antes = snapshot(unidad)
-                    unidad.avanzar_estado('STOCK')
-                    unidad.save()
-                    audit_editar(request, unidad, antes)
-                    count += 1
-            if count:
-                messages.success(request, f'{count} unidad{"es" if count > 1 else ""} confirmada{"s" if count > 1 else ""} en stock.')
+                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CONFECCION'))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('STOCK')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_stock'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} confirmada{"s" if count > 1 else ""} en stock.', 'produccion:taller_list')
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
     if request.method == 'POST' and 'marcar_cortado_enviar' in request.POST:
@@ -384,32 +418,33 @@ def taller_list(request):
         taller_confeccion_id = request.POST.get('taller_confeccion_id')
 
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='CORTE')
             taller_conf = None
             if taller_confeccion_id:
                 taller_conf = Taller.objects.filter(
                     pk=taller_confeccion_id, tipo__in=['CONFECCION', 'AMBOS']
                 ).first()
-            count = 0
             with transaction.atomic():
-                for unidad in unidades:
-                    antes = snapshot(unidad)
-                    unidad.avanzar_estado('CORTE_LISTO')
+                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE'))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('CORTE_LISTO')
+                        if taller_conf:
+                            unidad.taller_confeccion = taller_conf
+                            if taller_conf.precio_estandar_confeccion:
+                                unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+                            unidad.avanzar_estado('CONFECCION')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
                     if taller_conf:
-                        unidad.taller_confeccion = taller_conf
-                        if taller_conf.precio_estandar_confeccion:
-                            unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
-                        unidad.avanzar_estado('CONFECCION')
-                    unidad.save()
-                    audit_editar(request, unidad, antes)
-                    count += 1
-            if count:
-                if taller_conf:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.')
-                else:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""}.')
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', 'produccion:taller_list')
+                    else:
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""}.', 'produccion:taller_list')
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
     if request.method == 'POST' and 'enviar_cortelisto_confeccion' in request.POST:
@@ -421,24 +456,25 @@ def taller_list(request):
                 pk=taller_confeccion_id, tipo__in=['CONFECCION', 'AMBOS']
             ).first()
             if taller_conf:
-                unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='CORTE_LISTO')
-                count = 0
                 with transaction.atomic():
-                    for unidad in unidades:
-                        antes = snapshot(unidad)
-                        unidad.taller_confeccion = taller_conf
-                        if taller_conf.precio_estandar_confeccion:
-                            unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
-                        unidad.avanzar_estado('CONFECCION')
-                        unidad.save()
-                        audit_editar(request, unidad, antes)
-                        count += 1
-                if count:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.')
+                    unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE_LISTO'))
+                    if unidades:
+                        edits = []
+                        for unidad in unidades:
+                            antes = snapshot(unidad)
+                            unidad.taller_confeccion = taller_conf
+                            if taller_conf.precio_estandar_confeccion:
+                                unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+                            unidad.avanzar_estado('CONFECCION')
+                            edits.append((unidad, antes))
+                        bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_confeccion', 'costo_confeccion_real', 'estado_produccion', 'fecha_confeccion'])
+                        audit_bulk_editar(request, edits)
+                        count = len(edits)
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', 'produccion:taller_list')
             else:
-                messages.error(request, 'Taller de confección no válido.')
+                return _ajax_error(request, 'Taller de confección no válido.', 'produccion:taller_list')
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad y un taller.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad y un taller.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
     if request.method == 'POST' and 'asignar_corte' in request.POST:
@@ -450,40 +486,45 @@ def taller_list(request):
                 pk=taller_corte_id, tipo__in=['CORTE', 'AMBOS']
             ).first()
             if taller_c:
-                unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='PENDIENTE')
-                count = 0
                 with transaction.atomic():
-                    for unidad in unidades:
-                        antes = snapshot(unidad)
-                        unidad.taller_corte = taller_c
-                        if taller_c.precio_estandar_corte:
-                            unidad.costo_corte_real = taller_c.precio_estandar_corte
-                        unidad.avanzar_estado('CORTE')
-                        unidad.save()
-                        audit_editar(request, unidad, antes)
-                        count += 1
-                if count:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a corte en {taller_c.nombre}.')
+                    unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='PENDIENTE'))
+                    if unidades:
+                        edits = []
+                        for unidad in unidades:
+                            antes = snapshot(unidad)
+                            unidad.taller_corte = taller_c
+                            if taller_c.precio_estandar_corte:
+                                unidad.costo_corte_real = taller_c.precio_estandar_corte
+                            unidad.avanzar_estado('CORTE')
+                            edits.append((unidad, antes))
+                        bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_corte', 'costo_corte_real', 'estado_produccion', 'fecha_corte'])
+                        audit_bulk_editar(request, edits)
+                        count = len(edits)
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a corte en {taller_c.nombre}.', 'produccion:taller_list')
             else:
-                messages.error(request, 'Taller de corte no válido.')
+                return _ajax_error(request, 'Taller de corte no válido.', 'produccion:taller_list')
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad y un taller.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad y un taller.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
     if request.method == 'POST' and 'cancelar_cortes' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='PENDIENTE')
-            count = 0
             with transaction.atomic():
-                for unidad in unidades:
-                    audit_eliminar(request, unidad)
-                    unidad.soft_delete(user=request.user)
-                    count += 1
-            if count:
-                messages.success(request, f'{count} corte{"s" if count > 1 else ""} pendiente{"s" if count > 1 else ""} cancelado{"s" if count > 1 else ""}.')
+                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='PENDIENTE'))
+                if unidades:
+                    eliminar_datos = [(u, snapshot(u)) for u in unidades]
+                    ahora = timezone.now()
+                    for unidad in unidades:
+                        unidad.is_deleted = True
+                        unidad.deleted_at = ahora
+                        unidad.deleted_by = request.user
+                    bulk_update_with_history(unidades, UnidadFisica, ['is_deleted', 'deleted_at', 'deleted_by'])
+                    audit_bulk_eliminar(request, eliminar_datos)
+                    count = len(unidades)
+                    return _ajax_or_redirect(request, f'{count} corte{"s" if count > 1 else ""} pendiente{"s" if count > 1 else ""} cancelado{"s" if count > 1 else ""}.', 'produccion:taller_list')
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
     
     # Unidades en proceso en todos los talleres (single query, split in Python)
@@ -651,113 +692,120 @@ def taller_detail(request, pk):
             unidad.fecha_pago_confeccion = timezone.now()
         unidad.save()
         audit_editar(request, unidad, antes)
-        messages.success(request, 'Pago registrado.')
-        return redirect('produccion:taller_detail', pk=pk)
+        return _ajax_or_redirect(request, 'Pago registrado.', ('produccion:taller_detail', pk))
 
     # POST bulk: pagar múltiples unidades pendientes (confección — en STOCK)
     if request.method == 'POST' and 'bulk_pagar' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(
-                pk__in=unidad_ids, estado_produccion='STOCK',
-                taller_confeccion=taller, pagado_confeccion=False
-            ).select_related('modelo')
-            monto_total = Decimal('0')
-            paid_units = []
-            for unidad in unidades:
-                antes = snapshot(unidad)
-                unidad.pagado_confeccion = True
-                unidad.fecha_pago_confeccion = timezone.now()
-                monto_total += unidad.costo_confeccion_real
-                unidad.save()
-                audit_editar(request, unidad, antes)
-                paid_units.append(unidad)
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(
+                    pk__in=unidad_ids, estado_produccion='STOCK',
+                    taller_confeccion=taller, pagado_confeccion=False
+                ))
+                if unidades:
+                    monto_total = Decimal('0')
+                    edits = []
+                    ahora = timezone.now()
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.pagado_confeccion = True
+                        unidad.fecha_pago_confeccion = ahora
+                        monto_total += unidad.costo_confeccion_real
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['pagado_confeccion', 'fecha_pago_confeccion'])
+                    audit_bulk_editar(request, edits)
 
-            if paid_units:
-                pago = PagoTaller.objects.create(
-                    taller=taller,
-                    tipo='CONFECCION',
-                    monto_total=monto_total,
-                    registrado_por=request.user if request.user.is_authenticated else None,
-                )
-                pago.unidades.set(paid_units)
-                messages.success(request, f'Pago de ${monto_total} registrado ({len(paid_units)} unidad{"es" if len(paid_units) > 1 else ""}).')
+                    pago = PagoTaller.objects.create(
+                        taller=taller,
+                        tipo='CONFECCION',
+                        monto_total=monto_total,
+                        registrado_por=request.user if request.user.is_authenticated else None,
+                    )
+                    pago.unidades.set(unidades)
+                    return _ajax_or_redirect(request, f'Pago de ${monto_total} registrado ({len(unidades)} unidad{"es" if len(unidades) > 1 else ""}).', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
 
     # POST bulk: pagar cortes pendientes (unidades que ya salieron de CORTE)
     if request.method == 'POST' and 'bulk_pagar_corte' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(
-                pk__in=unidad_ids, taller_corte=taller, pagado_corte=False
-            ).exclude(estado_produccion='CORTE').select_related('modelo')
-            monto_total = Decimal('0')
-            paid_units = []
-            for unidad in unidades:
-                antes = snapshot(unidad)
-                unidad.pagado_corte = True
-                unidad.fecha_pago_corte = timezone.now()
-                monto_total += unidad.costo_corte_real
-                unidad.save()
-                audit_editar(request, unidad, antes)
-                paid_units.append(unidad)
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(
+                    pk__in=unidad_ids, taller_corte=taller, pagado_corte=False
+                ).exclude(estado_produccion='CORTE'))
+                if unidades:
+                    monto_total = Decimal('0')
+                    edits = []
+                    ahora = timezone.now()
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.pagado_corte = True
+                        unidad.fecha_pago_corte = ahora
+                        monto_total += unidad.costo_corte_real
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['pagado_corte', 'fecha_pago_corte'])
+                    audit_bulk_editar(request, edits)
 
-            if paid_units:
-                pago = PagoTaller.objects.create(
-                    taller=taller,
-                    tipo='CORTE',
-                    monto_total=monto_total,
-                    registrado_por=request.user if request.user.is_authenticated else None,
-                )
-                pago.unidades.set(paid_units)
-                messages.success(request, f'Pago de corte ${monto_total} registrado ({len(paid_units)} unidad{"es" if len(paid_units) > 1 else ""}).')
+                    pago = PagoTaller.objects.create(
+                        taller=taller,
+                        tipo='CORTE',
+                        monto_total=monto_total,
+                        registrado_por=request.user if request.user.is_authenticated else None,
+                    )
+                    pago.unidades.set(unidades)
+                    return _ajax_or_redirect(request, f'Pago de corte ${monto_total} registrado ({len(unidades)} unidad{"es" if len(unidades) > 1 else ""}).', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
 
     # POST bulk: cancelar corte (revertir a PENDIENTE)
     if request.method == 'POST' and 'cancel_corte' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(
-                pk__in=unidad_ids, estado_produccion='CORTE', taller_corte=taller
-            )
-            count = 0
-            for unidad in unidades:
-                antes = snapshot(unidad)
-                unidad.avanzar_estado('PENDIENTE')
-                unidad.taller_corte = None
-                unidad.costo_corte_real = 0
-                unidad.fecha_corte = None
-                unidad.save()
-                audit_editar(request, unidad, antes)
-                count += 1
-            if count:
-                messages.success(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a pendiente.')
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(
+                    pk__in=unidad_ids, estado_produccion='CORTE', taller_corte=taller
+                ))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('PENDIENTE')
+                        unidad.taller_corte = None
+                        unidad.costo_corte_real = 0
+                        unidad.fecha_corte = None
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'taller_corte', 'costo_corte_real', 'fecha_corte'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a pendiente.', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
 
     # POST bulk: enviar confección a stock
     if request.method == 'POST' and 'bulk_a_stock' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(
-                pk__in=unidad_ids, estado_produccion='CONFECCION', taller_confeccion=taller
-            )
-            count = 0
-            for unidad in unidades:
-                antes = snapshot(unidad)
-                unidad.avanzar_estado('STOCK')
-                unidad.save()
-                audit_editar(request, unidad, antes)
-                count += 1
-            if count:
-                messages.success(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a stock.')
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(
+                    pk__in=unidad_ids, estado_produccion='CONFECCION', taller_confeccion=taller
+                ))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('STOCK')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_stock'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a stock.', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
     
     # POST bulk: marcar cortados y opcionalmente enviar a confección
@@ -766,31 +814,33 @@ def taller_detail(request, pk):
         taller_confeccion_id = request.POST.get('taller_confeccion_id')
 
         if unidad_ids:
-            unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='CORTE', taller_corte=taller)
             taller_conf = None
             if taller_confeccion_id:
                 taller_conf = Taller.objects.filter(
                     pk=taller_confeccion_id, tipo__in=['CONFECCION', 'AMBOS']
                 ).first()
-            count = 0
-            for unidad in unidades:
-                antes = snapshot(unidad)
-                unidad.avanzar_estado('CORTE_LISTO')
-                if taller_conf:
-                    unidad.taller_confeccion = taller_conf
-                    if taller_conf.precio_estandar_confeccion:
-                        unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
-                    unidad.avanzar_estado('CONFECCION')
-                unidad.save()
-                audit_editar(request, unidad, antes)
-                count += 1
-            if count:
-                if taller_conf:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a {taller_conf.nombre}.')
-                else:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""}.')
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE', taller_corte=taller))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('CORTE_LISTO')
+                        if taller_conf:
+                            unidad.taller_confeccion = taller_conf
+                            if taller_conf.precio_estandar_confeccion:
+                                unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+                            unidad.avanzar_estado('CONFECCION')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    if taller_conf:
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a {taller_conf.nombre}.', ('produccion:taller_detail', pk))
+                    else:
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""}.', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
 
     # POST bulk: enviar cortes listos a confección
@@ -803,23 +853,25 @@ def taller_detail(request, pk):
                 pk=taller_confeccion_id, tipo__in=['CONFECCION', 'AMBOS']
             ).first()
             if taller_conf:
-                unidades = UnidadFisica.objects.filter(pk__in=unidad_ids, estado_produccion='CORTE_LISTO', taller_corte=taller)
-                count = 0
-                for unidad in unidades:
-                    antes = snapshot(unidad)
-                    unidad.taller_confeccion = taller_conf
-                    if taller_conf.precio_estandar_confeccion:
-                        unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
-                    unidad.avanzar_estado('CONFECCION')
-                    unidad.save()
-                    audit_editar(request, unidad, antes)
-                    count += 1
-                if count:
-                    messages.success(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.')
+                with transaction.atomic():
+                    unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE_LISTO', taller_corte=taller))
+                    if unidades:
+                        edits = []
+                        for unidad in unidades:
+                            antes = snapshot(unidad)
+                            unidad.taller_confeccion = taller_conf
+                            if taller_conf.precio_estandar_confeccion:
+                                unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+                            unidad.avanzar_estado('CONFECCION')
+                            edits.append((unidad, antes))
+                        bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_confeccion', 'costo_confeccion_real', 'estado_produccion', 'fecha_confeccion'])
+                        audit_bulk_editar(request, edits)
+                        count = len(edits)
+                        return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', ('produccion:taller_detail', pk))
             else:
-                messages.error(request, 'Taller de confección no válido.')
+                return _ajax_error(request, 'Taller de confección no válido.', ('produccion:taller_detail', pk))
         else:
-            messages.warning(request, 'Seleccioná al menos una unidad y un taller.')
+            return _ajax_warn(request, 'Seleccioná al menos una unidad y un taller.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
 
     # POST para marcar corte como recibido (CORTE → CORTE_LISTO) — single unit fallback
@@ -832,7 +884,7 @@ def taller_detail(request, pk):
             unidad.avanzar_estado('CORTE_LISTO')
             unidad.save()
             audit_editar(request, unidad, antes)
-            messages.success(request, 'Corte marcado como recibido en stock.')
+            return _ajax_or_redirect(request, 'Corte marcado como recibido en stock.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
     
     # POST para enviar a siguiente fase — single unit fallback
@@ -846,8 +898,7 @@ def taller_detail(request, pk):
             if unidad.estado_produccion == 'CORTE_LISTO':
                 taller_confeccion_id = request.POST.get('taller_confeccion_id')
                 if not taller_confeccion_id:
-                    messages.error(request, 'Debe seleccionar un taller de confección.')
-                    return redirect('produccion:taller_detail', pk=pk)
+                    return _ajax_error(request, 'Debe seleccionar un taller de confección.', ('produccion:taller_detail', pk))
                 
                 taller_confeccion = Taller.objects.filter(
                     pk=taller_confeccion_id,
@@ -855,8 +906,7 @@ def taller_detail(request, pk):
                 ).first()
                 
                 if not taller_confeccion:
-                    messages.error(request, 'El taller seleccionado no es válido para confección.')
-                    return redirect('produccion:taller_detail', pk=pk)
+                    return _ajax_error(request, 'El taller seleccionado no es válido para confección.', ('produccion:taller_detail', pk))
                 
                 # Asignar taller y precio estándar si existe
                 unidad.taller_confeccion = taller_confeccion
@@ -873,10 +923,9 @@ def taller_detail(request, pk):
             
             unidad.save()
             audit_editar(request, unidad, antes)
-            messages.success(request, f'Unidad avanzó a {unidad.get_estado_produccion_display()}.')
+            return _ajax_or_redirect(request, f'Unidad avanzó a {unidad.get_estado_produccion_display()}.', ('produccion:taller_detail', pk))
         except ValueError as e:
-            messages.error(request, str(e))
-        return redirect('produccion:taller_detail', pk=pk)
+            return _ajax_error(request, str(e), ('produccion:taller_detail', pk))
     
     # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION
     talleres_confeccion = Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False)
@@ -967,6 +1016,8 @@ def taller_delete(request, pk):
         audit_eliminar(request, taller)
         taller.soft_delete(user=request.user)
         cache.delete('talleres_menu')
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': 'Taller eliminado.'})
         messages.success(request, 'Taller eliminado.')
         return redirect('produccion:taller_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': taller, 'tipo': 'Taller'})
@@ -1299,6 +1350,8 @@ def modelo_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, modelo)
         modelo.soft_delete(user=request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': 'Modelo eliminado.'})
         messages.success(request, 'Modelo eliminado.')
         return redirect('produccion:modelo_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': modelo, 'tipo': 'Modelo'})
@@ -1559,6 +1612,8 @@ def unidad_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, unidad)
         unidad.soft_delete(user=request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': 'Unidad eliminada.'})
         messages.success(request, 'Unidad eliminada.')
         return redirect('produccion:unidad_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': unidad, 'tipo': 'Unidad Física'})
@@ -2094,10 +2149,11 @@ def gsheets_exportar(request):
 def deposito_list(request):
     """Lista de depósitos con stock (vista de grid 3 columnas)."""
     from .models import Deposito
-    depositos = Deposito.objects.all()
+    depositos = Deposito.objects.annotate(
+        cantidad_unidades_count=Count('unidades', filter=Q(unidades__is_deleted=False))
+    ).order_by('id')
 
     # Total de unidades en todos los depósitos
-    from django.db.models import Count, Q
     total_unidades = UnidadFisica.objects.filter(
         deposito__isnull=False,
         deposito__is_deleted=False,
@@ -2259,7 +2315,9 @@ def transferir_a_deposito(request):
                 messages.error(request, f'Error en la transferencia: {str(e)}')
 
     # GET: listar unidades en stock sin depósito y todos los depósitos
-    depositos = Deposito.objects.filter(is_deleted=False).order_by('nombre')
+    depositos = Deposito.objects.filter(is_deleted=False).annotate(
+        cantidad_unidades_count=Count('unidades', filter=Q(unidades__is_deleted=False))
+    ).order_by('nombre')
     unidades_stock = UnidadFisica.objects.filter(
         estado_produccion='STOCK',
         is_deleted=False,

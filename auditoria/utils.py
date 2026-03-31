@@ -127,3 +127,48 @@ def audit_bulk_crear(request, objs, modelo_label=None):
         cambios={'cantidad': len(objs)},
         ip=_get_ip(request),
     )
+
+
+def audit_bulk_editar(request, edits):
+    """Registra ediciones masivas. `edits` = [(obj, antes_snapshot), ...]."""
+    if not edits:
+        return
+    ip = _get_ip(request)
+    usuario = request.user if request.user.is_authenticated else None
+    registros = []
+    for obj, antes in edits:
+        despues = snapshot(obj)
+        diff = _compute_diff(antes, despues)
+        if diff:
+            registros.append(RegistroAuditoria(
+                usuario=usuario,
+                accion='EDITAR',
+                modelo=_model_label(obj),
+                objeto_id=obj.pk,
+                objeto_repr=str(obj)[:255],
+                cambios=diff,
+                ip=ip,
+            ))
+    if registros:
+        RegistroAuditoria.objects.bulk_create(registros)
+
+
+def audit_bulk_eliminar(request, items):
+    """Registra eliminaciones masivas. `items` = [(obj, datos_snapshot), ...]."""
+    if not items:
+        return
+    ip = _get_ip(request)
+    usuario = request.user if request.user.is_authenticated else None
+    registros = []
+    for obj, datos in items:
+        registros.append(RegistroAuditoria(
+            usuario=usuario,
+            accion='ELIMINAR',
+            modelo=_model_label(obj),
+            objeto_id=obj.pk,
+            objeto_repr=str(obj)[:255],
+            cambios={k: {'old': v, 'new': None} for k, v in datos.items()},
+            ip=ip,
+        ))
+    if registros:
+        RegistroAuditoria.objects.bulk_create(registros)

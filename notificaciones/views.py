@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import JsonResponse
 from .models import Notificacion, ConfiguracionAlerta
 from .services import generar_alertas
 from kouxinator.roles import permiso_required
@@ -39,6 +40,9 @@ def marcar_leida(request, pk):
     notif.leida = True
     notif.save(update_fields=['leida'])
     cache.delete(f"notif_unread_{request.user.pk}")
+    # AJAX: return JSON so the frontend can redirect via JS without server round-trip
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'enlace': notif.enlace or ''})
     if notif.enlace:
         return redirect(notif.enlace)
     return redirect('notificaciones:notificacion_list')
@@ -52,6 +56,8 @@ def marcar_todas_leidas(request):
             leida=False,
         ).update(leida=True)
         cache.delete(f"notif_unread_{request.user.pk}")
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': 'Todas las notificaciones marcadas como leídas.'})
         messages.success(request, 'Todas las notificaciones marcadas como leídas.')
     return redirect('notificaciones:notificacion_list')
 

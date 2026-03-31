@@ -63,6 +63,7 @@ def _build_ventas_90d() -> list[list[str]]:
         Pedido.objects
         .filter(fecha_creacion__gte=hace_90)
         .select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago')
+        .annotate(n_items=Count('items', filter=Q(items__is_deleted=False)))
         .order_by('-fecha_creacion')
     )
 
@@ -71,7 +72,7 @@ def _build_ventas_90d() -> list[list[str]]:
         'Método Pago', 'Moneda', 'Monto Total', 'Items', 'Notas',
     ]]
     for p in pedidos:
-        n_items = p.items.count()
+        n_items = p.n_items
         rows.append([
             str(p.pk),
             _fecha(p.fecha_creacion),
@@ -94,6 +95,7 @@ def _build_modelos_stock() -> list[list[str]]:
 
     modelos = (
         Modelo.objects
+        .select_related('taller_corte', 'taller_confeccion')
         .annotate(
             en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
         )

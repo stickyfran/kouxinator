@@ -670,3 +670,112 @@
 </div>
 
 {% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    // Intercept all form submissions on this page for AJAX
+    document.querySelectorAll('form[method="post"]').forEach(function(form){
+        form.addEventListener('submit', function(e){
+            e.preventDefault();
+            var btn = form.querySelector('button[type="submit"]:focus') || 
+                      form.querySelector('button[type="submit"][name]');
+            // Find which submit button was clicked
+            var submitter = e.submitter;
+            var fd = new FormData(form);
+            if(submitter && submitter.name){
+                fd.append(submitter.name, submitter.value || '1');
+            }
+            // Disable all submit buttons in this form
+            var btns = form.querySelectorAll('button[type="submit"]');
+            btns.forEach(function(b){ b.disabled=true; b.style.opacity='0.6'; });
+
+            fetch(form.action || window.location.href, {
+                method: 'POST',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: fd
+            })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                if(d.ok){
+                    showGlobalToast(d.msg);
+                } else if(d.msg){
+                    showGlobalToast(d.msg);
+                }
+                // Smooth-reload: fetch current page and swap content
+                fetch(window.location.href, {headers:{'X-Requested-With':'SmoothReload'}})
+                .then(function(r){ return r.text(); })
+                .then(function(html){
+                    var parser = new DOMParser();
+                    var doc = parser.parseFromString(html, 'text/html');
+                    var newContent = doc.querySelector('section.px-4');
+                    var oldContent = document.querySelector('section.px-4');
+                    if(newContent && oldContent){
+                        oldContent.innerHTML = newContent.innerHTML;
+                        // Re-run inline scripts in the new content
+                        oldContent.querySelectorAll('script').forEach(function(s){
+                            var ns = document.createElement('script');
+                            ns.textContent = s.textContent;
+                            s.parentNode.replaceChild(ns, s);
+                        });
+                        // Re-attach AJAX interceptors to new forms
+                        initAjaxForms();
+                    }
+                    // Update breadcrumb badges too
+                    var newBread = doc.querySelector('.inline-flex.items-center.gap-2.text-xs');
+                    var oldBread = document.querySelector('.inline-flex.items-center.gap-2.text-xs');
+                    if(newBread && oldBread) oldBread.innerHTML = newBread.innerHTML;
+                })
+                .catch(function(){ location.reload(); });
+            })
+            .catch(function(){ location.reload(); });
+        });
+    });
+
+    // Store reference to re-attach after content swap
+    window.initAjaxForms = function(){
+        document.querySelectorAll('form[method="post"]').forEach(function(form){
+            if(form.dataset.ajaxBound) return;
+            form.dataset.ajaxBound = '1';
+            form.addEventListener('submit', function(e){
+                e.preventDefault();
+                var submitter = e.submitter;
+                var fd = new FormData(form);
+                if(submitter && submitter.name) fd.append(submitter.name, submitter.value || '1');
+                var btns = form.querySelectorAll('button[type="submit"]');
+                btns.forEach(function(b){ b.disabled=true; b.style.opacity='0.6'; });
+                fetch(form.action || window.location.href, {
+                    method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd
+                })
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if(d.msg) showGlobalToast(d.msg);
+                    fetch(window.location.href, {headers:{'X-Requested-With':'SmoothReload'}})
+                    .then(function(r){ return r.text(); })
+                    .then(function(html){
+                        var parser = new DOMParser();
+                        var doc = parser.parseFromString(html, 'text/html');
+                        var nc = doc.querySelector('section.px-4');
+                        var oc = document.querySelector('section.px-4');
+                        if(nc && oc){
+                            oc.innerHTML = nc.innerHTML;
+                            oc.querySelectorAll('script').forEach(function(s){
+                                var ns = document.createElement('script');
+                                ns.textContent = s.textContent;
+                                s.parentNode.replaceChild(ns, s);
+                            });
+                            initAjaxForms();
+                        }
+                        var nb = doc.querySelector('.inline-flex.items-center.gap-2.text-xs');
+                        var ob = document.querySelector('.inline-flex.items-center.gap-2.text-xs');
+                        if(nb && ob) ob.innerHTML = nb.innerHTML;
+                    })
+                    .catch(function(){ location.reload(); });
+                })
+                .catch(function(){ location.reload(); });
+            });
+        });
+    };
+})();
+</script>
+{% endblock %}

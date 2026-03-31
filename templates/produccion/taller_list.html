@@ -385,3 +385,51 @@ if (document.getElementById('select-all-confeccion')) {
     </a>
 </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    function bindForms(){
+        document.querySelectorAll('form[method="post"]').forEach(function(form){
+            if(form.dataset.ajaxBound) return;
+            form.dataset.ajaxBound = '1';
+            form.addEventListener('submit', function(e){
+                e.preventDefault();
+                var submitter = e.submitter;
+                var fd = new FormData(form);
+                if(submitter && submitter.name) fd.append(submitter.name, submitter.value || '1');
+                form.querySelectorAll('button[type="submit"]').forEach(function(b){ b.disabled=true; b.style.opacity='0.6'; });
+                fetch(form.action || window.location.href, {
+                    method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd
+                })
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if(d.msg) showGlobalToast(d.msg);
+                    // Smooth-reload content
+                    fetch(window.location.href, {headers:{'X-Requested-With':'SmoothReload'}})
+                    .then(function(r){ return r.text(); })
+                    .then(function(html){
+                        var parser = new DOMParser();
+                        var doc = parser.parseFromString(html, 'text/html');
+                        var nc = doc.querySelector('section.px-4');
+                        var oc = document.querySelector('section.px-4');
+                        if(nc && oc){
+                            oc.innerHTML = nc.innerHTML;
+                            oc.querySelectorAll('script').forEach(function(s){
+                                var ns = document.createElement('script');
+                                ns.textContent = s.textContent;
+                                s.parentNode.replaceChild(ns, s);
+                            });
+                            bindForms();
+                        }
+                    })
+                    .catch(function(){ location.reload(); });
+                })
+                .catch(function(){ location.reload(); });
+            });
+        });
+    }
+    bindForms();
+})();
+</script>
+{% endblock %}

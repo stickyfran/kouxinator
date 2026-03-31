@@ -1,5 +1,7 @@
 """Lógica para generación automática de alertas."""
-from django.db.models import Count, Q
+from decimal import Decimal
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from datetime import timedelta
 
@@ -38,14 +40,20 @@ def generar_alertas():
     existing_insumo_titles = set(
         Notificacion.objects.filter(tipo='STOCK_BAJO', leida=False).values_list('titulo', flat=True)
     )
-    for insumo in Insumo.objects.filter(stock_minimo__gt=0):
-        if insumo.stock_bajo:
+    # Annotate stock in a single query instead of N+1 property calls
+    insumos_qs = Insumo.objects.filter(stock_minimo__gt=0).annotate(
+        _entradas=Coalesce(Sum('movimientos__cantidad', filter=Q(movimientos__tipo='ENTRADA')), Decimal('0')),
+        _salidas=Coalesce(Sum('movimientos__cantidad', filter=Q(movimientos__tipo='SALIDA')), Decimal('0')),
+    )
+    for insumo in insumos_qs:
+        stock = insumo._entradas - insumo._salidas
+        if stock < insumo.stock_minimo:
             titulo = f'Stock bajo insumo: {insumo.nombre}'
             if titulo not in existing_insumo_titles:
                 Notificacion.objects.create(
                     tipo='STOCK_BAJO',
                     titulo=titulo,
-                    mensaje=f'El insumo {insumo.nombre} tiene {insumo.stock_actual} '
+                    mensaje=f'El insumo {insumo.nombre} tiene {stock} '
                             f'{insumo.get_unidad_medida_display()} en stock '
                             f'(mínimo: {insumo.stock_minimo}).',
                     enlace='/produccion/insumos/stock/',

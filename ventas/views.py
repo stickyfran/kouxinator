@@ -31,6 +31,14 @@ def _safe_redirect(next_url, fallback_url):
     return redirect(fallback_url)
 
 
+def _ajax_or_redirect(request, msg, redirect_url):
+    """Return JSON for AJAX requests, or redirect with message."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'msg': msg})
+    messages.success(request, msg)
+    return redirect(redirect_url)
+
+
 # ─── Dashboard Ventas ─────────────────────────────────────────
 @login_required
 def dashboard(request):
@@ -276,8 +284,7 @@ def cliente_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, cliente)
         cliente.soft_delete(user=request.user)
-        messages.success(request, 'Cliente eliminado.')
-        return redirect('ventas:cliente_list')
+        return _ajax_or_redirect(request, 'Cliente eliminado.', 'ventas:cliente_list')
     return render(request, 'ventas/confirm_delete.html', {'objeto': cliente, 'tipo': 'Cliente'})
 
 
@@ -345,8 +352,7 @@ def canal_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, canal)
         canal.soft_delete(user=request.user)
-        messages.success(request, 'Canal eliminado.')
-        return redirect('ventas:canal_list')
+        return _ajax_or_redirect(request, 'Canal eliminado.', 'ventas:canal_list')
     return render(request, 'ventas/confirm_delete.html', {'objeto': canal, 'tipo': 'Canal de Venta'})
 
 
@@ -390,8 +396,7 @@ def metodo_pago_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, metodo)
         metodo.delete()
-        messages.success(request, 'Método de pago eliminado.')
-        return redirect('ventas:metodo_pago_list')
+        return _ajax_or_redirect(request, 'Método de pago eliminado.', 'ventas:metodo_pago_list')
     return render(request, 'ventas/confirm_delete.html', {'objeto': metodo, 'tipo': 'Método de Pago'})
 
 
@@ -704,8 +709,7 @@ def pedido_delete(request, pk):
             detalle.soft_delete(user=request.user)
         audit_eliminar(request, pedido)
         pedido.soft_delete(user=request.user)
-        messages.success(request, 'Pedido eliminado.')
-        return redirect('ventas:dashboard')
+        return _ajax_or_redirect(request, 'Pedido eliminado.', 'ventas:dashboard')
     return render(request, 'ventas/confirm_delete.html', {'objeto': pedido, 'tipo': 'Pedido'})
 
 
@@ -723,8 +727,7 @@ def detalle_delete(request, pk):
         audit_eliminar(request, detalle)
         detalle.soft_delete(user=request.user)
         pedido.calcular_total()
-        messages.success(request, 'Detalle eliminado.')
-        return redirect('ventas:pedido_detail', pk=pedido.pk)
+        return _ajax_or_redirect(request, 'Detalle eliminado.', ('ventas:pedido_detail', pedido.pk))
     return render(request, 'ventas/confirm_delete.html', {'objeto': detalle, 'tipo': 'Detalle de Pedido'})
 
 
@@ -980,6 +983,18 @@ def venta_rapida(request, modelo_pk=None):
         modelo_pks = [item['modelo_pk'] for item in items_data]
         modelos_bulk = Modelo.objects.in_bulk(modelo_pks)
 
+        # Batch stock check — one query for all models instead of N individual counts
+        stock_disponible = dict(
+            UnidadFisica.objects.filter(
+                modelo_id__in=modelo_pks,
+                estado_produccion='STOCK',
+                deposito__isnull=True,
+                is_deleted=False,
+            ).exclude(
+                detallepedido__is_deleted=False,
+            ).values('modelo_id').annotate(cnt=Count('id')).values_list('modelo_id', 'cnt')
+        )
+
         # Pre-validate stock availability before creating anything
         stock_errors = []
         for item in items_data:
@@ -987,13 +1002,7 @@ def venta_rapida(request, modelo_pk=None):
             if not item_modelo:
                 stock_errors.append(f'Modelo #{item["modelo_pk"]} no existe')
                 continue
-            available = item_modelo.unidades.filter(
-                estado_produccion='STOCK',
-                deposito__isnull=True,
-            ).exclude(
-                detallepedido__isnull=False,
-                detallepedido__is_deleted=False,
-            ).count()
+            available = stock_disponible.get(item['modelo_pk'], 0)
             if available < item['cantidad']:
                 stock_errors.append(
                     f'{item_modelo.nombre} {item_modelo.talle} {item_modelo.color}: '
@@ -1259,7 +1268,64 @@ def envio_avanzar(request, pk):
     sincronizar_estado_logistico(pedido, nuevo_estado)
     pedido.save(update_fields=['estado_envio', 'estado_logistico'])
 
-    messages.success(request, f'Pedido #{pedido.pk} → {ESTADO_ENVIO_DICT[nuevo_estado]}')
+    msg = f'Pedido #{pedido.pk} → {ESTADO_ENVIO_DICT[nuevo_estado]}'
+
+    # AJAX: return JSON so the dashboard can update inline without reload
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        pedido.refresh_from_db()
+        # Build new transiciones for this pedido
+        costos_std_cache = dict(CostoTramoEnvio.objects.values_list('tramo', 'costo_estandar'))
+        nuevas_trans = []
+        estado_logistico_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+        for estado_key in TRANSICIONES_ENVIO.get(pedido.estado_envio, []):
+            if pedido.estado_envio == 'RECIBIDO_KOUX' and estado_logistico_nombre == 'Devolución':
+                continue
+            tramo = ''
+            costo_std = '0'
+            if estado_key == 'EN_CAMINO':
+                tramo = 'ENVIO_INICIAL'
+            elif estado_key == 'ENVIO_KOUX':
+                tramo = 'DEVOLUCION'
+            elif estado_key == 'CAMBIO_EN_CAMINO':
+                tramo = 'CAMBIO'
+            if tramo:
+                costo_std = str(costos_std_cache.get(tramo, Decimal('0')))
+            nuevas_trans.append({
+                'key': estado_key,
+                'label': ESTADO_ENVIO_DICT[estado_key],
+                'costo_std': costo_std,
+                'tramo': tramo,
+            })
+
+        # Latest movimiento for stepper update
+        ultimo_mov = pedido.movimientos_envio.order_by('-fecha').first()
+        mov_data = None
+        if ultimo_mov:
+            mov_data = {
+                'estado': ultimo_mov.estado,
+                'estado_display': ultimo_mov.get_estado_display(),
+                'fecha': ultimo_mov.fecha.strftime('%d/%m %H:%M'),
+                'costo': str(ultimo_mov.costo) if ultimo_mov.costo else '0',
+                'numero_seguimiento': ultimo_mov.numero_seguimiento or '',
+                'notas': ultimo_mov.notas or '',
+            }
+
+        return JsonResponse({
+            'ok': True,
+            'msg': msg,
+            'pedido_pk': pedido.pk,
+            'nuevo_estado': pedido.estado_envio,
+            'nuevo_estado_display': pedido.get_estado_envio_display(),
+            'estado_logistico': {
+                'nombre': pedido.estado_logistico.nombre if pedido.estado_logistico else '',
+                'color': pedido.estado_logistico.color if pedido.estado_logistico else '#94a3b8',
+                'icono': pedido.estado_logistico.icono if pedido.estado_logistico else 'fa-circle',
+            },
+            'transiciones': nuevas_trans,
+            'ultimo_movimiento': mov_data,
+        })
+
+    messages.success(request, msg)
     return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
 
 

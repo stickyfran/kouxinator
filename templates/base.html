@@ -273,6 +273,83 @@
         document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.color=t});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.color=''})});
         if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
     </script>
+
+    <!-- Global delete confirmation modal -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+        <div class="bg-white rounded-2xl border border-red-200 shadow-xl p-8 text-center max-w-sm mx-4">
+            <div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-triangle-exclamation text-xl text-red-600"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800">Eliminar <span id="delete-modal-type"></span></h3>
+            <p class="mt-2 text-sm text-slate-500">¿Estás seguro de que querés eliminar <strong id="delete-modal-name" class="text-slate-700"></strong>?</p>
+            <div class="mt-5 flex items-center justify-center gap-3">
+                <button id="delete-modal-confirm" class="flex items-center gap-2 bg-red-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-red-700 transition shadow-sm">
+                    <i class="fas fa-trash"></i> Sí, eliminar
+                </button>
+                <button id="delete-modal-cancel" class="border border-slate-300 text-slate-600 font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function(){
+        var modal=document.getElementById('delete-modal');
+        if(!modal)return;
+        var nameEl=document.getElementById('delete-modal-name');
+        var typeEl=document.getElementById('delete-modal-type');
+        var confirmBtn=document.getElementById('delete-modal-confirm');
+        var cancelBtn=document.getElementById('delete-modal-cancel');
+        var pendingUrl=null;
+        var pendingRow=null;
+
+        document.addEventListener('click',function(e){
+            var link=e.target.closest('[data-delete-url]');
+            if(!link)return;
+            e.preventDefault();
+            pendingUrl=link.dataset.deleteUrl;
+            pendingRow=link.closest('tr')||link.closest('[data-delete-container]');
+            nameEl.textContent=link.dataset.deleteName||'este elemento';
+            typeEl.textContent=link.dataset.deleteType||'';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+        cancelBtn.addEventListener('click',function(){hideModal();});
+        modal.addEventListener('click',function(e){if(e.target===modal)hideModal();});
+
+        confirmBtn.addEventListener('click',function(){
+            if(!pendingUrl)return;
+            confirmBtn.disabled=true;
+            confirmBtn.innerHTML='<i class="fas fa-spinner fa-spin mr-1"></i>Eliminando…';
+            var csrf=document.querySelector('input[name="csrfmiddlewaretoken"]');
+            var token=csrf?csrf.value:'';
+            // If no CSRF in page, try cookie
+            if(!token){var m=document.cookie.match(/csrftoken=([^;]+)/);if(m)token=m[1];}
+            var fd=new FormData();
+            fd.append('csrfmiddlewaretoken',token);
+            fetch(pendingUrl,{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'},body:fd})
+            .then(function(r){return r.json();})
+            .then(function(d){
+                if(d.ok){
+                    if(pendingRow){pendingRow.style.transition='all 0.3s';pendingRow.style.opacity='0';pendingRow.style.maxHeight='0';setTimeout(function(){pendingRow.remove();},300);}
+                    showGlobalToast(d.msg||'Eliminado correctamente.');
+                }else{location.reload();}
+            })
+            .catch(function(){location.reload();})
+            .finally(function(){hideModal();confirmBtn.disabled=false;confirmBtn.innerHTML='<i class="fas fa-trash"></i> Sí, eliminar';});
+        });
+
+        function hideModal(){modal.classList.add('hidden');modal.classList.remove('flex');pendingUrl=null;pendingRow=null;}
+    })();
+
+    function showGlobalToast(msg){
+        var t=document.createElement('div');
+        t.className='fixed bottom-4 right-4 z-50 bg-green-600 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold flex items-center gap-2';
+        t.innerHTML='<i class="fas fa-check-circle"></i> '+msg;
+        document.body.appendChild(t);
+        setTimeout(function(){t.style.opacity='0';t.style.transition='opacity 0.3s';setTimeout(function(){t.remove();},300);},3000);
+    }
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
