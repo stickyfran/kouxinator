@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.http import JsonResponse
 
 from .roles import permiso_required, get_user_role
@@ -112,9 +112,7 @@ def user_toggle_active(request, pk):
 @permiso_required('usuarios.ver')
 def rol_list(request):
     """Lista de roles."""
-    roles = Rol.objects.all()
-    for rol in roles:
-        rol.num_usuarios = rol.usuarios.count()
+    roles = Rol.objects.annotate(num_usuarios=Count('usuarios'))
     return render(request, 'usuarios/rol_list.html', {'roles': roles})
 
 

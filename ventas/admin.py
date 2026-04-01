@@ -37,6 +37,7 @@ class DetallePedidoInline(admin.TabularInline):
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
     list_display = ['id', 'canal', 'estado_logistico', 'cliente', 'monto_total', 'fecha_creacion']
+    list_select_related = ['canal', 'estado_logistico', 'cliente']
     list_filter = ['canal', 'estado_logistico']
     search_fields = ['notas', 'cliente__nombre']
     inlines = [DetallePedidoInline]

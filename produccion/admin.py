@@ -59,5 +59,6 @@ class UnidadFisicaAdmin(admin.ModelAdmin):
         'taller_confeccion', 'costo_confeccion_real',
         'es_personalizada',
     ]
+    list_select_related = ['modelo', 'taller_corte', 'taller_confeccion']
     list_filter = ['estado_produccion', 'es_personalizada']
     search_fields = ['modelo__nombre']

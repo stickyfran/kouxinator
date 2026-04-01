@@ -701,12 +701,15 @@ def pedido_delete(request, pk):
     pedido = get_object_or_404(Pedido.all_objects, pk=pk)
     if request.method == 'POST':
         # Restaurar estado de todas las unidades y soft-delete detalles
-        for detalle in pedido.items.select_related('unidad_fisica'):
+        detalles = list(pedido.items.select_related('unidad_fisica'))
+        unidades_to_update = []
+        for detalle in detalles:
             if detalle.unidad_fisica:
-                unidad = detalle.unidad_fisica
-                unidad.estado_produccion = detalle.estado_previo or 'STOCK'
-                unidad.save()
+                detalle.unidad_fisica.estado_produccion = detalle.estado_previo or 'STOCK'
+                unidades_to_update.append(detalle.unidad_fisica)
             detalle.soft_delete(user=request.user)
+        if unidades_to_update:
+            UnidadFisica.objects.bulk_update(unidades_to_update, ['estado_produccion'])
         audit_eliminar(request, pedido)
         pedido.soft_delete(user=request.user)
         return _ajax_or_redirect(request, 'Pedido eliminado.', 'ventas:dashboard')
@@ -843,15 +846,15 @@ def venta_rapida(request, modelo_pk=None):
             messages.error(request, f'No hay stock disponible de {modelo}.')
             return redirect('produccion:modelo_list')
 
-    canales = CanalVenta.objects.all()
-    estados = EstadoPedido.objects.all()
+    canales = list(CanalVenta.objects.all())
+    estados = list(EstadoPedido.objects.all())
     clientes = Cliente.objects.all()
 
-    # Detect "Local" canal for default selection
-    canal_local = canales.filter(nombre__icontains='local').first()
+    # Detect "Local" canal for default selection (Python filter, no extra query)
+    canal_local = next((c for c in canales if 'local' in c.nombre.lower()), None)
     
     # Get "Finalizado" estado for default when Local + no requiere_envio
-    estado_finalizado = EstadoPedido.objects.filter(nombre__iexact='Finalizado').first()
+    estado_finalizado = next((e for e in estados if e.nombre.lower() == 'finalizado'), None)
 
     # Modelos con stock disponible (para agregar items extra via JS)
     modelos_con_stock = list(

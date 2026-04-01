@@ -245,11 +245,17 @@
                 <i class="fas fa-sewing-needle text-blue-500"></i>
                 <h2 class="text-lg font-bold text-blue-900">En Confección ({{ en_confeccion|length }})</h2>
             </div>
-            <button type="submit" name="bulk_a_stock" value="1"
-                    style="background-color: #2563eb; color: #fff;"
-                    class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
-                <i class="fas fa-box-open"></i> Enviar a Stock
-            </button>
+            <div class="flex gap-3 w-full sm:w-auto">
+                <button type="submit" name="revertir_confeccion" value="1"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer flex-1 sm:flex-none justify-center">
+                    <i class="fas fa-undo"></i> Volver atrás
+                </button>
+                <button type="submit" name="bulk_a_stock" value="1"
+                        style="background-color: #2563eb; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer flex-1 sm:flex-none justify-center">
+                    <i class="fas fa-box-open"></i> Enviar a Stock
+                </button>
+            </div>
         </div>
 
         <div class="overflow-x-auto">

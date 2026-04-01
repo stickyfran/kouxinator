@@ -365,7 +365,7 @@ def report_export_excel(request):
         ),
     ).prefetch_related('modelo_insumos__insumo')
 
-    for row_idx, m in enumerate(modelos.iterator(), 2):
+    for row_idx, m in enumerate(modelos, 2):
         costo_insumos = Decimal('0')
         for mi in m.modelo_insumos.all():
             c = mi.insumo.costo_unitario * dolar if mi.insumo.moneda == 'USD' else mi.insumo.costo_unitario

@@ -161,7 +161,8 @@ class Pedido(SoftDeleteMixin):
         return f"Pedido #{self.pk} - {self.canal} - ${self.monto_total}"
 
     def calcular_total(self):
-        total = sum(item.precio_final_cobrado for item in self.items.all())
+        from django.db.models import Sum
+        total = self.items.aggregate(total=Sum('precio_final_cobrado'))['total'] or 0
         self.monto_total = total
         self.save(update_fields=['monto_total'])
         return total
