@@ -3,36 +3,36 @@
 
 # Obtener la ruta del script
 $strPath = Split-Path -Parent $MyInvocation.MyCommand.Path
-Write-Host "📂 Ruta del script: $strPath" -ForegroundColor Cyan
+Write-Host "[*] Ruta del script: $strPath" -ForegroundColor Cyan
 
 # 1. Matar instancias existentes de python.exe
-Write-Host "`n🔴 Cerrando instancias de Python..." -ForegroundColor Yellow
+Write-Host "`n[!] Cerrando instancias de Python..." -ForegroundColor Yellow
 try {
     Get-Process -Name python -ErrorAction SilentlyContinue | Stop-Process -Force -Verbose
-    Write-Host "✅ Python cerrado" -ForegroundColor Green
+    Write-Host "[OK] Python cerrado" -ForegroundColor Green
 } catch {
-    Write-Host "⚠️  No hay instancias de Python ejecutándose" -ForegroundColor Gray
+    Write-Host "[INFO] No hay instancias de Python ejecutándose" -ForegroundColor Gray
 }
 
 # 2. Cambiar al directorio del proyecto
 Set-Location -Path $strPath
-Write-Host "`n📍 Directorio actual: $(Get-Location)" -ForegroundColor Cyan
+Write-Host "`n[*] Directorio actual: $(Get-Location)" -ForegroundColor Cyan
 
 # 3. Verificar si git existe
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    Write-Host "`n❌ Git no está instalado o no está en PATH" -ForegroundColor Red
+    Write-Host "`n[ERROR] Git no está instalado o no está en PATH" -ForegroundColor Red
     Read-Host "Presiona ENTER para cerrar"
     exit 1
 }
 
 # 4. Clonar o hacer pull
-Write-Host "`n🔄 Actualizando repositorio..." -ForegroundColor Yellow
+Write-Host "`n[*] Actualizando repositorio..." -ForegroundColor Yellow
 
 if (Test-Path ".git") {
-    Write-Host "📦 Repositorio ya existe. Ejecutando git pull..." -ForegroundColor Cyan
+    Write-Host "[*] Repositorio ya existe. Ejecutando git pull..." -ForegroundColor Cyan
     & git pull origin master
 } else {
-    Write-Host "📦 Clonando repositorio..." -ForegroundColor Cyan
+    Write-Host "[*] Clonando repositorio..." -ForegroundColor Cyan
     # Si no existe, nos movemos al padre y clonamos
     Set-Location -Path (Split-Path -Parent $strPath)
     & git clone https://github.com/stickyfran/kouxinator.git
@@ -40,9 +40,9 @@ if (Test-Path ".git") {
 }
 
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "`n✅ Actualización completada correctamente" -ForegroundColor Green
+    Write-Host "`n[OK] Actualización completada correctamente" -ForegroundColor Green
 } else {
-    Write-Host "`n❌ Error durante la actualización (código: $LASTEXITCODE)" -ForegroundColor Red
+    Write-Host "`n[ERROR] Error durante la actualización (código: $LASTEXITCODE)" -ForegroundColor Red
 }
 
 # 5. Mantener la ventana abierta
