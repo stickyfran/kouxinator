@@ -116,8 +116,7 @@
                 <span class="hdr-empresa">{{ remito_titulo }}</span>
             </div>
             <div class="hdr-right">
-                <div class="hdr-remito">REMITO</div>
-                <div class="hdr-num">N° {{ remito.pk|stringformat:"05d" }}</div>
+                <div class="hdr-remito">REMITO N° {{ remito.pk|stringformat:"05d" }}</div>
                 <div class="hdr-fecha">{{ remito.fecha|date:"d/m/Y" }}</div>
             </div>
         </div>
