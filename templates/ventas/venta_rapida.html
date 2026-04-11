@@ -52,9 +52,14 @@
                 <!-- Item con selects cascada: Modelo → Talle → Color -->
                 <div class="item-row bg-slate-50 rounded-lg p-3 border border-slate-200" data-index="0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <select id="modeloSelect0" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateTalles(0)">
-                            <option value="">Modelo...</option>
-                        </select>
+                        <!-- Custom modelo combobox -->
+                        <div class="modelo-combobox relative flex-1 min-w-40" data-index="0">
+                            <input type="text" id="modeloInput0" placeholder="Modelo..." autocomplete="off"
+                                class="w-full border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                                oninput="filterModeloDropdown(0)" onfocus="openModeloDropdown(0)" onblur="closeModeloDropdown(0, event)">
+                            <div id="modeloDropdown0" class="modelo-dropdown hidden absolute z-50 left-0 top-full mt-1 w-full bg-white border border-slate-300 rounded shadow-lg max-h-48 overflow-y-auto"></div>
+                            <select id="modeloSelect0" class="item-modelo-select sr-only"></select>
+                        </div>
                         <select id="talleSelect0" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="updateColores(0)" disabled>
                             <option value="">Talle</option>
                         </select>
@@ -202,10 +207,9 @@
     });
 
     // ── SELECTOR CASCADA: Modelo → Talle → Color ────────────
-    function initModeloSelect(index) {
-        const select = document.getElementById(`modeloSelect${index}`);
-        if (!select) return;
 
+    // Construye la lista de modelos únicos (nombre+genero) con su stock
+    function buildModelosUnicos() {
         const unicos = new Map();
         modelosStock.forEach(m => {
             const key = `${m.nombre}|${m.genero}`;
@@ -215,49 +219,96 @@
                 unicos.set(key, { nombre: m.nombre, genero: m.genero, stock });
             }
         });
+        return unicos;
+    }
 
-        select.innerHTML = '<option value="">Modelo...</option>';
+    function initModeloSelect(index) {
+        const dropdown = document.getElementById(`modeloDropdown${index}`);
+        if (!dropdown) return;
+        renderModeloDropdown(index, '');
+    }
+
+    function renderModeloDropdown(index, filter) {
+        const dropdown = document.getElementById(`modeloDropdown${index}`);
+        const hiddenSelect = document.getElementById(`modeloSelect${index}`);
+        if (!dropdown) return;
+
+        const filterLower = filter.toLowerCase();
+        const unicos = buildModelosUnicos();
+
+        dropdown.innerHTML = '';
+        // Reconstruir hidden select sync
+        hiddenSelect.innerHTML = '<option value=""></option>';
+
         unicos.forEach((data, key) => {
+            const label = `${data.nombre} (${data.stock})`;
+            if (filterLower && !data.nombre.toLowerCase().includes(filterLower)) return;
+
+            const color = GENERO_COLORS[data.genero] || GENERO_COLORS.U;
+
+            // Opción en hidden select
             const opt = document.createElement('option');
             opt.value = key;
-            opt.textContent = `${data.nombre} (${data.stock})`;
-            opt.style.backgroundColor = GENERO_COLORS[data.genero] || GENERO_COLORS.U;
-            opt.style.color = '#fff';
-            select.appendChild(opt);
-        });
+            opt.textContent = label;
+            hiddenSelect.appendChild(opt);
 
-        // Habilitar búsqueda parcial por texto
-        enablePartialSearch(select);
-    }
-
-    // ── BÚSQUEDA PARCIAL EN SELECT ──────────────────────────
-    // Permite escribir varias letras seguidas para buscar coincidencia parcial
-    function enablePartialSearch(select) {
-        let searchBuffer = '';
-        let searchTimeout = null;
-
-        select.addEventListener('keydown', function(e) {
-            // Solo interceptar teclas de texto (1 char), no Enter/Tab/etc
-            if (e.key.length !== 1) return;
-            e.preventDefault();
-
-            clearTimeout(searchTimeout);
-            searchBuffer += e.key.toLowerCase();
-
-            // Buscar la primera opción que contenga el texto escrito
-            const options = Array.from(select.options);
-            const match = options.find(opt =>
-                opt.value && opt.textContent.toLowerCase().includes(searchBuffer)
-            );
-            if (match) {
-                select.value = match.value;
-                select.dispatchEvent(new Event('change'));
-            }
-
-            // Reset buffer después de 800ms sin teclear
-            searchTimeout = setTimeout(() => { searchBuffer = ''; }, 800);
+            // Botón en dropdown visible
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.value = key;
+            btn.dataset.label = label;
+            btn.className = 'w-full text-left px-3 py-1.5 text-xs font-semibold text-white hover:opacity-80 transition';
+            btn.style.backgroundColor = color;
+            btn.textContent = label;
+            btn.addEventListener('mousedown', function(e) {
+                e.preventDefault(); // evita que onblur cierre antes del click
+                chooseModelo(index, key, label);
+            });
+            dropdown.appendChild(btn);
         });
     }
+
+    function openModeloDropdown(index) {
+        const dropdown = document.getElementById(`modeloDropdown${index}`);
+        if (dropdown) dropdown.classList.remove('hidden');
+    }
+
+    function closeModeloDropdown(index, event) {
+        // Pequeño delay para que mousedown del botón se ejecute primero
+        setTimeout(() => {
+            const dropdown = document.getElementById(`modeloDropdown${index}`);
+            if (dropdown) dropdown.classList.add('hidden');
+        }, 150);
+    }
+
+    function filterModeloDropdown(index) {
+        const input = document.getElementById(`modeloInput${index}`);
+        renderModeloDropdown(index, input.value);
+        openModeloDropdown(index);
+        // Si el usuario borra el texto, limpiar selección
+        if (!input.value) {
+            const hiddenSelect = document.getElementById(`modeloSelect${index}`);
+            hiddenSelect.value = '';
+            updateTalles(index);
+        }
+    }
+
+    function chooseModelo(index, key, label) {
+        const input = document.getElementById(`modeloInput${index}`);
+        const hiddenSelect = document.getElementById(`modeloSelect${index}`);
+        const dropdown = document.getElementById(`modeloDropdown${index}`);
+
+        input.value = label;
+        hiddenSelect.value = key;
+        dropdown.classList.add('hidden');
+        // Color de fondo del input según género
+        const genero = key.split('|')[1];
+        input.style.backgroundColor = GENERO_COLORS[genero] || GENERO_COLORS.U;
+        input.style.color = '#fff';
+        updateTalles(index);
+    }
+
+    // La búsqueda parcial ahora está incorporada en el input del combobox custom
 
     // ── Modelo change → Talles ──────────────────────────────
     window.updateTalles = function(index) {
@@ -271,6 +322,9 @@
             talleSelect.disabled = true;
             colorSelect.innerHTML = '<option value="">Color</option>';
             colorSelect.disabled = true;
+            // Limpiar color del input combobox
+            const input = document.getElementById(`modeloInput${index}`);
+            if (input) { input.style.backgroundColor = ''; input.style.color = ''; }
             clearModeloPk(index);
             return;
         }
@@ -475,9 +529,13 @@
         const html = `
             <div class="item-row bg-slate-50 rounded-lg p-3 border border-slate-200" data-index="${idx}">
                 <div class="flex items-center gap-2 flex-wrap">
-                    <select id="modeloSelect${idx}" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateTalles(${idx})">
-                        <option value="">Modelo...</option>
-                    </select>
+                    <div class="modelo-combobox relative flex-1 min-w-40" data-index="${idx}">
+                        <input type="text" id="modeloInput${idx}" placeholder="Modelo..." autocomplete="off"
+                            class="w-full border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                            oninput="filterModeloDropdown(${idx})" onfocus="openModeloDropdown(${idx})" onblur="closeModeloDropdown(${idx}, event)">
+                        <div id="modeloDropdown${idx}" class="modelo-dropdown hidden absolute z-50 left-0 top-full mt-1 w-full bg-white border border-slate-300 rounded shadow-lg max-h-48 overflow-y-auto"></div>
+                        <select id="modeloSelect${idx}" class="item-modelo-select sr-only"></select>
+                    </div>
                     <select id="talleSelect${idx}" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="updateColores(${idx})" disabled>
                         <option value="">Talle</option>
                     </select>
