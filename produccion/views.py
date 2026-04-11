@@ -605,7 +605,7 @@ def taller_list(request):
     # Unidades en proceso en todos los talleres (single query, split in Python)
     all_active_units = list(UnidadFisica.objects.filter(
         estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION']
-    ).select_related('modelo', 'taller_corte', 'taller_confeccion').order_by('-fecha_creacion'))
+    ).select_related('modelo', 'taller_corte', 'taller_confeccion').order_by('fecha_creacion'))
     
     unidades_pendientes_corte = [u for u in all_active_units if u.estado_produccion == 'PENDIENTE']
     unidades_en_corte = [u for u in all_active_units if u.estado_produccion == 'CORTE']
@@ -729,7 +729,7 @@ def taller_detail(request, pk):
     all_taller_units = list(
         UnidadFisica.objects.filter(taller_units_q)
         .select_related('modelo')
-        .order_by('-fecha_actualizacion')
+        .order_by('fecha_creacion')
     )
     
     if taller.tipo in ('CORTE', 'AMBOS'):
