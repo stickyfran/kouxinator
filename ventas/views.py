@@ -1833,6 +1833,7 @@ def cliente_detail(request, pk):
         'metodos_pago': MetodoPago.objects.filter(activo=True),
         'historial_pagos': historial_pagos,
         'remitos': remitos,
+        'from_produccion': request.GET.get('from') == 'produccion',
     })
 
 
@@ -2046,6 +2047,58 @@ def remito_mayorista_crear(request, cliente_pk):
         'metodos_pago': MetodoPago.objects.filter(activo=True),
         'saldo_a_favor': saldo_a_favor,
     })
+
+
+@login_required
+@permiso_required('ventas.editar')
+def remito_mayorista_anular(request, pk):
+    """Anula un remito mayorista: revierte unidades a STOCK, restaura depósito y elimina pagos asociados."""
+    remito = get_object_or_404(RemitoMayorista, pk=pk)
+    cliente = remito.cliente
+
+    if request.method != 'POST':
+        return redirect('ventas:cliente_detail', pk=cliente.pk)
+
+    with transaction.atomic():
+        # 1) Eliminar PagoPedido asociados a este remito
+        PagoPedido.objects.filter(
+            pedido__cliente=cliente,
+            notas__icontains=f'Remito #{remito.pk}',
+        ).delete()
+
+        # 2) Revertir cada unidad entregada
+        for detalle_remito in remito.items.select_related(
+            'detalle_pedido__unidad_fisica',
+            'detalle_pedido__pedido__cliente__deposito',
+        ).all():
+            det = detalle_remito.detalle_pedido
+            if not det.unidad_fisica_id:
+                continue
+            u = det.unidad_fisica
+
+            # Restaurar estado a STOCK
+            if u.estado_produccion == 'VENDIDO':
+                u.estado_produccion = 'STOCK'
+                u.fecha_vendido = None
+
+            # Volver al depósito del mayorista si corresponde
+            if cliente.deposito_id and u.deposito_id != cliente.deposito_id:
+                u.deposito = cliente.deposito
+                DepositoMovimiento.objects.create(
+                    deposito=cliente.deposito,
+                    unidad_fisica=u,
+                    tipo_movimiento='ENTRADA',
+                    usuario=request.user,
+                    notas=f'Revertido — Anulación Remito #{remito.pk}',
+                )
+            u.save()
+
+        # 3) Eliminar el remito (DetalleRemito se elimina por CASCADE)
+        audit_eliminar(request, remito)
+        remito.delete()
+
+    messages.success(request, f'Remito #{pk:05d} anulado. Las unidades fueron devueltas al depósito.')
+    return redirect('ventas:cliente_detail', pk=cliente.pk)
 
 
 @login_required

@@ -60,6 +60,7 @@ urlpatterns = [
     # Remitos Mayorista
     path('clientes/<int:cliente_pk>/remito/nuevo/', views.remito_mayorista_crear, name='remito_mayorista_crear'),
     path('remitos/<int:pk>/', views.remito_mayorista_ver, name='remito_mayorista_ver'),
+    path('remitos/<int:pk>/anular/', views.remito_mayorista_anular, name='remito_mayorista_anular'),
 
     # Envíos
     path('envios/', views.envio_panel, name='envio_panel'),
