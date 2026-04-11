@@ -76,31 +76,6 @@
                     </div>
                 {% endfor %}
             </div>
-
-            <!-- Pagination -->
-            {% if page_obj.has_other_pages %}
-                <div class="flex justify-center gap-2 mb-8">
-                    {% if page_obj.has_previous %}
-                        <a href="?page=1" class="px-4 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 transition">
-                            <i class="fas fa-chevron-left"></i> Anterior
-                        </a>
-                    {% endif %}
-
-                    {% for num in page_obj.paginator.page_range %}
-                        {% if page_obj.number == num %}
-                            <span class="px-4 py-2 bg-amber-500 text-white font-bold rounded-lg">{{ num }}</span>
-                        {% else %}
-                            <a href="?page={{ num }}" class="px-4 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 transition">{{ num }}</a>
-                        {% endif %}
-                    {% endfor %}
-
-                    {% if page_obj.has_next %}
-                        <a href="?page={{ page_obj.next_page_number }}" class="px-4 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 transition">
-                            Siguiente <i class="fas fa-chevron-right"></i>
-                        </a>
-                    {% endif %}
-                </div>
-            {% endif %}
         {% else %}
             <div class="text-center py-16 bg-white rounded-2xl border border-slate-200 border-dashed">
                 <i class="fas fa-inbox text-5xl text-slate-300 mb-4"></i>

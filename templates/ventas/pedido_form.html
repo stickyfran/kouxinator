@@ -26,3 +26,17 @@
     </form>
 </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    ['id_monto_sena'].forEach(function(id) {
+        var inp = document.getElementById(id);
+        if (!inp) return;
+        inp.setAttribute('type', 'text');
+        inp.setAttribute('inputmode', 'numeric');
+        inp.setAttribute('data-pf', '');
+    });
+})();
+</script>
+{% endblock %}

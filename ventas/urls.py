@@ -9,6 +9,7 @@ urlpatterns = [
     # Clientes
     path('clientes/', views.cliente_list, name='cliente_list'),
     path('clientes/nuevo/', views.cliente_create, name='cliente_create'),
+    path('clientes/<int:pk>/', views.cliente_detail, name='cliente_detail'),
     path('clientes/<int:pk>/editar/', views.cliente_edit, name='cliente_edit'),
     path('clientes/<int:pk>/eliminar/', views.cliente_delete, name='cliente_delete'),
     path('clientes/exportar/', views.cliente_export, name='cliente_export'),
@@ -35,16 +36,30 @@ urlpatterns = [
     path('pedidos/', views.pedido_list, name='pedido_list'),
     path('pedidos/nuevo/', views.pedido_create, name='pedido_create'),
     path('pedidos/<int:pk>/', views.pedido_detail, name='pedido_detail'),
+    path('pedidos/<int:pk>/remito/', views.pedido_remito, name='pedido_remito'),
     path('pedidos/<int:pk>/editar/', views.pedido_edit, name='pedido_edit'),
     path('pedidos/<int:pk>/eliminar/', views.pedido_delete, name='pedido_delete'),
+    path('pedidos/<int:pk>/imagenes/', views.pedido_imagenes_upload, name='pedido_imagenes_upload'),
+    path('imagenes/<int:pk>/eliminar/', views.imagen_pedido_delete, name='imagen_pedido_delete'),
     path('pedidos/exportar/', views.pedido_export, name='pedido_export'),
 
     # Detalles
     path('detalles/<int:pk>/eliminar/', views.detalle_delete, name='detalle_delete'),
 
+    # Pagos de Pedido
+    path('pedidos/<int:pedido_pk>/pagos/agregar/', views.pago_pedido_add, name='pago_pedido_add'),
+    path('pagos/<int:pk>/eliminar/', views.pago_pedido_delete, name='pago_pedido_delete'),
+
     # Venta Rápida
     path('venta-rapida/', views.venta_rapida, name='venta_rapida'),
     path('venta-rapida/<int:modelo_pk>/', views.venta_rapida, name='venta_rapida_modelo'),
+
+    # Pedidos en Producción
+    path('pedidos-produccion/', views.pedidos_produccion, name='pedidos_produccion'),
+
+    # Remitos Mayorista
+    path('clientes/<int:cliente_pk>/remito/nuevo/', views.remito_mayorista_crear, name='remito_mayorista_crear'),
+    path('remitos/<int:pk>/', views.remito_mayorista_ver, name='remito_mayorista_ver'),
 
     # Envíos
     path('envios/', views.envio_panel, name='envio_panel'),

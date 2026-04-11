@@ -1,6 +1,7 @@
 from django import forms
 from django.forms import inlineformset_factory
-from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal
+from decimal import Decimal
+from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal, PagoPedido
 from produccion.models import UnidadFisica
 
 
@@ -47,12 +48,25 @@ class EstadoPedidoForm(forms.ModelForm):
 
 
 class PedidoForm(forms.ModelForm):
+    # PrecioFormatter convierte "0" a "" antes del submit, así que hacemos el campo
+    # opcional y lo normalizamos a Decimal('0') en clean si viene vacío.
+    monto_sena = forms.DecimalField(
+        required=False,
+        min_value=Decimal('0'),
+        label='Seña',
+        widget=forms.TextInput(attrs={'inputmode': 'numeric', 'data-pf': ''}),
+    )
+
     class Meta:
         model = Pedido
-        fields = ['canal', 'estado_logistico', 'cliente', 'notas']
+        fields = ['canal', 'estado_logistico', 'cliente', 'nombre_comprador', 'monto_sena', 'notas']
         widgets = {
             'notas': forms.Textarea(attrs={'rows': 3}),
         }
+
+    def clean_monto_sena(self):
+        val = self.cleaned_data.get('monto_sena')
+        return val if val is not None else Decimal('0')
 
 
 class DetallePedidoForm(forms.ModelForm):
@@ -71,3 +85,12 @@ class DetallePedidoForm(forms.ModelForm):
         ).exclude(
             id__in=unidades_con_detalle
         ).select_related('modelo')
+
+
+class PagoPedidoForm(forms.ModelForm):
+    class Meta:
+        model = PagoPedido
+        fields = ['monto', 'metodo_pago', 'notas']
+        widgets = {
+            'notas': forms.TextInput(attrs={'placeholder': 'Ej: Seña inicial, Saldo parcial...'}),
+        }

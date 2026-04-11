@@ -71,7 +71,7 @@
                 {% for u in unidades %}
                 <tr class="hover:bg-slate-50 transition">
                     <td class="px-6 py-3 text-slate-500 tabular-nums">{{ u.pk }}</td>
-                    <td class="px-6 py-3 font-semibold text-slate-800">{{ u.modelo }}</td>
+                    <td class="px-6 py-3 font-semibold text-slate-800">{% if u.modelo %}{{ u.modelo }}{% else %}<span class="text-purple-700">{{ u.notas_medidas|default:"Personalizada" }}</span>{% endif %}</td>
                     <td class="px-6 py-3">
                         {% if u.estado_produccion == 'PENDIENTE' %}
                         <span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs font-bold"><i class="fas fa-hourglass-start mr-1"></i>Pendiente</span>

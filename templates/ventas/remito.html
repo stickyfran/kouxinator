@@ -1,0 +1,472 @@
+{% load ventas_tags %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Remito — Pedido #{{ pedido.pk }}</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+    /* ── Etiqueta térmica 150mm × 100mm (horizontal / landscape) ── */
+    @page {
+        size: 150mm 100mm;
+        margin: 0;
+    }
+    @media print {
+        html, body { margin: 0; padding: 0; }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print { display: none !important; }
+        .label { box-shadow: none !important; margin: 0 !important; border: none !important; }
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9pt;
+        color: #000;
+        background: #e5e7eb;
+    }
+    .label {
+        width: 150mm;
+        height: 100mm;
+        padding: 2mm;
+        margin: 20px auto;
+        background: #fff;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 2px 12px rgba(0,0,0,.12);
+        border: 1px solid #ccc;
+    }
+    .label-inner {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* ── Header ── */
+    .hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1.5pt solid #000;
+        padding-bottom: 1.5mm;
+        margin-bottom: 1.5mm;
+    }
+    .hdr-left { display: flex; align-items: center; gap: 2mm; }
+    .hdr-logo { max-height: 10mm; max-width: 25mm; object-fit: contain; }
+    .hdr-empresa { font-size: 12pt; font-weight: 900; letter-spacing: -.3px; }
+    .hdr-right { text-align: right; }
+    .hdr-remito { font-size: 11pt; font-weight: 900; letter-spacing: .5px; }
+    .hdr-num { font-size: 9pt; font-weight: 700; }
+    .hdr-fecha { font-size: 8pt; color: #444; }
+
+    /* ── Body (2 columns) ── */
+    .body { display: flex; gap: 2.5mm; flex: 1; overflow: hidden; }
+    .col-left { flex: 1; display: flex; flex-direction: column; gap: 1.5mm; overflow: hidden; }
+    .col-right { width: 28mm; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1mm; }
+
+    /* ── Sections ── */
+    .sec-title {
+        font-size: 7pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        color: #555;
+        border-bottom: .5pt solid #999;
+        padding-bottom: .5mm;
+        margin-bottom: .5mm;
+    }
+
+    /* ── Info rows ── */
+    .irow { display: flex; gap: 1mm; line-height: 1.3; }
+    .ilbl { font-size: 8pt; color: #555; min-width: 14mm; flex-shrink: 0; }
+    .ival { font-size: 8pt; font-weight: 700; word-break: break-word; }
+
+    /* ── Items table ── */
+    .itbl { width: 100%; border-collapse: collapse; }
+    .itbl th {
+        font-size: 7pt; font-weight: 700; text-transform: uppercase;
+        text-align: left; border-bottom: .8pt solid #000; padding: .5mm 1mm;
+        letter-spacing: .5px; color: #333;
+    }
+    .itbl th.r { text-align: right; }
+    .itbl td { font-size: 8pt; padding: .4mm 1mm; border-bottom: .3pt solid #ddd; }
+    .itbl td.r { text-align: right; font-weight: 700; }
+    .itbl td.prod { font-weight: 700; }
+
+    /* ── Totals ── */
+    .total-row {
+        display: flex; justify-content: flex-end; align-items: center;
+        gap: 3mm; padding-top: 1mm; border-top: 1pt solid #000;
+        margin-top: auto;
+    }
+    .total-lbl { font-size: 9pt; font-weight: 700; text-transform: uppercase; }
+    .total-val { font-size: 12pt; font-weight: 900; }
+    .sena-val { font-size: 8pt; font-weight: 700; color: #555; margin-right: 2mm; }
+
+    /* ── QR ── */
+    .qr-box { width: 26mm; height: 26mm; }
+    .qr-box svg { width: 100% !important; height: 100% !important; }
+    .qr-label { font-size: 6pt; color: #777; text-align: center; }
+
+    /* ── Envio ── */
+    .envio-box {
+        border: .8pt solid #000; border-radius: 1mm; padding: 1mm 1.5mm;
+        margin-top: .5mm;
+    }
+    .envio-title { font-size: 7pt; font-weight: 900; text-transform: uppercase; letter-spacing: .5px; margin-bottom: .5mm; }
+
+    /* ── Footer ── */
+    .ftr {
+        display: flex; justify-content: space-between; align-items: flex-end;
+        border-top: .5pt solid #999; padding-top: 1mm; margin-top: 1mm;
+        font-size: 7pt; color: #777;
+    }
+
+    /* ── Print bar ── */
+    .print-bar {
+        text-align: center; padding: 16px; background: #fff;
+        display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .print-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #4f46e5; color: #fff; border: none;
+        padding: 10px 24px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .print-btn:hover { background: #4338ca; }
+    .zpl-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #0f766e; color: #fff; border: none;
+        padding: 10px 24px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .zpl-btn:hover { background: #115e59; }
+    .back-link {
+        display: inline-flex; align-items: center; gap: 6px;
+        color: #64748b; text-decoration: none; font-size: 10pt;
+        font-weight: 600; font-family: Arial, sans-serif;
+    }
+    .back-link:hover { color: #334155; }
+
+    /* ── ZPL panel ── */
+    .zpl-panel {
+        max-width: 800px; margin: 12px auto; background: #1e293b;
+        border-radius: 8px; padding: 16px; display: none;
+    }
+    .zpl-panel.visible { display: block; }
+    .zpl-panel h3 { color: #94a3b8; font-size: 10pt; margin-bottom: 8px; font-family: Arial, sans-serif; }
+    .zpl-code {
+        width: 100%; background: #0f172a; color: #22d3ee; border: 1px solid #334155;
+        border-radius: 6px; padding: 12px; font-family: 'Courier New', monospace;
+        font-size: 9pt; white-space: pre; overflow-x: auto; resize: vertical;
+        min-height: 120px;
+    }
+    .zpl-copy {
+        margin-top: 8px; background: #334155; color: #e2e8f0; border: none;
+        padding: 6px 16px; border-radius: 6px; font-size: 9pt; font-weight: 700;
+        cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .zpl-copy:hover { background: #475569; }
+    .copy-img-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #7c3aed; color: #fff; border: none;
+        padding: 10px 24px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .copy-img-btn:hover { background: #6d28d9; }
+</style>
+</head>
+<body>
+
+<!-- Barra de acciones (no se imprime) -->
+<div class="print-bar no-print">
+    <button class="print-btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
+    <button class="copy-img-btn" onclick="copyPngToClipboard()">🖼️ Copiar a Portapapeles</button>
+    <button class="zpl-btn" onclick="toggleZpl()">⚡ Ver ZPL</button>
+    <a href="{% url 'ventas:pedido_detail' pedido.pk %}" class="back-link">← Volver al pedido</a>
+</div>
+
+<!-- ════════ ETIQUETA 150mm × 100mm ════════ -->
+<div class="label">
+    <div class="label-inner">
+
+        <!-- HEADER -->
+        <div class="hdr">
+            <div class="hdr-left">
+                {% if app_logo_url %}
+                <img src="{{ app_logo_url }}" alt="{{ remito_titulo }}" class="hdr-logo">
+                {% endif %}
+                <span class="hdr-empresa">{{ remito_titulo }}</span>
+            </div>
+            <div class="hdr-right">
+                <div class="hdr-remito">REMITO</div>
+                <div class="hdr-num">N° {{ pedido.pk|stringformat:"05d" }}</div>
+                <div class="hdr-fecha">{{ pedido.fecha_creacion|date:"d/m/Y" }}</div>
+            </div>
+        </div>
+
+        <!-- BODY: 2 columns -->
+        <div class="body">
+
+            <!-- LEFT COLUMN: info + items -->
+            <div class="col-left">
+
+                <!-- Cliente -->
+                <div>
+                    <div class="sec-title">Cliente</div>
+                    <div class="irow">
+                        <span class="ilbl">Nombre:</span>
+                        <span class="ival">{% if pedido.cliente %}{{ pedido.cliente.nombre }}{% elif pedido.nombre_comprador %}{{ pedido.nombre_comprador }}{% else %}—{% endif %}</span>
+                    </div>
+                    {% if pedido.telefono_envio or pedido.cliente and pedido.cliente.telefono %}
+                    <div class="irow">
+                        <span class="ilbl">Tel:</span>
+                        <span class="ival">{% firstof pedido.telefono_envio pedido.cliente.telefono "—" %}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Pedido -->
+                <div>
+                    <div class="sec-title">Pedido</div>
+                    <div style="display:flex; gap:4mm; flex-wrap:wrap;">
+                        <div class="irow"><span class="ilbl">Canal:</span><span class="ival">{{ pedido.canal.nombre }}</span></div>
+                        {% if pedido.metodo_pago %}
+                        <div class="irow"><span class="ilbl">Pago:</span><span class="ival">{{ pedido.metodo_pago.nombre }}</span></div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Items -->
+                <div style="flex:1; overflow:hidden;">
+                    <div class="sec-title">Productos</div>
+                    <table class="itbl">
+                        <thead>
+                            <tr><th>Producto</th><th>Talle</th><th>Color</th><th class="r">Precio</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for d in detalles %}
+                            <tr>
+                                <td class="prod">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }}{% else %}{{ d.descripcion|default:"Personalizada" }}{% endif %}</td>
+                                <td>{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.talle }}{% else %}—{% endif %}</td>
+                                <td>{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.color }}{% else %}—{% endif %}</td>
+                                <td class="r">${{ d.precio_final_cobrado|pesos }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Envío (si aplica) -->
+                {% if pedido.requiere_envio and pedido.direccion_envio %}
+                <div class="envio-box">
+                    <div class="envio-title">📦 Envío</div>
+                    <div class="irow"><span class="ilbl">Dir:</span><span class="ival">{{ pedido.direccion_envio }}</span></div>
+                    {% if ultimo_seguimiento %}
+                    <div class="irow"><span class="ilbl">Track:</span><span class="ival" style="font-family:'Courier New',monospace;">{{ ultimo_seguimiento }}</span></div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Total -->
+                <div class="total-row">
+                    {% if pedido.monto_sena %}
+                    <span class="sena-val">Seña: ${{ pedido.monto_sena|pesos }}</span>
+                    {% endif %}
+                    <span class="total-lbl">Total{% if pedido.moneda_pago == 'USD' %} USD{% endif %}:</span>
+                    <span class="total-val">${{ pedido.monto_total|pesos }}</span>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: QR -->
+            <div class="col-right">
+                <div class="qr-box" id="qr-container"></div>
+                <div class="qr-label">Escanear para<br>ver detalle</div>
+                {% if pedido.notas %}
+                <div style="margin-top:1mm; font-size:7pt; color:#333; word-break:break-word; text-align:center;">
+                    <strong>Notas:</strong><br>{{ pedido.notas|truncatewords:20 }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="ftr">
+            <div>
+                {{ remito_titulo }}{% if config.remito_direccion %} · {{ config.remito_direccion }}{% endif %}{% if config.remito_telefono %} · {{ config.remito_telefono }}{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════════ ZPL PANEL (no se imprime) ════════ -->
+<div class="zpl-panel no-print" id="zpl-panel">
+    <h3>⚡ Código ZPL — Copiar y enviar a ZebraDesigner o impresora directa</h3>
+    <textarea class="zpl-code" id="zpl-code" readonly></textarea>
+    <button class="zpl-copy" onclick="copyZpl()">📋 Copiar ZPL</button>
+</div>
+
+<script>
+// ── QR Code ──
+(function() {
+    var qrText = "{{ qr_data|escapejs }}";
+    var qr = qrcode(0, 'M');
+    qr.addData(qrText);
+    qr.make();
+    document.getElementById('qr-container').innerHTML = qr.createSvgTag({cellSize: 2, margin: 0});
+})();
+
+// ── ZPL Generation ──
+function buildZpl() {
+    // Label: 100mm x 150mm @ 203dpi → 812 dots × 1200 dots (standard 4x6)
+    var lines = [];
+    lines.push('^XA');
+    lines.push('^CI28');
+    lines.push('^PW812');
+    lines.push('^LL1200');
+    lines.push('^LH16,16');
+
+    // Header
+    lines.push('^FO16,8^GB780,2,2^FS');
+    lines.push('^FO16,14^A0N,24,24^FD{{ remito_titulo|escapejs }}^FS');
+    lines.push('^FO520,14^A0N,20,20^FDREMITO {{ pedido.pk|stringformat:"05d" }}^FS');
+    lines.push('^FO16,42^A0N,14,14^FD{{ pedido.fecha_creacion|date:"d/m/Y" }}^FS');
+
+    // Cliente section
+    lines.push('^FO16,60^A0N,14,14^FDCLIENTE^FS');
+    {% if pedido.cliente %}
+    lines.push('^FO16,76^A0N,16,16^FD{{ pedido.cliente.nombre|escapejs }}^FS');
+    {% elif pedido.nombre_comprador %}
+    lines.push('^FO16,76^A0N,16,16^FD{{ pedido.nombre_comprador|escapejs }}^FS');
+    {% endif %}
+    {% if pedido.telefono_envio %}
+    lines.push('^FO16,94^A0N,12,12^FDTel: {{ pedido.telefono_envio|escapejs }}^FS');
+    {% endif %}
+
+    // Pago
+    lines.push('^FO16,110^A0N,12,12^FDPago: {% if pedido.metodo_pago %}{{ pedido.metodo_pago.nombre|escapejs }}{% else %}N/A{% endif %}^FS');
+
+    // Items header
+    lines.push('^FO16,130^GB780,1,1^FS');
+    lines.push('^FO16,138^A0N,12,12^FDPRODUCTO          TALLE   COLOR       PRECIO^FS');
+    lines.push('^FO16,152^GB780,1,1^FS');
+
+    var itemY = 164;
+    {% for d in detalles %}
+    lines.push('^FO16,' + itemY + '^A0N,14,14^FD{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre|escapejs|truncatewords_html:2 }}{% else %}{{ d.descripcion|default:"Personalizada"|escapejs }}{% endif %}^FS');
+    lines.push('^FO340,' + itemY + '^A0N,14,14^FD{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.talle|escapejs }}{% else %}-{% endif %}^FS');
+    lines.push('^FO420,' + itemY + '^A0N,14,14^FD{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.color|escapejs|truncatewords_html:1 }}{% else %}-{% endif %}^FS');
+    lines.push('^FO620,' + itemY + '^A0N,14,14^FD${{ d.precio_final_cobrado|pesos }}^FS');
+    itemY += 18;
+    {% endfor %}
+
+    // Envío (compact)
+    {% if pedido.requiere_envio and pedido.direccion_envio %}
+    itemY += 4;
+    lines.push('^FO16,' + itemY + '^A0N,12,12^FDEnv: {{ pedido.direccion_envio|escapejs|truncatewords:5 }}^FS');
+    {% if ultimo_seguimiento %}
+    itemY += 16;
+    lines.push('^FO16,' + itemY + '^A0N,11,11^FD{{ ultimo_seguimiento|escapejs }}^FS');
+    {% endif %}
+    itemY += 16;
+    {% else %}
+    itemY += 4;
+    {% endif %}
+
+    // Total section (prominent)
+    lines.push('^FO16,' + itemY + '^GB780,2,2^FS');
+    itemY += 10;
+    lines.push('^FO16,' + itemY + '^A0N,14,14^FDTOTAL{% if pedido.moneda_pago == "USD" %} USD{% endif %}:^FS');
+    lines.push('^FO480,' + itemY + '^A0N,28,28^FD${{ pedido.monto_total|pesos }}^FS');
+    
+    {% if pedido.monto_sena %}
+    itemY += 32;
+    lines.push('^FO16,' + itemY + '^A0N,12,12^FDSe\u00F1a: ${{ pedido.monto_sena|pesos }}^FS');
+    itemY += 14;
+    {% else %}
+    itemY += 32;
+    {% endif %}
+
+    // QR compact (right alignment, medium size)
+    var qrData = "{{ qr_data|escapejs }}";
+    lines.push('^FO580,' + (itemY - 26) + '^BQN,2,2^FDMA,' + qrData + '^FS');
+
+    // Bottom footer (simple)
+    lines.push('^FO16,1150^GB780,1,1^FS');
+    lines.push('^FO16,1160^A0N,10,10^FD{{ remito_titulo|escapejs }}{% if config.remito_direccion %} - {{ config.remito_direccion|escapejs }}{% endif %}{% if config.remito_telefono %} - {{ config.remito_telefono|escapejs }}{% endif %}^FS');
+
+    lines.push('^XZ');
+    return lines.join('\n');
+}
+
+function toggleZpl() {
+    var panel = document.getElementById('zpl-panel');
+    if (!panel.classList.contains('visible')) {
+        document.getElementById('zpl-code').value = buildZpl();
+        panel.classList.add('visible');
+    } else {
+        panel.classList.remove('visible');
+    }
+}
+
+function copyPngToClipboard() {
+    var label = document.querySelector('.label');
+    var btn = event.target;
+    btn.disabled = true;
+    btn.textContent = '⏳ Generando...';
+
+    html2canvas(label, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff'
+    }).then(function(canvas) {
+        canvas.toBlob(function(blob) {
+            if (!blob) {
+                btn.textContent = '❌ Error al generar';
+                setTimeout(function() {
+                    btn.textContent = '🖼️ Copiar a Portapapeles';
+                    btn.disabled = false;
+                }, 2000);
+                return;
+            }
+
+            navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+            ]).then(function() {
+                btn.textContent = '✓ Copiada!';
+                setTimeout(function() {
+                    btn.textContent = '🖼️ Copiar a Portapapeles';
+                    btn.disabled = false;
+                }, 2000);
+            }).catch(function(err) {
+                console.error('Error al copiar:', err);
+                btn.textContent = '❌ Error al copiar';
+                setTimeout(function() {
+                    btn.textContent = '🖼️ Copiar a Portapapeles';
+                    btn.disabled = false;
+                }, 2000);
+            });
+        }, 'image/png');
+    }).catch(function(err) {
+        console.error('Error html2canvas:', err);
+        btn.textContent = '❌ Error al generar';
+        setTimeout(function() {
+            btn.textContent = '🖼️ Copiar a Portapapeles';
+            btn.disabled = false;
+        }, 2000);
+    });
+}
+
+function copyZpl() {
+    var code = document.getElementById('zpl-code');
+    code.select();
+    navigator.clipboard.writeText(code.value).then(function() {
+        event.target.textContent = '\u2713 Copiado!';
+        setTimeout(function(){ event.target.textContent = '\uD83D\uDCCB Copiar ZPL'; }, 2000);
+    });
+}
+</script>
+</body>
+</html>

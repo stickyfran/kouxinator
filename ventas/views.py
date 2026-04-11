@@ -1,19 +1,22 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum, Q
+from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField
+from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.db import transaction
 from django.utils import timezone
+from django.core.files.base import ContentFile
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from urllib.parse import urlparse
-import csv, json
-from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico
-from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, DetallePedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet
-from produccion.models import UnidadFisica, Modelo
+import csv, json, io
+from PIL import Image
+from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
+from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, DetallePedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
+from produccion.models import UnidadFisica, Modelo, DepositoMovimiento
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required
 
@@ -52,20 +55,24 @@ def dashboard(request):
     # Estados que forman parte de "Procesando"
     procesando_states = ['ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO']
     
-    # Base querysets
-    pedidos_qs = Pedido.objects.all()
+    # Base querysets — excluir pedidos de clientes mayoristas (se ven en Pedidos)
+    pedidos_qs = Pedido.objects.exclude(cliente__es_mayorista=True)
     
     # Build per-dimension base querysets for badge counts
     # Canal badges: filtered by estado_envio (but not canal) so counts stay correct when canal is active
     # Envio badges: filtered by canal (but not estado_envio) so counts stay correct when estado is active
-    base_for_canal_badges = Pedido.objects.all()
-    base_for_envio_badges = Pedido.objects.all()
+    base_for_canal_badges = Pedido.objects.exclude(cliente__es_mayorista=True)
+    base_for_envio_badges = Pedido.objects.exclude(cliente__es_mayorista=True)
     
     # Apply filters
     if estado_envio_filter:
         if estado_envio_filter == 'procesando':
-            pedidos_qs = pedidos_qs.filter(estado_envio__in=procesando_states)
-            base_for_canal_badges = base_for_canal_badges.filter(estado_envio__in=procesando_states)
+            pedidos_qs = pedidos_qs.filter(
+                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+            )
+            base_for_canal_badges = base_for_canal_badges.filter(
+                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+            )
         else:
             pedidos_qs = pedidos_qs.filter(estado_envio=estado_envio_filter)
             base_for_canal_badges = base_for_canal_badges.filter(estado_envio=estado_envio_filter)
@@ -101,17 +108,19 @@ def dashboard(request):
             pedidos_qs = pedidos_qs.filter(fecha_creacion__year=int(year_filter))
         if month_filter:
             pedidos_qs = pedidos_qs.filter(fecha_creacion__month=int(month_filter))
-        historial_ventas = pedidos_qs.select_related('canal', 'estado_logistico', 'cliente').prefetch_related(
+        historial_ventas = pedidos_qs.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related(
             'items__unidad_fisica__modelo',
             'movimientos_envio__registrado_por',
+            'pagos',
         ).order_by('-fecha_creacion')
     else:
         # Default: últimos 90 días
         historial_ventas_qs = pedidos_qs.filter(
             fecha_creacion__gte=fecha_hace_3_meses
-        ).select_related('canal', 'estado_logistico', 'cliente').prefetch_related(
+        ).select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related(
             'items__unidad_fisica__modelo',
             'movimientos_envio__registrado_por',
+            'pagos',
         ).order_by('-fecha_creacion')
         historial_ventas = list(historial_ventas_qs)
 
@@ -150,9 +159,6 @@ def dashboard(request):
                     'tramo': tramo,
                 })
     
-    # Clientes mayoristas
-    clientes_mayoristas = Cliente.objects.filter(es_mayorista=True).annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
-    
     # Unidades disponibles para cambio (se usan en formularios inline CAMBIO_ENVIAR)
     # Solo cargar si hay algún pedido con esa transición
     tiene_cambio_enviar = any(
@@ -181,7 +187,9 @@ def dashboard(request):
         cache.set('procesando_color', procesando_color, 300)
     
     # Procesando badge: count from the envio-dimension base (respects canal filter)
-    procesando_count = base_for_envio_badges.filter(estado_envio__in=procesando_states).count()
+    procesando_count = base_for_envio_badges.filter(
+        Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+    ).count()
     envio_estados_con_conteo = [{
         'key': 'procesando',
         'label': 'Procesando',
@@ -222,11 +230,11 @@ def dashboard(request):
         'comprobantes_map': comprobantes_map,
         'paginator': paginator,
         'page_obj': page,
-        'clientes_mayoristas': clientes_mayoristas,
         'envio_estados_con_conteo': envio_estados_con_conteo,
         'total_envios': total_envios,
         'estado_envio_filter': estado_envio_filter,
         'procesando_color': procesando_color,
+        'procesando_states': procesando_states,
         'canal_filter': canal_filter,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
         'q': q,
@@ -616,10 +624,41 @@ def pedido_detail(request, pk):
         # (soft-delete no funciona con UNIQUE constraint en SQLite; el historial se preserva en simple_history)
         DetallePedido.all_objects.filter(unidad_fisica=detalle.unidad_fisica).delete()
         detalle.save()
-        # Marcar unidad como vendida
         unidad = detalle.unidad_fisica
-        unidad.estado_produccion = 'VENDIDO'
-        unidad.save()
+        # Para clientes mayoristas: reservar en su depósito; no marcar VENDIDO aún
+        if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
+            deposito_mayorista = pedido.cliente.deposito
+            if unidad.deposito_id != deposito_mayorista.pk:
+                if unidad.deposito_id:
+                    DepositoMovimiento.objects.create(
+                        deposito=unidad.deposito,
+                        unidad_fisica=unidad,
+                        tipo_movimiento='SALIDA',
+                        usuario=request.user,
+                        notas=f'Transferido a depósito de {pedido.cliente.nombre}',
+                    )
+                unidad.deposito = deposito_mayorista
+                DepositoMovimiento.objects.create(
+                    deposito=deposito_mayorista,
+                    unidad_fisica=unidad,
+                    tipo_movimiento='ENTRADA',
+                    usuario=request.user,
+                    notas=f'Reservado para Pedido #{pedido.pk}',
+                )
+            unidad.save()
+        else:
+            # Venta directa: marcar como vendido
+            unidad.estado_produccion = 'VENDIDO'
+            if unidad.deposito_id:
+                DepositoMovimiento.objects.create(
+                    deposito=unidad.deposito,
+                    unidad_fisica=unidad,
+                    tipo_movimiento='SALIDA',
+                    usuario=request.user,
+                    notas='Venta directa desde depósito',
+                )
+                unidad.deposito = None
+            unidad.save()
         # Recalcular total
         pedido.calcular_total()
         audit_crear(request, detalle)
@@ -686,6 +725,10 @@ def pedido_detail(request, pk):
         'pedido': pedido,
         'detalles': detalles,
         'items_cambiados': items_cambiados,
+        'imagenes': pedido.imagenes.all(),
+        'pagos_pedido': pedido.pagos.select_related('metodo_pago'),
+        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'monto_restante': pedido.monto_total - (pedido.monto_sena or Decimal('0')),
         'edit_form': edit_form,
         'detalle_form': detalle_form,
         'movimientos': movimientos,
@@ -693,6 +736,96 @@ def pedido_detail(request, pk):
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
         'comprobante_fiscal': comprobante_fiscal,
     })
+
+
+@login_required
+@permiso_required('ventas.ver')
+def pedido_remito(request, pk):
+    from produccion.models import ConfiguracionSistema
+    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago'), pk=pk)
+    detalles = pedido.items.select_related('unidad_fisica__modelo')
+    config = ConfiguracionSistema.get_solo()
+    # Último número de seguimiento (si hay envío)
+    ultimo_seguimiento = ''
+    if pedido.requiere_envio:
+        mov = pedido.movimientos_envio.exclude(numero_seguimiento='').order_by('-fecha').first()
+        if mov:
+            ultimo_seguimiento = mov.numero_seguimiento
+
+    # Datos para el QR en texto plano
+    cliente_nombre = ''
+    if pedido.cliente:
+        cliente_nombre = pedido.cliente.nombre
+    elif pedido.nombre_comprador:
+        cliente_nombre = pedido.nombre_comprador
+    items_texto = []
+    for d in detalles:
+        if d.unidad_fisica and d.unidad_fisica.modelo:
+            m = d.unidad_fisica.modelo
+            items_texto.append(f"{m.nombre} {m.talle} {m.color} ${d.precio_final_cobrado}")
+        else:
+            items_texto.append(f"{d.descripcion or 'Personalizada'} ${d.precio_final_cobrado}")
+    qr_lines = [
+        f"Pedido #{pedido.pk}",
+        f"Fecha: {pedido.fecha_creacion.strftime('%d/%m/%Y')}",
+        f"Cliente: {cliente_nombre or 'N/A'}",
+    ]
+    if pedido.metodo_pago:
+        qr_lines.append(f"Pago: {pedido.metodo_pago.nombre}")
+    if pedido.monto_sena:
+        qr_lines.append(f"Seña: ${pedido.monto_sena}")
+    qr_lines.append(f"Total: ${pedido.monto_total}")
+    if pedido.direccion_envio:
+        qr_lines.append(f"Dir: {pedido.direccion_envio}")
+    if pedido.telefono_envio:
+        qr_lines.append(f"Tel: {pedido.telefono_envio}")
+    for it in items_texto:
+        qr_lines.append(f"- {it}")
+    qr_data = '\n'.join(qr_lines)
+
+    return render(request, 'ventas/remito.html', {
+        'pedido': pedido,
+        'detalles': detalles,
+        'ultimo_seguimiento': ultimo_seguimiento,
+        'fecha_actual': timezone.now(),
+        'config': config,
+        'remito_titulo': config.remito_titulo or config.nombre_app or 'Kouxinator',
+        'qr_data': qr_data,
+        'items_texto': items_texto,
+    })
+
+
+@login_required
+@permiso_required('ventas.editar')
+def pedido_imagenes_upload(request, pk):
+    pedido = get_object_or_404(Pedido, pk=pk)
+    if request.method == 'POST':
+        for f in request.FILES.getlist('imagenes'):
+            try:
+                img = Image.open(f)
+                img = img.convert('RGB')
+                buf = io.BytesIO()
+                img.save(buf, format='WEBP', quality=82)
+                buf.seek(0)
+                nombre = f.name.rsplit('.', 1)[0] + '.webp'
+                imagen_obj = ImagenPedido(pedido=pedido)
+                imagen_obj.imagen.save(nombre, ContentFile(buf.read()), save=True)
+            except Exception:
+                pass
+        messages.success(request, 'Imágenes subidas.')
+    return redirect('ventas:pedido_detail', pk=pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+def imagen_pedido_delete(request, pk):
+    imagen = get_object_or_404(ImagenPedido, pk=pk)
+    pedido_pk = imagen.pedido_id
+    if request.method == 'POST':
+        imagen.imagen.delete(save=False)
+        imagen.delete()
+        messages.success(request, 'Imagen eliminada.')
+    return redirect('ventas:pedido_detail', pk=pedido_pk)
 
 
 @login_required
@@ -840,7 +973,7 @@ def venta_rapida(request, modelo_pk=None):
     stock_count = 0
     if modelo_pk:
         modelo = get_object_or_404(Modelo, pk=modelo_pk)
-        stock_count = modelo.unidades.filter(estado_produccion='STOCK', deposito__isnull=True).count()
+        stock_count = modelo.unidades.filter(estado_produccion='STOCK').exclude(detallepedido__is_deleted=False).count()
         # Block access if no stock at all
         if stock_count == 0 and request.method == 'GET':
             messages.error(request, f'No hay stock disponible de {modelo}.')
@@ -861,7 +994,6 @@ def venta_rapida(request, modelo_pk=None):
         Modelo.objects.filter(
             unidades__estado_produccion='STOCK',
             unidades__is_deleted=False,
-            unidades__deposito__isnull=True,
         ).exclude(
             unidades__detallepedido__isnull=False,
             unidades__detallepedido__is_deleted=False,
@@ -870,7 +1002,6 @@ def venta_rapida(request, modelo_pk=None):
                 'unidades', filter=Q(
                     unidades__estado_produccion='STOCK',
                     unidades__is_deleted=False,
-                    unidades__deposito__isnull=True,
                 ) & ~Q(
                     unidades__detallepedido__isnull=False,
                     unidades__detallepedido__is_deleted=False,
@@ -881,6 +1012,15 @@ def venta_rapida(request, modelo_pk=None):
         )
     )
     for m in modelos_con_stock:
+        m['precio_lista'] = str(m['precio_lista'])
+
+    # Todos los modelos (para "A Producir" — no requiere stock)
+    todos_modelos = list(
+        Modelo.objects.all().order_by('nombre', 'talle', 'color').values(
+            'pk', 'nombre', 'talle', 'color', 'precio_lista'
+        )
+    )
+    for m in todos_modelos:
         m['precio_lista'] = str(m['precio_lista'])
 
     # Build pricing matrix for JS: {canal_pk_str: {metodo_pago_pk_str: porcentaje}}
@@ -978,20 +1118,48 @@ def venta_rapida(request, modelo_pk=None):
                     pass
             j += 1
 
-        if not items_data and not custom_items:
+        # Recoger items a producir (crear UnidadFisica nueva)
+        producir_items = []
+        k = 0
+        while f'producir[{k}][modelo_pk]' in request.POST:
+            p_modelo_pk = request.POST.get(f'producir[{k}][modelo_pk]')
+            p_precio = request.POST.get(f'producir[{k}][precio]', '0')
+            p_cantidad = request.POST.get(f'producir[{k}][cantidad]', '1')
+            p_notas = request.POST.get(f'producir[{k}][notas]', '').strip()
+            if p_modelo_pk and p_precio:
+                try:
+                    producir_items.append({
+                        'modelo_pk': int(p_modelo_pk),
+                        'precio': Decimal(p_precio),
+                        'cantidad': int(p_cantidad),
+                        'notas': p_notas,
+                    })
+                except (ValueError, InvalidOperation):
+                    pass
+            k += 1
+
+        # Seña
+        monto_sena_str = request.POST.get('monto_sena', '0').strip()
+        try:
+            monto_sena = Decimal(monto_sena_str) if monto_sena_str else Decimal('0')
+        except InvalidOperation:
+            monto_sena = Decimal('0')
+
+        if not items_data and not custom_items and not producir_items:
             messages.error(request, 'Agregá al menos un item al pedido.')
             return _redirect_back()
 
         # Pre-fetch all needed models in a single query
         modelo_pks = [item['modelo_pk'] for item in items_data]
-        modelos_bulk = Modelo.objects.in_bulk(modelo_pks)
+        producir_modelo_pks = [item['modelo_pk'] for item in producir_items]
+        all_modelo_pks = list(set(modelo_pks + producir_modelo_pks))
+        modelos_bulk = Modelo.objects.in_bulk(all_modelo_pks)
 
         # Batch stock check — one query for all models instead of N individual counts
         stock_disponible = dict(
             UnidadFisica.objects.filter(
                 modelo_id__in=modelo_pks,
                 estado_produccion='STOCK',
-                deposito__isnull=True,
                 is_deleted=False,
             ).exclude(
                 detallepedido__is_deleted=False,
@@ -1016,6 +1184,12 @@ def venta_rapida(request, modelo_pk=None):
             messages.error(request, 'Stock insuficiente: ' + '; '.join(stock_errors))
             return _redirect_back()
 
+        # Validate producir models exist
+        for item in producir_items:
+            if item['modelo_pk'] not in modelos_bulk:
+                messages.error(request, f'Modelo #{item["modelo_pk"]} no existe.')
+                return _redirect_back()
+
         # Resolver método de pago
         metodo_pago = None
         if metodo_pago_id:
@@ -1027,6 +1201,11 @@ def venta_rapida(request, modelo_pk=None):
         # Determinar si requiere envío
         envio_requerido = requiere_envio
 
+        # Si hay items a producir o personalizados, el estado es "En Producción"
+        tiene_produccion = len(producir_items) > 0 or len(custom_items) > 0
+        if tiene_produccion:
+            estado, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+
         # Crear Pedido (atomic: si algo falla, se revierte todo)
         with transaction.atomic():
             pedido = Pedido.objects.create(
@@ -1036,11 +1215,12 @@ def venta_rapida(request, modelo_pk=None):
                 nombre_comprador=nombre_comprador,
                 metodo_pago=metodo_pago,
                 moneda_pago=moneda_pago,
+                monto_sena=monto_sena,
                 telefono_envio=telefono,
                 direccion_envio=direccion,
                 notas=notas,
                 requiere_envio=envio_requerido,
-                estado_envio='ENVIAR' if envio_requerido else '',
+                estado_envio='ENVIAR' if envio_requerido and not tiene_produccion else '',
             )
             audit_crear(request, pedido)
 
@@ -1058,7 +1238,6 @@ def venta_rapida(request, modelo_pk=None):
                 for _ in range(item['cantidad']):
                     unidad = item_modelo.unidades.filter(
                         estado_produccion='STOCK',
-                        deposito__isnull=True,
                     ).exclude(
                         detallepedido__isnull=False,
                         detallepedido__is_deleted=False,
@@ -1077,24 +1256,101 @@ def venta_rapida(request, modelo_pk=None):
                         precio_final_cobrado=item['precio'],
                         estado_previo=unidad.estado_produccion,
                     )
-                    unidad.estado_produccion = 'VENDIDO'
-                    unidad.fecha_vendido = timezone.now()
-                    unidad.save()
+                    # Para clientes mayoristas: reservar en su depósito; no marcar VENDIDO aún
+                    if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
+                        deposito_mayorista = pedido.cliente.deposito
+                        if unidad.deposito_id != deposito_mayorista.pk:
+                            if unidad.deposito_id:
+                                DepositoMovimiento.objects.create(
+                                    deposito=unidad.deposito,
+                                    unidad_fisica=unidad,
+                                    tipo_movimiento='SALIDA',
+                                    usuario=request.user,
+                                    notas=f'Transferido a depósito de {pedido.cliente.nombre}',
+                                )
+                            unidad.deposito = deposito_mayorista
+                            DepositoMovimiento.objects.create(
+                                deposito=deposito_mayorista,
+                                unidad_fisica=unidad,
+                                tipo_movimiento='ENTRADA',
+                                usuario=request.user,
+                                notas=f'Reservado para Pedido #{pedido.pk}',
+                            )
+                        unidad.save()
+                    else:
+                        # Venta directa: marcar como vendido
+                        unidad.estado_produccion = 'VENDIDO'
+                        unidad.fecha_vendido = timezone.now()
+                        if unidad.deposito_id:
+                            DepositoMovimiento.objects.create(
+                                deposito=unidad.deposito,
+                                unidad_fisica=unidad,
+                                tipo_movimiento='SALIDA',
+                                usuario=request.user,
+                                notas='Venta directa desde depósito',
+                            )
+                            unidad.deposito = None
+                        unidad.save()
                     audit_crear(request, detalle)
 
-            # Crear items personalizados (sin unidad física)
+            # Crear items personalizados (unidad física personalizada a producir)
             for citem in custom_items:
-                detalle = DetallePedido.objects.create(
-                    pedido=pedido,
-                    descripcion=citem['descripcion'],
-                    precio_final_cobrado=citem['precio'] * citem['cantidad'],
-                )
-                audit_crear(request, detalle)
+                for _ in range(citem['cantidad']):
+                    unidad = UnidadFisica.objects.create(
+                        modelo=None,
+                        es_personalizada=True,
+                        notas_medidas=citem['descripcion'],
+                        estado_produccion='PENDIENTE',
+                        pedido=pedido,
+                    )
+                    detalle = DetallePedido.objects.create(
+                        pedido=pedido,
+                        unidad_fisica=unidad,
+                        descripcion=citem['descripcion'],
+                        precio_final_cobrado=citem['precio'],
+                        estado_previo='PENDIENTE',
+                    )
+                    audit_crear(request, unidad)
+                    audit_crear(request, detalle)
+
+            # Crear items a producir (nuevas UnidadFisica en PENDIENTE)
+            for pitem in producir_items:
+                p_modelo = modelos_bulk[pitem['modelo_pk']]
+                for _ in range(pitem['cantidad']):
+                    unidad = UnidadFisica.objects.create(
+                        modelo=p_modelo,
+                        estado_produccion='PENDIENTE',
+                        pedido=pedido,
+                    )
+                    detalle = DetallePedido.objects.create(
+                        pedido=pedido,
+                        unidad_fisica=unidad,
+                        precio_final_cobrado=pitem['precio'],
+                        estado_previo='PENDIENTE',
+                    )
+                    audit_crear(request, unidad)
+                    audit_crear(request, detalle)
 
             pedido.calcular_total()
+
+            # Guardar imágenes adjuntas (comprimidas a WebP)
+            for f in request.FILES.getlist('imagenes'):
+                try:
+                    img = Image.open(f)
+                    img = img.convert('RGB')
+                    buf = io.BytesIO()
+                    img.save(buf, format='WEBP', quality=82)
+                    buf.seek(0)
+                    nombre = f.name.rsplit('.', 1)[0] + '.webp'
+                    imagen_obj = ImagenPedido(pedido=pedido)
+                    imagen_obj.imagen.save(nombre, ContentFile(buf.read()), save=True)
+                except Exception:
+                    pass  # Skip invalid images silently
+
+        msg_tipo = '¡Pedido de producción creado!' if tiene_produccion else '¡Venta registrada!'
         messages.success(
             request,
-            f'¡Venta registrada! Pedido #{pedido.pk} por ${pedido.monto_total}'
+            f'{msg_tipo} Pedido #{pedido.pk} por ${pedido.monto_total}'
         )
         return redirect('ventas:dashboard')
 
@@ -1108,9 +1364,150 @@ def venta_rapida(request, modelo_pk=None):
         'canal_local_pk': canal_local.pk if canal_local else '',
         'estado_finalizado_pk': estado_finalizado.pk if estado_finalizado else '',
         'modelos_con_stock_json': json.dumps(modelos_con_stock),
+        'todos_modelos_json': json.dumps(todos_modelos),
         'esquemas_precios_json': json.dumps(esquemas_precios),
         'metodos_pago_json': json.dumps(metodos_pago),
         'metodos_pago': MetodoPago.objects.filter(activo=True),
+    })
+
+
+# ─── Pedidos en Producción ───────────────────────────────────
+@login_required
+@permiso_required('ventas.ver')
+def pedidos_produccion(request):
+    """Lista pedidos que tienen unidades en producción."""
+    estado_filter = request.GET.get('estado', '').strip()
+    cliente_filter = request.GET.get('cliente', '').strip()
+
+    pedidos = Pedido.objects.filter(
+        unidades_produccion__isnull=False,
+    ).distinct().select_related(
+        'canal', 'estado_logistico', 'cliente', 'metodo_pago'
+    ).prefetch_related(
+        'items__unidad_fisica__modelo',
+        'unidades_produccion__modelo',
+        'unidades_produccion__taller_corte',
+        'unidades_produccion__taller_confeccion',
+        'imagenes',
+    ).order_by('-fecha_creacion')
+
+    # Annotate production progress per pedido
+    pedidos_data = []
+    for p in pedidos:
+        unidades = list(p.unidades_produccion.filter(is_deleted=False))
+        total_unidades = len(unidades)
+        estados_count = {}
+        for u in unidades:
+            label = u.get_estado_produccion_display()
+            estados_count[label] = estados_count.get(label, 0) + 1
+        terminadas = sum(1 for u in unidades if u.estado_produccion in ('STOCK', 'VENDIDO'))
+        progreso = round(terminadas / total_unidades * 100) if total_unidades else 0
+
+        # Determinar estado principal para filtro
+        has_corte = any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades)
+        has_confeccion = any(u.estado_produccion == 'CONFECCION' for u in unidades)
+        has_stock = any(u.estado_produccion == 'STOCK' for u in unidades)
+        is_completado = progreso == 100
+
+        # Aplicar filtros
+        if estado_filter:
+            if estado_filter == 'corte' and not has_corte:
+                continue
+            elif estado_filter == 'confeccion' and not has_confeccion:
+                continue
+            elif estado_filter == 'stock' and not has_stock:
+                continue
+            elif estado_filter == 'completado' and not is_completado:
+                continue
+        if cliente_filter:
+            cliente_id = p.cliente_id
+            if not cliente_id or str(cliente_id) != cliente_filter:
+                continue
+
+        # Primera imagen como "perfil"
+        primera_imagen = None
+        imgs = list(p.imagenes.all()[:1])
+        if imgs:
+            primera_imagen = imgs[0].imagen.url
+
+        pedidos_data.append({
+            'pedido': p,
+            'unidades': unidades,
+            'total_unidades': total_unidades,
+            'estados_count': estados_count,
+            'terminadas': terminadas,
+            'progreso': progreso,
+            'primera_imagen': primera_imagen,
+        })
+
+    # Badge counts (sin filtro para mostrar conteos totales)
+    badge_counts = {'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
+    for p in Pedido.objects.filter(unidades_produccion__isnull=False).distinct().prefetch_related('unidades_produccion'):
+        unidades = list(p.unidades_produccion.filter(is_deleted=False))
+        total = len(unidades)
+        if not total:
+            continue
+        terminadas_c = sum(1 for u in unidades if u.estado_produccion in ('STOCK', 'VENDIDO'))
+        if any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades):
+            badge_counts['corte'] += 1
+        if any(u.estado_produccion == 'CONFECCION' for u in unidades):
+            badge_counts['confeccion'] += 1
+        if any(u.estado_produccion == 'STOCK' for u in unidades):
+            badge_counts['stock'] += 1
+        if terminadas_c == total:
+            badge_counts['completado'] += 1
+
+    # Clientes mayoristas — con pedidos pendientes y deuda
+    _pagos_sq = PagoPedido.objects.filter(
+        pedido__cliente=OuterRef('pk'),
+        pedido__is_deleted=False,
+    ).order_by().values('pedido__cliente').annotate(s=Sum('monto')).values('s')
+    clientes_mayoristas = list(
+        Cliente.objects.filter(es_mayorista=True).annotate(
+            num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)),
+            num_pendientes=Count(
+                'pedido',
+                filter=Q(pedido__is_deleted=False)
+                & ~Q(pedido__estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
+            ),
+            total_monto=Coalesce(
+                Sum('pedido__monto_total', filter=Q(pedido__is_deleted=False)),
+                Decimal('0')
+            ),
+            total_sena_legacy=Coalesce(
+                Sum('pedido__monto_sena', filter=Q(pedido__is_deleted=False)),
+                Decimal('0')
+            ),
+            total_pagos_nuevos=Coalesce(
+                Subquery(_pagos_sq, output_field=DFDecimalField(max_digits=15, decimal_places=2)),
+                Decimal('0')
+            ),
+        )
+    )
+    for _c in clientes_mayoristas:
+        _c.deuda_pendiente = _c.total_monto - _c.total_sena_legacy - _c.total_pagos_nuevos
+
+    # Número de pedidos en producción por mayorista (para badges de cliente)
+    produccion_pks = set(p['pedido'].pk for p in pedidos_data) if cliente_filter else None
+    # Recalcular sin filtro de cliente para los conteos de badges de cliente
+    clientes_con_produccion = {}
+    for p in Pedido.objects.filter(
+        unidades_produccion__isnull=False, cliente__es_mayorista=True
+    ).distinct().select_related('cliente').values('cliente_id', 'cliente__nombre'):
+        cid = p['cliente_id']
+        if cid:
+            clientes_con_produccion[cid] = clientes_con_produccion.get(cid, 0) + 1
+
+    # Anotar conteo de producción a cada cliente mayorista
+    for _c in clientes_mayoristas:
+        _c.num_produccion = clientes_con_produccion.get(_c.pk, 0)
+
+    return render(request, 'ventas/pedidos_produccion.html', {
+        'pedidos_data': pedidos_data,
+        'estado_filter': estado_filter,
+        'cliente_filter': cliente_filter,
+        'badge_counts': badge_counts,
+        'clientes_mayoristas': clientes_mayoristas,
     })
 
 
@@ -1359,4 +1756,353 @@ def envio_panel(request):
         'contadores': contadores,
         'estado_filter': estado_filter,
         'estado_choices': ESTADO_ENVIO_CHOICES,
+    })
+
+
+# ─── Cliente Detail (Cuenta Corriente) ───────────────────────
+@login_required
+def cliente_detail(request, pk):
+    cliente = get_object_or_404(Cliente, pk=pk)
+
+    pedidos_qs = Pedido.objects.filter(cliente=cliente).select_related(
+        'canal', 'estado_logistico', 'metodo_pago'
+    ).prefetch_related(
+        'items__unidad_fisica__modelo',
+        'pagos__metodo_pago',
+    ).order_by('-fecha_creacion')
+
+    # Totales
+    totales = pedidos_qs.aggregate(
+        total_vendido=Sum('monto_total'),
+        total_pedidos=Count('id'),
+    )
+    total_vendido = totales['total_vendido'] or Decimal('0')
+    total_pedidos = totales['total_pedidos']
+
+    # Total pagado (suma de PagoPedido + monto_sena legacy)
+    from django.db.models import F
+    total_pagos = PagoPedido.objects.filter(
+        pedido__cliente=cliente, pedido__is_deleted=False
+    ).aggregate(total=Sum('monto'))['total'] or Decimal('0')
+    total_senas_legacy = pedidos_qs.aggregate(total=Sum('monto_sena'))['total'] or Decimal('0')
+    total_pagado = total_pagos + total_senas_legacy
+    saldo_pendiente = total_vendido - total_pagado
+    saldo_a_favor = max(Decimal('0'), -saldo_pendiente)
+
+    # Notas del cliente (editar inline)
+    if request.method == 'POST' and 'guardar_notas' in request.POST:
+        antes = snapshot(cliente)
+        cliente.notas = request.POST.get('notas', '')
+        cliente.save(update_fields=['notas'])
+        audit_editar(request, cliente, antes)
+        messages.success(request, 'Notas actualizadas.')
+        return redirect('ventas:cliente_detail', pk=pk)
+
+    # Comprobantes fiscales
+    from fiscal.models import ComprobanteVenta
+    pedido_pks = list(pedidos_qs.values_list('pk', flat=True))
+    comprobantes_map = {}
+    if pedido_pks:
+        for cv in ComprobanteVenta.objects.filter(pedido_id__in=pedido_pks).select_related('jurisdiccion'):
+            comprobantes_map[cv.pedido_id] = cv
+
+    paginator = Paginator(list(pedidos_qs), 20)
+    page = paginator.get_page(request.GET.get('page', 1))
+
+    # Historial de pagos cronológico
+    historial_pagos = PagoPedido.objects.filter(
+        pedido__cliente=cliente, pedido__is_deleted=False
+    ).select_related('metodo_pago', 'pedido', 'registrado_por').order_by('-fecha')
+
+    # Remitos mayorista
+    remitos = []
+    if cliente.es_mayorista:
+        remitos = RemitoMayorista.objects.filter(
+            cliente=cliente
+        ).select_related('metodo_pago').prefetch_related('items').order_by('-fecha')
+
+    return render(request, 'ventas/cliente_detail.html', {
+        'cliente': cliente,
+        'pedidos': page,
+        'comprobantes_map': comprobantes_map,
+        'total_vendido': total_vendido,
+        'total_pedidos': total_pedidos,
+        'total_pagado': total_pagado,
+        'saldo_pendiente': saldo_pendiente,
+        'saldo_a_favor': saldo_a_favor,
+        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'historial_pagos': historial_pagos,
+        'remitos': remitos,
+    })
+
+
+# ─── Pagos de Pedido ─────────────────────────────────────────
+@login_required
+@permiso_required('ventas.editar')
+def pago_pedido_add(request, pedido_pk):
+    pedido = get_object_or_404(Pedido, pk=pedido_pk)
+    if request.method == 'POST':
+        form = PagoPedidoForm(request.POST)
+        if form.is_valid():
+            pago = form.save(commit=False)
+            pago.pedido = pedido
+            pago.registrado_por = request.user
+            pago.save()
+            audit_crear(request, pago)
+            messages.success(request, f'Pago de ${pago.monto} registrado.')
+            next_url = request.POST.get('next', '')
+            return _safe_redirect(next_url, ('ventas:pedido_detail', pedido_pk))
+    return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+def pago_pedido_delete(request, pk):
+    pago = get_object_or_404(PagoPedido, pk=pk)
+    pedido_pk = pago.pedido_id
+    if request.method == 'POST':
+        audit_eliminar(request, pago)
+        pago.delete()
+        messages.success(request, 'Pago eliminado.')
+        next_url = request.POST.get('next', '')
+        return _safe_redirect(next_url, ('ventas:pedido_detail', pedido_pk))
+    return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+
+# ─── Remitos Mayorista ────────────────────────────────────────
+@login_required
+@permiso_required('ventas.editar')
+def remito_mayorista_crear(request, cliente_pk):
+    """Seleccionar ítems para entregar a mayorista + registrar pago + generar remito."""
+    cliente = get_object_or_404(Cliente, pk=cliente_pk, es_mayorista=True)
+
+    # Items disponibles: detalles de pedidos activos de este cliente que no fueron entregados aún
+    pedidos = Pedido.objects.filter(
+        cliente=cliente, is_deleted=False
+    ).exclude(
+        estado_logistico__nombre__in=['Cancelado']
+    ).select_related('canal').prefetch_related(
+        'items__unidad_fisica__modelo',
+        'items__entregas_remito',
+    ).order_by('-fecha_creacion')
+
+    items_disponibles = []
+    for p in pedidos:
+        for det in p.items.filter(is_deleted=False):
+            ya_entregado = det.entregas_remito.exists()
+            if not ya_entregado:
+                items_disponibles.append({
+                    'detalle': det,
+                    'pedido': p,
+                })
+
+    # Saldo a favor del cliente
+    _c_pagos = PagoPedido.objects.filter(
+        pedido__cliente=cliente, pedido__is_deleted=False
+    ).aggregate(total=Sum('monto'))['total'] or Decimal('0')
+    _c_agg = Pedido.objects.filter(
+        cliente=cliente, is_deleted=False
+    ).aggregate(total=Sum('monto_total'), senas=Sum('monto_sena'))
+    _c_total_monto = _c_agg['total'] or Decimal('0')
+    _c_total_senas = _c_agg['senas'] or Decimal('0')
+    saldo_a_favor = max(Decimal('0'), _c_pagos + _c_total_senas - _c_total_monto)
+
+    if request.method == 'POST':
+        selected_ids = request.POST.getlist('items')
+        monto_pago_str = request.POST.get('monto_pago', '0').strip()
+        metodo_pago_id = request.POST.get('metodo_pago', '').strip()
+        notas = request.POST.get('notas', '').strip()
+        saldo_aplicar_str = request.POST.get('saldo_aplicar', '').strip()
+        try:
+            saldo_aplicar = Decimal(saldo_aplicar_str) if saldo_aplicar_str else Decimal('0')
+            saldo_aplicar = max(Decimal('0'), min(saldo_aplicar, saldo_a_favor))
+        except (ValueError, InvalidOperation):
+            saldo_aplicar = Decimal('0')
+
+        if not selected_ids:
+            messages.error(request, 'Seleccioná al menos un ítem para entregar.')
+            return redirect('ventas:remito_mayorista_crear', cliente_pk=cliente_pk)
+
+        try:
+            monto_pago = Decimal(monto_pago_str) if monto_pago_str else Decimal('0')
+        except (ValueError, InvalidOperation):
+            monto_pago = Decimal('0')
+
+        with transaction.atomic():
+            remito = RemitoMayorista(
+                cliente=cliente,
+                monto_pago=monto_pago,
+                notas=notas,
+                registrado_por=request.user,
+            )
+            if metodo_pago_id:
+                remito.metodo_pago_id = int(metodo_pago_id)
+            remito.save()
+            audit_crear(request, remito)
+
+            detalles = DetallePedido.objects.filter(
+                pk__in=selected_ids, pedido__cliente=cliente, is_deleted=False
+            ).select_related('pedido')
+
+            for det in detalles:
+                DetalleRemito.objects.create(
+                    remito=remito,
+                    detalle_pedido=det,
+                    precio=det.precio_final_cobrado,
+                )
+                # Marcar la unidad como entregada (VENDIDO) y sacarla del depósito
+                if det.unidad_fisica_id:
+                    u = det.unidad_fisica
+                    if u.deposito_id:
+                        DepositoMovimiento.objects.create(
+                            deposito=u.deposito,
+                            unidad_fisica=u,
+                            tipo_movimiento='SALIDA',
+                            usuario=request.user,
+                            notas=f'Entregado en Remito #{remito.pk}',
+                        )
+                        u.deposito = None
+                    if u.estado_produccion != 'VENDIDO':
+                        u.estado_produccion = 'VENDIDO'
+                        u.fecha_vendido = timezone.now()
+                    u.save()
+
+            # Construir mapa de pedidos entregados para distribución de pagos
+            pedidos_entregados = {}
+            for det in detalles:
+                pedidos_entregados.setdefault(det.pedido_id, {
+                    'pedido': det.pedido,
+                    'total_items': Decimal('0'),
+                })
+                pedidos_entregados[det.pedido_id]['total_items'] += det.precio_final_cobrado
+
+            # Register payment as PagoPedido distributed across pedidos
+            if monto_pago > 0:
+                restante = monto_pago
+                for pid in sorted(pedidos_entregados.keys()):
+                    if restante <= 0:
+                        break
+                    p_data = pedidos_entregados[pid]
+                    saldo = p_data['pedido'].saldo_pendiente
+                    if saldo > 0:
+                        asignar = min(restante, saldo)
+                        if asignar > 0:
+                            pago_obj = PagoPedido.objects.create(
+                                pedido=p_data['pedido'],
+                                monto=asignar,
+                                metodo_pago_id=int(metodo_pago_id) if metodo_pago_id else None,
+                                notas=f'Remito #{remito.pk}',
+                                registrado_por=request.user,
+                            )
+                            audit_crear(request, pago_obj)
+                            restante -= asignar
+
+            # Aplicar saldo a favor: doble entrada contable
+            # (débito en el pedido sobreabonado, crédito en el pedido de la entrega)
+            if saldo_aplicar > 0:
+                # 1) Aplicar como pago a los pedidos de esta entrega
+                saldo_restante = saldo_aplicar
+                for pid in sorted(pedidos_entregados.keys()):
+                    if saldo_restante <= 0:
+                        break
+                    p_ded = pedidos_entregados[pid]['pedido']
+                    saldo_ped = p_ded.saldo_pendiente  # live query: ve pagos recién creados
+                    if saldo_ped > 0:
+                        asignar = min(saldo_restante, saldo_ped)
+                        pago_sf = PagoPedido.objects.create(
+                            pedido=p_ded,
+                            monto=asignar,
+                            notas=f'Saldo a favor aplicado — Remito #{remito.pk}',
+                            registrado_por=request.user,
+                        )
+                        audit_crear(request, pago_sf)
+                        saldo_restante -= asignar
+
+                # 2) Consumir el crédito de los pedidos sobreabonados (entrada negativa)
+                credit_remaining = saldo_aplicar
+                for op in Pedido.objects.filter(
+                    cliente=cliente, is_deleted=False
+                ).order_by('fecha_creacion'):
+                    if credit_remaining <= 0:
+                        break
+                    op_saldo = op.saldo_pendiente  # live query
+                    if op_saldo < 0:
+                        consume = min(credit_remaining, -op_saldo)
+                        ajuste = PagoPedido.objects.create(
+                            pedido=op,
+                            monto=-consume,
+                            notas=f'Crédito consumido → Remito #{remito.pk}',
+                            registrado_por=request.user,
+                        )
+                        audit_crear(request, ajuste)
+                        credit_remaining -= consume
+
+        messages.success(request, f'Remito #{remito.pk} generado con {detalles.count()} ítems.')
+        return redirect('ventas:remito_mayorista_ver', pk=remito.pk)
+
+    return render(request, 'ventas/remito_mayorista_crear.html', {
+        'cliente': cliente,
+        'items_disponibles': items_disponibles,
+        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'saldo_a_favor': saldo_a_favor,
+    })
+
+
+@login_required
+def remito_mayorista_ver(request, pk):
+    """Ver/imprimir remito mayorista en formato condensado."""
+    remito = get_object_or_404(
+        RemitoMayorista.objects.select_related('cliente', 'metodo_pago', 'registrado_por'),
+        pk=pk
+    )
+    items = remito.items.select_related(
+        'detalle_pedido__unidad_fisica__modelo',
+        'detalle_pedido__pedido',
+    ).all()
+
+    total_items = sum(i.precio for i in items)
+
+    from produccion.models import ConfiguracionSistema
+    config = ConfiguracionSistema.get_solo()
+    remito_titulo = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    app_logo_url = config.logo.url if config and config.logo else ''
+
+    # Construir QR con información detallada
+    qr_lines = [
+        f"REMITO #{remito.pk:05d}",
+        f"FECHA: {remito.fecha:%d/%m/%Y}",
+        f"CLIENTE: {remito.cliente.nombre}",
+        "",
+        "PRODUCTOS:"
+    ]
+    
+    for i in items:
+        if i.detalle_pedido.unidad_fisica and i.detalle_pedido.unidad_fisica.modelo:
+            modelo = i.detalle_pedido.unidad_fisica.modelo
+            prod_str = f"- {modelo.nombre} ({modelo.talle}) {modelo.color}: ${i.precio:.2f}"
+        else:
+            desc = i.detalle_pedido.descripcion or 'Personalizada'
+            prod_str = f"- {desc}: ${i.precio:.2f}"
+        qr_lines.append(prod_str)
+    
+    qr_lines.extend([
+        "",
+        f"TOTAL: ${total_items:.2f}",
+    ])
+    
+    if remito.monto_pago:
+        qr_lines.append(f"PAGADO: ${remito.monto_pago:.2f}")
+        if remito.metodo_pago:
+            qr_lines.append(f"METODO: {remito.metodo_pago.nombre}")
+    
+    qr_data = "\n".join(qr_lines)
+
+    return render(request, 'ventas/remito_mayorista_ver.html', {
+        'remito': remito,
+        'items': items,
+        'total_items': total_items,
+        'config': config,
+        'remito_titulo': remito_titulo,
+        'app_logo_url': app_logo_url,
+        'qr_data': qr_data,
     })

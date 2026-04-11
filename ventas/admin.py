@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal
+from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal, PagoPedido, RemitoMayorista, DetalleRemito
 
 
 @admin.register(Cliente)
@@ -46,3 +46,15 @@ class PedidoAdmin(admin.ModelAdmin):
 @admin.register(DetallePedido)
 class DetallePedidoAdmin(admin.ModelAdmin):
     list_display = ['pedido', 'unidad_fisica', 'precio_final_cobrado', 'estado_previo']
+
+
+class DetalleRemitoInline(admin.TabularInline):
+    model = DetalleRemito
+    extra = 0
+
+
+@admin.register(RemitoMayorista)
+class RemitoMayoristaAdmin(admin.ModelAdmin):
+    list_display = ['pk', 'cliente', 'fecha', 'monto_pago', 'metodo_pago']
+    list_filter = ['cliente']
+    inlines = [DetalleRemitoInline]

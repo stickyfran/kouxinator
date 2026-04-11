@@ -5,7 +5,7 @@
 {% block breadcrumb %}<i class="fas fa-bolt mr-2"></i> <a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Venta Rápida{% endblock %}
 
 {% block content %}
-<form method="post" id="ventaRapidaForm" class="space-y-4">
+<form method="post" id="ventaRapidaForm" class="space-y-4" enctype="multipart/form-data">
     {% csrf_token %}
 
     <!-- ── Items del Pedido (full width) ─────────────────── -->
@@ -20,6 +20,9 @@
             </button>
             <button type="button" id="btnAgregarCustom" class="text-xs font-bold text-amber-600 hover:text-amber-800 transition whitespace-nowrap">
                 <i class="fas fa-plus mr-1"></i>Pedido libre
+            </button>
+            <button type="button" id="btnAgregarProducir" class="text-xs font-bold text-purple-600 hover:text-purple-800 transition whitespace-nowrap">
+                <i class="fas fa-plus mr-1"></i>A producir
             </button>
         </div>
         <div class="px-5 py-4">
@@ -45,7 +48,7 @@
                         </div>
                         <div class="flex items-center gap-1">
                             <span class="text-sm font-bold text-slate-500">$</span>
-                            <input type="number" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" step="0.01" min="0"
+                            <input type="text" inputmode="numeric" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf
                                 class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-precio">
                         </div>
                         <select name="items[0][metodo_pago]" class="item-metodo border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
@@ -75,7 +78,7 @@
                         </div>
                         <div class="flex items-center gap-1">
                             <span class="text-sm font-bold text-slate-500">$</span>
-                            <input type="number" name="items[0][precio]" value="0" step="0.01" min="0"
+                            <input type="text" inputmode="numeric" name="items[0][precio]" value="" data-pf placeholder="0"
                                 class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-precio">
                         </div>
                         <select name="items[0][metodo_pago]" class="item-metodo border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
@@ -91,10 +94,18 @@
                 </div>
                 {% endif %}
             </div>
-            <!-- Total estimado -->
-            <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                <span class="text-sm font-semibold text-slate-500">Total estimado:</span>
-                <span id="totalEstimado" class="text-xl font-bold text-emerald-600">{% if modelo %}${{ modelo.precio_lista|unlocalize }}{% else %}$0.00{% endif %}</span>
+            <!-- Total estimado + Seña -->
+            <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-end gap-4 flex-wrap">
+                <div id="senaContainer" class="flex items-center gap-2" style="display:none;">
+                    <label class="text-sm font-semibold text-purple-600"><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</label>
+                    <span class="text-sm font-bold text-slate-500">$</span>
+                    <input type="text" inputmode="numeric" name="monto_sena" id="montoSena" value="" data-pf placeholder="0"
+                        class="w-28 border border-purple-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-sm font-semibold text-slate-500">Total estimado:</span>
+                    <span id="totalEstimado" class="text-xl font-bold text-emerald-600">{% if modelo %}${{ modelo.precio_lista|unlocalize }}{% else %}$0.00{% endif %}</span>
+                </div>
             </div>
         </div>
     </div>
@@ -178,19 +189,29 @@
                     class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition resize-none"></textarea>
             </div>
 
-            <!-- Actions -->
-            <div class="flex gap-3 justify-end">
-                <a href="{% url 'ventas:dashboard' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
-                    <i class="fas fa-arrow-left mr-1"></i>Cancelar
-                </a>
-                <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition text-white"
-                    style="background-color:#059669" onmouseover="this.style.backgroundColor='#047857'" onmouseout="this.style.backgroundColor='#059669'">
-                    <i class="fas fa-check-circle"></i> Confirmar Venta
-                </button>
+            <!-- Imágenes -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                    <i class="fas fa-camera mr-1 text-teal-400"></i>Imágenes <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input type="file" name="imagenes" multiple accept="image/*"
+                    class="w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 transition cursor-pointer">
+                <p class="mt-1 text-[10px] text-slate-400">Se comprimen automáticamente a WebP.</p>
             </div>
 
         </div>
 
+    </div>
+
+    <!-- Actions (full width) -->
+    <div class="flex gap-3 justify-end">
+        <a href="{% url 'ventas:dashboard' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+            <i class="fas fa-arrow-left mr-1"></i>Cancelar
+        </a>
+        <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition text-white"
+            style="background-color:#059669" onmouseover="this.style.backgroundColor='#047857'" onmouseout="this.style.backgroundColor='#059669'">
+            <i class="fas fa-check-circle"></i> Confirmar Venta
+        </button>
     </div>
 
 </form>
@@ -198,6 +219,7 @@
 <script>
 (function() {
     const modelosStock = {{ modelos_con_stock_json|safe }};
+    const todosModelos = {{ todos_modelos_json|safe }};
     const esquemasPrecios = {{ esquemas_precios_json|safe }};
     const metodosPago = {{ metodos_pago_json|safe }};
     let itemIndex = 1;
@@ -227,9 +249,9 @@
             // Find the modelo data
             const mData = modelosStock.find(m => String(m.pk) === String(modeloPk));
             if (mData) {
-                precioInput.value = getPrecio(mData.precio_lista, metodoId);
+                PrecioFormatter.set(precioInput, getPrecio(mData.precio_lista, metodoId));
             } else if (String(modeloPk) === '{{ modelo.pk|default:"" }}') {
-                precioInput.value = getPrecio('{{ modelo.precio_lista|default:"0"|unlocalize }}', metodoId);
+                PrecioFormatter.set(precioInput, getPrecio('{{ modelo.precio_lista|default:"0"|unlocalize }}', metodoId));
             }
         });
         recalcTotal();
@@ -269,7 +291,7 @@
                 </div>
                 <div class="flex items-center gap-1">
                     <span class="text-sm font-bold text-slate-500">$</span>
-                    <input type="number" name="items[${idx}][precio]" value="0" step="0.01" min="0"
+                    <input type="text" inputmode="numeric" name="items[${idx}][precio]" value="" data-pf placeholder="0"
                         class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-precio">
                 </div>
                 <div class="flex items-center gap-1">
@@ -287,6 +309,7 @@
             </div>
         `;
         container.appendChild(row);
+        PrecioFormatter.init(row);
 
         const sel = row.querySelector('.item-modelo-select');
         const precioInput = row.querySelector('.item-precio');
@@ -295,7 +318,7 @@
         sel.addEventListener('change', function() {
             const opt = this.selectedOptions[0];
             if (opt && opt.dataset.precio) {
-                precioInput.value = getPrecio(opt.dataset.precio, metodoSel.value);
+                PrecioFormatter.set(precioInput, getPrecio(opt.dataset.precio, metodoSel.value));
                 cantInput.max = opt.dataset.stock || 99;
             }
             recalcTotal();
@@ -303,7 +326,7 @@
         metodoSel.addEventListener('change', function() {
             const modeloOpt = sel.selectedOptions[0];
             if (modeloOpt && modeloOpt.dataset.precio) {
-                precioInput.value = getPrecio(modeloOpt.dataset.precio, this.value);
+                PrecioFormatter.set(precioInput, getPrecio(modeloOpt.dataset.precio, this.value));
             }
             recalcTotal();
         });
@@ -327,8 +350,11 @@
         ).join('');
 
         const row = document.createElement('div');
-        row.className = 'item-row bg-amber-50 rounded-xl p-4 border border-amber-200';
+        row.className = 'item-row producir-row bg-amber-50 rounded-xl p-4 border border-amber-200';
         row.innerHTML = `
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full uppercase"><i class="fas fa-edit mr-1"></i>Pedido libre — A producir</span>
+            </div>
             <div class="flex items-center gap-3 flex-wrap">
                 <div class="flex-1 min-w-0">
                     <input type="text" name="custom[${cidx}][descripcion]" placeholder="Descripción del item..." required
@@ -341,7 +367,7 @@
                 </div>
                 <div class="flex items-center gap-1">
                     <span class="text-sm font-bold text-slate-500">$</span>
-                    <input type="number" name="custom[${cidx}][precio]" value="0" step="0.01" min="0"
+                    <input type="text" inputmode="numeric" name="custom[${cidx}][precio]" value="" data-pf placeholder="0"
                         class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none item-precio">
                 </div>
                 <div class="flex items-center gap-1">
@@ -359,6 +385,7 @@
             </div>
         `;
         container.appendChild(row);
+        PrecioFormatter.init(row);
 
         const precioInput = row.querySelector('.item-precio');
         const cantInput = row.querySelector('.item-cantidad');
@@ -368,14 +395,106 @@
         row.querySelector('.btn-remove-item').addEventListener('click', function() {
             row.remove();
             recalcTotal();
+            toggleSenaVisibility();
         });
+
+        toggleSenaVisibility();
     });
+
+    // ── Agregar items a producir ───────────────────────────
+    let producirIndex = 0;
+    document.getElementById('btnAgregarProducir').addEventListener('click', function() {
+        const pidx = producirIndex++;
+        const container = document.getElementById('itemsContainer');
+
+        const options = todosModelos.map(m =>
+            `<option value="${m.pk}" data-precio="${m.precio_lista}">${m.nombre} — ${m.talle} — ${m.color}</option>`
+        ).join('');
+
+        const metodoOpts = metodosPago.map((m, i) =>
+            `<option value="${m.pk}" ${i === 0 ? 'selected' : ''}>${m.nombre}</option>`
+        ).join('');
+
+        const row = document.createElement('div');
+        row.className = 'item-row producir-row bg-purple-50 rounded-xl p-4 border border-purple-200';
+        row.innerHTML = `
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-[10px] font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full uppercase"><i class="fas fa-industry mr-1"></i>A producir</span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex-1 min-w-0">
+                    <select name="producir[${pidx}][modelo_pk]" class="producir-modelo-select w-full border border-purple-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" required>
+                        <option value="">Seleccionar modelo...</option>
+                        ${options}
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-semibold text-slate-500">Cant.</label>
+                    <input type="number" name="producir[${pidx}][cantidad]" value="1" min="1" step="1"
+                        class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none item-cantidad">
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-sm font-bold text-slate-500">$</span>
+                    <input type="text" inputmode="numeric" name="producir[${pidx}][precio]" value="" data-pf placeholder="0"
+                        class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none item-precio">
+                </div>
+                <div class="flex items-center gap-1">
+                    <select name="producir[${pidx}][metodo_pago]" class="item-metodo border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
+                        ${metodoOpts}
+                    </select>
+                </div>
+                <button type="button" class="btn-remove-item text-red-400 hover:text-red-600 text-sm transition" title="Quitar"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="mt-2">
+                <input type="text" name="producir[${pidx}][notas]" placeholder="Notas de producción (opcional)..."
+                    class="w-full border border-purple-200 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none placeholder-slate-400">
+            </div>
+        `;
+        container.appendChild(row);
+        PrecioFormatter.init(row);
+
+        const sel = row.querySelector('.producir-modelo-select');
+        const precioInput = row.querySelector('.item-precio');
+        const cantInput = row.querySelector('.item-cantidad');
+        const metodoSel = row.querySelector('.item-metodo');
+
+        sel.addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            if (opt && opt.dataset.precio) {
+                PrecioFormatter.set(precioInput, getPrecio(opt.dataset.precio, metodoSel.value));
+            }
+            recalcTotal();
+        });
+        metodoSel.addEventListener('change', function() {
+            const modeloOpt = sel.selectedOptions[0];
+            if (modeloOpt && modeloOpt.dataset.precio) {
+                PrecioFormatter.set(precioInput, getPrecio(modeloOpt.dataset.precio, this.value));
+            }
+            recalcTotal();
+        });
+        precioInput.addEventListener('input', recalcTotal);
+        cantInput.addEventListener('input', recalcTotal);
+
+        row.querySelector('.btn-remove-item').addEventListener('click', function() {
+            row.remove();
+            recalcTotal();
+            toggleSenaVisibility();
+        });
+
+        toggleSenaVisibility();
+    });
+
+    // ── Mostrar/ocultar campo de seña cuando hay items a producir ──
+    function toggleSenaVisibility() {
+        const tieneProduccion = document.querySelectorAll('.producir-row').length > 0;
+        document.getElementById('senaContainer').style.display = tieneProduccion ? '' : 'none';
+    }
 
     // ── Recalcular total ───────────────────────────────────
     function recalcTotal() {
         let total = 0;
         document.querySelectorAll('.item-row').forEach(row => {
-            const precio = parseFloat(row.querySelector('.item-precio')?.value || 0);
+            const precio = PrecioFormatter.parse(row.querySelector('.item-precio')?.value || '0');
             const cantidad = parseInt(row.querySelector('.item-cantidad')?.value || 1);
             if (!isNaN(precio) && !isNaN(cantidad)) total += precio * cantidad;
         });
@@ -398,7 +517,7 @@
         firstSelect.addEventListener('change', function() {
             const opt = this.selectedOptions[0];
             if (opt && opt.dataset.precio) {
-                firstPrecioInput.value = getPrecio(opt.dataset.precio, firstMetodoSel.value);
+                PrecioFormatter.set(firstPrecioInput, getPrecio(opt.dataset.precio, firstMetodoSel.value));
                 firstCantInput.max = opt.dataset.stock || 99;
             }
             recalcTotal();
@@ -407,7 +526,7 @@
             firstMetodoSel.addEventListener('change', function() {
                 const modeloOpt = firstSelect.selectedOptions[0];
                 if (modeloOpt && modeloOpt.dataset.precio) {
-                    firstPrecioInput.value = getPrecio(modeloOpt.dataset.precio, this.value);
+                    PrecioFormatter.set(firstPrecioInput, getPrecio(modeloOpt.dataset.precio, this.value));
                 }
                 recalcTotal();
             });

@@ -2,7 +2,7 @@
 import re
 from django.core.cache import cache
 from kouxinator.permisos import TODOS_LOS_PERMISOS
-from produccion.models import Taller, ConfiguracionSistema
+from produccion.models import Taller, ConfiguracionSistema, UnidadFisica
 
 # Pre-compile regex used on every request
 _TALLER_URL_RE = re.compile(r'/talleres/(\d+)/')
@@ -74,6 +74,35 @@ def talleres_context(request):
         'talleres_menu': talleres,
         'active_taller_id': active_taller_id,
     }
+
+
+def nav_badges_context(request):
+    """Inyecta contadores para los badges del sidebar (cacheado 30s)."""
+    if not request.user.is_authenticated:
+        return {}
+
+    cached = cache.get('nav_badges')
+    if cached is None:
+        from django.db.models import Q
+        from ventas.models import Pedido
+        procesando_states = [
+            'ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION',
+            'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO',
+        ]
+        ventas_procesando = Pedido.objects.filter(
+            Q(estado_envio__in=procesando_states) |
+            Q(estado_logistico__nombre='En Producción')
+        ).count()
+        unidades_corte = UnidadFisica.objects.filter(estado_produccion='CORTE').count()
+        unidades_confeccion = UnidadFisica.objects.filter(estado_produccion='CONFECCION').count()
+        cached = {
+            'badge_ventas_procesando': ventas_procesando,
+            'badge_corte': unidades_corte,
+            'badge_confeccion': unidades_confeccion,
+        }
+        cache.set('nav_badges', cached, 30)
+
+    return cached
 
 
 def branding_context(request):

@@ -112,8 +112,13 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
                             <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
@@ -151,7 +156,11 @@
                 <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ cortes_listos|length }})</h2>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <select name="taller_confeccion_id" required
+                <button type="submit" name="revertir_corte_listo" value="1"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                    <i class="fas fa-undo"></i> Volver atrás
+                </button>
+                <select name="taller_confeccion_id"
                         class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none w-full sm:w-auto">
                     <option value="">Taller de confección...</option>
                     {% for tc in talleres_confeccion %}
@@ -189,8 +198,13 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
                             <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
@@ -279,8 +293,13 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
                             <span class="font-semibold text-slate-800">${{ unidad.costo_confeccion_real }}</span>
@@ -355,8 +374,13 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
                             <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
@@ -450,8 +474,13 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
                             <span class="font-semibold text-slate-800">${{ unidad.costo_confeccion_real }}</span>
@@ -536,8 +565,12 @@
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ unidad.pk }}</td>
                         <td class="px-3 py-2">
+                            {% if unidad.modelo %}
                             <div class="font-semibold text-slate-800 text-xs">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% else %}
+                            <div class="font-semibold text-purple-700 text-xs">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
+                            {% endif %}
                         </td>
                         <td class="px-3 py-2">
                             <span class="px-2 py-0.5 rounded-full text-xs font-bold inline-block

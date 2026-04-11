@@ -468,7 +468,13 @@ class UnidadFisica(SoftDeleteMixin):
     ]
 
     modelo = models.ForeignKey(
-        Modelo, on_delete=models.CASCADE, related_name='unidades'
+        Modelo, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='unidades'
+    )
+    pedido = models.ForeignKey(
+        'ventas.Pedido', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='unidades_produccion', verbose_name="Pedido asociado",
+        help_text="Pedido para el cual se produce esta unidad"
     )
     estado_produccion = models.CharField(
         max_length=20, choices=ESTADOS, default='PENDIENTE',
@@ -542,7 +548,8 @@ class UnidadFisica(SoftDeleteMixin):
         ordering = ['-fecha_creacion']
 
     def __str__(self):
-        return f"#{self.pk} - {self.modelo} [{self.get_estado_produccion_display()}]"
+        modelo_str = str(self.modelo) if self.modelo else (self.notas_medidas or 'Personalizada')
+        return f"#{self.pk} - {modelo_str} [{self.get_estado_produccion_display()}]"
 
     @property
     def costo_total(self):
@@ -568,7 +575,7 @@ class UnidadFisica(SoftDeleteMixin):
     VALID_TRANSITIONS = {
         'PENDIENTE': ['CORTE', 'PERSONALIZADA'],
         'CORTE': ['CORTE_LISTO', 'PENDIENTE'],
-        'CORTE_LISTO': ['CONFECCION', 'PENDIENTE'],
+        'CORTE_LISTO': ['CONFECCION', 'CORTE', 'PENDIENTE'],
         'CONFECCION': ['STOCK', 'CORTE_LISTO'],
         'STOCK': ['VENDIDO'],
         'VENDIDO': [],
@@ -619,6 +626,20 @@ class UnidadFisica(SoftDeleteMixin):
         fecha_field = self.ESTADO_FECHA_MAP.get(nuevo_estado)
         if fecha_field:
             setattr(self, fecha_field, timezone.now())
+        # Auto-asignar depósito si la unidad pertenece a un pedido
+        if nuevo_estado == 'STOCK' and self.pedido_id:
+            # Si el pedido pertenece a un mayorista con depósito, usar ese
+            pedido = self.pedido
+            if (pedido and pedido.cliente_id
+                    and pedido.cliente.es_mayorista
+                    and pedido.cliente.deposito_id):
+                self.deposito = pedido.cliente.deposito
+            else:
+                deposito_pedidos, _ = Deposito.objects.get_or_create(
+                    nombre='Pedidos',
+                    defaults={'descripcion': 'Depósito automático para unidades de pedidos de producción'}
+                )
+                self.deposito = deposito_pedidos
 
     @property
     def dias_en_estado(self):
@@ -763,6 +784,28 @@ class ConfiguracionSistema(models.Model):
         upload_to='branding/', blank=True, null=True,
         verbose_name='Favicon',
         help_text='Ícono de pestaña y PWA (recomendado: PNG cuadrado, mínimo 512×512px)',
+    )
+
+    # Remito
+    remito_titulo = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name='Título del remito',
+        help_text='Nombre de la empresa en el remito. Si está vacío usa el nombre de la app.',
+    )
+    remito_telefono = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name='Teléfono de contacto',
+        help_text='Se muestra en el pie del remito para consultas del cliente.',
+    )
+    remito_email = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name='Email de contacto',
+        help_text='Se muestra en el pie del remito.',
+    )
+    remito_direccion = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Dirección del local',
+        help_text='Dirección física que se muestra en el encabezado del remito.',
     )
 
     class Meta:

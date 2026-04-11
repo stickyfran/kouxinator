@@ -91,6 +91,7 @@ TEMPLATES = [
                 'kouxinator.context_processors.user_role_context',
                 'kouxinator.context_processors.talleres_context',
                 'kouxinator.context_processors.branding_context',
+                'kouxinator.context_processors.nav_badges_context',
             ],
             'loaders': [
                 ('django.template.loaders.cached.Loader', [

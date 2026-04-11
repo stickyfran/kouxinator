@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from decimal import Decimal
 from simple_history.models import HistoricalRecords
 from produccion.models import UnidadFisica, SoftDeleteMixin
 
@@ -11,6 +12,10 @@ class Cliente(SoftDeleteMixin):
     direccion = models.TextField(blank=True, default='', verbose_name="Dirección")
     notas = models.TextField(blank=True, verbose_name="Notas")
     es_mayorista = models.BooleanField(default=False, verbose_name="Cliente mayorista")
+    deposito = models.ForeignKey(
+        'produccion.Deposito', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='clientes_asignados', verbose_name="Depósito asignado"
+    )
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     history = HistoricalRecords()
@@ -22,6 +27,17 @@ class Cliente(SoftDeleteMixin):
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.es_mayorista and not self.deposito_id:
+            from produccion.models import Deposito
+            deposito = Deposito.objects.create(
+                nombre=f'Depósito {self.nombre}',
+                descripcion=f'Depósito asignado al cliente mayorista {self.nombre}',
+            )
+            self.deposito = deposito
+            super().save(update_fields=['deposito'])
 
 
 class MetodoPago(models.Model):
@@ -132,6 +148,10 @@ class Pedido(SoftDeleteMixin):
     monto_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=0, verbose_name="Monto total"
     )
+    monto_sena = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        verbose_name="Seña", help_text="Monto de seña/pago parcial"
+    )
     # Datos de envío
     telefono_envio = models.CharField(
         max_length=50, blank=True, default='',
@@ -167,6 +187,17 @@ class Pedido(SoftDeleteMixin):
         self.save(update_fields=['monto_total'])
         return total
 
+    @property
+    def total_pagado(self):
+        """Suma de todos los pagos parciales + la seña legacy."""
+        from django.db.models import Sum
+        pagos = self.pagos.aggregate(total=Sum('monto'))['total'] or Decimal('0')
+        return pagos + (self.monto_sena or Decimal('0'))
+
+    @property
+    def saldo_pendiente(self):
+        return self.monto_total - self.total_pagado
+
 
 class DetallePedido(SoftDeleteMixin):
     pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
@@ -201,13 +232,52 @@ class DetallePedido(SoftDeleteMixin):
         return f"{self.descripcion} - ${self.precio_final_cobrado}"
 
 
+class PagoPedido(models.Model):
+    """Pago parcial (seña) o total asociado a un pedido."""
+    pedido = models.ForeignKey(Pedido, related_name='pagos', on_delete=models.CASCADE)
+    monto = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Monto")
+    metodo_pago = models.ForeignKey(
+        MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name="Método de pago"
+    )
+    notas = models.CharField(max_length=255, blank=True, default='', verbose_name="Notas")
+    fecha = models.DateTimeField(auto_now_add=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Pago de Pedido'
+        verbose_name_plural = 'Pagos de Pedido'
+        ordering = ['fecha']
+
+    def __str__(self):
+        return f"Pago ${self.monto} — Pedido #{self.pedido_id}"
+
+
+class ImagenPedido(models.Model):
+    pedido = models.ForeignKey(Pedido, related_name='imagenes', on_delete=models.CASCADE)
+    imagen = models.ImageField(upload_to='pedidos/', verbose_name="Imagen")
+    descripcion = models.CharField(max_length=255, blank=True, default='', verbose_name="Descripción")
+    fecha_subida = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Imagen de Pedido'
+        verbose_name_plural = 'Imágenes de Pedido'
+        ordering = ['fecha_subida']
+
+    def __str__(self):
+        return f"Imagen #{self.pk} — Pedido #{self.pedido_id}"
+
+
 
 
 
 # ─── Flujo de Envíos ──────────────────────────────────────────
 
 ESTADO_ENVIO_CHOICES = [
-    ('ENVIAR', 'Enviar'),
+    ('ENVIAR', 'Empaquetar'),
     ('EN_CAMINO', 'En Camino'),
     ('ENTREGADO', 'Entregado'),
     ('DEVOLUCION', 'Devolución'),
@@ -359,3 +429,55 @@ class MovimientoEnvio(models.Model):
 
     def __str__(self):
         return f"Pedido #{self.pedido_id} → {self.get_estado_display()}"
+
+
+class RemitoMayorista(models.Model):
+    """Remito de entrega parcial/total para clientes mayoristas."""
+    cliente = models.ForeignKey(
+        Cliente, on_delete=models.CASCADE, related_name='remitos',
+        verbose_name="Cliente"
+    )
+    fecha = models.DateTimeField(auto_now_add=True)
+    monto_pago = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        verbose_name="Monto pagado en esta entrega"
+    )
+    metodo_pago = models.ForeignKey(
+        MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name="Método de pago"
+    )
+    notas = models.TextField(blank=True, default='', verbose_name="Notas")
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Remito Mayorista'
+        verbose_name_plural = 'Remitos Mayorista'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f"Remito #{self.pk} — {self.cliente.nombre} — {self.fecha:%d/%m/%Y}"
+
+
+class DetalleRemito(models.Model):
+    """Cada ítem entregado en un remito mayorista."""
+    remito = models.ForeignKey(
+        RemitoMayorista, on_delete=models.CASCADE, related_name='items'
+    )
+    detalle_pedido = models.ForeignKey(
+        DetallePedido, on_delete=models.CASCADE, related_name='entregas_remito',
+        verbose_name="Detalle de pedido"
+    )
+    precio = models.DecimalField(
+        max_digits=10, decimal_places=2,
+        verbose_name="Precio al momento de entrega"
+    )
+
+    class Meta:
+        verbose_name = 'Detalle de Remito'
+        verbose_name_plural = 'Detalles de Remito'
+
+    def __str__(self):
+        return f"Remito #{self.remito_id} — {self.detalle_pedido}"

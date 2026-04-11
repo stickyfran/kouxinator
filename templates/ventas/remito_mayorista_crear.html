@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% load ventas_tags %}
+
+{% block title %}Nuevo Remito — {{ cliente.nombre }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-file-alt mr-2"></i> <a href="{% url 'ventas:pedidos_produccion' %}" class="hover:text-slate-700">Pedidos</a> / <a href="{% url 'ventas:cliente_detail' cliente.pk %}" class="hover:text-slate-700">{{ cliente.nombre }}</a> / Nuevo Remito{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-file-alt text-amber-500 mr-2"></i>Nuevo Remito — {{ cliente.nombre }}</h1>
+    <p class="text-sm text-slate-500 mt-1">Seleccioná los ítems a entregar y registrá el pago.</p>
+</div>
+
+<form method="post" id="remito-form">
+    {% csrf_token %}
+
+    <!-- Items disponibles -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="font-semibold text-slate-700"><i class="fas fa-boxes-stacked text-purple-500 mr-2"></i>Ítems pendientes de entrega</h2>
+            <label class="text-xs text-indigo-600 font-semibold cursor-pointer">
+                <input type="checkbox" id="select-all" class="mr-1"> Seleccionar todos
+            </label>
+        </div>
+
+        {% if items_disponibles %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-center w-10"></th>
+                        <th class="px-4 py-3 text-left">Pedido</th>
+                        <th class="px-4 py-3 text-left">Producto</th>
+                        <th class="px-4 py-3 text-center">Talle</th>
+                        <th class="px-4 py-3 text-center">Color</th>
+                        <th class="px-4 py-3 text-right">Precio</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for item in items_disponibles %}
+                    <tr class="hover:bg-slate-50 transition item-row">
+                        <td class="px-4 py-3 text-center">
+                            <input type="checkbox" name="items" value="{{ item.detalle.pk }}"
+                                   class="item-check rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                   data-precio="{{ item.detalle.precio_final_cobrado }}">
+                        </td>
+                        <td class="px-4 py-3">
+                            <a href="{% url 'ventas:pedido_detail' item.pedido.pk %}" class="text-indigo-600 hover:text-indigo-800 font-mono font-semibold text-xs" target="_blank">
+                                #{{ item.pedido.pk }}
+                            </a>
+                            <span class="text-[10px] text-slate-400 ml-1">{{ item.pedido.fecha_creacion|date:"d/m/y" }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if item.detalle.unidad_fisica and item.detalle.unidad_fisica.modelo %}
+                            <span class="font-semibold text-slate-700">{{ item.detalle.unidad_fisica.modelo.nombre }}</span>
+                            {% elif item.detalle.unidad_fisica %}
+                            <span class="font-semibold text-purple-700">{{ item.detalle.descripcion|default:item.detalle.unidad_fisica.notas_medidas|default:"Personalizada" }}</span>
+                            {% else %}
+                            <span class="font-semibold text-slate-700">{{ item.detalle.descripcion|default:"Item" }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if item.detalle.unidad_fisica and item.detalle.unidad_fisica.modelo %}{{ item.detalle.unidad_fisica.modelo.talle }}{% else %}—{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs text-slate-600">
+                            {% if item.detalle.unidad_fisica and item.detalle.unidad_fisica.modelo %}{{ item.detalle.unidad_fisica.modelo.color }}{% else %}—{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right font-bold text-emerald-700">${{ item.detalle.precio_final_cobrado|pesos }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="bg-slate-50 border-t border-slate-200">
+                    <tr>
+                        <td colspan="5" class="px-4 py-3 text-right font-bold text-slate-700">Total seleccionado:</td>
+                        <td class="px-4 py-3 text-right font-bold text-lg text-emerald-700" id="total-seleccionado">$0</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center">
+            <i class="fas fa-check-circle text-4xl text-emerald-300 mb-3"></i>
+            <p class="text-sm text-slate-500">Todos los ítems ya fueron entregados.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if items_disponibles %}
+    <!-- Saldo a favor -->
+    {% if saldo_a_favor > 0 %}
+    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <i class="fas fa-circle-check text-emerald-500"></i>
+                <span class="font-semibold text-emerald-800 text-sm">Saldo a favor disponible: ${{ saldo_a_favor|pesos }}</span>
+            </div>
+            <p class="text-xs text-emerald-600">Podés aplicar parte o todo este crédito como pago en este remito.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <label class="text-xs font-semibold text-emerald-700 whitespace-nowrap">Aplicar:</label>
+            <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-700 font-bold text-sm">$</span>
+                <input type="text" name="saldo_aplicar" id="saldo-aplicar-input"
+                       inputmode="numeric" data-pf placeholder="0"
+                       class="pl-7 pr-3 py-2 border border-emerald-300 rounded-lg text-sm font-bold text-emerald-800 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 w-36"
+                       data-max="{{ saldo_a_favor }}">
+            </div>
+            <button type="button" id="btn-usar-todo-saldo"
+                    class="text-xs font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer whitespace-nowrap">
+                Usar todo
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Pago y Notas -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-700 mb-3"><i class="fas fa-money-bill-wave text-emerald-500 mr-2"></i>Registrar pago</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Monto pagado</label>
+                    <input type="text" name="monto_pago" inputmode="numeric" data-pf placeholder="0"
+                           class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Método de pago</label>
+                    <select name="metodo_pago" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                        <option value="">— Sin pago —</option>
+                        {% for mp in metodos_pago %}
+                        <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-700 mb-3"><i class="fas fa-sticky-note text-amber-500 mr-2"></i>Notas</h3>
+            <textarea name="notas" rows="4" placeholder="Observaciones sobre esta entrega..."
+                      class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"></textarea>
+        </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="flex items-center gap-3">
+        <button type="submit" class="flex items-center gap-2 bg-amber-600 text-white font-bold px-6 py-3 rounded-xl hover:bg-amber-700 transition cursor-pointer shadow-sm">
+            <i class="fas fa-file-alt"></i> Generar Remito
+        </button>
+        <a href="{% url 'ventas:cliente_detail' cliente.pk %}" class="text-sm text-slate-500 hover:text-slate-700 font-semibold">Cancelar</a>
+    </div>
+    {% endif %}
+</form>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    // PrecioFormatter
+    document.querySelectorAll('[data-pf]').forEach(function(inp) {
+        if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.attach(inp);
+    });
+
+    // Select all
+    var selectAll = document.getElementById('select-all');
+    var checks = document.querySelectorAll('.item-check');
+    var totalEl = document.getElementById('total-seleccionado');
+
+    function formatPesos(val) {
+        if (typeof PrecioFormatter !== 'undefined') return PrecioFormatter.format(val);
+        return val.toLocaleString('es-AR', {minimumFractionDigits: 2});
+    }
+
+    function updateTotal() {
+        var sum = 0;
+        checks.forEach(function(cb) {
+            if (cb.checked) sum += parseFloat(cb.dataset.precio) || 0;
+        });
+        totalEl.textContent = '$' + formatPesos(sum);
+
+        // Clamp saldo_aplicar to min(saldo_a_favor, total_seleccionado)
+        var saldoInput = document.getElementById('saldo-aplicar-input');
+        if (saldoInput) {
+            var maxSaldo = parseFloat(saldoInput.dataset.max) || 0;
+            var maxAplicar = Math.min(maxSaldo, sum);
+            saldoInput.dataset.effectiveMax = maxAplicar;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checks.forEach(function(cb) { cb.checked = selectAll.checked; });
+            updateTotal();
+        });
+    }
+    checks.forEach(function(cb) { cb.addEventListener('change', updateTotal); });
+
+    // Botón "Usar todo" del saldo a favor
+    var btnUsarTodo = document.getElementById('btn-usar-todo-saldo');
+    var saldoInput = document.getElementById('saldo-aplicar-input');
+    if (btnUsarTodo && saldoInput) {
+        btnUsarTodo.addEventListener('click', function() {
+            var maxSaldo = parseFloat(saldoInput.dataset.max) || 0;
+            var totalSel = 0;
+            checks.forEach(function(cb) {
+                if (cb.checked) totalSel += parseFloat(cb.dataset.precio) || 0;
+            });
+            var aplicar = Math.min(maxSaldo, totalSel || maxSaldo);
+            // Set raw numeric value then trigger PrecioFormatter if available
+            saldoInput.value = aplicar.toFixed(2);
+            if (typeof PrecioFormatter !== 'undefined') {
+                // Trigger input event so formatter updates display
+                saldoInput.dispatchEvent(new Event('input'));
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

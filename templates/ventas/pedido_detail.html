@@ -49,10 +49,30 @@
         <div class="mt-4 sm:mt-0 text-right">
             <div class="text-sm text-slate-500 font-medium">Monto Total</div>
             <div class="text-3xl font-bold text-emerald-600">${{ pedido.monto_total|pesos }}</div>
+            {% with tp=pedido.total_pagado sp=pedido.saldo_pendiente %}
+            {% if tp > 0 %}
+            <div class="mt-2 text-sm font-semibold text-indigo-700 bg-indigo-50 px-3 py-2 rounded-lg inline-block">
+                <i class="fas fa-hand-holding-usd mr-1"></i> Pagado: ${{ tp|pesos }}
+            </div>
+            {% if sp > 0 %}
+            <div class="mt-1 text-sm font-semibold text-amber-700 bg-amber-50 px-3 py-2 rounded-lg inline-block">
+                <i class="fas fa-calculator mr-1"></i> Restante: ${{ sp|pesos }}
+            </div>
+            {% else %}
+            <div class="mt-1 text-sm font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg inline-block">
+                <i class="fas fa-check-circle mr-1"></i> Pagado completo
+            </div>
+            {% endif %}
+            {% endif %}
+            {% endwith %}
             <button onclick="document.getElementById('pedido-view').classList.add('hidden'); document.getElementById('pedido-edit').classList.remove('hidden');"
                     class="mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
                 <i class="fas fa-pen-to-square"></i> Editar pedido
             </button>
+            <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank"
+               class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-emerald-600 hover:text-emerald-800 font-semibold">
+                <i class="fas fa-file-alt"></i> Generar Remito
+            </a>
             <button onclick="document.getElementById('delete-modal').classList.remove('hidden')"
                     class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 font-semibold cursor-pointer">
                 <i class="fas fa-trash"></i> Eliminar
@@ -115,7 +135,7 @@
             {% for d in detalles %}
             <tr class="hover:bg-slate-50/60 transition">
                 <td class="px-6 py-4 text-sm font-bold text-slate-800">{% if d.unidad_fisica %}#{{ d.unidad_fisica.pk }}{% else %}—{% endif %}</td>
-                <td class="px-6 py-4 text-sm text-slate-600">{% if d.unidad_fisica %}{{ d.unidad_fisica.modelo }}{% else %}{{ d.descripcion }}{% endif %}</td>
+                <td class="px-6 py-4 text-sm text-slate-600">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo }}{% elif d.unidad_fisica %}{{ d.descripcion|default:d.unidad_fisica.notas_medidas|default:"Personalizada" }}{% else %}{{ d.descripcion }}{% endif %}</td>
                 <td class="px-6 py-4 text-sm text-right font-bold text-emerald-600">${{ d.precio_final_cobrado|pesos }}</td>
                 <td class="px-6 py-4 text-sm text-right">
                     <a href="{% url 'ventas:detalle_delete' d.pk %}" class="text-red-500 hover:text-red-700 font-semibold"><i class="fas fa-trash mr-1"></i>Quitar</a>
@@ -132,6 +152,113 @@
         <p class="text-sm text-slate-500">Este pedido aún no tiene items. Agregá unidades abajo.</p>
     </div>
     {% endif %}
+</div>
+
+<!-- Imágenes del Pedido -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+        <i class="fas fa-money-bill-wave text-indigo-400"></i>
+        <h2 class="text-lg font-bold text-slate-800">Pagos</h2>
+    </div>
+    <div class="p-6">
+        {% if pedido.monto_sena or pagos_pedido %}
+        <div class="space-y-2 mb-4">
+            {% if pedido.monto_sena %}
+            <div class="flex items-center justify-between bg-purple-50 rounded-lg px-4 py-2.5 border border-purple-200">
+                <div>
+                    <span class="text-sm font-bold text-purple-700">${{ pedido.monto_sena|pesos }}</span>
+                    <span class="text-xs text-purple-500 ml-2">Seña original</span>
+                </div>
+                <span class="text-xs text-slate-400">{{ pedido.fecha_creacion|date:"d/m/y H:i" }}</span>
+            </div>
+            {% endif %}
+            {% for pago in pagos_pedido %}
+            <div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-200">
+                <div>
+                    <span class="text-sm font-bold text-indigo-700">${{ pago.monto|pesos }}</span>
+                    {% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}
+                    {% if pago.notas %}<span class="text-xs text-slate-400 ml-2">· {{ pago.notas }}</span>{% endif %}
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-slate-400">{{ pago.fecha|date:"d/m/y H:i" }}</span>
+                    <form method="post" action="{% url 'ventas:pago_pedido_delete' pago.pk %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" onclick="return confirm('¿Eliminar este pago?')" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400 italic mb-4">Sin pagos registrados</p>
+        {% endif %}
+
+        <!-- Form agregar pago -->
+        <form method="post" action="{% url 'ventas:pago_pedido_add' pedido.pk %}" class="sm:flex sm:items-end sm:gap-3">
+            {% csrf_token %}
+            <div class="flex-1 mb-2 sm:mb-0">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Monto</label>
+                <input type="text" name="monto" required inputmode="numeric" data-pf placeholder="0"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">
+            </div>
+            <div class="flex-1 mb-2 sm:mb-0">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Método</label>
+                <select name="metodo_pago" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">
+                    <option value="">—</option>
+                    {% for mp in metodos_pago %}
+                    <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex-1 mb-2 sm:mb-0">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nota</label>
+                <input type="text" name="notas" placeholder="Ej: Seña, Saldo..." maxlength="255"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">
+            </div>
+            <button type="submit" class="flex items-center gap-1.5 bg-indigo-600 text-white font-bold px-4 py-2 rounded-lg hover:bg-indigo-700 transition text-sm whitespace-nowrap cursor-pointer">
+                <i class="fas fa-plus"></i> Agregar pago
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Imágenes del Pedido -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+        <i class="fas fa-images text-teal-400"></i>
+        <h2 class="text-lg font-bold text-slate-800">Imágenes</h2>
+        <span class="text-xs text-slate-400 ml-1">({{ imagenes|length }})</span>
+    </div>
+    <div class="p-6">
+        {% if imagenes %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-4">
+            {% for img in imagenes %}
+            <div class="relative group rounded-xl overflow-hidden border border-slate-200">
+                <a href="{{ img.imagen.url }}" target="_blank">
+                    <img src="{{ img.imagen.url }}" alt="Imagen pedido" class="w-full h-32 object-cover">
+                </a>
+                <form method="post" action="{% url 'ventas:imagen_pedido_delete' img.pk %}" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition">
+                    {% csrf_token %}
+                    <button type="submit" class="h-6 w-6 rounded-full bg-red-600 text-white text-xs flex items-center justify-center hover:bg-red-700 shadow" title="Eliminar">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </form>
+                <div class="text-[9px] text-slate-400 px-2 py-1">{{ img.fecha_subida|date:"d/m/Y H:i" }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <form method="post" action="{% url 'ventas:pedido_imagenes_upload' pedido.pk %}" enctype="multipart/form-data" class="flex items-center gap-3">
+            {% csrf_token %}
+            <input type="file" name="imagenes" multiple accept="image/*"
+                class="flex-1 text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 transition cursor-pointer">
+            <button type="submit" class="flex items-center gap-1.5 bg-teal-600 text-white font-bold px-4 py-2 rounded-xl hover:bg-teal-700 transition text-sm shadow-sm whitespace-nowrap">
+                <i class="fas fa-upload"></i> Subir
+            </button>
+        </form>
+    </div>
 </div>
 
 {% if items_cambiados %}
@@ -154,7 +281,7 @@
             {% for d in items_cambiados %}
             <tr class="bg-white/60">
                 <td class="px-6 py-3 text-sm font-bold text-slate-500">{% if d.unidad_fisica %}#{{ d.unidad_fisica.pk }}{% else %}—{% endif %}</td>
-                <td class="px-6 py-3 text-sm text-slate-500">{% if d.unidad_fisica %}{{ d.unidad_fisica.modelo.nombre }} · {{ d.unidad_fisica.modelo.talle }} · {{ d.unidad_fisica.modelo.color }}{% else %}{{ d.descripcion }}{% endif %}</td>
+                <td class="px-6 py-3 text-sm text-slate-500">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} · {{ d.unidad_fisica.modelo.talle }} · {{ d.unidad_fisica.modelo.color }}{% elif d.unidad_fisica %}{{ d.descripcion|default:d.unidad_fisica.notas_medidas|default:"Personalizada" }}{% else %}{{ d.descripcion }}{% endif %}</td>
                 <td class="px-6 py-3 text-sm text-right font-bold text-slate-400">${{ d.precio_final_cobrado|pesos }}</td>
             </tr>
             {% endfor %}
@@ -347,7 +474,7 @@
                         <div class="w-24">
                             <div class="relative">
                                 <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
-                                <input type="number" name="costo" value="{{ t.costo_std }}" step="0.01" min="0"
+                                <input type="text" inputmode="numeric" name="costo" value="{{ t.costo_std }}" data-pf
                                     class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white" title="Costo">
                             </div>
                         </div>
@@ -368,7 +495,7 @@
                             <select name="unidad_cambio" required class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
                                 <option value="">— Reemplazo —</option>
                                 {% for u in unidades_disponibles_cambio %}
-                                <option value="{{ u.pk }}">#{{ u.pk }} · {{ u.modelo.nombre }} · {{ u.modelo.talle }} · {{ u.modelo.color }}</option>
+                                <option value="{{ u.pk }}">#{{ u.pk }} · {% if u.modelo %}{{ u.modelo.nombre }} · {{ u.modelo.talle }} · {{ u.modelo.color }}{% else %}{{ u.notas_medidas|default:"Personalizada" }}{% endif %}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -518,3 +645,20 @@
         </div>
     </div>
 </div>{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    var inp = document.getElementById('id_monto_sena');
+    if (inp) {
+        inp.setAttribute('type', 'text');
+        inp.setAttribute('inputmode', 'numeric');
+        inp.setAttribute('style', 'text-align:right; font-weight:600;');
+        inp.setAttribute('data-pf', '');
+    }
+    document.querySelectorAll('[data-pf]').forEach(function(el) {
+        if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.attach(el);
+    });
+})();
+</script>
+{% endblock %}

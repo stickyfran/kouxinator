@@ -93,6 +93,15 @@ def ajustes(request):
         messages.success(request, 'Branding actualizado.')
         return redirect('produccion:ajustes')
 
+    if request.method == 'POST' and 'save_remito' in request.POST:
+        config.remito_titulo = request.POST.get('remito_titulo', '').strip()[:100]
+        config.remito_telefono = request.POST.get('remito_telefono', '').strip()[:50]
+        config.remito_email = request.POST.get('remito_email', '').strip()[:100]
+        config.remito_direccion = request.POST.get('remito_direccion', '').strip()[:200]
+        config.save()
+        messages.success(request, 'Configuración de remito actualizada.')
+        return redirect('produccion:ajustes')
+
     return render(request, 'produccion/ajustes.html', {
         'config': config,
         'formato_precio_choices': ConfiguracionSistema.FORMATO_PRECIO_CHOICES,
@@ -493,6 +502,26 @@ def taller_list(request):
             return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
+    # POST bulk: revertir corte listo → en corte
+    if request.method == 'POST' and 'revertir_corte_listo' in request.POST:
+        unidad_ids = request.POST.getlist('unidad_ids')
+        if unidad_ids:
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE_LISTO'))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('CORTE')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a En Corte.', 'produccion:taller_list')
+        else:
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
+        return redirect('produccion:taller_list')
+
     if request.method == 'POST' and 'enviar_cortelisto_confeccion' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         taller_confeccion_id = request.POST.get('taller_confeccion_id')
@@ -721,7 +750,13 @@ def taller_detail(request, pk):
             taller_confeccion=taller
         ).exclude(estado_produccion='CONFECCION')
     
-    qs_completadas = qs_completadas.select_related('modelo').order_by('-fecha_actualizacion').distinct()
+    # Ordenar: unidades todavía en producción primero, luego por fecha más reciente
+    qs_completadas = qs_completadas.select_related('modelo').annotate(
+        en_produccion=Case(
+            When(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], then=Value(0)),
+            default=Value(1),
+        )
+    ).order_by('en_produccion', '-fecha_actualizacion').distinct()
     
     # POST para marcar como pagado
     if request.method == 'POST' and 'unidad_pagada' in request.POST:
@@ -803,6 +838,28 @@ def taller_detail(request, pk):
                     )
                     pago.unidades.set(unidades)
                     return _ajax_or_redirect(request, f'Pago de corte ${monto_total} registrado ({len(unidades)} unidad{"es" if len(unidades) > 1 else ""}).', ('produccion:taller_detail', pk))
+        else:
+            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
+        return redirect('produccion:taller_detail', pk=pk)
+
+    # POST bulk: revertir corte listo → en corte (taller_detail)
+    if request.method == 'POST' and 'revertir_corte_listo' in request.POST:
+        unidad_ids = request.POST.getlist('unidad_ids')
+        if unidad_ids:
+            with transaction.atomic():
+                unidades = list(UnidadFisica.objects.select_for_update().filter(
+                    pk__in=unidad_ids, estado_produccion='CORTE_LISTO', taller_corte=taller
+                ))
+                if unidades:
+                    edits = []
+                    for unidad in unidades:
+                        antes = snapshot(unidad)
+                        unidad.avanzar_estado('CORTE')
+                        edits.append((unidad, antes))
+                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte'])
+                    audit_bulk_editar(request, edits)
+                    count = len(edits)
+                    return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a En Corte.', ('produccion:taller_detail', pk))
         else:
             return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
         return redirect('produccion:taller_detail', pk=pk)
@@ -1117,10 +1174,10 @@ def modelo_list(request):
     ).prefetch_related(
         'modelo_insumos__insumo'
     ).annotate(
-        num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False, unidades__deposito__isnull=True)),
-        en_corte=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'], unidades__is_deleted=False)),
-        en_confeccion=Count('unidades', filter=Q(unidades__estado_produccion='CONFECCION', unidades__is_deleted=False)),
+        num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False, unidades__pedido__isnull=True)),
+        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False, unidades__deposito__isnull=True, unidades__pedido__isnull=True)),
+        en_corte=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'], unidades__is_deleted=False, unidades__pedido__isnull=True)),
+        en_confeccion=Count('unidades', filter=Q(unidades__estado_produccion='CONFECCION', unidades__is_deleted=False, unidades__pedido__isnull=True)),
     )
     q = request.GET.get('q', '').strip()
     estado_filter = request.GET.get('estado', '').strip()
@@ -2240,14 +2297,8 @@ def deposito_list(request):
         is_deleted=False,
     ).count()
 
-    # Pagination de depósitos (3 por página para la vista)
-    paginator = Paginator(depositos, 3)
-    page_number = request.GET.get('page', 1)
-    page_obj = paginator.get_page(page_number)
-
     return render(request, 'produccion/deposito_list.html', {
-        'page_obj': page_obj,
-        'depositos': page_obj.object_list,
+        'depositos': depositos,
         'total_unidades': total_unidades,
     })
 
@@ -2262,6 +2313,9 @@ def deposito_detail(request, pk):
     # Unidades en el depósito
     unidades = deposito.unidades.filter(is_deleted=False).select_related('modelo')
 
+    # Cliente asignado (si es depósito de mayorista)
+    cliente_asignado = deposito.clientes_asignados.filter(es_mayorista=True, is_deleted=False).first()
+
     # Movimientos (histórico)
     movimientos = DepositoMovimiento.objects.filter(
         deposito=deposito
@@ -2275,6 +2329,7 @@ def deposito_detail(request, pk):
     return render(request, 'produccion/deposito_detail.html', {
         'deposito': deposito,
         'unidades': unidades,
+        'cliente_asignado': cliente_asignado,
         'page_obj': page_obj,
         'movimientos': page_obj.object_list,
     })
