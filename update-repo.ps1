@@ -25,24 +25,46 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# 4. Clonar o hacer pull
+# 4. Clonar o hacer pull + Commit + Push
 Write-Host "`n[*] Actualizando repositorio..." -ForegroundColor Yellow
 
 if (Test-Path ".git") {
     Write-Host "[*] Repositorio ya existe. Ejecutando git pull..." -ForegroundColor Cyan
     & git pull origin master
+    
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "[*] Agregando cambios..." -ForegroundColor Cyan
+        & git add -A
+        
+        Write-Host "[*] Haciendo commit..." -ForegroundColor Cyan
+        & git commit -m "Auto-sync from update script"
+        
+        if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 1) {
+            # Code 0 = commit exitoso, Code 1 = nothing to commit (es normal)
+            Write-Host "[*] Enviando a GitHub..." -ForegroundColor Cyan
+            & git push origin master
+            
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "`n[OK] Push completado correctamente" -ForegroundColor Green
+            } else {
+                Write-Host "[ERROR] Error en git push (código: $LASTEXITCODE)" -ForegroundColor Red
+            }
+        }
+    } else {
+        Write-Host "[ERROR] Error durante git pull (código: $LASTEXITCODE)" -ForegroundColor Red
+    }
 } else {
     Write-Host "[*] Clonando repositorio..." -ForegroundColor Cyan
     # Si no existe, nos movemos al padre y clonamos
     Set-Location -Path (Split-Path -Parent $strPath)
     & git clone https://github.com/stickyfran/kouxinator.git
     Set-Location -Path $strPath
-}
-
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "`n[OK] Actualización completada correctamente" -ForegroundColor Green
-} else {
-    Write-Host "`n[ERROR] Error durante la actualización (código: $LASTEXITCODE)" -ForegroundColor Red
+    
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "`n[OK] Clonación completada correctamente" -ForegroundColor Green
+    } else {
+        Write-Host "`n[ERROR] Error durante la clonación (código: $LASTEXITCODE)" -ForegroundColor Red
+    }
 }
 
 # 5. Mantener la ventana abierta
