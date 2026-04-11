@@ -115,7 +115,7 @@
             <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-store mr-2"></i>Canal</h2>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Seleccionar:</label>
-                <select id="canal" name="canal_id" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <select id="canal" name="canal" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
                     {% for canal in canales %}
                     <option value="{{ canal.pk }}" {% if canal.pk == canal_local_pk %}selected{% endif %}>{{ canal.nombre }}</option>
                     {% endfor %}
