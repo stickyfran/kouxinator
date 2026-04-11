@@ -327,7 +327,14 @@
         });
 
         colorSelect.disabled = false;
-        clearModeloPk(index);
+
+        // Seleccionar el primer color por defecto y activar el precio
+        if (colores.length > 0) {
+            colorSelect.value = colores[0];
+            selectColor(index);
+        } else {
+            clearModeloPk(index);
+        }
     };
 
     // ── Color change → Set PK + Precio ──────────────────────
