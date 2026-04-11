@@ -198,14 +198,14 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                         <span class="text-xs text-slate-300">Sin pago</span>
                         {% endif %}
                     </td>
-                    <td class="px-4 py-3 text-center flex items-center justify-center gap-3">
-                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}" class="text-indigo-600 hover:text-indigo-800 text-xs font-semibold" target="_blank">
-                            <i class="fas fa-print mr-1"></i>Ver
+                    <td class=\"px-4 py-3 text-center flex items-center justify-center gap-3\">
+                        <a href=\"{% url 'ventas:remito_mayorista_ver' r.pk %}\" class=\"text-indigo-600 hover:text-indigo-800 text-xs font-semibold\" target=\"_blank\">
+                            <i class=\"fas fa-print mr-1\"></i>Ver
                         </a>
-                        <form method="post" action="{% url 'ventas:remito_mayorista_anular' r.pk %}" onsubmit="return confirm('¿Anular remito #{{ r.pk|stringformat:\"05d\" }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
+                        <form method=\"post\" action=\"{% url 'ventas:remito_mayorista_anular' r.pk %}\" onsubmit=\"return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')\">
                             {% csrf_token %}
-                            <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-semibold">
-                                <i class="fas fa-undo mr-1"></i>Anular
+                            <button type=\"submit\" class=\"text-red-500 hover:text-red-700 text-xs font-semibold\">
+                                <i class=\"fas fa-undo mr-1\"></i>Anular
                             </button>
                         </form>
                     </td>
