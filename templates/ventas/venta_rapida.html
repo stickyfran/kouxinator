@@ -63,33 +63,69 @@
                     </div>
                 </div>
                 {% else %}
-                <!-- Item con selector (sin modelo pre-cargado) -->
-                <div class="item-row bg-slate-50 rounded-xl p-3 border border-slate-200" data-index="0">
-                    <div class="flex items-center gap-3 flex-wrap">
-                        <div class="flex-1 min-w-0">
-                            <select name="items[0][modelo_pk]" class="item-modelo-select w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                                <option value="">Seleccionar modelo...</option>
+                <!-- Item con selector mejorado (modelo → talle → color) -->
+                <div class="item-row bg-slate-50 rounded-xl p-4 border border-slate-200" data-index="0">
+                    <div class="space-y-3">
+                        <!-- Selector de MODELO (grid) -->
+                        <fieldset>
+                            <legend class="text-xs font-bold text-slate-600 uppercase mb-2"><i class="fas fa-shirt mr-1"></i>Seleccionar modelo</legend>
+                            <div id="modelosGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto border border-slate-300 rounded-lg p-3 bg-white">
+                                <!-- Generado por JS -->
+                            </div>
+                        </fieldset>
+
+                        <!-- Selector de TALLE (solo si modelo seleccionado) -->
+                        <fieldset id="tallesFieldset" style="display:none;">
+                            <legend class="text-xs font-bold text-slate-600 uppercase mb-2"><i class="fas fa-ruler mr-1"></i>Talle</legend>
+                            <select id="talleSelect" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" onclick="updateColorSelect()">
+                                <option value="">Seleccionar talle...</option>
                             </select>
+                        </fieldset>
+
+                        <!-- Selector de COLOR (solo si talle seleccionado) -->
+                        <fieldset id="coloresFieldset" style="display:none;">
+                            <legend class="text-xs font-bold text-slate-600 uppercase mb-2"><i class="fas fa-palette mr-1"></i>Color</legend>
+                            <select id="colorSelect" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" onchange="updateModeloSeleccionado()">
+                                <option value="">Seleccionar color...</option>
+                            </select>
+                        </fieldset>
+
+                        <!-- Información del modelo seleccionado -->
+                        <div id="modeloInfo" class="hidden p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-sm">
+                            <span id="modeloInfoText" class="font-semibold text-indigo-800"></span>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <label class="text-xs font-semibold text-slate-500">Cant.</label>
-                            <input type="number" name="items[0][cantidad]" value="1" min="1" step="1"
-                                class="w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-cantidad">
+
+                        <!-- Campos ocultos para envío -->
+                        <input type="hidden" name="items[0][modelo_pk]" id="modeloPkInput" value="">
+                        
+                        <!-- Rest de los inputs -->
+                        <div class="grid grid-cols-4 gap-2">
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500">Cant.</label>
+                                <input type="number" name="items[0][cantidad]" value="1" min="1" step="1"
+                                    class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-cantidad">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500">Precio</label>
+                                <input type="text" inputmode="numeric" name="items[0][precio]" value="" data-pf placeholder="0"
+                                    class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-precio">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500">Método</label>
+                                <select name="items[0][metodo_pago]" class="item-metodo w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                                    {% for mp in metodos_pago %}
+                                    <option value="{{ mp.pk }}" {% if forloop.first %}selected{% endif %}>{{ mp.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500">Moneda</label>
+                                <select name="items[0][moneda]" class="item-moneda w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                                    <option value="ARS" selected>ARS</option>
+                                    <option value="USD">USD</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1">
-                            <span class="text-sm font-bold text-slate-500">$</span>
-                            <input type="text" inputmode="numeric" name="items[0][precio]" value="" data-pf placeholder="0"
-                                class="w-28 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none item-precio">
-                        </div>
-                        <select name="items[0][metodo_pago]" class="item-metodo border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                            {% for mp in metodos_pago %}
-                            <option value="{{ mp.pk }}" {% if forloop.first %}selected{% endif %}>{{ mp.nombre }}</option>
-                            {% endfor %}
-                        </select>
-                        <select name="items[0][moneda]" class="item-moneda border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                            <option value="ARS" selected>ARS</option>
-                            <option value="USD">USD</option>
-                        </select>
                     </div>
                 </div>
                 {% endif %}
@@ -223,6 +259,115 @@
     const esquemasPrecios = {{ esquemas_precios_json|safe }};
     const metodosPago = {{ metodos_pago_json|safe }};
     let itemIndex = 1;
+
+    // ── SELECTOR ESCALONADO: Modelo → Talle → Color ──────────
+    function initModelosGrid() {
+        const grid = document.getElementById('modelosGrid');
+        if (!grid) return;
+        
+        // Agrupar por nombre + genero
+        const modelosPorGrupo = {};
+        modelosStock.forEach(m => {
+            const key = `${m.nombre}|${m.genero}`;
+            if (!modelosPorGrupo[key]) {
+                modelosPorGrupo[key] = {
+                    nombre: m.nombre,
+                    genero: m.genero,
+                    stock_total: 0,
+                    talles: new Set()
+                };
+            }
+            modelosPorGrupo[key].stock_total += m.stock_disponible;
+            modelosPorGrupo[key].talles.add(m.talle);
+        });
+
+        // Crear botones para cada modelo
+        Object.values(modelosPorGrupo).forEach(grupo => {
+            const label = `${grupo.nombre} (${grupo.stock_total})`;
+            const genColor = grupo.genero === 'M' ? '#4f46e5' : grupo.genero === 'F' ? '#ec4899' : '#64748b';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-3 py-2 rounded text-xs font-bold text-white hover:opacity-90 transition';
+            btn.style.backgroundColor = genColor;
+            btn.textContent = label;
+            btn.onclick = (e) => {
+                e.preventDefault();
+                selectModelo(grupo.nombre, grupo.genero);
+            };
+            grid.appendChild(btn);
+        });
+    }
+
+    function selectModelo(nombre, genero) {
+        const modelosConEsteNombre = modelosStock.filter(m => m.nombre === nombre && m.genero === genero);
+        const talles = [...new Set(modelosConEsteNombre.map(m => m.talle))];
+        
+        // Actualizar select de talles
+        const tallesFieldset = document.getElementById('tallesFieldset');
+        const tallesSelect = document.getElementById('talleSelect');
+        
+        tallesSelect.innerHTML = '<option value="">Seleccionar talle...</option>';
+        talles.sort((a, b) => ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'].indexOf(a) - ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'].indexOf(b))
+            .forEach(t => {
+                const stockTalle = modelosConEsteNombre.filter(m => m.talle === t).reduce((sum, m) => sum + m.stock_disponible, 0);
+                const opt = document.createElement('option');
+                opt.value = t;
+                opt.textContent = `${t} (${stockTalle})`;
+                tallesSelect.appendChild(opt);
+            });
+        
+        tallesFieldset.style.display = 'block';
+        document.getElementById('modeloInfo').classList.add('hidden');
+        document.getElementById('coloresFieldset').style.display = 'none';
+        localStorage.setItem('selectedModeloNombre', nombre);
+        localStorage.setItem('selectedModeloGenero', genero);
+    }
+
+    window.updateColorSelect = function() {
+        const nombre = localStorage.getItem('selectedModeloNombre');
+        const genero = localStorage.getItem('selectedModeloGenero');
+        const talle = document.getElementById('talleSelect').value;
+        
+        if (!nombre || !talle) return;
+
+        const modelosConEsquema = modelosStock.filter(m => m.nombre === nombre && m.genero === genero && m.talle === talle);
+        const colores = [...new Set(modelosConEsquema.map(m => m.color))];
+        
+        const coloresSelect = document.getElementById('colorSelect');
+        coloresSelect.innerHTML = '<option value="">Seleccionar color...</option>';
+        colores.forEach(c => {
+            const stockColor = modelosConEsquema.filter(m => m.color === c).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = `${c} (${stockColor})`;
+            coloresSelect.appendChild(opt);
+        });
+
+        document.getElementById('coloresFieldset').style.display = 'block';
+    };
+
+    window.updateModeloSeleccionado = function() {
+        const nombre = localStorage.getItem('selectedModeloNombre');
+        const genero = localStorage.getItem('selectedModeloGenero');
+        const talle = document.getElementById('talleSelect').value;
+        const color = document.getElementById('colorSelect').value;
+        
+        if (!nombre || !talle || !color) return;
+
+        const modelo = modelosStock.find(m => m.nombre === nombre && m.genero === genero && m.talle === talle && m.color === color);
+        if (!modelo) return;
+
+        document.getElementById('modeloPkInput').value = modelo.pk;
+        document.getElementById('modeloInfoText').textContent = `${nombre} — Talle ${talle} — ${color}`;
+        document.getElementById('modeloInfo').classList.remove('hidden');
+        
+        // Actualizar precio
+        const precioInput = document.querySelector('[name="items[0][precio]"]');
+        precioInput.value = modelo.precio_lista;
+    };
+
+    // ── Inicializar al cargar ──
+    document.addEventListener('DOMContentLoaded', initModelosGrid);
 
     // ── Helper: calculate price from precioLista, current canal and metodo ──
     function getPrecio(precioLista, metodoId) {

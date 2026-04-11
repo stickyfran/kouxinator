@@ -990,31 +990,34 @@ def venta_rapida(request, modelo_pk=None):
     estado_finalizado = next((e for e in estados if e.nombre.lower() == 'finalizado'), None)
 
     # Modelos con stock disponible (para agregar items extra via JS)
-    # Busca unidades individuales en STOCK que NO estén en un DetallePedido activo
+    # Estructura: flat list pero con genero incluido para UI mejorada
     unidades_disponibles = UnidadFisica.objects.filter(
         estado_produccion='STOCK',
         is_deleted=False,
-        detallepedido__isnull=True,  # No tiene DetallePedido activo
-    ).values('modelo_id')
+        detallepedido__isnull=True,
+    ).select_related('modelo')
     
-    # Agrupa y cuenta por modelo
-    modelos_con_stock = list(
-        Modelo.objects.filter(pk__in=unidades_disponibles)
-        .annotate(
-            stock_disponible=Count(
-                'unidades', filter=Q(
-                    unidades__estado_produccion='STOCK',
-                    unidades__is_deleted=False,
-                    unidades__detallepedido__isnull=True,
-                )
-            )
-        )
-        .filter(stock_disponible__gt=0)
-        .order_by('nombre', 'talle', 'color')
-        .values('pk', 'nombre', 'talle', 'color', 'precio_lista', 'stock_disponible')
-    )
-    for m in modelos_con_stock:
-        m['precio_lista'] = str(m['precio_lista'])
+    modelos_flat = {}
+    talles_por_modelo = {}  # {nombre: set(talles)}
+    
+    for unidad in unidades_disponibles:
+        m = unidad.modelo
+        modelo_key = m.pk
+        
+        if modelo_key not in modelos_flat:
+            modelos_flat[modelo_key] = {
+                'pk': m.pk,
+                'nombre': m.nombre,
+                'genero': m.genero,
+                'talle': m.talle,
+                'color': m.color,
+                'precio_lista': str(m.precio_lista),
+                'stock_disponible': 0,
+            }
+        modelos_flat[modelo_key]['stock_disponible'] += 1
+    
+    modelos_con_stock = list(modelos_flat.values())
+    modelos_con_stock.sort(key=lambda x: (x['nombre'], Modelo.TALLES_STANDARD.index(x['talle']) if x['talle'] in Modelo.TALLES_STANDARD else 999, x['color']))
 
     # Todos los modelos (para "A Producir" — no requiere stock)
     todos_modelos = list(
