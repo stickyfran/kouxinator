@@ -879,6 +879,7 @@ def pedido_remito(request, pk):
         'remito_titulo': config.remito_titulo or config.nombre_app or 'Kouxinator',
         'qr_data': qr_data,
         'items_texto': items_texto,
+        'saldo_pendiente': pedido.monto_total - (pedido.monto_sena or 0),
     })
 
 

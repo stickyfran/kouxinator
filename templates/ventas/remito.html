@@ -97,11 +97,8 @@
     /* ── Totals ── */
     .total-row {
         display: flex; justify-content: flex-end; align-items: center;
-        gap: 3mm; padding-top: 1mm;
+        gap: 3mm; padding-top: 1mm; border-top: 1pt solid #000;
         margin-top: auto;
-    }
-    .total-row:last-of-type {
-        border-top: 1pt solid #000;
     }
     .total-lbl { font-size: 9pt; font-weight: 700; text-transform: uppercase; }
     .total-val { font-size: 12pt; font-weight: 900; }
@@ -274,25 +271,15 @@
 
                 <!-- Total -->
                 <div class="total-row">
+                    {% if pedido.monto_sena %}
+                    <span class="sena-val">Total Seña: ${{ pedido.monto_sena|pesos }}</span>
+                    {% if saldo_pendiente > 0 %}
+                    <span class="sena-val">Resta abonar: ${{ saldo_pendiente|pesos }}</span>
+                    {% endif %}
+                    {% endif %}
                     <span class="total-lbl">Total{% if pedido.moneda_pago == 'USD' %} USD{% endif %}:</span>
                     <span class="total-val">${{ pedido.monto_total|pesos }}</span>
                 </div>
-
-                <!-- Total Seña (if applicable) -->
-                {% if pedido.monto_sena %}
-                <div class="total-row">
-                    <span class="sena-val">Total Seña:</span>
-                    <span class="total-val">${{ pedido.monto_sena|pesos }}</span>
-                </div>
-                {% endif %}
-
-                <!-- Resta abonar (remaining balance) -->
-                {% if pedido.saldo_pendiente > 0 %}
-                <div class="total-row">
-                    <span class="total-lbl">Resta abonar:</span>
-                    <span class="total-val">${{ pedido.saldo_pendiente|pesos }}</span>
-                </div>
-                {% endif %}
             </div>
 
             <!-- RIGHT COLUMN: QR -->
@@ -398,15 +385,10 @@ function buildZpl() {
     
     {% if pedido.monto_sena %}
     itemY += 32;
-    lines.push('^FO16,' + itemY + '^A0N,12,12^FDTotal Se\u00F1a: ${{ pedido.monto_sena|pesos }}^FS');
+    lines.push('^FO16,' + itemY + '^A0N,12,12^FDSe\u00F1a: ${{ pedido.monto_sena|pesos }}^FS');
     itemY += 14;
     {% else %}
     itemY += 32;
-    {% endif %}
-
-    {% if pedido.saldo_pendiente > 0 %}
-    lines.push('^FO16,' + itemY + '^A0N,12,12^FDResta abonar: ${{ pedido.saldo_pendiente|pesos }}^FS');
-    itemY += 14;
     {% endif %}
 
     // QR compact (right alignment, medium size)
