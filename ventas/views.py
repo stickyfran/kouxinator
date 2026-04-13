@@ -1380,6 +1380,7 @@ def venta_rapida(request, modelo_pk=None):
         'esquemas_precios_json': json.dumps(esquemas_precios),
         'metodos_pago_json': json.dumps(metodos_pago),
         'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'costo_envio_predeterminado': 0,  # Costo de envío por defecto
     })
 
 

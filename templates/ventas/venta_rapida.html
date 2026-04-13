@@ -171,7 +171,7 @@
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Costo de envío:</label>
-                <input type="text" inputmode="numeric" name="costo_envio" value="0" data-pf class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <input type="text" inputmode="numeric" id="costoEnvioInput" name="costo_envio" value="" data-pf placeholder="Valor predeterminado: ${{ costo_envio_predeterminado }}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none placeholder:text-slate-400">
             </div>
         </div>
     </div>
@@ -473,7 +473,7 @@
     // Seña input → recalc total
     document.getElementById('montoSena').addEventListener('input', recalcTotal);
 
-    // ── CLIENTE AUTO-FILL & REPLICA ─────────────────────────
+    // ── CLIENTE/ENVÍO SINCRONIZACIÓN BIDIRECCIONAL ────────────────────────
     const clienteSelect = document.getElementById('clienteSelect');
     const telefonoCliente = document.getElementById('telefonoCliente');
     const direccionCliente = document.getElementById('direccionCliente');
@@ -481,6 +481,8 @@
     const telefonoEnvio = document.getElementById('telefonoEnvio');
     const direccionEnvio = document.getElementById('direccionEnvio');
     const localidadEnvio = document.querySelector('input[name="localidad_envio"]');
+    const costoEnvioInput = document.getElementById('costoEnvioInput');
+    const costoEnvioPredeterminado = {{ costo_envio_predeterminado|default:0 }};
 
     // Auto-fill from mayorista selection
     clienteSelect.addEventListener('change', function() {
@@ -495,7 +497,7 @@
         syncClienteToEnvio();
     });
 
-    // Function to sync cliente fields to envio
+    // Bidirectional sync: client → envío
     function syncClienteToEnvio() {
         if (document.getElementById('requiereEnvio').checked) {
             telefonoEnvio.value = telefonoCliente.value;
@@ -504,10 +506,40 @@
         }
     }
 
+    // Bidirectional sync: envío → client
+    function syncEnvioToCliente() {
+        telefonoCliente.value = telefonoEnvio.value;
+        direccionCliente.value = direccionEnvio.value;
+        localidadCliente.value = localidadEnvio.value;
+    }
+
     // Cliente fields change → sync to envío if checked
-    telefonoCliente.addEventListener('input', syncClienteToEnvio);
-    direccionCliente.addEventListener('input', syncClienteToEnvio);
-    localidadCliente.addEventListener('input', syncClienteToEnvio);
+    telefonoCliente.addEventListener('input', function() {
+        if (document.getElementById('requiereEnvio').checked) {
+            telefonoEnvio.value = this.value;
+        }
+    });
+    direccionCliente.addEventListener('input', function() {
+        if (document.getElementById('requiereEnvio').checked) {
+            direccionEnvio.value = this.value;
+        }
+    });
+    localidadCliente.addEventListener('input', function() {
+        if (document.getElementById('requiereEnvio').checked) {
+            localidadEnvio.value = this.value;
+        }
+    });
+
+    // Envío fields change → sync to cliente
+    telefonoEnvio.addEventListener('input', function() {
+        telefonoCliente.value = this.value;
+    });
+    direccionEnvio.addEventListener('input', function() {
+        direccionCliente.value = this.value;
+    });
+    localidadEnvio.addEventListener('input', function() {
+        localidadCliente.value = this.value;
+    });
 
     // ── ENVÍO TOGGLE ────────────────────────────────────────
     document.getElementById('requiereEnvio').addEventListener('change', function() {
@@ -518,20 +550,25 @@
         }
     });
 
-    // Costo envío → recalc
-    const costoEnvioInput = document.querySelector('input[name="costo_envio"]');
+    // ── COSTO ENVÍO ──────────────────────────────────────────
     if (costoEnvioInput) {
+        // Cuando el input esté vacío, mostrar placeholder
+        costoEnvioInput.addEventListener('focus', function() {
+            // Si está vacío, mostrar el valor predeterminado
+            if (this.value === '') {
+                this.classList.add('placeholder-shown');
+            }
+        });
+        
+        costoEnvioInput.addEventListener('blur', function() {
+            // Si se deja vacío y pierde focus, volver al placeholder
+            if (this.value === '') {
+                this.classList.remove('placeholder-shown');
+            }
+        });
+
         costoEnvioInput.addEventListener('input', recalcTotal);
     }
-
-    // ── CLIENTE AUTO-FILL ───────────────────────────────────
-    document.getElementById('clienteSelect').addEventListener('change', function() {
-        const opt = this.selectedOptions[0];
-        if (this.value) {
-            if (opt.dataset.telefono) document.getElementById('telefonoEnvio').value = opt.dataset.telefono;
-            if (opt.dataset.direccion) document.getElementById('direccionEnvio').value = opt.dataset.direccion;
-        }
-    });
 
     // ── AGREGAR ITEM (Otro modelo) ──────────────────────────
     document.getElementById('btnAgregarItem').addEventListener('click', function() {
