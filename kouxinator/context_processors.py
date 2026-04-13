@@ -76,6 +76,22 @@ def talleres_context(request):
     }
 
 
+def _unidad_label(u):
+    """Devuelve la etiqueta más descriptiva posible para una UnidadFisica."""
+    if u.modelo:
+        return str(u.modelo)
+    # Pedido personalizado: primero notas_medidas, luego descripcion del detalle
+    if u.notas_medidas:
+        return u.notas_medidas[:60]
+    try:
+        desc = u.detallededido.descripcion
+        if desc:
+            return desc[:60]
+    except Exception:
+        pass
+    return f'Personalizada #{u.pk}'
+
+
 def nav_badges_context(request):
     """Inyecta contadores y listas recientes para los badges del header (cacheado 30s)."""
     if not request.user.is_authenticated:
@@ -122,13 +138,13 @@ def nav_badges_context(request):
 
         corte_qs = list(
             UnidadFisica.objects.filter(estado_produccion='CORTE')
-            .select_related('modelo', 'taller_corte')
+            .select_related('modelo', 'taller_corte', 'detallededido')
             .order_by('-fecha_corte')[:8]
         )
         corte_list = [
             {
                 'pk': u.pk,
-                'modelo': str(u.modelo) if u.modelo else 'Sin modelo',
+                'modelo': _unidad_label(u),
                 'taller': u.taller_corte.nombre if u.taller_corte else 'Sin taller',
             }
             for u in corte_qs
@@ -136,13 +152,13 @@ def nav_badges_context(request):
 
         confeccion_qs = list(
             UnidadFisica.objects.filter(estado_produccion='CONFECCION')
-            .select_related('modelo', 'taller_confeccion')
+            .select_related('modelo', 'taller_confeccion', 'detallededido')
             .order_by('-fecha_confeccion')[:8]
         )
         confeccion_list = [
             {
                 'pk': u.pk,
-                'modelo': str(u.modelo) if u.modelo else 'Sin modelo',
+                'modelo': _unidad_label(u),
                 'taller': u.taller_confeccion.nombre if u.taller_confeccion else 'Sin taller',
             }
             for u in confeccion_qs
