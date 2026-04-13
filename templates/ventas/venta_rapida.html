@@ -5,6 +5,31 @@
 {% block breadcrumb %}<i class="fas fa-bolt mr-2"></i> <a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Venta Rápida{% endblock %}
 
 {% block content %}
+<!-- CSS para garantizar que el botón flotante siempre sea visible -->
+<style>
+    button[type="submit"][form="ventaRapidaForm"] {
+        position: fixed !important;
+        bottom: 24px !important;
+        right: 24px !important;
+        z-index: 9999 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        display: flex !important;
+    }
+    
+    /* Asegurar visibilidad en todos los breakpoints */
+    @media (max-width: 768px) {
+        button[type="submit"][form="ventaRapidaForm"] {
+            position: fixed !important;
+            bottom: 20px !important;
+            right: 20px !important;
+            padding: 12px 20px !important;
+            font-size: 0.875rem !important;
+        }
+    }
+</style>
+
 <form method="post" id="ventaRapidaForm" class="space-y-4" enctype="multipart/form-data">
     {% csrf_token %}
 
@@ -186,7 +211,7 @@
 
 <!-- Confirm Button (Floating Fixed) -->
 <button type="submit" form="ventaRapidaForm"
-    style="position:fixed; bottom:24px; right:24px; z-index:9999; background:linear-gradient(135deg,#10b981 0%,#059669 100%); display:flex; align-items:center; gap:10px; padding:14px 28px; color:#fff; font-weight:700; font-size:1rem; border-radius:12px; box-shadow:0 10px 30px rgba(16,185,129,0.5); border:none; cursor:pointer; transition:all 0.2s;"
+    style="position:fixed !important; bottom:24px !important; right:24px !important; z-index:9999 !important; width:auto; height:auto; background:linear-gradient(135deg,#10b981 0%,#059669 100%); display:flex; align-items:center; gap:10px; padding:14px 28px; color:#fff; font-weight:700; font-size:1rem; border-radius:12px; border:none; cursor:pointer; transition:all 0.2s; box-shadow:none; visibility:visible !important; opacity:1 !important; pointer-events:auto !important;"
     onmouseover="this.style.background='linear-gradient(135deg,#059669 0%,#047857 100%)'; this.style.transform='scale(1.05)';"
     onmouseout="this.style.background='linear-gradient(135deg,#10b981 0%,#059669 100%)'; this.style.transform='scale(1)';">
     <i class="fas fa-check-circle"></i> Confirmar Venta
