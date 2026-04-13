@@ -1042,8 +1042,9 @@ def venta_rapida(request, modelo_pk=None):
     if request.method == 'POST':
         canal_id = request.POST.get('canal')
         estado_id = request.POST.get('estado_logistico')
-        cliente_id = request.POST.get('cliente')
+        cliente_id = request.POST.get('cliente_id')
         nombre_comprador = request.POST.get('nombre_comprador', '').strip()
+        nombre_cliente_rapido = request.POST.get('nombre_cliente_rapido', '').strip()
         # Método de pago / moneda: use first item's values as pedido-level defaults
         metodo_pago_id = request.POST.get('items[0][metodo_pago]', '') or request.POST.get('custom[0][metodo_pago]', '')
         moneda_pago = request.POST.get('items[0][moneda]', '') or request.POST.get('custom[0][moneda]', 'ARS') or 'ARS'
@@ -1082,6 +1083,10 @@ def venta_rapida(request, modelo_pk=None):
                 cliente = Cliente.objects.get(pk=cliente_id)
             except Cliente.DoesNotExist:
                 pass
+        
+        # Si no hay cliente mayorista pero hay nombre rápido, usa ese nombre
+        if not nombre_comprador and nombre_cliente_rapido:
+            nombre_comprador = nombre_cliente_rapido
 
         # Recoger items del POST
         items_data = []

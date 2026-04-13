@@ -99,14 +99,20 @@
         <!-- Cliente -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
             <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-user mr-2"></i>Cliente</h2>
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Seleccionar:</label>
-                <select id="clienteSelect" name="cliente_id" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                    <option value="">Sin cliente (consumidor final)</option>
-                    {% for cliente in clientes %}
-                    <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
-                    {% endfor %}
-                </select>
+            <div class="space-y-2">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mayorista:</label>
+                    <select id="clienteSelect" name="cliente_id" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        <option value="">Sin cliente</option>
+                        {% for cliente in clientes %}
+                        <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Minorista (rápido):</label>
+                    <input type="text" name="nombre_cliente_rapido" placeholder="Nombre del cliente final..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                </div>
             </div>
         </div>
 
@@ -567,10 +573,6 @@
     // ── AGREGAR A PRODUCIR ──────────────────────────────────
     document.getElementById('btnAgregarProducir').addEventListener('click', function() {
         const pidx = producirIndex++;
-        const options = todosModelos.map(m =>
-            `<option value="${m.pk}" data-precio="${m.precio_lista}">${m.nombre} — ${m.talle} — ${m.color}</option>`
-        ).join('');
-
         const metodoOpts = metodosPago.map((m, i) =>
             `<option value="${m.pk}" ${i === 0 ? 'selected' : ''}>${m.nombre}</option>`
         ).join('');
@@ -582,10 +584,16 @@
                 <span class="text-[10px] font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full uppercase"><i class="fas fa-industry mr-1"></i>A producir</span>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <select name="producir[${pidx}][modelo_pk]" class="producir-modelo-select flex-1 min-w-40 border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" required>
-                    <option value="">Seleccionar modelo...</option>
-                    ${options}
+                <select id="producirModeloSelect${pidx}" class="producir-modelo-select flex-1 min-w-40 border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" onchange="updateProducirTalles(${pidx})">
+                    <option value="">Modelo...</option>
                 </select>
+                <select id="producirTalleSelect${pidx}" class="producir-talle-select border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none w-20" onchange="updateProducirColores(${pidx})" disabled>
+                    <option value="">Talle</option>
+                </select>
+                <select id="producirColorSelect${pidx}" class="producir-color-select border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none w-24" onchange="selectProducirColor(${pidx})" disabled>
+                    <option value="">Color</option>
+                </select>
+                <input type="hidden" name="producir[${pidx}][modelo_pk]" class="producir-modelo-pk-input" value="">
                 <input type="number" name="producir[${pidx}][cantidad]" value="1" min="1" step="1"
                     class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
                 <input type="text" inputmode="numeric" name="producir[${pidx}][precio]" value="" data-pf placeholder="0"
@@ -601,24 +609,20 @@
             </div>
         `;
         document.getElementById('itemsContainer').appendChild(row);
+        initProducirModeloSelect(pidx);
         PrecioFormatter.init(row);
 
-        const sel = row.querySelector('.producir-modelo-select');
         const precioInput = row.querySelector('.item-precio');
         const cantInput = row.querySelector('.item-cantidad');
         const metodoSel = row.querySelector('.item-metodo');
 
-        sel.addEventListener('change', function() {
-            const opt = this.selectedOptions[0];
-            if (opt && opt.dataset.precio) {
-                PrecioFormatter.set(precioInput, getPrecio(opt.dataset.precio, metodoSel.value));
-            }
-            recalcTotal();
-        });
         metodoSel.addEventListener('change', function() {
-            const modeloOpt = sel.selectedOptions[0];
-            if (modeloOpt && modeloOpt.dataset.precio) {
-                PrecioFormatter.set(precioInput, getPrecio(modeloOpt.dataset.precio, this.value));
+            const pkInput = row.querySelector('.producir-modelo-pk-input');
+            if (pkInput && pkInput.value) {
+                const modelo = todosModelos.find(m => String(m.pk) === String(pkInput.value));
+                if (modelo) {
+                    PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, this.value));
+                }
             }
             recalcTotal();
         });
@@ -633,6 +637,149 @@
 
         toggleSenaVisibility();
     });
+
+    // ── INICIALIZAR CASCADA PRODUCIR: Modelo ────────────────
+    function initProducirModeloSelect(pidx) {
+        const select = document.getElementById(`producirModeloSelect${pidx}`);
+        if (!select) return;
+
+        const unicos = new Map();
+        todosModelos.forEach(m => {
+            const key = `${m.nombre}|${m.genero}`;
+            if (!unicos.has(key)) {
+                unicos.set(key, { nombre: m.nombre, genero: m.genero });
+            }
+        });
+
+        select.innerHTML = '<option value="">Modelo...</option>';
+        unicos.forEach((data, key) => {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = data.nombre;
+            opt.style.backgroundColor = GENERO_COLORS[data.genero] || GENERO_COLORS.U;
+            opt.style.color = '#fff';
+            select.appendChild(opt);
+        });
+
+        enablePartialSearch(select);
+    }
+
+    // ── Producir Modelo change → Talles ──────────────────────
+    window.updateProducirTalles = function(pidx) {
+        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
+        const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+
+        const val = modeloSelect.value;
+        if (!val) {
+            talleSelect.innerHTML = '<option value="">Talle</option>';
+            talleSelect.disabled = true;
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearProducirModeloPk(pidx);
+            return;
+        }
+
+        const [nombre, genero] = val.split('|');
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
+        const talles = [...new Set(filtered.map(m => m.talle))].sort((a, b) => {
+            const orden = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+            return orden.indexOf(a) - orden.indexOf(b);
+        });
+
+        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talles.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            talleSelect.appendChild(opt);
+        });
+
+        talleSelect.disabled = false;
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colorSelect.disabled = true;
+        clearProducirModeloPk(pidx);
+    };
+
+    // ── Producir Talle change → Colores ──────────────────────
+    window.updateProducirColores = function(pidx) {
+        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
+        const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+
+        const modeloVal = modeloSelect.value;
+        const talleVal = talleSelect.value;
+
+        if (!modeloVal || !talleVal) {
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearProducirModeloPk(pidx);
+            return;
+        }
+
+        const [nombre, genero] = modeloVal.split('|');
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal);
+        const colores = [...new Set(filtered.map(m => m.color))];
+
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colores.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            colorSelect.appendChild(opt);
+        });
+
+        colorSelect.disabled = false;
+
+        // Auto-select primer color
+        if (colores.length > 0) {
+            colorSelect.value = colores[0];
+            selectProducirColor(pidx);
+        } else {
+            clearProducirModeloPk(pidx);
+        }
+    };
+
+    // ── Producir Color change → Set PK + Precio ──────────────
+    window.selectProducirColor = function(pidx) {
+        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
+        const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+        const row = modeloSelect.closest('.item-row');
+        const pkInput = row.querySelector('.producir-modelo-pk-input');
+        const precioInput = row.querySelector('.item-precio');
+        const metodoSel = row.querySelector('.item-metodo');
+
+        const modeloVal = modeloSelect.value;
+        const talleVal = talleSelect.value;
+        const colorVal = colorSelect.value;
+
+        if (!modeloVal || !talleVal || !colorVal) {
+            pkInput.value = '';
+            precioInput.value = '';
+            return;
+        }
+
+        const [nombre, genero] = modeloVal.split('|');
+        const modelo = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+
+        if (modelo) {
+            pkInput.value = modelo.pk;
+            const metodoId = metodoSel ? metodoSel.value : '';
+            PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, metodoId));
+            recalcTotal();
+        }
+    };
+
+    function clearProducirModeloPk(pidx) {
+        const row = document.querySelector(`.producir-row`);
+        if (!row) return;
+        const pkInput = row.querySelector('.producir-modelo-pk-input');
+        const precioInput = row.querySelector('.item-precio');
+        if (pkInput) pkInput.value = '';
+        if (precioInput) precioInput.value = '';
+        recalcTotal();
+    }
 
     // ── PREVIEW IMÁGENES ────────────────────────────────────
     document.getElementById('imagenesInput').addEventListener('change', function() {
