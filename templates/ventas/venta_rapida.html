@@ -180,14 +180,15 @@
         </div>
     </div>
 
-    <!-- Total (información) -->
-    <div class="text-center text-lg font-bold text-slate-800 pb-24">
-        Total a Cobrar: <span id="totalCobrar" class="text-emerald-600">$0</span>
-    </div>
+    <!-- Padding final para no quedar tapado por el botón flotante -->
+    <div class="pb-24"></div>
 </form>
 
-<!-- Confirm Button (Floating Fixed) - OUTSIDE FORM -->
-<button type="submit" form="ventaRapidaForm" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" class="fixed bottom-6 right-6 px-8 py-3 text-white font-bold text-base rounded-lg shadow-xl hover:shadow-2xl transition-all duration-200 flex items-center gap-2 active:scale-95 z-50" onmouseover="this.style.background='linear-gradient(135deg, #059669 0%, #047857 100%)'; this.style.boxShadow='0 25px 50px -12px rgba(0,0,0,0.4)'" onmouseout="this.style.background='linear-gradient(135deg, #10b981 0%, #059669 100%)'; this.style.boxShadow='0 20px 25px -5px rgba(0,0,0,0.2)'">
+<!-- Confirm Button (Floating Fixed) -->
+<button type="submit" form="ventaRapidaForm"
+    style="position:fixed; bottom:24px; right:24px; z-index:9999; background:linear-gradient(135deg,#10b981 0%,#059669 100%); display:flex; align-items:center; gap:10px; padding:14px 28px; color:#fff; font-weight:700; font-size:1rem; border-radius:12px; box-shadow:0 10px 30px rgba(16,185,129,0.5); border:none; cursor:pointer; transition:all 0.2s;"
+    onmouseover="this.style.background='linear-gradient(135deg,#059669 0%,#047857 100%)'; this.style.transform='scale(1.05)';"
+    onmouseout="this.style.background='linear-gradient(135deg,#10b981 0%,#059669 100%)'; this.style.transform='scale(1)';">
     <i class="fas fa-check-circle"></i> Confirmar Venta
 </button>
 
