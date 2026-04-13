@@ -47,6 +47,9 @@ urlpatterns = [
     # Detalles
     path('detalles/<int:pk>/eliminar/', views.detalle_delete, name='detalle_delete'),
 
+    # Historial de Unidad Física
+    path('unidades/<int:pk>/historial/', views.unidad_historial, name='unidad_historial'),
+
     # Pagos de Pedido
     path('pedidos/<int:pedido_pk>/pagos/agregar/', views.pago_pedido_add, name='pago_pedido_add'),
     path('pagos/<int:pk>/eliminar/', views.pago_pedido_delete, name='pago_pedido_delete'),

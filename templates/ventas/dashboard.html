@@ -144,11 +144,12 @@
                     <td class="px-4 py-3 text-right">
                         <span class="font-bold text-green-700 tabular-nums">${{ p.monto_total|pesos }}</span>
                         {% with tp=p.total_pagado %}
-                        {% if tp > 0 %}
+                        {% if tp > 0 and p.saldo_pendiente > 0 %}
                         <div class="text-[10px] font-semibold text-indigo-600">Pagado: ${{ tp|pesos }}</div>
-                        {% if p.saldo_pendiente > 0 %}
-                        <div class="text-[10px] font-semibold text-red-500">Debe: ${{ p.saldo_pendiente|pesos }}</div>
-                        {% endif %}
+                        <div class="inline-flex items-center gap-1 cursor-pointer text-[10px] font-semibold text-red-500 hover:text-red-700" onclick="event.stopPropagation(); document.getElementById('pago-row-{{ p.pk }}').classList.toggle('hidden')">
+                            <span>Debe: ${{ p.saldo_pendiente|pesos }}</span>
+                            <i class="fas fa-chevron-down text-[8px]"></i>
+                        </div>
                         {% endif %}
                         {% endwith %}
                     </td>
@@ -396,6 +397,50 @@
                     </td>
                 </tr>
                 {% endif %}
+                {% if p.saldo_pendiente > 0 %}
+                <!-- Fila expandible: pago rápido -->
+                <tr id="pago-row-{{ p.pk }}" class="hidden">
+                    <td colspan="9" class="px-0 py-0">
+                        <div class="bg-gradient-to-r from-indigo-50/50 to-white px-6 py-5 border-t border-slate-100">
+                            <form class="pago-rapido-form flex items-end gap-3 flex-wrap" data-pedido-pk="{{ p.pk }}" onclick="event.stopPropagation()">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{% url 'ventas:dashboard' %}">
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <div class="h-8 w-8 rounded-lg bg-indigo-100 flex items-center justify-center">
+                                        <i class="fas fa-hand-holding-usd text-indigo-600 text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <span class="text-xs font-bold text-slate-700">Pago rápido</span>
+                                        <p class="text-[10px] text-slate-500">Debe: ${{ p.saldo_pendiente|pesos }}</p>
+                                    </div>
+                                </div>
+                                <div class="w-28">
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Monto</label>
+                                    <input type="text" inputmode="numeric" name="monto" value="{{ p.saldo_pendiente }}" data-pf required
+                                        class="w-full border border-slate-300 rounded px-2 py-1.5 text-[11px] font-bold text-right focus:ring-1 focus:ring-indigo-500 outline-none">
+                                </div>
+                                <div class="w-32">
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Método</label>
+                                    <select name="metodo_pago" class="w-full border border-slate-300 rounded px-2 py-1.5 text-[11px] focus:ring-1 focus:ring-indigo-500 outline-none">
+                                        <option value="">—</option>
+                                        {% for mp in metodos_pago %}
+                                        <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="flex-1 min-w-24">
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Nota</label>
+                                    <input type="text" name="notas" placeholder="Ej: Saldo final" maxlength="255"
+                                        class="w-full border border-slate-300 rounded px-2 py-1.5 text-[11px] focus:ring-1 focus:ring-indigo-500 outline-none">
+                                </div>
+                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1 cursor-pointer" style="background-color:#4f46e5;border-color:#4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">
+                                    <i class="fas fa-check mr-1"></i>Registrar
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endif %}
                 {% endfor %}
             </tbody>
         </table>
@@ -419,7 +464,7 @@
             
             <!-- Search box -->
             <div class="relative flex-1 min-w-0">
-                <input type="text" name="q" value="{{ q }}" placeholder="Buscar cliente, notas, #pedido..."
+                <input type="text" name="q" value="{{ q }}" placeholder="Buscar cliente, artículo, notas, #pedido..."
                        class="w-full rounded-lg px-3 py-2 text-xs border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
                 <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 text-indigo-600 hover:text-indigo-800 transition">
                     <i class="fas fa-search text-xs"></i>
@@ -598,6 +643,42 @@ document.addEventListener('DOMContentLoaded', function() {
                         // Re-bind AJAX on new forms
                         actionsDiv.querySelectorAll('form[action*="envio/avanzar"]').forEach(bindAjaxForm);
                     }
+                }
+            })
+            .catch(function() { location.reload(); })
+            .finally(function() { btn.disabled = false; btn.innerHTML = origHTML; });
+        });
+    });
+
+    // AJAX for quick payment forms
+    document.querySelectorAll('.pago-rapido-form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            form.querySelectorAll('[data-pf]').forEach(function(inp) {
+                inp.value = PrecioFormatter.parse(inp.value) || 0;
+            });
+            var btn = form.querySelector('button[type="submit"]');
+            var origHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>…';
+            var pk = form.dataset.pedidoPk;
+            var data = new FormData(form);
+            fetch('/ventas/pedidos/' + pk + '/pagos/agregar/', {
+                method: 'POST',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: data,
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.ok) {
+                    showToast(d.msg);
+                    // Update monto column in the main row
+                    var pagoRow = document.getElementById('pago-row-' + pk);
+                    if (pagoRow) pagoRow.classList.add('hidden');
+                    // Reload to reflect updated balances
+                    setTimeout(function() { location.reload(); }, 800);
+                } else {
+                    location.reload();
                 }
             })
             .catch(function() { location.reload(); })

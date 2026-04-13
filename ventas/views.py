@@ -102,11 +102,14 @@ def dashboard(request):
         pedidos_qs = pedidos_qs.filter(canal_id=canal_filter)
         base_for_envio_badges = base_for_envio_badges.filter(canal_id=canal_filter)
     
-    # Búsqueda por cliente, notas o número de pedido
+    # Búsqueda por cliente, notas, número de pedido o artículo (modelo)
     if q:
         pedidos_qs = pedidos_qs.filter(
             Q(notas__icontains=q) | Q(cliente__nombre__icontains=q) | Q(nombre_comprador__icontains=q) | Q(pk__icontains=q)
-        )
+            | Q(items__unidad_fisica__modelo__nombre__icontains=q)
+            | Q(items__unidad_fisica__modelo__color__icontains=q)
+            | Q(items__descripcion__icontains=q)
+        ).distinct()
     
     total_pedidos = pedidos_qs.count()
     monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
@@ -309,6 +312,7 @@ def dashboard(request):
         'procesando_states': procesando_states,
         'canal_filter': canal_filter,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
+        'metodos_pago': MetodoPago.objects.filter(activo=True),
         'q': q,
         'year_filter': year_filter,
         'month_filter': month_filter,
@@ -989,6 +993,27 @@ def detalle_delete(request, pk):
         pedido.calcular_total()
         return _ajax_or_redirect(request, 'Detalle eliminado.', ('ventas:pedido_detail', pedido.pk))
     return render(request, 'ventas/confirm_delete.html', {'objeto': detalle, 'tipo': 'Detalle de Pedido'})
+
+
+@login_required
+@permiso_required('ventas.ver')
+def unidad_historial(request, pk):
+    """Historial completo de una UnidadFisica: producción, pedidos, movimientos."""
+    unidad = get_object_or_404(
+        UnidadFisica.objects.select_related('modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido'),
+        pk=pk,
+    )
+    # Historial de cambios (django-simple-history)
+    historial = unidad.history.all().order_by('-history_date')[:50]
+    # Pedidos donde esta unidad participó (activos + soft-deleted)
+    detalles_pedido = DetallePedido.all_objects.filter(
+        unidad_fisica=unidad
+    ).select_related('pedido__canal', 'pedido__estado_logistico', 'pedido__cliente').order_by('-pedido__fecha_creacion')
+    return render(request, 'ventas/unidad_historial.html', {
+        'unidad': unidad,
+        'historial': historial,
+        'detalles_pedido': detalles_pedido,
+    })
 
 
 @login_required
@@ -2013,7 +2038,15 @@ def pago_pedido_add(request, pedido_pk):
             pago.registrado_por = request.user
             pago.save()
             audit_crear(request, pago)
-            messages.success(request, f'Pago de ${pago.monto} registrado.')
+            msg = f'Pago de ${pago.monto} registrado.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'ok': True,
+                    'msg': msg,
+                    'total_pagado': str(pedido.total_pagado),
+                    'saldo_pendiente': str(pedido.saldo_pendiente),
+                })
+            messages.success(request, msg)
             next_url = request.POST.get('next', '')
             return _safe_redirect(next_url, ('ventas:pedido_detail', pedido_pk))
     return redirect('ventas:pedido_detail', pk=pedido_pk)
