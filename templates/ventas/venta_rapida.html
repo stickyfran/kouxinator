@@ -113,6 +113,20 @@
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">Minorista (rápido):</label>
                     <input type="text" name="nombre_cliente_rapido" placeholder="Nombre del cliente final..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
                 </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono:</label>
+                        <input type="tel" id="telefonoCliente" name="telefono_cliente" placeholder="Teléfono..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Dirección:</label>
+                        <input type="text" id="direccionCliente" name="direccion_cliente" placeholder="Dirección..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Localidad/Partido:</label>
+                        <input type="text" id="localidadCliente" name="localidad_cliente" placeholder="Localidad..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -459,9 +473,49 @@
     // Seña input → recalc total
     document.getElementById('montoSena').addEventListener('input', recalcTotal);
 
+    // ── CLIENTE AUTO-FILL & REPLICA ─────────────────────────
+    const clienteSelect = document.getElementById('clienteSelect');
+    const telefonoCliente = document.getElementById('telefonoCliente');
+    const direccionCliente = document.getElementById('direccionCliente');
+    const localidadCliente = document.getElementById('localidadCliente');
+    const telefonoEnvio = document.getElementById('telefonoEnvio');
+    const direccionEnvio = document.getElementById('direccionEnvio');
+    const localidadEnvio = document.querySelector('input[name="localidad_envio"]');
+
+    // Auto-fill from mayorista selection
+    clienteSelect.addEventListener('change', function() {
+        const opt = this.selectedOptions[0];
+        if (this.value) {
+            telefonoCliente.value = opt.dataset.telefono || '';
+            direccionCliente.value = opt.dataset.direccion || '';
+        } else {
+            telefonoCliente.value = '';
+            direccionCliente.value = '';
+        }
+        syncClienteToEnvio();
+    });
+
+    // Function to sync cliente fields to envio
+    function syncClienteToEnvio() {
+        if (document.getElementById('requiereEnvio').checked) {
+            telefonoEnvio.value = telefonoCliente.value;
+            direccionEnvio.value = direccionCliente.value;
+            localidadEnvio.value = localidadCliente.value;
+        }
+    }
+
+    // Cliente fields change → sync to envío if checked
+    telefonoCliente.addEventListener('input', syncClienteToEnvio);
+    direccionCliente.addEventListener('input', syncClienteToEnvio);
+    localidadCliente.addEventListener('input', syncClienteToEnvio);
+
     // ── ENVÍO TOGGLE ────────────────────────────────────────
     document.getElementById('requiereEnvio').addEventListener('change', function() {
         document.getElementById('envioContainer').style.display = this.checked ? '' : 'none';
+        if (this.checked) {
+            // Copy cliente data to envio when checkbox is marked
+            syncClienteToEnvio();
+        }
     });
 
     // Costo envío → recalc

@@ -161,6 +161,10 @@ class Pedido(SoftDeleteMixin):
         blank=True, default='',
         verbose_name="Dirección de envío"
     )
+    localidad_envio = models.CharField(
+        max_length=150, blank=True, default='',
+        verbose_name="Localidad/Partido"
+    )
     notas = models.TextField(blank=True, verbose_name="Notas")
     # Flujo de envío
     requiere_envio = models.BooleanField(default=False, verbose_name="Requiere envío")

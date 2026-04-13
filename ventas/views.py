@@ -1050,6 +1050,7 @@ def venta_rapida(request, modelo_pk=None):
         moneda_pago = request.POST.get('items[0][moneda]', '') or request.POST.get('custom[0][moneda]', 'ARS') or 'ARS'
         telefono = request.POST.get('telefono_envio', '').strip()
         direccion = request.POST.get('direccion_envio', '').strip()
+        localidad = request.POST.get('localidad_envio', '').strip()
         notas = request.POST.get('notas', '').strip()
         requiere_envio = request.POST.get('requiere_envio') == 'on'
 
@@ -1228,6 +1229,7 @@ def venta_rapida(request, modelo_pk=None):
                 monto_sena=monto_sena,
                 telefono_envio=telefono,
                 direccion_envio=direccion,
+                localidad_envio=localidad,
                 notas=notas,
                 requiere_envio=envio_requerido,
                 estado_envio='ENVIAR' if envio_requerido and not tiene_produccion else '',
