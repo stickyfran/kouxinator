@@ -85,32 +85,46 @@ def nav_badges_context(request):
     if cached is None:
         from django.db.models import Q
         from ventas.models import Pedido
-        procesando_states = [
-            'ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION',
-            'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO',
-        ]
-        ventas_procesando_qs = Pedido.objects.filter(
-            Q(estado_envio__in=procesando_states) |
-            Q(estado_logistico__nombre='En Producción')
-        ).select_related('cliente', 'canal').order_by('-fecha_creacion')[:8]
+        ESTADO_ENVIO_LABELS = {
+            'ENVIAR': 'Empaquetar',
+            'EN_CAMINO': 'En Camino',
+            'ENTREGADO': 'Entregado',
+            'DEVOLUCION': 'Devolución',
+            'CAMBIO': 'Cambio',
+            'ENVIO_KOUX': 'Envío hacia Koux',
+            'RECIBIDO_KOUX': 'Recibido en Koux',
+            'CAMBIO_ENVIAR': 'Enviar Cambio',
+            'CAMBIO_EN_CAMINO': 'Cambio en Camino',
+            'CAMBIO_ENTREGADO': 'Cambio Entregado',
+        }
+        procesando_states = list(ESTADO_ENVIO_LABELS.keys())
+        procesando_states.remove('ENTREGADO')
+        procesando_states.remove('CAMBIO_ENTREGADO')
+
+        ventas_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+
+        ventas_procesando_qs = list(
+            Pedido.objects.filter(ventas_q)
+            .select_related('cliente', 'canal')
+            .order_by('-fecha_creacion')[:8]
+        )
         ventas_procesando_list = [
             {
                 'pk': p.pk,
                 'nombre': str(p.cliente) if p.cliente else (p.nombre_comprador or f'Pedido #{p.pk}'),
-                'estado': p.get_estado_envio_display() if p.estado_envio else 'En Producción',
+                'estado': ESTADO_ENVIO_LABELS.get(p.estado_envio, 'En Producción'),
                 'monto': str(p.monto_total),
                 'canal': str(p.canal),
             }
             for p in ventas_procesando_qs
         ]
-        ventas_procesando_count = Pedido.objects.filter(
-            Q(estado_envio__in=procesando_states) |
-            Q(estado_logistico__nombre='En Producción')
-        ).count()
+        ventas_procesando_count = Pedido.objects.filter(ventas_q).count()
 
-        corte_qs = UnidadFisica.objects.filter(
-            estado_produccion='CORTE'
-        ).select_related('modelo', 'taller_corte').order_by('-fecha_corte')[:8]
+        corte_qs = list(
+            UnidadFisica.objects.filter(estado_produccion='CORTE')
+            .select_related('modelo', 'taller_corte')
+            .order_by('-fecha_corte')[:8]
+        )
         corte_list = [
             {
                 'pk': u.pk,
@@ -120,9 +134,11 @@ def nav_badges_context(request):
             for u in corte_qs
         ]
 
-        confeccion_qs = UnidadFisica.objects.filter(
-            estado_produccion='CONFECCION'
-        ).select_related('modelo', 'taller_confeccion').order_by('-fecha_confeccion')[:8]
+        confeccion_qs = list(
+            UnidadFisica.objects.filter(estado_produccion='CONFECCION')
+            .select_related('modelo', 'taller_confeccion')
+            .order_by('-fecha_confeccion')[:8]
+        )
         confeccion_list = [
             {
                 'pk': u.pk,
@@ -135,9 +151,9 @@ def nav_badges_context(request):
         cached = {
             'badge_ventas_procesando': ventas_procesando_count,
             'badge_ventas_procesando_items': ventas_procesando_list,
-            'badge_corte': len(corte_list) if not corte_list else UnidadFisica.objects.filter(estado_produccion='CORTE').count(),
+            'badge_corte': UnidadFisica.objects.filter(estado_produccion='CORTE').count(),
             'badge_corte_items': corte_list,
-            'badge_confeccion': len(confeccion_list) if not confeccion_list else UnidadFisica.objects.filter(estado_produccion='CONFECCION').count(),
+            'badge_confeccion': UnidadFisica.objects.filter(estado_produccion='CONFECCION').count(),
             'badge_confeccion_items': confeccion_list,
         }
         cache.set('nav_badges', cached, 30)
