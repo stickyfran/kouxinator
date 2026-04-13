@@ -146,10 +146,7 @@
                         {% with tp=p.total_pagado %}
                         {% if tp > 0 and p.saldo_pendiente > 0 %}
                         <div class="text-[10px] font-semibold text-indigo-600">Pagado: ${{ tp|pesos }}</div>
-                        <div class="inline-flex items-center gap-1 cursor-pointer text-[10px] font-semibold text-red-500 hover:text-red-700" onclick="event.stopPropagation(); document.getElementById('pago-row-{{ p.pk }}').classList.toggle('hidden')">
-                            <span>Debe: ${{ p.saldo_pendiente|pesos }}</span>
-                            <i class="fas fa-chevron-down text-[8px]"></i>
-                        </div>
+                        <div class="text-[10px] font-semibold text-red-500">Debe: ${{ p.saldo_pendiente|pesos }}</div>
                         {% endif %}
                         {% endwith %}
                     </td>
