@@ -77,7 +77,7 @@ def talleres_context(request):
 
 
 def nav_badges_context(request):
-    """Inyecta contadores para los badges del sidebar (cacheado 30s)."""
+    """Inyecta contadores y listas recientes para los badges del header (cacheado 30s)."""
     if not request.user.is_authenticated:
         return {}
 
@@ -89,16 +89,56 @@ def nav_badges_context(request):
             'ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION',
             'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO',
         ]
-        ventas_procesando = Pedido.objects.filter(
+        ventas_procesando_qs = Pedido.objects.filter(
+            Q(estado_envio__in=procesando_states) |
+            Q(estado_logistico__nombre='En Producción')
+        ).select_related('cliente', 'canal').order_by('-fecha_creacion')[:8]
+        ventas_procesando_list = [
+            {
+                'pk': p.pk,
+                'nombre': str(p.cliente) if p.cliente else (p.nombre_comprador or f'Pedido #{p.pk}'),
+                'estado': p.get_estado_envio_display() if p.estado_envio else 'En Producción',
+                'monto': str(p.monto_total),
+                'canal': str(p.canal),
+            }
+            for p in ventas_procesando_qs
+        ]
+        ventas_procesando_count = Pedido.objects.filter(
             Q(estado_envio__in=procesando_states) |
             Q(estado_logistico__nombre='En Producción')
         ).count()
-        unidades_corte = UnidadFisica.objects.filter(estado_produccion='CORTE').count()
-        unidades_confeccion = UnidadFisica.objects.filter(estado_produccion='CONFECCION').count()
+
+        corte_qs = UnidadFisica.objects.filter(
+            estado_produccion='CORTE'
+        ).select_related('modelo', 'taller_corte').order_by('-fecha_corte')[:8]
+        corte_list = [
+            {
+                'pk': u.pk,
+                'modelo': str(u.modelo) if u.modelo else 'Sin modelo',
+                'taller': u.taller_corte.nombre if u.taller_corte else 'Sin taller',
+            }
+            for u in corte_qs
+        ]
+
+        confeccion_qs = UnidadFisica.objects.filter(
+            estado_produccion='CONFECCION'
+        ).select_related('modelo', 'taller_confeccion').order_by('-fecha_confeccion')[:8]
+        confeccion_list = [
+            {
+                'pk': u.pk,
+                'modelo': str(u.modelo) if u.modelo else 'Sin modelo',
+                'taller': u.taller_confeccion.nombre if u.taller_confeccion else 'Sin taller',
+            }
+            for u in confeccion_qs
+        ]
+
         cached = {
-            'badge_ventas_procesando': ventas_procesando,
-            'badge_corte': unidades_corte,
-            'badge_confeccion': unidades_confeccion,
+            'badge_ventas_procesando': ventas_procesando_count,
+            'badge_ventas_procesando_items': ventas_procesando_list,
+            'badge_corte': len(corte_list) if not corte_list else UnidadFisica.objects.filter(estado_produccion='CORTE').count(),
+            'badge_corte_items': corte_list,
+            'badge_confeccion': len(confeccion_list) if not confeccion_list else UnidadFisica.objects.filter(estado_produccion='CONFECCION').count(),
+            'badge_confeccion_items': confeccion_list,
         }
         cache.set('nav_badges', cached, 30)
 

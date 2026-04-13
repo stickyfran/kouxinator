@@ -101,7 +101,6 @@
                    {% if not request.resolver_match.url_name == 'dashboard' or 'ventas' not in request.path %}data-hover-bg="rgba(37,99,235,0.2)" data-hover-text="#93c5fd"{% endif %}>
                         <i class="fas fa-chart-line w-5 text-center"></i>
                         <span>Ventas</span>
-                        {% if badge_ventas_procesando %}<span class="ml-auto flex items-center justify-center w-5 h-5 rounded-full text-[9px] font-bold bg-orange-500 text-white">{{ badge_ventas_procesando }}</span>{% endif %}
                     </a>
 
                 <a href="{% url 'produccion:modelo_list' %}"
@@ -121,10 +120,6 @@
                        {% if 'talleres' in request.path %}style="background-color: #881337; box-shadow: 0 10px 15px -3px rgba(136,19,55,0.3);"{% endif %}>
                         <i class="fas fa-industry w-5 text-center"></i>
                         <span class="flex-1 text-left">Talleres</span>
-                        <div class="flex gap-1">
-                            {% if badge_corte %}<span class="flex items-center justify-center w-5 h-5 rounded-full text-[9px] font-bold text-slate-900" style="background-color: #fbbf24;" title="En corte">{{ badge_corte }}</span>{% endif %}
-                            {% if badge_confeccion %}<span class="flex items-center justify-center w-5 h-5 rounded-full text-[9px] font-bold bg-blue-400 text-white" title="En confección">{{ badge_confeccion }}</span>{% endif %}
-                        </div>
                     </a>
                     
                     <!-- Sub-links de talleres -->
@@ -288,6 +283,111 @@
                         <span class="hidden sm:inline">Nueva Venta</span>
                     </a>
                     {% endif %}
+
+                    <!-- ═══ BADGE DROPDOWNS ═══ -->
+
+                    <!-- Ventas Procesando -->
+                    {% if badge_ventas_procesando %}
+                    <div class="relative" id="dropdownVentas">
+                        <button type="button" onclick="toggleDropdown('dropdownVentasMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-orange-600 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition">
+                            <i class="fas fa-shopping-bag text-xs"></i>
+                            <span class="hidden sm:inline text-xs">Procesando</span>
+                            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-orange-500 text-white">{{ badge_ventas_procesando }}</span>
+                        </button>
+                        <div id="dropdownVentasMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                            <div class="px-4 py-3 bg-orange-50 border-b border-orange-100 flex items-center justify-between">
+                                <span class="text-sm font-bold text-orange-800"><i class="fas fa-shopping-bag mr-1.5"></i>Ventas Procesando</span>
+                                <span class="text-xs font-semibold text-orange-500">{{ badge_ventas_procesando }} total{{ badge_ventas_procesando|pluralize:"es" }}</span>
+                            </div>
+                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                {% for item in badge_ventas_procesando_items %}
+                                <a href="{% url 'ventas:pedido_detail' item.pk %}" class="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 transition group">
+                                    <div class="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
+                                        <i class="fas fa-receipt text-orange-500 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-slate-800 truncate group-hover:text-orange-600">#{{ item.pk }} — {{ item.nombre }}</p>
+                                        <p class="text-xs text-slate-500">{{ item.estado }} · {{ item.canal }} · ${{ item.monto }}</p>
+                                    </div>
+                                    <i class="fas fa-chevron-right text-[10px] text-slate-300 group-hover:text-orange-400"></i>
+                                </a>
+                                {% endfor %}
+                            </div>
+                            <a href="{% url 'ventas:dashboard' %}?estado_envio=procesando" class="block px-4 py-2.5 text-center text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border-t border-orange-100 transition">
+                                Ver todas las ventas procesando <i class="fas fa-arrow-right ml-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Corte -->
+                    {% if badge_corte %}
+                    <div class="relative" id="dropdownCorte">
+                        <button type="button" onclick="toggleDropdown('dropdownCorteMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition">
+                            <i class="fas fa-cut text-xs"></i>
+                            <span class="hidden sm:inline text-xs">Corte</span>
+                            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-slate-900" style="background-color:#fbbf24;">{{ badge_corte }}</span>
+                        </button>
+                        <div id="dropdownCorteMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                            <div class="px-4 py-3 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
+                                <span class="text-sm font-bold text-amber-800"><i class="fas fa-cut mr-1.5"></i>En Corte</span>
+                                <span class="text-xs font-semibold text-amber-500">{{ badge_corte }} unidad{{ badge_corte|pluralize:"es" }}</span>
+                            </div>
+                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                {% for item in badge_corte_items %}
+                                <a href="{% url 'produccion:taller_list' %}" class="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 transition group">
+                                    <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                                        <i class="fas fa-cut text-amber-600 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-slate-800 truncate group-hover:text-amber-600">{{ item.modelo }}</p>
+                                        <p class="text-xs text-slate-500">{{ item.taller }}</p>
+                                    </div>
+                                    <i class="fas fa-chevron-right text-[10px] text-slate-300 group-hover:text-amber-400"></i>
+                                </a>
+                                {% endfor %}
+                            </div>
+                            <a href="{% url 'produccion:taller_list' %}" class="block px-4 py-2.5 text-center text-xs font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 border-t border-amber-100 transition">
+                                Ver todos los talleres <i class="fas fa-arrow-right ml-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Confección -->
+                    {% if badge_confeccion %}
+                    <div class="relative" id="dropdownConfeccion">
+                        <button type="button" onclick="toggleDropdown('dropdownConfeccionMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-blue-600 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition">
+                            <i class="fas fa-tshirt text-xs"></i>
+                            <span class="hidden sm:inline text-xs">Confección</span>
+                            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-400 text-white">{{ badge_confeccion }}</span>
+                        </button>
+                        <div id="dropdownConfeccionMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                            <div class="px-4 py-3 bg-blue-50 border-b border-blue-100 flex items-center justify-between">
+                                <span class="text-sm font-bold text-blue-800"><i class="fas fa-tshirt mr-1.5"></i>En Confección</span>
+                                <span class="text-xs font-semibold text-blue-500">{{ badge_confeccion }} unidad{{ badge_confeccion|pluralize:"es" }}</span>
+                            </div>
+                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                {% for item in badge_confeccion_items %}
+                                <a href="{% url 'produccion:taller_list' %}" class="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 transition group">
+                                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+                                        <i class="fas fa-tshirt text-blue-500 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-slate-800 truncate group-hover:text-blue-600">{{ item.modelo }}</p>
+                                        <p class="text-xs text-slate-500">{{ item.taller }}</p>
+                                    </div>
+                                    <i class="fas fa-chevron-right text-[10px] text-slate-300 group-hover:text-blue-400"></i>
+                                </a>
+                                {% endfor %}
+                            </div>
+                            <a href="{% url 'produccion:taller_list' %}" class="block px-4 py-2.5 text-center text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border-t border-blue-100 transition">
+                                Ver todos los talleres <i class="fas fa-arrow-right ml-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     <!-- Notifications bell -->
                     <a href="{% url 'notificaciones:notificacion_list' %}" class="relative text-slate-500 hover:text-slate-700 transition" title="Notificaciones">
                         <i class="fas fa-bell text-lg"></i>
@@ -334,6 +434,25 @@
         function toggleSidebar(){const s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');s.classList.toggle('-translate-x-full');o.classList.toggle('hidden')}
         document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.color=t});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.color=''})});
         if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
+
+        /* ── Header Badge Dropdowns ── */
+        function toggleDropdown(id){
+            var m=document.getElementById(id);
+            if(!m)return;
+            var open=!m.classList.contains('hidden');
+            closeAllDropdowns();
+            if(!open)m.classList.remove('hidden');
+        }
+        function closeAllDropdowns(){
+            ['dropdownVentasMenu','dropdownCorteMenu','dropdownConfeccionMenu'].forEach(function(id){
+                var el=document.getElementById(id);if(el)el.classList.add('hidden');
+            });
+        }
+        document.addEventListener('click',function(e){
+            if(!e.target.closest('#dropdownVentas')&&!e.target.closest('#dropdownCorte')&&!e.target.closest('#dropdownConfeccion')){
+                closeAllDropdowns();
+            }
+        });
     </script>
 
     <!-- Global delete confirmation modal -->
