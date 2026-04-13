@@ -146,6 +146,7 @@ def nav_badges_context(request):
                 'pk': u.pk,
                 'modelo': _unidad_label(u),
                 'taller': u.taller_corte.nombre if u.taller_corte else 'Sin taller',
+                'fecha': u.fecha_corte,
             }
             for u in corte_qs
         ]
@@ -160,6 +161,7 @@ def nav_badges_context(request):
                 'pk': u.pk,
                 'modelo': _unidad_label(u),
                 'taller': u.taller_confeccion.nombre if u.taller_confeccion else 'Sin taller',
+                'fecha': u.fecha_confeccion,
             }
             for u in confeccion_qs
         ]
