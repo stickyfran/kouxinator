@@ -292,8 +292,7 @@
 
             <!-- Header -->
             <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shrink-0">
-              <div class="flex items-start justify-between gap-4 px-4 md:px-8 py-2">
-                <!-- LEFT SIDE: Hamburger, Breadcrumb, Filters, Search -->
+              <div class="h-16 flex items-center justify-between gap-4 px-4 md:px-8">
                 <div class="flex items-center gap-4">
                     <!-- Hamburger mobile -->
                     <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-slate-700">
@@ -304,41 +303,29 @@
                     <!-- Filters block (badges) -->
                     {% block header_filters %}{% endblock %}
                 </div>
-
-                <!-- RIGHT SIDE: Nueva Venta (top), Search + Badges (bottom) -->
-                <div class="flex flex-col items-end gap-2 shrink-0">
-                    <!-- Nueva Venta (top right) -->
-                    {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
-                    <a href="{% url 'ventas:venta_rapida' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm">
-                        <i class="fas fa-bolt"></i>
-                        <span class="hidden sm:inline">Nueva Venta</span>
-                    </a>
-                    {% endif %}
-
-                    <!-- Search + Badges Row (bottom right) -->
-                    <div class="flex items-center gap-4">
-                        <!-- Search Icon (Compact) -->
-                        <button type="button" id="btnSearchToggle" class="text-slate-400 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100" title="Buscar">
-                            <i class="fas fa-search text-lg"></i>
-                        </button>
-                        
-                        <!-- Search Input (Floating) -->
-                        <form method="get" action="" id="searchFormFloating" class="absolute top-16 right-4 hidden z-50">
-                            {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
-                            {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
-                            <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
-                                <div class="flex items-center gap-2 px-3 py-2">
-                                    <i class="fas fa-search text-slate-400 text-sm"></i>
-                                    <input type="text" id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
-                                           class="flex-1 text-sm focus:outline-none bg-transparent placeholder-slate-400" autofocus>
-                                    <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition">
-                                        <i class="fas fa-times"></i>
-                                    </button>
-                                </div>
+                <div class="flex items-center gap-4 shrink-0">
+                    <!-- Search Icon (Compact) -->
+                    <button type="button" id="btnSearchToggle" class="text-slate-400 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100" title="Buscar">
+                        <i class="fas fa-search text-lg"></i>
+                    </button>
+                    
+                    <!-- Search Input (Floating) -->
+                    <form method="get" action="" id="searchFormFloating" class="absolute top-16 right-4 hidden z-50">
+                        {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
+                        {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+                            <div class="flex items-center gap-2 px-3 py-2">
+                                <i class="fas fa-search text-slate-400 text-sm"></i>
+                                <input type="text" id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
+                                       class="flex-1 text-sm focus:outline-none bg-transparent placeholder-slate-400" autofocus>
+                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition">
+                                    <i class="fas fa-times"></i>
+                                </button>
                             </div>
-                        </form>
+                        </div>
+                    </form>
 
-                        <!-- ═══ BADGE DROPDOWNS ═══ -->
+                    <!-- ═══ BADGE DROPDOWNS ═══ -->
 
                     <!-- Ventas Procesando -->
                     {% if badge_ventas_procesando %}
@@ -441,9 +428,16 @@
                         </div>
                     </div>
                     {% endif %}
-                        </div>
-                    </div>
-              </div><!-- /header -->
+
+                    <!-- Nueva Venta -->
+                    {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
+                    <a href="{% url 'ventas:venta_rapida' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                        <i class="fas fa-bolt"></i>
+                        <span class="hidden sm:inline">Nueva Venta</span>
+                    </a>
+                    {% endif %}
+                </div>
+              </div><!-- /h-16 row -->
             </header>
 
             <!-- Flash Messages -->
