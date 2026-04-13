@@ -56,7 +56,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
                 {% for p in historial_ventas %}
-                <tr class="hover:bg-slate-100 transition {% if p.estado_envio %}cursor-pointer{% endif %} {% if p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="document.getElementById('envio-row-{{ p.pk }}').classList.toggle('hidden')"{% endif %}>
+                <tr class="hover:bg-slate-100 transition {% if p.estado_envio or p.tiene_produccion %}cursor-pointer{% endif %} {% if p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' or p.estado_logistico.nombre == 'Listo para Entregar' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="document.getElementById('envio-row-{{ p.pk }}').classList.toggle('hidden')"{% elif p.tiene_produccion %}onclick="document.getElementById('prod-row-{{ p.pk }}').classList.toggle('hidden')"{% endif %}>
                     <td class="px-4 py-3 text-slate-500 font-mono">
                         <div class="leading-tight">
                             <div class="text-sm">#{{ p.pk }} {{ p.fecha_creacion|date:"d/m/y" }}</div>
@@ -129,7 +129,16 @@
                             <i class="fas fa-chevron-down text-[9px] text-slate-400"></i>
                         </div>
                         {% else %}
+                        {% if p.tiene_produccion %}
+                        <div class="flex items-center justify-center gap-1.5">
+                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap bg-indigo-100 text-indigo-700">
+                                <i class="fas fa-industry text-[10px]"></i><span>Producción</span>
+                            </span>
+                            <i class="fas fa-chevron-down text-[9px] text-slate-400"></i>
+                        </div>
+                        {% else %}
                         <span class="text-slate-300 text-xs">—</span>
+                        {% endif %}
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-right">
@@ -244,6 +253,7 @@
                                     </h4>
                                     <div class="space-y-2">
                                         {% for t in p.transiciones_inline %}
+
                                         <form method="post" action="{% url 'ventas:envio_avanzar' p.pk %}" onclick="event.stopPropagation()" class="rounded-lg border p-3 transition
                                             {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/60
                                             {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/60
@@ -315,6 +325,69 @@
                                             </div>
                                         </form>
                                         {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endif %}
+                {% if p.tiene_produccion and not p.estado_envio %}
+                <!-- Fila expandible: pipeline de producción + acciones -->
+                <tr id="prod-row-{{ p.pk }}" class="hidden">
+                    <td colspan="9" class="px-0 py-0">
+                        <div class="bg-gradient-to-r from-slate-50 to-white px-6 py-8 border-t border-slate-100">
+                            <div class="flex gap-6 flex-wrap">
+                                <!-- Pipeline de producción por artículo -->
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-1.5">
+                                        <i class="fas fa-industry text-indigo-400"></i> Estado de Producción
+                                    </h4>
+                                    <div class="space-y-3">
+                                        {% for item in p.items_produccion_info %}
+                                        <div class="flex items-center gap-3 rounded-lg border border-slate-100 bg-white px-4 py-2.5">
+                                            <div class="flex items-center gap-2 flex-1 min-w-0">
+                                                <span class="text-xs font-semibold text-slate-700 truncate">{{ item.desc }}</span>
+                                            </div>
+                                            <div class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold
+                                                {% if item.color == 'slate' %}bg-slate-100 text-slate-600
+                                                {% elif item.color == 'yellow' %}bg-yellow-100 text-yellow-700
+                                                {% elif item.color == 'amber' %}bg-amber-100 text-amber-700
+                                                {% elif item.color == 'blue' %}bg-blue-100 text-blue-700
+                                                {% elif item.color == 'emerald' %}bg-emerald-100 text-emerald-700
+                                                {% elif item.color == 'green' %}bg-green-100 text-green-700
+                                                {% elif item.color == 'purple' %}bg-purple-100 text-purple-700
+                                                {% else %}bg-slate-100 text-slate-600{% endif %}">
+                                                <i class="fas {{ item.icon }} text-[9px]"></i>
+                                                {{ item.estado_label }}
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <!-- Acción: Marcar Entregado -->
+                                {% if p.accion_entregar %}
+                                <div class="w-72 shrink-0">
+                                    <h4 class="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-1.5">
+                                        <i class="fas fa-forward text-indigo-400"></i> Acciones
+                                    </h4>
+                                    <div class="space-y-2">
+                                        <form method="post" action="{% url 'ventas:pedido_marcar_entregado' p.pk %}" onclick="event.stopPropagation()" class="rounded-lg border border-green-200 bg-green-50/60 p-3 transition">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{% url 'ventas:dashboard' %}">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fas fa-check-circle text-green-500 text-xs"></i>
+                                                <span class="text-xs font-bold text-slate-700">Marcar Entregado</span>
+                                            </div>
+                                            <p class="text-[10px] text-slate-500 mb-2 leading-snug">Entrega en local o retiro personal. Marca el pedido como finalizado.</p>
+                                            <div class="flex items-center gap-2">
+                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #16a34a; border-color: #16a34a;" onmouseover="this.style.backgroundColor='#15803d'" onmouseout="this.style.backgroundColor='#16a34a'">
+                                                    <i class="fas fa-check-circle mr-1"></i>Entregar
+                                                </button>
+                                            </div>
+                                        </form>
                                     </div>
                                 </div>
                                 {% endif %}

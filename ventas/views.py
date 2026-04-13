@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField
+from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField, Exists
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
@@ -45,6 +45,27 @@ def _ajax_or_redirect(request, msg, redirect_url):
 # ─── Dashboard Ventas ─────────────────────────────────────────
 @login_required
 def dashboard(request):
+    # Auto-corregir pedidos "En Producción" con producción completa → "Listo para Entregar"
+    tiene_items_incompletos = DetallePedido.objects.filter(
+        pedido=OuterRef('pk'), is_deleted=False,
+    ).exclude(unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO'])
+    tiene_items = DetallePedido.objects.filter(pedido=OuterRef('pk'), is_deleted=False)
+    pedidos_listos_ids = list(
+        Pedido.objects.filter(estado_logistico__nombre='En Producción')
+        .annotate(
+            incompletos=Exists(tiene_items_incompletos),
+            con_items=Exists(tiene_items),
+        )
+        .filter(incompletos=False, con_items=True)
+        .values_list('pk', flat=True)
+    )
+    if pedidos_listos_ids:
+        estado_listo, _ = EstadoPedido.objects.get_or_create(
+            nombre='Listo para Entregar',
+            defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+        )
+        Pedido.objects.filter(pk__in=pedidos_listos_ids).update(estado_logistico=estado_listo)
+
     # Get filter params
     estado_envio_filter = request.GET.get('estado_envio', '').strip()
     canal_filter = request.GET.get('canal', '').strip()
@@ -68,10 +89,10 @@ def dashboard(request):
     if estado_envio_filter:
         if estado_envio_filter == 'procesando':
             pedidos_qs = pedidos_qs.filter(
-                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
             )
             base_for_canal_badges = base_for_canal_badges.filter(
-                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
             )
         else:
             pedidos_qs = pedidos_qs.filter(estado_envio=estado_envio_filter)
@@ -133,9 +154,24 @@ def dashboard(request):
         CostoTramoEnvio.objects.values_list('tramo', 'costo_estandar')
     )
 
+    # Estado producción labels para el stepper
+    ESTADO_PROD_LABELS = dict(UnidadFisica.ESTADOS)
+    ESTADO_PROD_ICON = {
+        'PENDIENTE': ('fa-clock', 'slate'),
+        'CORTE': ('fa-cut', 'yellow'),
+        'CORTE_LISTO': ('fa-check', 'amber'),
+        'CONFECCION': ('fa-tshirt', 'blue'),
+        'STOCK': ('fa-warehouse', 'emerald'),
+        'VENDIDO': ('fa-check-circle', 'green'),
+        'PERSONALIZADA': ('fa-pencil-ruler', 'purple'),
+    }
+
     # Pre-computar transiciones para cada pedido del historial
     for p in historial_ventas:
         p.transiciones_inline = []
+        p.accion_entregar = False
+        p.tiene_produccion = False
+        p.items_produccion_info = []
         if p.estado_envio:
             estado_logistico_nombre = p.estado_logistico.nombre if p.estado_logistico else ''
             for estado_key in TRANSICIONES_ENVIO.get(p.estado_envio, []):
@@ -158,7 +194,43 @@ def dashboard(request):
                     'costo_std': costo_std,
                     'tramo': tramo,
                 })
-    
+        else:
+            # Sin envío: construir info de producción por item
+            nombre_estado = p.estado_logistico.nombre if p.estado_logistico else ''
+            items_prefetch = list(p.items.all())
+            if items_prefetch and nombre_estado not in ('Finalizado', 'Cancelado'):
+                tiene_prod = False
+                todos_listos = True
+                for d in items_prefetch:
+                    u = d.unidad_fisica
+                    if not u:
+                        continue
+                    estado = u.estado_produccion
+                    if estado not in ('STOCK', 'VENDIDO'):
+                        todos_listos = False
+                    if estado != 'VENDIDO':
+                        tiene_prod = True
+                    icon_data = ESTADO_PROD_ICON.get(estado, ('fa-circle', 'slate'))
+                    # Descripción del artículo
+                    if u.modelo:
+                        desc = f"{u.modelo.nombre} · {u.modelo.color} · {u.modelo.talle}"
+                    elif u.es_personalizada:
+                        desc = d.descripcion or u.notas_medidas or 'Personalizada'
+                    else:
+                        desc = d.descripcion or f'Unidad #{u.pk}'
+                    p.items_produccion_info.append({
+                        'desc': desc,
+                        'estado': estado,
+                        'estado_label': ESTADO_PROD_LABELS.get(estado, estado),
+                        'icon': icon_data[0],
+                        'color': icon_data[1],
+                        'unidad_pk': u.pk,
+                    })
+                if p.items_produccion_info:
+                    p.tiene_produccion = tiene_prod or todos_listos
+                if todos_listos and items_prefetch:
+                    p.accion_entregar = True
+
     # Unidades disponibles para cambio (se usan en formularios inline CAMBIO_ENVIAR)
     # Solo cargar si hay algún pedido con esa transición
     tiene_cambio_enviar = any(
@@ -188,7 +260,7 @@ def dashboard(request):
     
     # Procesando badge: count from the envio-dimension base (respects canal filter)
     procesando_count = base_for_envio_badges.filter(
-        Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+        Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
     ).count()
     envio_estados_con_conteo = [{
         'key': 'procesando',
@@ -599,6 +671,21 @@ def pedido_detail(request, pk):
     pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo')
 
+    # Auto-corregir: si todos los items están en STOCK/VENDIDO y el estado es "En Producción"
+    nombre_estado = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+    if nombre_estado == 'En Producción' and detalles.exists():
+        total = detalles.count()
+        listos = detalles.filter(
+            unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO']
+        ).count()
+        if total == listos:
+            estado_listo, _ = EstadoPedido.objects.get_or_create(
+                nombre='Listo para Entregar',
+                defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+            )
+            pedido.estado_logistico = estado_listo
+            pedido.save(update_fields=['estado_logistico'])
+
     # Form de edición inline del pedido
     edit_form = PedidoForm(instance=pedido)
     if request.method == 'POST' and 'edit_pedido' in request.POST:
@@ -818,6 +905,42 @@ def pedido_imagenes_upload(request, pk):
 
 @login_required
 @permiso_required('ventas.editar')
+def pedido_marcar_entregado(request, pk):
+    """Marca un pedido como Finalizado (entrega sin envio o retiro en local)."""
+    pedido = get_object_or_404(Pedido, pk=pk)
+    if request.method != 'POST':
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    nombre_actual = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+    if nombre_actual in ('Finalizado', 'Cancelado'):
+        messages.warning(request, f'El pedido ya está en estado "{nombre_actual}".')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    antes = snapshot(pedido)
+    finalizado, _ = EstadoPedido.objects.get_or_create(
+        nombre='Finalizado',
+        defaults={'color': '#374151', 'icono': 'fa-flag-checkered'},
+    )
+    pedido.estado_logistico = finalizado
+    pedido.save(update_fields=['estado_logistico'])
+    audit_editar(request, pedido, antes)
+
+    # Marcar las unidades en STOCK/PERSONALIZADA como VENDIDO
+    for detalle in pedido.items.select_related('unidad_fisica'):
+        unidad = detalle.unidad_fisica
+        if unidad.estado_produccion in ('STOCK', 'PERSONALIZADA'):
+            unidad.estado_produccion = 'VENDIDO'
+            unidad.save(update_fields=['estado_produccion'])
+
+    messages.success(request, f'Pedido #{pedido.pk} marcado como Entregado.')
+    next_url = request.POST.get('next', '').strip()
+    if next_url and next_url.startswith('/'):
+        return redirect(next_url)
+    return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
 def imagen_pedido_delete(request, pk):
     imagen = get_object_or_404(ImagenPedido, pk=pk)
     pedido_pk = imagen.pedido_id
@@ -1022,7 +1145,7 @@ def venta_rapida(request, modelo_pk=None):
     # Todos los modelos (para "A Producir" — no requiere stock)
     todos_modelos = list(
         Modelo.objects.all().order_by('nombre', 'talle', 'color').values(
-            'pk', 'nombre', 'talle', 'color', 'precio_lista'
+            'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
         )
     )
     for m in todos_modelos:
@@ -1133,14 +1256,18 @@ def venta_rapida(request, modelo_pk=None):
         producir_items = []
         k = 0
         while f'producir[{k}][modelo_pk]' in request.POST:
-            p_modelo_pk = request.POST.get(f'producir[{k}][modelo_pk]')
+            p_modelo_pk = request.POST.get(f'producir[{k}][modelo_pk]', '').strip()
+            p_ref_modelo_pk = request.POST.get(f'producir[{k}][ref_modelo_pk]', '').strip()
+            p_talle_override = request.POST.get(f'producir[{k}][talle_override]', '').strip()
             p_precio = request.POST.get(f'producir[{k}][precio]', '0')
             p_cantidad = request.POST.get(f'producir[{k}][cantidad]', '1')
             p_notas = request.POST.get(f'producir[{k}][notas]', '').strip()
-            if p_modelo_pk and p_precio:
+            if (p_modelo_pk or p_ref_modelo_pk) and p_precio:
                 try:
                     producir_items.append({
-                        'modelo_pk': int(p_modelo_pk),
+                        'modelo_pk': int(p_modelo_pk) if p_modelo_pk else None,
+                        'ref_modelo_pk': int(p_ref_modelo_pk) if p_ref_modelo_pk else None,
+                        'talle_override': p_talle_override or None,
                         'precio': Decimal(p_precio),
                         'cantidad': int(p_cantidad),
                         'notas': p_notas,
@@ -1162,8 +1289,9 @@ def venta_rapida(request, modelo_pk=None):
 
         # Pre-fetch all needed models in a single query
         modelo_pks = [item['modelo_pk'] for item in items_data]
-        producir_modelo_pks = [item['modelo_pk'] for item in producir_items]
-        all_modelo_pks = list(set(modelo_pks + producir_modelo_pks))
+        producir_modelo_pks = [item['modelo_pk'] for item in producir_items if item['modelo_pk']]
+        producir_ref_pks = [item['ref_modelo_pk'] for item in producir_items if item['ref_modelo_pk']]
+        all_modelo_pks = list(set(modelo_pks + producir_modelo_pks + producir_ref_pks))
         modelos_bulk = Modelo.objects.in_bulk(all_modelo_pks)
 
         # Batch stock check — one query for all models instead of N individual counts
@@ -1197,8 +1325,14 @@ def venta_rapida(request, modelo_pk=None):
 
         # Validate producir models exist
         for item in producir_items:
-            if item['modelo_pk'] not in modelos_bulk:
+            if item['modelo_pk'] and item['modelo_pk'] not in modelos_bulk:
                 messages.error(request, f'Modelo #{item["modelo_pk"]} no existe.')
+                return _redirect_back()
+            if item['ref_modelo_pk'] and item['ref_modelo_pk'] not in modelos_bulk:
+                messages.error(request, f'Modelo de referencia #{item["ref_modelo_pk"]} no existe.')
+                return _redirect_back()
+            if not item['modelo_pk'] and not item['ref_modelo_pk']:
+                messages.error(request, 'Seleccioná un modelo para el item a producir.')
                 return _redirect_back()
 
         # Resolver método de pago
@@ -1327,7 +1461,22 @@ def venta_rapida(request, modelo_pk=None):
 
             # Crear items a producir (nuevas UnidadFisica en PENDIENTE)
             for pitem in producir_items:
-                p_modelo = modelos_bulk[pitem['modelo_pk']]
+                if pitem['modelo_pk']:
+                    p_modelo = modelos_bulk[pitem['modelo_pk']]
+                else:
+                    # Talle no existía: crear el Modelo basándose en el modelo de referencia
+                    ref = modelos_bulk[pitem['ref_modelo_pk']]
+                    p_modelo, _ = Modelo.objects.get_or_create(
+                        nombre=ref.nombre,
+                        talle=pitem['talle_override'],
+                        color=ref.color,
+                        defaults={
+                            'genero': ref.genero,
+                            'precio_lista': ref.precio_lista,
+                            'taller_corte': ref.taller_corte,
+                            'taller_confeccion': ref.taller_confeccion,
+                        }
+                    )
                 for _ in range(pitem['cantidad']):
                     unidad = UnidadFisica.objects.create(
                         modelo=p_modelo,

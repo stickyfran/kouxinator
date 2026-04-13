@@ -268,13 +268,25 @@
                     {% block header_filters %}{% endblock %}
                 </div>
                 <div class="flex items-center gap-4 shrink-0">
-                    <!-- Search -->
-                    <form method="get" action="" class="relative hidden sm:block">
+                    <!-- Search Icon (Compact) -->
+                    <button type="button" id="btnSearchToggle" class="text-slate-400 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100" title="Buscar">
+                        <i class="fas fa-search text-lg"></i>
+                    </button>
+                    
+                    <!-- Search Input (Floating) -->
+                    <form method="get" action="" id="searchFormFloating" class="absolute top-16 right-4 hidden z-50">
                         {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
                         {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
-                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="text" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
-                               class="w-64 pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition outline-none">
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+                            <div class="flex items-center gap-2 px-3 py-2">
+                                <i class="fas fa-search text-slate-400 text-sm"></i>
+                                <input type="text" id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
+                                       class="flex-1 text-sm focus:outline-none bg-transparent placeholder-slate-400" autofocus>
+                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
                     </form>
                     <!-- Nueva Venta -->
                     {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
@@ -453,6 +465,45 @@
                 closeAllDropdowns();
             }
         });
+
+        // ── SEARCH TOGGLE ──────────────────────────────────────
+        var btnSearchToggle = document.getElementById('btnSearchToggle');
+        var searchForm = document.getElementById('searchFormFloating');
+        var btnSearchClose = document.getElementById('btnSearchClose');
+        var searchInput = document.getElementById('searchInput');
+
+        if (btnSearchToggle && searchForm) {
+            btnSearchToggle.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var isHidden = searchForm.classList.contains('hidden');
+                searchForm.classList.toggle('hidden', !isHidden);
+                if (isHidden) {
+                    setTimeout(function() {
+                        searchInput.focus();
+                        searchInput.select();
+                    }, 0);
+                }
+            });
+
+            if (btnSearchClose) {
+                btnSearchClose.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    searchForm.classList.add('hidden');
+                });
+            }
+
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('#searchFormFloating') && !e.target.closest('#btnSearchToggle')) {
+                    searchForm.classList.add('hidden');
+                }
+            });
+
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    searchForm.classList.add('hidden');
+                }
+            });
+        }
     </script>
 
     <!-- Global delete confirmation modal -->

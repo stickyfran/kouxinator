@@ -328,7 +328,7 @@
         const [nombre, genero] = val.split('|');
         const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero);
         const talles = [...new Set(filtered.map(m => m.talle))].sort((a, b) => {
-            const orden = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+            const orden = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
             return orden.indexOf(a) - orden.indexOf(b);
         });
 
@@ -707,6 +707,8 @@
                     <option value="">Color</option>
                 </select>
                 <input type="hidden" name="producir[${pidx}][modelo_pk]" class="producir-modelo-pk-input" value="">
+                <input type="hidden" name="producir[${pidx}][ref_modelo_pk]" class="producir-ref-modelo-pk-input" value="">
+                <input type="hidden" name="producir[${pidx}][talle_override]" class="producir-talle-override-input" value="">
                 <input type="number" name="producir[${pidx}][cantidad]" value="1" min="1" step="1"
                     class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
                 <input type="text" inputmode="numeric" name="producir[${pidx}][precio]" value="" data-pf placeholder="0"
@@ -731,8 +733,10 @@
 
         metodoSel.addEventListener('change', function() {
             const pkInput = row.querySelector('.producir-modelo-pk-input');
-            if (pkInput && pkInput.value) {
-                const modelo = todosModelos.find(m => String(m.pk) === String(pkInput.value));
+            const refInput = row.querySelector('.producir-ref-modelo-pk-input');
+            const lookupPk = (pkInput && pkInput.value) ? pkInput.value : (refInput ? refInput.value : '');
+            if (lookupPk) {
+                const modelo = todosModelos.find(m => String(m.pk) === String(lookupPk));
                 if (modelo) {
                     PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, this.value));
                 }
@@ -793,15 +797,11 @@
             return;
         }
 
-        const [nombre, genero] = val.split('|');
-        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
-        const talles = [...new Set(filtered.map(m => m.talle))].sort((a, b) => {
-            const orden = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-            return orden.indexOf(a) - orden.indexOf(b);
-        });
+        // Siempre mostrar los 8 talles completos (no limitar a los existentes en BD)
+        const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
         talleSelect.innerHTML = '<option value="">Talle</option>';
-        talles.forEach(t => {
+        TALLES_PRODUCIR.forEach(t => {
             const opt = document.createElement('option');
             opt.value = t;
             opt.textContent = t;
@@ -831,7 +831,8 @@
         }
 
         const [nombre, genero] = modeloVal.split('|');
-        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal);
+        // Colores de cualquier talle del modelo (para soportar talles no existentes en BD)
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
         const colores = [...new Set(filtered.map(m => m.color))];
 
         colorSelect.innerHTML = '<option value="">Color</option>';
@@ -874,13 +875,28 @@
         }
 
         const [nombre, genero] = modeloVal.split('|');
-        const modelo = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+        const exacto = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+        const refInput = row.querySelector('.producir-ref-modelo-pk-input');
+        const talleOvInput = row.querySelector('.producir-talle-override-input');
+        const metodoId = metodoSel ? metodoSel.value : '';
 
-        if (modelo) {
-            pkInput.value = modelo.pk;
-            const metodoId = metodoSel ? metodoSel.value : '';
-            PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, metodoId));
+        if (exacto) {
+            // Combinación existente: usar pk directo
+            pkInput.value = exacto.pk;
+            if (refInput) refInput.value = '';
+            if (talleOvInput) talleOvInput.value = '';
+            PrecioFormatter.set(precioInput, getPrecio(exacto.precio_lista, metodoId));
             recalcTotal();
+        } else {
+            // Talle no existe para este modelo: usar referencia (mismo nombre+color, cualquier talle)
+            const ref = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.color === colorVal);
+            pkInput.value = '';
+            if (refInput) refInput.value = ref ? ref.pk : '';
+            if (talleOvInput) talleOvInput.value = talleVal;
+            if (ref) {
+                PrecioFormatter.set(precioInput, getPrecio(ref.precio_lista, metodoId));
+                recalcTotal();
+            }
         }
     };
 

@@ -1868,6 +1868,27 @@ def avanzar_estado(request, pk):
     unidad.save()
     audit_editar(request, unidad, antes)
 
+    # Auto: si la unidad llegó a STOCK y pertenece a un pedido, revisar si todos los items están listos
+    if nuevo_estado == 'STOCK':
+        try:
+            from ventas.models import EstadoPedido as _EP
+            detalle = unidad.detallepedido
+            pedido = detalle.pedido
+            if pedido:
+                total = pedido.items.count()
+                listos = pedido.items.filter(
+                    unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO']
+                ).count()
+                if total > 0 and total == listos:
+                    estado_listo, _ = _EP.objects.get_or_create(
+                        nombre='Listo para Entregar',
+                        defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+                    )
+                    pedido.estado_logistico = estado_listo
+                    pedido.save(update_fields=['estado_logistico'])
+        except Exception:
+            pass
+
     estado_label = dict(UnidadFisica.ESTADOS)[nuevo_estado]
     messages.success(request, f'Unidad #{unidad.pk} → {estado_label}')
 
@@ -1927,6 +1948,33 @@ def avanzar_estado_bulk(request):
         unidad.save()
         audit_editar(request, unidad, antes)
         avanzadas += 1
+
+    # Auto: actualizar pedidos cuyos items todos llegaron a STOCK
+    if nuevo_estado == 'STOCK' or (not nuevo_estado and avanzadas):
+        try:
+            from ventas.models import EstadoPedido as _EP, DetallePedido as _DP
+            affected_pedido_ids = _DP.objects.filter(
+                unidad_fisica__pk__in=ids,
+                is_deleted=False,
+            ).values_list('pedido_id', flat=True).distinct()
+            for pid in affected_pedido_ids:
+                from ventas.models import Pedido as _P
+                p = _P.objects.filter(pk=pid).first()
+                if not p:
+                    continue
+                total = p.items.count()
+                listos = p.items.filter(
+                    unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO']
+                ).count()
+                if total > 0 and total == listos:
+                    estado_listo, _ = _EP.objects.get_or_create(
+                        nombre='Listo para Entregar',
+                        defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+                    )
+                    p.estado_logistico = estado_listo
+                    p.save(update_fields=['estado_logistico'])
+        except Exception:
+            pass
 
     if avanzadas:
         messages.success(request, f'{avanzadas} unidad(es) avanzada(s) correctamente.')

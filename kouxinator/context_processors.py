@@ -117,7 +117,7 @@ def nav_badges_context(request):
         procesando_states.remove('ENTREGADO')
         procesando_states.remove('CAMBIO_ENTREGADO')
 
-        ventas_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre='En Producción')
+        ventas_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
 
         ventas_procesando_qs = list(
             Pedido.objects.filter(ventas_q)
@@ -138,7 +138,7 @@ def nav_badges_context(request):
 
         corte_qs = list(
             UnidadFisica.objects.filter(estado_produccion='CORTE')
-            .select_related('modelo', 'taller_corte', 'detallededido')
+            .select_related('modelo', 'taller_corte', 'detallepedido')
             .order_by('-fecha_corte')[:8]
         )
         corte_list = [
@@ -152,7 +152,7 @@ def nav_badges_context(request):
 
         confeccion_qs = list(
             UnidadFisica.objects.filter(estado_produccion='CONFECCION')
-            .select_related('modelo', 'taller_confeccion', 'detallededido')
+            .select_related('modelo', 'taller_confeccion', 'detallepedido')
             .order_by('-fecha_confeccion')[:8]
         )
         confeccion_list = [

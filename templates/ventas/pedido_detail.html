@@ -308,6 +308,29 @@
     </form>
 </div>
 
+<!-- Marcar como Entregado (entrega sin envío o retiro en local) -->
+{% if pedido.estado_logistico.nombre != 'Finalizado' and pedido.estado_logistico.nombre != 'Cancelado' %}
+<div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden mt-6">
+    <div class="px-6 py-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="h-9 w-9 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-handshake text-emerald-600"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-slate-800">Entrega</h2>
+                <p class="text-xs text-slate-500">Confirmar entrega directa, retiro en local o cierre sin envío</p>
+            </div>
+        </div>
+        <form method="post" action="{% url 'ventas:pedido_marcar_entregado' pedido.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="flex items-center gap-2 bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
+                <i class="fas fa-check-circle"></i> Marcar como Entregado
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
 {% if pedido.estado_envio %}
 <!-- Flujo de Envío -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
