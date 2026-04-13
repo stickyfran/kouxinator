@@ -233,3 +233,22 @@ def rol_delete(request, pk):
             msg += f' {num_usuarios} usuario(s) quedaron sin rol.'
         messages.success(request, msg)
     return redirect('usuarios:rol_list')
+
+
+@login_required
+def mi_perfil(request):
+    """Vista del perfil propio del usuario autenticado con historial de acciones."""
+    from auditoria.models import RegistroAuditoria
+    from django.core.paginator import Paginator
+
+    historial_qs = RegistroAuditoria.objects.filter(
+        usuario=request.user
+    ).order_by('-fecha')
+
+    paginator = Paginator(historial_qs, 20)
+    page = request.GET.get('page', 1)
+    historial = paginator.get_page(page)
+
+    return render(request, 'usuarios/mi_perfil.html', {
+        'historial': historial,
+    })

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Mi Perfil — Kouxinator{% endblock %}
+{% block breadcrumb %}<i class="fas fa-user-circle mr-2"></i> Mi Perfil{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+
+    <!-- Header perfil -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6 flex items-center gap-5">
+        {% if request.user.perfil.avatar %}
+        <img src="{{ request.user.perfil.avatar.url }}" alt="Avatar" class="h-16 w-16 rounded-full object-cover border-2 border-indigo-200">
+        {% else %}
+        <div class="h-16 w-16 rounded-full bg-indigo-100 border-2 border-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-2xl">
+            {{ request.user.username|first|upper }}
+        </div>
+        {% endif %}
+        <div class="flex-1 min-w-0">
+            <h1 class="text-2xl font-bold text-slate-800">{{ request.user.get_full_name|default:request.user.username }}</h1>
+            <p class="text-slate-500 text-sm">@{{ request.user.username }}</p>
+            <div class="flex items-center gap-2 mt-1.5">
+                <span class="inline-block bg-purple-100 text-purple-700 text-xs font-bold px-2.5 py-0.5 rounded-full border border-purple-200">{{ user_role|default:"Admin" }}</span>
+                {% if request.user.email %}
+                <span class="text-xs text-slate-400"><i class="fas fa-envelope mr-1"></i>{{ request.user.email }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <a href="{% url 'usuarios:user_edit' request.user.pk %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2 rounded-xl hover:bg-slate-50 transition text-sm">
+            <i class="fas fa-pen"></i> Editar
+        </a>
+    </div>
+
+    <!-- Historial de acciones -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-800"><i class="fas fa-history mr-2 text-slate-400"></i>Historial de acciones</h2>
+            <span class="text-xs text-slate-400">{{ historial.paginator.count }} registro{{ historial.paginator.count|pluralize:"s" }}</span>
+        </div>
+
+        {% if historial %}
+        <div class="divide-y divide-slate-100">
+            {% for registro in historial %}
+            <div class="flex items-start gap-4 px-6 py-3 hover:bg-slate-50 transition">
+                <!-- Icono acción -->
+                <div class="mt-0.5 shrink-0">
+                    {% if registro.accion == 'CREAR' %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-green-100 text-green-600 text-xs font-bold"><i class="fas fa-plus"></i></span>
+                    {% elif registro.accion == 'EDITAR' %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-blue-100 text-blue-600 text-xs font-bold"><i class="fas fa-pen"></i></span>
+                    {% else %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-100 text-red-500 text-xs font-bold"><i class="fas fa-trash-alt"></i></span>
+                    {% endif %}
+                </div>
+                <!-- Detalle -->
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-slate-700">
+                        <span class="font-semibold">{{ registro.get_accion_display }}</span>
+                        <span class="text-slate-500"> · {{ registro.modelo }}</span>
+                        {% if registro.objeto_repr %}
+                        <span class="text-slate-400"> — <span class="text-slate-600 font-medium">{{ registro.objeto_repr }}</span></span>
+                        {% endif %}
+                    </p>
+                    {% if registro.ip %}
+                    <p class="text-xs text-slate-400 mt-0.5"><i class="fas fa-map-marker-alt mr-1"></i>{{ registro.ip }}</p>
+                    {% endif %}
+                </div>
+                <!-- Fecha -->
+                <p class="text-xs text-slate-400 shrink-0 mt-0.5">{{ registro.fecha|date:"d/m/Y H:i" }}</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Paginación -->
+        {% if historial.has_other_pages %}
+        {% include "includes/pagination.html" with page_obj=historial %}
+        {% endif %}
+
+        {% else %}
+        <div class="px-6 py-12 text-center text-slate-400">
+            <i class="fas fa-history text-3xl mb-3 block opacity-30"></i>
+            <p class="text-sm">Sin registros de actividad todavía.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

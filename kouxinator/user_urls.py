@@ -10,6 +10,8 @@ urlpatterns = [
     path('nuevo/', views.user_create, name='user_create'),
     path('<int:pk>/editar/', views.user_edit, name='user_edit'),
     path('<int:pk>/toggle-activo/', views.user_toggle_active, name='user_toggle_active'),
+    # Mi perfil
+    path('mi-perfil/', views.mi_perfil, name='mi_perfil'),
     # Roles
     path('roles/', views.rol_list, name='rol_list'),
     path('roles/nuevo/', views.rol_create, name='rol_create'),
