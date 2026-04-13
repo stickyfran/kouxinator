@@ -146,8 +146,6 @@
                         {% with tp=p.total_pagado %}
                         {% if tp > 0 and p.saldo_pendiente > 0 %}
                         <div class="text-[10px] font-semibold text-indigo-600">Pagado: ${{ tp|pesos }}</div>
-                        {% endif %}
-                        {% if p.saldo_pendiente > 0 %}
                         <div class="inline-flex items-center gap-1 cursor-pointer text-[10px] font-semibold text-red-500 hover:text-red-700" onclick="event.stopPropagation(); document.getElementById('pago-row-{{ p.pk }}').classList.toggle('hidden')">
                             <span>Debe: ${{ p.saldo_pendiente|pesos }}</span>
                             <i class="fas fa-chevron-down text-[8px]"></i>
@@ -370,13 +368,14 @@
                                     </div>
                                 </div>
 
-                                <!-- Acción: Marcar Entregado -->
-                                {% if p.accion_entregar %}
+                                <!-- Acciones: Marcar Entregado + Pago Rápido -->
+                                {% if p.accion_entregar or p.saldo_pendiente > 0 %}
                                 <div class="w-72 shrink-0">
                                     <h4 class="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-1.5">
                                         <i class="fas fa-forward text-indigo-400"></i> Acciones
                                     </h4>
                                     <div class="space-y-2">
+                                        {% if p.accion_entregar %}
                                         <form method="post" action="{% url 'ventas:pedido_marcar_entregado' p.pk %}" onclick="event.stopPropagation()" class="rounded-lg border border-green-200 bg-green-50/60 p-3 transition">
                                             {% csrf_token %}
                                             <input type="hidden" name="next" value="{% url 'ventas:dashboard' %}">
@@ -391,6 +390,31 @@
                                                 </button>
                                             </div>
                                         </form>
+                                        {% endif %}
+                                        {% if p.saldo_pendiente > 0 %}
+                                        <form class="pago-rapido-form rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 transition" data-pedido-pk="{{ p.pk }}" onclick="event.stopPropagation()">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{% url 'ventas:dashboard' %}">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fas fa-hand-holding-usd text-indigo-500 text-xs"></i>
+                                                <span class="text-xs font-bold text-slate-700">Registrar pago</span>
+                                            </div>
+                                            <p class="text-[10px] text-slate-500 mb-2 leading-snug">Debe: ${{ p.saldo_pendiente|pesos }}</p>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <input type="text" inputmode="numeric" name="monto" value="{{ p.saldo_pendiente }}" data-pf required
+                                                    class="w-20 border border-slate-300 rounded px-2 py-1 text-[11px] font-bold text-right focus:ring-1 focus:ring-indigo-500 outline-none">
+                                                <select name="metodo_pago" class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] focus:ring-1 focus:ring-indigo-500 outline-none">
+                                                    <option value="">— Método —</option>
+                                                    {% for mp in metodos_pago %}
+                                                    <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                                <button type="submit" class="text-[11px] font-bold px-3 py-1 rounded transition text-white shadow-md ring-1 cursor-pointer" style="background-color:#4f46e5;border-color:#4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </div>
+                                        </form>
+                                        {% endif %}
                                     </div>
                                 </div>
                                 {% endif %}
@@ -399,8 +423,8 @@
                     </td>
                 </tr>
                 {% endif %}
-                {% if p.saldo_pendiente > 0 %}
-                <!-- Fila expandible: pago rápido -->
+                {% if p.total_pagado > 0 and p.saldo_pendiente > 0 %}
+                <!-- Fila expandible: pago rápido (solo cuando hay seña o pago parcial registrado) -->
                 <tr id="pago-row-{{ p.pk }}" class="hidden">
                     <td colspan="9" class="px-0 py-0">
                         <div class="bg-gradient-to-r from-indigo-50/50 to-white px-6 py-5 border-t border-slate-100">
