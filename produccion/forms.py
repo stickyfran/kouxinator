@@ -1,5 +1,5 @@
 from django import forms
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo
+from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor
 
 
 class TallerForm(forms.ModelForm):
@@ -27,6 +27,15 @@ class ModeloForm(forms.ModelForm):
         self.fields['costo_confeccion'].required = False
 
 
+class ProveedorForm(forms.ModelForm):
+    class Meta:
+        model = Proveedor
+        fields = ['nombre', 'telefono', 'email', 'direccion', 'notas']
+        widgets = {
+            'notas': forms.Textarea(attrs={'rows': 2}),
+        }
+
+
 class InsumoForm(forms.ModelForm):
     class Meta:
         model = Insumo
@@ -34,6 +43,12 @@ class InsumoForm(forms.ModelForm):
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['proveedor'].queryset = Proveedor.objects.all()
+        self.fields['proveedor'].required = False
+        self.fields['proveedor'].empty_label = '— Sin proveedor —'
 
 
 class MovimientoInsumoForm(forms.ModelForm):

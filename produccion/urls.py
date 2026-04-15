@@ -78,6 +78,12 @@ urlpatterns = [
     path('restaurar/<str:modelo_nombre>/<int:pk>/', views.restore_item, name='restore_item'),
     path('historial/<str:modelo_nombre>/<int:pk>/', views.object_history, name='object_history'),
 
+    # Proveedores
+    path('proveedores/', views.proveedor_list, name='proveedor_list'),
+    path('proveedores/nuevo/', views.proveedor_create, name='proveedor_create'),
+    path('proveedores/<int:pk>/editar/', views.proveedor_edit, name='proveedor_edit'),
+    path('proveedores/<int:pk>/eliminar/', views.proveedor_delete, name='proveedor_delete'),
+
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),
 

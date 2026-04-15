@@ -233,7 +233,7 @@
     // ── INICIALIZAR ─────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', function() {
         initModeloSelect(0);
-        PrecioFormatter.initAll();
+        PrecioFormatter.init();
         recalcTotal();
         // Canal default ya está seteado por el template con canal_local_pk
 
@@ -481,8 +481,9 @@
 
         const totalEl = document.getElementById('totalEstimado');
         const cobrarEl = document.getElementById('totalCobrar');
-        if (totalEl) totalEl.textContent = PrecioFormatter.format(total);
-        if (cobrarEl) cobrarEl.textContent = PrecioFormatter.format(total);
+        const totalStr = '$' + Math.round(total).toLocaleString('es-AR');
+        if (totalEl) totalEl.textContent = totalStr;
+        if (cobrarEl) cobrarEl.textContent = totalStr;
     }
     window.recalcTotal = recalcTotal;
 
@@ -627,9 +628,9 @@
         `;
         document.getElementById('itemsContainer').insertAdjacentHTML('beforeend', html);
         initModeloSelect(idx);
-        PrecioFormatter.initAll();
-
         const row = document.querySelector(`.item-row[data-index="${idx}"]`);
+        PrecioFormatter.init(row);
+
         row.querySelector('.item-precio').addEventListener('input', recalcTotal);
         row.querySelector('.item-cantidad').addEventListener('input', recalcTotal);
         row.querySelector('.item-metodo').addEventListener('change', updatePricesByCanal);
@@ -930,6 +931,91 @@
 
     // ── INICIAR PRECIOS POR CANAL ───────────────────────────
     updatePricesByCanal();
+
+    // ── VALIDACIÓN AL CONFIRMAR VENTA ──────────────────────
+    document.getElementById('ventaRapidaForm').addEventListener('submit', function(e) {
+        // Limpiar errores anteriores
+        document.querySelectorAll('.row-error-msg').forEach(el => el.remove());
+        document.querySelectorAll('.item-row[data-has-error]').forEach(el => {
+            el.style.borderColor = '';
+            el.removeAttribute('data-has-error');
+        });
+
+        let hasErrors = false;
+
+        document.querySelectorAll('.item-row').forEach(row => {
+            // ── Rows de stock (Otro modelo) ──
+            const modeloSel = row.querySelector('.item-modelo-select');
+            const talleSel  = row.querySelector('.item-talle-select');
+            const colorSel  = row.querySelector('.item-color-select');
+
+            if (modeloSel) {
+                const modeloVal = modeloSel.value;
+                if (!modeloVal) return; // fila vacía → OK (el server la ignora)
+
+                let errMsg = null;
+                if (!talleSel || !talleSel.value) {
+                    errMsg = 'Por favor elegí un talle para este modelo.';
+                } else if (colorSel && !colorSel.disabled && !colorSel.value) {
+                    errMsg = 'Por favor elegí un color para este modelo.';
+                }
+
+                if (errMsg) {
+                    hasErrors = true;
+                    row.style.borderColor = '#ef4444';
+                    row.setAttribute('data-has-error', '1');
+                    const msg = document.createElement('p');
+                    msg.className = 'row-error-msg text-xs font-bold text-red-600 mt-2';
+                    msg.innerHTML = `<i class="fas fa-exclamation-circle mr-1"></i>${errMsg}`;
+                    row.appendChild(msg);
+                }
+            }
+
+            // ── Rows de producción ──
+            const producirSel = row.querySelector('.producir-modelo-select');
+            const producirTalleSel = row.querySelector('.producir-talle-select');
+            const producirColorSel = row.querySelector('.producir-color-select');
+
+            if (producirSel) {
+                const modeloVal = producirSel.value;
+                let errMsg = null;
+
+                if (!modeloVal) {
+                    errMsg = 'Por favor elegí un modelo a producir.';
+                } else if (!producirTalleSel || !producirTalleSel.value) {
+                    errMsg = 'Por favor elegí un talle para este modelo a producir.';
+                } else if (producirColorSel && !producirColorSel.disabled && !producirColorSel.value) {
+                    errMsg = 'Por favor elegí un color para este modelo a producir.';
+                }
+
+                if (errMsg) {
+                    hasErrors = true;
+                    row.style.borderColor = '#ef4444';
+                    row.setAttribute('data-has-error', '1');
+                    const msg = document.createElement('p');
+                    msg.className = 'row-error-msg text-xs font-bold text-red-600 mt-2';
+                    msg.innerHTML = `<i class="fas fa-exclamation-circle mr-1"></i>${errMsg}`;
+                    row.appendChild(msg);
+                }
+            }
+        });
+
+        if (hasErrors) {
+            e.preventDefault();
+            // Scrollar al primer error
+            const firstError = document.querySelector('.row-error-msg');
+            if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    });
+
+    // Limpiar error de un row cuando el usuario cambia los selects
+    document.getElementById('itemsContainer').addEventListener('change', function(e) {
+        const row = e.target.closest('.item-row[data-has-error]');
+        if (!row) return;
+        row.querySelectorAll('.row-error-msg').forEach(el => el.remove());
+        row.style.borderColor = '';
+        row.removeAttribute('data-has-error');
+    });
 })();
 </script>
 {% endblock %}

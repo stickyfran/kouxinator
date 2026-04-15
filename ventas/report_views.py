@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum, Avg, F, Q, DecimalField
-from django.db.models.functions import TruncMonth, ExtractYear, ExtractMonth, Coalesce
+from django.db.models.functions import ExtractYear, ExtractMonth, Coalesce
 from django.http import HttpResponse
 from django.utils import timezone
 from collections import defaultdict, Counter
@@ -81,18 +81,29 @@ def reports_dashboard(request):
     modelo_stats.sort(key=lambda x: x['ganancia'], reverse=True)
 
     # ─── Sales by month (last 6 months) ───
+    # Usar Python para agrupar (evita problemas con TruncMonth en MySQL sin timezone support)
     six_months_ago = timezone.now() - timezone.timedelta(days=180)
-    ventas_mensuales = (
-        Pedido.objects
-        .filter(fecha_creacion__gte=six_months_ago)
-        .annotate(mes=TruncMonth('fecha_creacion'))
-        .values('mes')
-        .annotate(
-            total_pedidos=Count('id'),
-            total_monto=Coalesce(Sum('monto_total'), 0, output_field=DecimalField()),
-        )
-        .order_by('mes')
-    )
+    pedidos_mes = Pedido.objects.filter(
+        fecha_creacion__gte=six_months_ago,
+        is_deleted=False
+    ).select_related().values('fecha_creacion', 'monto_total')
+    
+    # Agrupar por mes en Python
+    ventas_por_mes = defaultdict(lambda: {'total_pedidos': 0, 'total_monto': Decimal('0')})
+    for p in pedidos_mes:
+        # Convertir a hora local si es timezone-aware
+        fecha = p['fecha_creacion']
+        if fecha.tzinfo is not None:
+            fecha = fecha.astimezone(timezone.get_current_timezone())
+        mes_key = fecha.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        ventas_por_mes[mes_key]['total_pedidos'] += 1
+        ventas_por_mes[mes_key]['total_monto'] += p['monto_total'] or Decimal('0')
+    
+    # Convertir a lista ordenada
+    ventas_mensuales = sorted([
+        {'mes': mes, **data} 
+        for mes, data in ventas_por_mes.items()
+    ], key=lambda x: x['mes'])
 
     # ─── Taller performance ───
     taller_stats = Taller.objects.annotate(

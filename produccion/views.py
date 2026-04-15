@@ -13,8 +13,8 @@ from collections import Counter, OrderedDict
 import csv
 import json
 from decimal import Decimal
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo
-from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm
+from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor
+from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
@@ -53,6 +53,55 @@ def _ajax_error(request, msg, redirect_url, **kwargs):
 
 # ─── Transiciones de estado válidas ──────────────────────────
 VALID_TRANSITIONS = UnidadFisica.VALID_TRANSITIONS
+
+
+# ─── Proveedores ─────────────────────────────────────────────
+@login_required
+def proveedor_list(request):
+    proveedores = Proveedor.objects.annotate(num_insumos=Count('insumos'))
+    return render(request, 'produccion/proveedor_list.html', {'proveedores': proveedores})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def proveedor_create(request):
+    form = ProveedorForm(request.POST or None)
+    if form.is_valid():
+        proveedor = form.save()
+        audit_crear(request, proveedor)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'pk': proveedor.pk, 'nombre': proveedor.nombre})
+        messages.success(request, f'Proveedor "{proveedor.nombre}" creado.')
+        return redirect('produccion:proveedor_list')
+    return render(request, 'produccion/proveedor_form.html', {'form': form, 'titulo': 'Nuevo Proveedor'})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def proveedor_edit(request, pk):
+    proveedor = get_object_or_404(Proveedor, pk=pk)
+    antes = snapshot(proveedor)
+    form = ProveedorForm(request.POST or None, instance=proveedor)
+    if form.is_valid():
+        proveedor = form.save()
+        audit_editar(request, proveedor, antes)
+        messages.success(request, f'Proveedor "{proveedor.nombre}" actualizado.')
+        return redirect('produccion:proveedor_list')
+    return render(request, 'produccion/proveedor_form.html', {'form': form, 'titulo': f'Editar {proveedor.nombre}', 'proveedor': proveedor})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def proveedor_delete(request, pk):
+    proveedor = get_object_or_404(Proveedor, pk=pk)
+    if request.method == 'POST':
+        audit_eliminar(request, proveedor)
+        proveedor.soft_delete(user=request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True})
+        messages.success(request, f'Proveedor "{proveedor.nombre}" eliminado.')
+        return redirect('produccion:proveedor_list')
+    return render(request, 'produccion/confirm_delete.html', {'objeto': proveedor, 'tipo': 'Proveedor'})
 
 
 # ─── Ajustes ──────────────────────────────────────────────────
@@ -115,7 +164,7 @@ def insumo_list(request):
     q = request.GET.get('q', '').strip()
     if q:
         insumos = insumos.filter(
-            Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(proveedor__icontains=q)
+            Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(proveedor__nombre__icontains=q)
         )
     paginator = Paginator(insumos, 25)
     page = paginator.get_page(request.GET.get('page'))
@@ -188,7 +237,7 @@ def insumo_export(request):
     writer.writerow(['Nombre', 'Descripción', 'Unidad', 'Moneda', 'Costo Unitario', 'Costo ARS', 'Proveedor'])
     for i in insumos:
         costo_ars = i.costo_unitario * dolar if i.moneda == 'USD' else i.costo_unitario
-        writer.writerow([i.nombre, i.descripcion, i.get_unidad_medida_display(), i.moneda, i.costo_unitario, costo_ars, i.proveedor])
+        writer.writerow([i.nombre, i.descripcion, i.get_unidad_medida_display(), i.moneda, i.costo_unitario, costo_ars, i.proveedor.nombre if i.proveedor else ''])
     return response
 
 
@@ -200,7 +249,7 @@ def insumo_stock(request):
     q = request.GET.get('q', '').strip()
     if q:
         insumos = insumos.filter(
-            Q(nombre__icontains=q) | Q(proveedor__icontains=q)
+            Q(nombre__icontains=q) | Q(proveedor__nombre__icontains=q)
         )
     filtro = request.GET.get('filtro', '')
     # Calcular stock en batch (evita N+1: una sola query para todos los insumos)

@@ -125,6 +125,7 @@ if DB_ENGINE == 'mysql':
             'PORT': os.environ.get('DB_PORT', '3306'),
             'CONN_MAX_AGE': 600,
             'CONN_HEALTH_CHECKS': True,
+            'TIME_ZONE': None,  # MySQL sin tablas de zona horaria — desabilitar conversión
             'OPTIONS': {
                 'charset': 'utf8mb4',
                 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",

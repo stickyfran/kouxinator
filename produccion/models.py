@@ -199,6 +199,26 @@ class HistorialPrecioInsumo(models.Model):
         return f"{self.insumo.nombre} — {simbolo}{self.costo_unitario} ({self.fecha:%d/%m/%Y})"
 
 
+# ─── Proveedor ───────────────────────────────────────────────
+class Proveedor(SoftDeleteMixin):
+    """Proveedor de insumos."""
+    nombre = models.CharField(max_length=150, verbose_name="Nombre / Razón social")
+    telefono = models.CharField(max_length=50, blank=True, verbose_name="Teléfono")
+    email = models.EmailField(blank=True, verbose_name="Email")
+    direccion = models.CharField(max_length=200, blank=True, verbose_name="Dirección")
+    notas = models.TextField(blank=True, verbose_name="Notas")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Proveedor'
+        verbose_name_plural = 'Proveedores'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
 class Insumo(SoftDeleteMixin):
     """Item de inventario / materia prima para calcular costos."""
     UNIDAD_CHOICES = [
@@ -227,7 +247,11 @@ class Insumo(SoftDeleteMixin):
         verbose_name="Costo unitario",
         help_text="Precio de compra por unidad de medida"
     )
-    proveedor = models.CharField(max_length=150, blank=True, verbose_name="Proveedor")
+    proveedor = models.ForeignKey(
+        'Proveedor', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='insumos',
+        verbose_name="Proveedor",
+    )
     stock_minimo = models.DecimalField(
         max_digits=10, decimal_places=2, default=0,
         verbose_name="Stock mínimo",

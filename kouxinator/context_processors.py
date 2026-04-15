@@ -1,6 +1,7 @@
 """Context processors del proyecto."""
 import re
 from django.core.cache import cache
+from django.utils import timezone
 from kouxinator.permisos import TODOS_LOS_PERMISOS
 from produccion.models import Taller, ConfiguracionSistema, UnidadFisica
 
@@ -141,12 +142,14 @@ def nav_badges_context(request):
             .select_related('modelo', 'taller_corte', 'detallepedido')
             .order_by('-fecha_corte')[:8]
         )
+        now = timezone.now()
         corte_list = [
             {
                 'pk': u.pk,
                 'modelo': _unidad_label(u),
                 'taller': u.taller_corte.nombre if u.taller_corte else 'Sin taller',
                 'fecha': u.fecha_corte,
+                'dias': (now - u.fecha_corte).days if u.fecha_corte else 0,
             }
             for u in corte_qs
         ]
@@ -162,6 +165,7 @@ def nav_badges_context(request):
                 'modelo': _unidad_label(u),
                 'taller': u.taller_confeccion.nombre if u.taller_confeccion else 'Sin taller',
                 'fecha': u.fecha_confeccion,
+                'dias': (now - u.fecha_confeccion).days if u.fecha_confeccion else 0,
             }
             for u in confeccion_qs
         ]

@@ -64,7 +64,12 @@
 <div class="flex items-center gap-2 flex-wrap mb-4">
     <a href="{% url 'ventas:pedidos_produccion' %}{% if cliente_filter %}?cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if not estado_filter %}bg-purple-600 text-white border-purple-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-purple-400 hover:text-purple-700{% endif %}">
+              {% if estado_filter == 'procesando' or not estado_filter %}bg-indigo-600 text-white border-indigo-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-indigo-400 hover:text-indigo-700{% endif %}">
+        <i class="fas fa-hourglass-half text-[10px]"></i> Procesando <span class="ml-1 opacity-70">{{ badge_counts.procesando }}</span>
+    </a>
+    <a href="?estado=todos{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
+       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
+              {% if estado_filter == 'todos' %}bg-slate-500 text-white border-slate-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-slate-400 hover:text-slate-700{% endif %}">
         Todos <span class="ml-1 opacity-70">{{ pedidos_data|length }}</span>
     </a>
     <a href="?estado=corte{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
@@ -94,14 +99,14 @@
 {% if mayoristas_con_prod %}
 <div class="flex items-center gap-2 flex-wrap mb-6">
     <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide mr-1"><i class="fas fa-building mr-1"></i>Cliente:</span>
-    <a href="{% url 'ventas:pedidos_produccion' %}{% if estado_filter %}?estado={{ estado_filter }}{% endif %}"
+    <a href="{% url 'ventas:pedidos_produccion' %}{% if estado_filter and estado_filter != 'procesando' %}?estado={{ estado_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
               {% if not cliente_filter %}bg-amber-600 text-white border-amber-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-amber-400 hover:text-amber-700{% endif %}">
         Todos
     </a>
     {% for c in clientes_mayoristas %}
     {% if c.num_produccion > 0 %}
-    <a href="?cliente={{ c.pk }}{% if estado_filter %}&estado={{ estado_filter }}{% endif %}"
+    <a href="?cliente={{ c.pk }}{% if estado_filter and estado_filter != 'procesando' %}&estado={{ estado_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
               {% if cliente_filter == c.pk|stringformat:'s' %}bg-amber-500 text-white border-amber-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-amber-400 hover:text-amber-700{% endif %}">
         {{ c.nombre }} <span class="ml-1 opacity-70">{{ c.num_produccion }}</span>

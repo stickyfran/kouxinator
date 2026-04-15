@@ -1564,7 +1564,7 @@ def venta_rapida(request, modelo_pk=None):
 @permiso_required('ventas.ver')
 def pedidos_produccion(request):
     """Lista pedidos que tienen unidades en producción."""
-    estado_filter = request.GET.get('estado', '').strip()
+    estado_filter = request.GET.get('estado', 'procesando').strip()  # Default: 'procesando'
     cliente_filter = request.GET.get('cliente', '').strip()
 
     pedidos = Pedido.objects.filter(
@@ -1596,10 +1596,13 @@ def pedidos_produccion(request):
         has_confeccion = any(u.estado_produccion == 'CONFECCION' for u in unidades)
         has_stock = any(u.estado_produccion == 'STOCK' for u in unidades)
         is_completado = progreso == 100
+        is_procesando = (has_corte or has_confeccion or has_stock) and not is_completado
 
         # Aplicar filtros
-        if estado_filter:
-            if estado_filter == 'corte' and not has_corte:
+        if estado_filter and estado_filter != 'todos':
+            if estado_filter == 'procesando' and not is_procesando:
+                continue
+            elif estado_filter == 'corte' and not has_corte:
                 continue
             elif estado_filter == 'confeccion' and not has_confeccion:
                 continue
@@ -1629,20 +1632,28 @@ def pedidos_produccion(request):
         })
 
     # Badge counts (sin filtro para mostrar conteos totales)
-    badge_counts = {'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
+    badge_counts = {'procesando': 0, 'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
     for p in Pedido.objects.filter(unidades_produccion__isnull=False).distinct().prefetch_related('unidades_produccion'):
         unidades = list(p.unidades_produccion.filter(is_deleted=False))
         total = len(unidades)
         if not total:
             continue
         terminadas_c = sum(1 for u in unidades if u.estado_produccion in ('STOCK', 'VENDIDO'))
-        if any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades):
+        has_corte_c = any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades)
+        has_confeccion_c = any(u.estado_produccion == 'CONFECCION' for u in unidades)
+        has_stock_c = any(u.estado_produccion == 'STOCK' for u in unidades)
+        is_completado_c = terminadas_c == total
+        is_procesando_c = (has_corte_c or has_confeccion_c or has_stock_c) and not is_completado_c
+        
+        if is_procesando_c:
+            badge_counts['procesando'] += 1
+        if has_corte_c:
             badge_counts['corte'] += 1
-        if any(u.estado_produccion == 'CONFECCION' for u in unidades):
+        if has_confeccion_c:
             badge_counts['confeccion'] += 1
-        if any(u.estado_produccion == 'STOCK' for u in unidades):
+        if has_stock_c:
             badge_counts['stock'] += 1
-        if terminadas_c == total:
+        if is_completado_c:
             badge_counts['completado'] += 1
 
     # Clientes mayoristas — con pedidos pendientes y deuda
