@@ -1,4 +1,5 @@
 """Modelos del sistema de roles y perfiles de usuario."""
+from django.core.files.storage import default_storage
 from django.db import models
 from django.conf import settings
 
@@ -58,3 +59,10 @@ class PerfilUsuario(models.Model):
 
     def __str__(self):
         return f'{self.user.username} — {self.rol or "Sin rol"}'
+
+    @property
+    def get_avatar_url(self):
+        """Retorna la URL del avatar solo si el archivo existe en disco."""
+        if self.avatar and default_storage.exists(self.avatar.name):
+            return self.avatar.url
+        return None

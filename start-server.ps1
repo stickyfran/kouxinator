@@ -76,7 +76,7 @@ Write-Log "`n🌐 Iniciando servidor en https://localhost:8000" "info"
 Write-Log "   📝 Presiona Ctrl+C para detener" "info"
 Write-Log "`n" "info"
 
-python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin
+python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin --reloader-type watchdog
 
 # Limpiar
 Pop-Location

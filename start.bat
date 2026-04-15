@@ -21,5 +21,5 @@ if not exist "ssl\fullchain.pem" (
 echo Servidor corriendo en: https://127.0.0.1:8000
 echo Presiona Ctrl+C para detener.
 echo.
-python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin
+python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin --reloader-type watchdog
 pause

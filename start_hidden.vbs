@@ -8,4 +8,4 @@ If Not FSO.FileExists(strPath & "\ssl\fullchain.pem") Then
 End If
 
 ' Iniciar servidor con HTTPS (ventana oculta)
-WshShell.Run "cmd /c cd /d """ & strPath & """ && .\venv\Scripts\activate.bat && python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin", 0, False
+WshShell.Run "cmd /c cd /d """ & strPath & """ && .\venv\Scripts\activate.bat && python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin --reloader-type watchdog", 0, False

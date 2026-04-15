@@ -29,4 +29,4 @@ echo "  Presiona Ctrl+C para detener"
 echo "========================================"
 echo ""
 
-python manage.py runserver_plus --cert-file ssl/fullchain.pem --key-file ssl/key.pem --nopin
+python manage.py runserver_plus --cert-file ssl/fullchain.pem --key-file ssl/key.pem --nopin --reloader-type watchdog
