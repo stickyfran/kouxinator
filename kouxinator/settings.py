@@ -42,6 +42,11 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
+CSRF_TRUSTED_ORIGINS = os.environ.get(
+    'CSRF_TRUSTED_ORIGINS',
+    'https://localhost:8000,https://127.0.0.1:8000'
+).split(',')
+
 
 # Application definition
 
@@ -54,6 +59,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'widget_tweaks',
     'simple_history',
+    'django_extensions',
     'usuarios',
     'produccion',
     'ventas',

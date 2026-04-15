@@ -12,8 +12,14 @@ echo Aplicando migraciones pendientes...
 python manage.py migrate --run-syncdb 2>nul
 
 echo.
-echo Servidor corriendo en: http://127.0.0.1:8000
+if not exist "ssl\cert.pem" (
+    echo Generando certificado SSL autofirmado...
+    python generate_ssl_cert.py
+    echo.
+)
+
+echo Servidor corriendo en: https://127.0.0.1:8000
 echo Presiona Ctrl+C para detener.
 echo.
-python manage.py runserver
+python manage.py runserver_plus --cert-file ssl\cert.pem --key-file ssl\key.pem --nopin
 pause
