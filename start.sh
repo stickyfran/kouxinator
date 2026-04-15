@@ -17,7 +17,7 @@ echo "Verificando migraciones..."
 python manage.py migrate --run-syncdb 2>/dev/null || true
 
 # Generar certificado SSL si no existe
-if [ ! -f "ssl/cert.pem" ]; then
+if [ ! -f "ssl/fullchain.pem" ]; then
     echo "Generando certificado SSL autofirmado..."
     python generate_ssl_cert.py
 fi
@@ -29,4 +29,4 @@ echo "  Presiona Ctrl+C para detener"
 echo "========================================"
 echo ""
 
-python manage.py runserver_plus --cert-file ssl/cert.pem --key-file ssl/key.pem --nopin
+python manage.py runserver_plus --cert-file ssl/fullchain.pem --key-file ssl/key.pem --nopin
