@@ -13,8 +13,8 @@ from collections import Counter, OrderedDict
 import csv
 import json
 from decimal import Decimal
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor
-from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm
+from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor
+from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
@@ -59,7 +59,29 @@ VALID_TRANSITIONS = UnidadFisica.VALID_TRANSITIONS
 @login_required
 def proveedor_list(request):
     proveedores = Proveedor.objects.annotate(num_insumos=Count('insumos'))
-    return render(request, 'produccion/proveedor_list.html', {'proveedores': proveedores})
+    # Calcular saldo para cada proveedor
+    for p in proveedores:
+        total_comprado = Decimal('0')
+        for c in p.compras.all():
+            total_comprado += c.total
+        total_pagado = p.pagos.aggregate(total=Sum('monto'))['total'] or Decimal('0')
+        p.saldo_deudor = total_comprado - total_pagado
+
+    # Insumos con búsqueda y paginación
+    insumos_qs = Insumo.objects.select_related('proveedor')
+    q = request.GET.get('q', '').strip()
+    if q:
+        insumos_qs = insumos_qs.filter(
+            Q(nombre__icontains=q) | Q(descripcion__icontains=q) | Q(proveedor__nombre__icontains=q)
+        )
+    paginator = Paginator(insumos_qs, 25)
+    insumos_page = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'produccion/proveedor_list.html', {
+        'proveedores': proveedores,
+        'insumos': insumos_page,
+        'q': q,
+    })
 
 
 @login_required
@@ -102,6 +124,216 @@ def proveedor_delete(request, pk):
         messages.success(request, f'Proveedor "{proveedor.nombre}" eliminado.')
         return redirect('produccion:proveedor_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': proveedor, 'tipo': 'Proveedor'})
+
+
+@login_required
+def proveedor_detail(request, pk):
+    proveedor = get_object_or_404(Proveedor, pk=pk)
+
+    compras = list(
+        CompraProveedor.objects.filter(proveedor=proveedor)
+        .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago')
+        .order_by('-fecha')
+    )
+    pagos = list(
+        PagoProveedor.objects.filter(proveedor=proveedor)
+        .select_related('metodo_pago', 'registrado_por')
+        .order_by('-fecha')
+    )
+
+    # Totales globales
+    total_comprado = sum(c.total for c in compras)
+    total_pagado = sum(p.monto for p in pagos)
+    saldo_deudor = total_comprado - total_pagado
+    saldo_a_favor = max(Decimal('0'), -saldo_deudor)
+
+    # Running saldo al momento de cada compra (ordenadas cronológicamente)
+    compras_asc = sorted(compras, key=lambda c: c.fecha)
+    pagos_asc = sorted(pagos, key=lambda p: p.fecha)
+    running = Decimal('0')
+    pago_idx = 0
+    for compra in compras_asc:
+        # Sumar pagos anteriores o simultáneos a esta compra
+        while pago_idx < len(pagos_asc) and pagos_asc[pago_idx].fecha <= compra.fecha:
+            running -= pagos_asc[pago_idx].monto
+            pago_idx += 1
+        running += compra.total
+        compra.saldo_al_momento = running
+
+    # Notas del proveedor (editar inline)
+    if request.method == 'POST' and 'guardar_notas' in request.POST:
+        antes = snapshot(proveedor)
+        proveedor.notas = request.POST.get('notas', '')
+        proveedor.save(update_fields=['notas'])
+        audit_editar(request, proveedor, antes)
+        messages.success(request, 'Notas actualizadas.')
+        return redirect('produccion:proveedor_detail', pk=pk)
+
+    from ventas.models import MetodoPago
+    metodos_pago = MetodoPago.objects.filter(activo=True)
+
+    # Insumos de este proveedor
+    insumos = proveedor.insumos.all()
+
+    return render(request, 'produccion/proveedor_detail.html', {
+        'proveedor': proveedor,
+        'compras': compras,
+        'pagos': pagos,
+        'total_comprado': total_comprado,
+        'total_compras': len(compras),
+        'total_pagado': total_pagado,
+        'saldo_deudor': saldo_deudor,
+        'saldo_a_favor': saldo_a_favor,
+        'metodos_pago': metodos_pago,
+        'insumos': insumos,
+    })
+
+
+@login_required
+def compra_proveedor_create(request, pk):
+    proveedor = get_object_or_404(Proveedor, pk=pk)
+
+    # Current balance
+    total_comprado_actual = sum(c.total for c in CompraProveedor.objects.filter(proveedor=proveedor).prefetch_related('items'))
+    total_pagado_actual = PagoProveedor.objects.filter(proveedor=proveedor).aggregate(t=Sum('monto'))['t'] or Decimal('0')
+    saldo_actual = total_comprado_actual - total_pagado_actual
+
+    from ventas.models import MetodoPago
+    metodos_pago = MetodoPago.objects.filter(activo=True)
+
+    if request.method == 'POST':
+        form = CompraProveedorForm(request.POST)
+        insumo_ids = request.POST.getlist('item_insumo')
+        cantidades = request.POST.getlist('item_cantidad')
+        precios = request.POST.getlist('item_precio')
+
+        # Payment fields
+        pago_monto_raw = request.POST.get('pago_monto', '').strip()
+        pago_metodo_id = request.POST.get('pago_metodo_pago', '').strip()
+
+        # PrecioFormatter already unformats on submit (removes dots, converts comma→dot)
+        pago_monto = None
+        if pago_monto_raw:
+            try:
+                pago_monto = Decimal(str(pago_monto_raw).replace(',', '.'))
+                if pago_monto <= 0:
+                    pago_monto = None
+            except Exception:
+                pago_monto = None
+
+        has_items = any(i.strip() for i in insumo_ids if i)
+        has_payment = pago_monto is not None
+
+        if not has_items and not has_payment:
+            messages.error(request, 'Agregá al menos un insumo o un pago al remito.')
+            return render(request, 'produccion/compra_proveedor_form.html', {
+                'form': form, 'proveedor': proveedor, 'insumos': Insumo.objects.all(),
+                'metodos_pago': metodos_pago, 'saldo_actual': saldo_actual,
+            })
+
+        if form.is_valid():
+            with transaction.atomic():
+                compra = form.save(commit=False)
+                compra.proveedor = proveedor
+                compra.registrado_por = request.user
+                compra.save()
+
+                for ins_id, cant, precio in zip(insumo_ids, cantidades, precios):
+                    if not ins_id or not cant or not precio:
+                        continue
+                    insumo = Insumo.objects.get(pk=int(ins_id))
+                    cant_dec = Decimal(str(cant))
+                    precio_dec = Decimal(str(precio).replace(',', '.'))
+                    DetalleCompra.objects.create(
+                        compra=compra,
+                        insumo=insumo,
+                        cantidad=cant_dec,
+                        precio_unitario=precio_dec,
+                    )
+                    MovimientoInsumo.objects.create(
+                        insumo=insumo,
+                        tipo='ENTRADA',
+                        cantidad=cant_dec,
+                        notas=f'Compra #{compra.pk} — Proveedor: {proveedor.nombre}',
+                        registrado_por=request.user,
+                    )
+
+                if has_payment:
+                    metodo = None
+                    if pago_metodo_id:
+                        try:
+                            metodo = MetodoPago.objects.get(pk=int(pago_metodo_id))
+                        except MetodoPago.DoesNotExist:
+                            pass
+                    PagoProveedor.objects.create(
+                        proveedor=proveedor,
+                        compra=compra,
+                        monto=pago_monto,
+                        metodo_pago=metodo,
+                        notas=request.POST.get('pago_notas', '').strip(),
+                        registrado_por=request.user,
+                    )
+
+                audit_crear(request, compra)
+
+            messages.success(request, f'Remito #{compra.pk} registrado.')
+            return redirect('produccion:proveedor_detail', pk=proveedor.pk)
+    else:
+        form = CompraProveedorForm()
+
+    return render(request, 'produccion/compra_proveedor_form.html', {
+        'form': form, 'proveedor': proveedor, 'insumos': Insumo.objects.all(),
+        'metodos_pago': metodos_pago, 'saldo_actual': saldo_actual,
+    })
+
+
+@login_required
+@require_POST
+def pago_proveedor_add(request, pk):
+    proveedor = get_object_or_404(Proveedor, pk=pk)
+    form = PagoProveedorForm(request.POST)
+    if form.is_valid():
+        pago = form.save(commit=False)
+        pago.proveedor = proveedor
+        pago.registrado_por = request.user
+        pago.save()
+        audit_crear(request, pago)
+        messages.success(request, f'Pago de ${pago.monto} registrado.')
+    else:
+        messages.error(request, 'Error al registrar el pago.')
+    return redirect('produccion:proveedor_detail', pk=pk)
+
+
+@login_required
+@require_POST
+def pago_proveedor_delete(request, pk):
+    pago = get_object_or_404(PagoProveedor, pk=pk)
+    proveedor_pk = pago.proveedor_id
+    audit_eliminar(request, pago)
+    pago.delete()
+    messages.success(request, 'Pago eliminado.')
+    return redirect('produccion:proveedor_detail', pk=proveedor_pk)
+
+
+@login_required
+@require_POST
+def compra_proveedor_delete(request, pk):
+    compra = get_object_or_404(CompraProveedor, pk=pk)
+    proveedor_pk = compra.proveedor_id
+    # Revertir movimientos de stock
+    with transaction.atomic():
+        for item in compra.items.all():
+            MovimientoInsumo.objects.create(
+                insumo=item.insumo,
+                tipo='SALIDA',
+                cantidad=item.cantidad,
+                notas=f'Anulación compra #{compra.pk}',
+                registrado_por=request.user,
+            )
+        audit_eliminar(request, compra)
+        compra.delete()
+    messages.success(request, f'Compra #{pk} anulada y stock revertido.')
+    return redirect('produccion:proveedor_detail', pk=proveedor_pk)
 
 
 # ─── Ajustes ──────────────────────────────────────────────────

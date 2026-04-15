@@ -81,8 +81,13 @@ urlpatterns = [
     # Proveedores
     path('proveedores/', views.proveedor_list, name='proveedor_list'),
     path('proveedores/nuevo/', views.proveedor_create, name='proveedor_create'),
+    path('proveedores/<int:pk>/', views.proveedor_detail, name='proveedor_detail'),
     path('proveedores/<int:pk>/editar/', views.proveedor_edit, name='proveedor_edit'),
     path('proveedores/<int:pk>/eliminar/', views.proveedor_delete, name='proveedor_delete'),
+    path('proveedores/<int:pk>/compra/', views.compra_proveedor_create, name='compra_proveedor_create'),
+    path('proveedores/<int:pk>/pago/', views.pago_proveedor_add, name='pago_proveedor_add'),
+    path('proveedores/pago/<int:pk>/eliminar/', views.pago_proveedor_delete, name='pago_proveedor_delete'),
+    path('proveedores/compra/<int:pk>/anular/', views.compra_proveedor_delete, name='compra_proveedor_delete'),
 
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),

@@ -172,11 +172,11 @@
                 </a>
                 {% endif %}
 
-                <a href="{% url 'produccion:insumo_list' %}"
+                <a href="{% url 'produccion:proveedor_list' %}"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
-                          {% if 'insumos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                   {% if 'insumos' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
-                   {% if 'insumos' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}>
+                          {% if 'proveedores' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'proveedores' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
+                   {% if 'proveedores' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}>
                     <i class="fas fa-cubes w-5 text-center"></i>
                     <span>Insumos</span>
                 </a>

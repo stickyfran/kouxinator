@@ -337,6 +337,94 @@ class MovimientoInsumo(models.Model):
         return f"{signo}{self.cantidad} {self.insumo.nombre} ({self.fecha:%d/%m/%Y})"
 
 
+# ─── Compras y Pagos a Proveedores ──────────────────────────
+class CompraProveedor(models.Model):
+    """Remito de compra de insumos a un proveedor."""
+    proveedor = models.ForeignKey(
+        Proveedor, on_delete=models.CASCADE, related_name='compras',
+        verbose_name="Proveedor"
+    )
+    fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
+    notas = models.TextField(blank=True, verbose_name="Notas")
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Compra a Proveedor'
+        verbose_name_plural = 'Compras a Proveedores'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f"Compra #{self.pk} — {self.proveedor.nombre} ({self.fecha:%d/%m/%Y})"
+
+    @property
+    def total(self):
+        agg = self.items.aggregate(
+            total=Sum(F('cantidad') * F('precio_unitario'))
+        )
+        return agg['total'] or Decimal('0')
+
+
+class DetalleCompra(models.Model):
+    """Línea de compra: insumo + cantidad + precio unitario."""
+    compra = models.ForeignKey(
+        CompraProveedor, on_delete=models.CASCADE, related_name='items'
+    )
+    insumo = models.ForeignKey(
+        Insumo, on_delete=models.CASCADE, related_name='detalle_compras',
+        verbose_name="Insumo"
+    )
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Cantidad")
+    precio_unitario = models.DecimalField(
+        max_digits=10, decimal_places=2, verbose_name="Precio unitario"
+    )
+
+    class Meta:
+        verbose_name = 'Detalle de Compra'
+        verbose_name_plural = 'Detalles de Compra'
+
+    def __str__(self):
+        return f"{self.cantidad} x {self.insumo.nombre} @ ${self.precio_unitario}"
+
+    @property
+    def subtotal(self):
+        return self.cantidad * self.precio_unitario
+
+
+class PagoProveedor(models.Model):
+    """Pago realizado a un proveedor."""
+    proveedor = models.ForeignKey(
+        Proveedor, on_delete=models.CASCADE, related_name='pagos',
+        verbose_name="Proveedor"
+    )
+    compra = models.ForeignKey(
+        'CompraProveedor', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='pagos_asociados',
+        verbose_name="Remito asociado"
+    )
+    monto = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Monto")
+    metodo_pago = models.ForeignKey(
+        'ventas.MetodoPago', on_delete=models.SET_NULL,
+        null=True, blank=True, verbose_name="Método de pago"
+    )
+    fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
+    notas = models.CharField(max_length=255, blank=True, default='', verbose_name="Notas")
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Pago a Proveedor'
+        verbose_name_plural = 'Pagos a Proveedores'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f"Pago ${self.monto} — {self.proveedor.nombre} ({self.fecha:%d/%m/%Y})"
+
+
 class Modelo(SoftDeleteMixin):
     TALLES_STANDARD = [
         'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL',

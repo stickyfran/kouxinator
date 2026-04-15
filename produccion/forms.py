@@ -1,5 +1,6 @@
 from django import forms
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor
+from django.db.models import Q
+from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor
 
 
 class TallerForm(forms.ModelForm):
@@ -110,6 +111,44 @@ class BulkUnidadForm(forms.Form):
         queryset=Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']),
         required=False, label='Taller de confección'
     )
+
+
+class CompraProveedorForm(forms.ModelForm):
+    class Meta:
+        model = CompraProveedor
+        fields = ['notas']
+        widgets = {
+            'notas': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Notas del remito (opcional)'}),
+        }
+
+
+class DetalleCompraForm(forms.ModelForm):
+    class Meta:
+        model = DetalleCompra
+        fields = ['insumo', 'cantidad', 'precio_unitario']
+
+    def __init__(self, *args, **kwargs):
+        proveedor = kwargs.pop('proveedor', None)
+        super().__init__(*args, **kwargs)
+        if proveedor:
+            self.fields['insumo'].queryset = Insumo.objects.filter(
+                Q(proveedor=proveedor) | Q(proveedor__isnull=True)
+            )
+        else:
+            self.fields['insumo'].queryset = Insumo.objects.all()
+
+
+class PagoProveedorForm(forms.ModelForm):
+    class Meta:
+        model = PagoProveedor
+        fields = ['monto', 'metodo_pago', 'notas']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from ventas.models import MetodoPago
+        self.fields['metodo_pago'].queryset = MetodoPago.objects.filter(activo=True)
+        self.fields['metodo_pago'].required = False
+        self.fields['metodo_pago'].empty_label = '— Método de pago —'
 
 
 class TipoCambioForm(forms.ModelForm):
