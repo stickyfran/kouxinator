@@ -46,32 +46,35 @@ def _ajax_or_redirect(request, msg, redirect_url):
 @login_required
 def dashboard(request):
     # Auto-corregir pedidos "En Producción" con producción completa → "Listo para Entregar"
-    tiene_items_incompletos = DetallePedido.objects.filter(
-        pedido=OuterRef('pk'), is_deleted=False,
-    ).exclude(unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO'])
-    tiene_items = DetallePedido.objects.filter(pedido=OuterRef('pk'), is_deleted=False)
-    pedidos_listos_ids = list(
-        Pedido.objects.filter(estado_logistico__nombre='En Producción')
-        .annotate(
-            incompletos=Exists(tiene_items_incompletos),
-            con_items=Exists(tiene_items),
+    # Cacheado 30s para no ejecutar en cada request
+    if not cache.get('_dashboard_autocorrect'):
+        tiene_items_incompletos = DetallePedido.objects.filter(
+            pedido=OuterRef('pk'), is_deleted=False,
+        ).exclude(unidad_fisica__estado_produccion__in=['STOCK', 'VENDIDO'])
+        tiene_items = DetallePedido.objects.filter(pedido=OuterRef('pk'), is_deleted=False)
+        pedidos_listos_ids = list(
+            Pedido.objects.filter(estado_logistico__nombre='En Producción')
+            .annotate(
+                incompletos=Exists(tiene_items_incompletos),
+                con_items=Exists(tiene_items),
+            )
+            .filter(incompletos=False, con_items=True)
+            .values_list('pk', flat=True)
         )
-        .filter(incompletos=False, con_items=True)
-        .values_list('pk', flat=True)
-    )
-    if pedidos_listos_ids:
-        estado_listo, _ = EstadoPedido.objects.get_or_create(
-            nombre='Listo para Entregar',
-            defaults={'color': '#10b981', 'icono': 'fa-box-open'},
-        )
-        Pedido.objects.filter(pk__in=pedidos_listos_ids).update(estado_logistico=estado_listo)
+        if pedidos_listos_ids:
+            estado_listo, _ = EstadoPedido.objects.get_or_create(
+                nombre='Listo para Entregar',
+                defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+            )
+            Pedido.objects.filter(pk__in=pedidos_listos_ids).update(estado_logistico=estado_listo)
+        cache.set('_dashboard_autocorrect', True, 30)
 
     # Get filter params
     estado_envio_filter = request.GET.get('estado_envio', '').strip()
     canal_filter = request.GET.get('canal', '').strip()
-    q = request.GET.get('q', '').strip()  # Búsqueda
-    year_filter = request.GET.get('year', '').strip()  # Año
-    month_filter = request.GET.get('month', '').strip()  # Mes
+    q = request.GET.get('q', '').strip()
+    year_filter = request.GET.get('year', '').strip()
+    month_filter = request.GET.get('month', '').strip()
     
     # Estados que forman parte de "Procesando"
     procesando_states = ['ENVIAR', 'EN_CAMINO', 'CAMBIO', 'DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO']
@@ -80,20 +83,15 @@ def dashboard(request):
     pedidos_qs = Pedido.objects.exclude(cliente__es_mayorista=True)
     
     # Build per-dimension base querysets for badge counts
-    # Canal badges: filtered by estado_envio (but not canal) so counts stay correct when canal is active
-    # Envio badges: filtered by canal (but not estado_envio) so counts stay correct when estado is active
     base_for_canal_badges = Pedido.objects.exclude(cliente__es_mayorista=True)
     base_for_envio_badges = Pedido.objects.exclude(cliente__es_mayorista=True)
     
     # Apply filters
     if estado_envio_filter:
         if estado_envio_filter == 'procesando':
-            pedidos_qs = pedidos_qs.filter(
-                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
-            )
-            base_for_canal_badges = base_for_canal_badges.filter(
-                Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
-            )
+            _procesando_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+            pedidos_qs = pedidos_qs.filter(_procesando_q)
+            base_for_canal_badges = base_for_canal_badges.filter(_procesando_q)
         else:
             pedidos_qs = pedidos_qs.filter(estado_envio=estado_envio_filter)
             base_for_canal_badges = base_for_canal_badges.filter(estado_envio=estado_envio_filter)
@@ -102,7 +100,7 @@ def dashboard(request):
         pedidos_qs = pedidos_qs.filter(canal_id=canal_filter)
         base_for_envio_badges = base_for_envio_badges.filter(canal_id=canal_filter)
     
-    # Búsqueda por cliente, notas, número de pedido o artículo (modelo)
+    # Busqueda
     if q:
         pedidos_qs = pedidos_qs.filter(
             Q(notas__icontains=q) | Q(cliente__nombre__icontains=q) | Q(nombre_comprador__icontains=q) | Q(pk__icontains=q)
@@ -122,42 +120,36 @@ def dashboard(request):
         num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
     )
     
-    # Historial de ventas: por defecto últimos 90 días, pero permitir filtrar por año/mes
+    # Historial: filtrar por fecha, mantener como queryset (no materializar)
     fecha_hace_3_meses = timezone.now() - timedelta(days=90)
     
-    # Si no hay filtro de año/mes, mostrar los últimos 90 días basándose en si hay parámetro de año
-    if year_filter or month_filter:
-        # Filtro de año/mes explícito
-        if year_filter:
-            pedidos_qs = pedidos_qs.filter(fecha_creacion__year=int(year_filter))
-        if month_filter:
-            pedidos_qs = pedidos_qs.filter(fecha_creacion__month=int(month_filter))
-        historial_ventas = pedidos_qs.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related(
-            'items__unidad_fisica__modelo',
-            'movimientos_envio__registrado_por',
-            'pagos',
-        ).order_by('-fecha_creacion')
-    else:
-        # Default: últimos 90 días
-        historial_ventas_qs = pedidos_qs.filter(
-            fecha_creacion__gte=fecha_hace_3_meses
-        ).select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related(
-            'items__unidad_fisica__modelo',
-            'movimientos_envio__registrado_por',
-            'pagos',
-        ).order_by('-fecha_creacion')
-        historial_ventas = list(historial_ventas_qs)
+    if year_filter:
+        pedidos_qs = pedidos_qs.filter(fecha_creacion__year=int(year_filter))
+    if month_filter:
+        pedidos_qs = pedidos_qs.filter(fecha_creacion__month=int(month_filter))
+    
+    if not year_filter and not month_filter:
+        pedidos_qs = pedidos_qs.filter(fecha_creacion__gte=fecha_hace_3_meses)
+    
+    historial_qs = pedidos_qs.select_related(
+        'canal', 'estado_logistico', 'cliente', 'metodo_pago'
+    ).prefetch_related(
+        'items__unidad_fisica__modelo',
+        'movimientos_envio__registrado_por',
+        'pagos',
+    ).order_by('-fecha_creacion')
 
-    # Convertir a lista si no lo es ya
-    if not isinstance(historial_ventas, list):
-        historial_ventas = list(historial_ventas)
+    # Paginar ANTES de materializar (solo trae 20 de la DB)
+    paginator = Paginator(historial_qs, 20)
+    page = paginator.get_page(request.GET.get('page', 1))
+    page_pedidos = list(page.object_list)
 
-    # Pre-cargar costos estándar una sola vez (evita queries dentro del loop)
+    # Pre-cargar costos estandar una sola vez
     costos_std_cache = dict(
         CostoTramoEnvio.objects.values_list('tramo', 'costo_estandar')
     )
 
-    # Estado producción labels para el stepper
+    # Estado produccion labels para el stepper
     ESTADO_PROD_LABELS = dict(UnidadFisica.ESTADOS)
     ESTADO_PROD_ICON = {
         'PENDIENTE': ('fa-clock', 'slate'),
@@ -169,8 +161,8 @@ def dashboard(request):
         'PERSONALIZADA': ('fa-pencil-ruler', 'purple'),
     }
 
-    # Pre-computar transiciones para cada pedido del historial
-    for p in historial_ventas:
+    # Pre-computar transiciones SOLO para los 20 pedidos de la pagina
+    for p in page_pedidos:
         p.transiciones_inline = []
         p.accion_entregar = False
         p.tiene_produccion = False
@@ -178,7 +170,6 @@ def dashboard(request):
         if p.estado_envio:
             estado_logistico_nombre = p.estado_logistico.nombre if p.estado_logistico else ''
             for estado_key in TRANSICIONES_ENVIO.get(p.estado_envio, []):
-                # RECIBIDO_KOUX con Devolución → no hay más transiciones
                 if p.estado_envio == 'RECIBIDO_KOUX' and estado_logistico_nombre == 'Devolución':
                     continue
                 tramo = ''
@@ -198,7 +189,6 @@ def dashboard(request):
                     'tramo': tramo,
                 })
         else:
-            # Sin envío: construir info de producción por item
             nombre_estado = p.estado_logistico.nombre if p.estado_logistico else ''
             items_prefetch = list(p.items.all())
             if items_prefetch and nombre_estado not in ('Finalizado', 'Cancelado'):
@@ -214,7 +204,6 @@ def dashboard(request):
                     if estado != 'VENDIDO':
                         tiene_prod = True
                     icon_data = ESTADO_PROD_ICON.get(estado, ('fa-circle', 'slate'))
-                    # Descripción del artículo
                     if u.modelo:
                         desc = f"{u.modelo.nombre} · {u.modelo.color} · {u.modelo.talle}"
                     elif u.es_personalizada:
@@ -234,15 +223,13 @@ def dashboard(request):
                 if todos_listos and items_prefetch:
                     p.accion_entregar = True
 
-    # Unidades disponibles para cambio (se usan en formularios inline CAMBIO_ENVIAR)
-    # Solo cargar si hay algún pedido con esa transición
+    # Unidades disponibles para cambio (solo si hay alguno con esa transicion)
     tiene_cambio_enviar = any(
         any(t['key'] == 'CAMBIO_ENVIAR' for t in getattr(p, 'transiciones_inline', []))
-        for p in historial_ventas
+        for p in page_pedidos
     )
     unidades_disponibles_cambio = []
     if tiene_cambio_enviar:
-        # Excluir unidades que ya tienen un DetallePedido activo (no soft-deleted)
         unidades_con_pedido = DetallePedido.objects.filter(
             is_deleted=False
         ).values_list('unidad_fisica_id', flat=True)
@@ -252,7 +239,7 @@ def dashboard(request):
             id__in=unidades_con_pedido
         ).select_related('modelo').order_by('modelo__nombre')
     
-    # Get procesando color (cached 5 min)
+    # Procesando color (cached 5 min)
     procesando_color = cache.get('procesando_color')
     if procesando_color is None:
         procesando_color = '#f97316'
@@ -261,7 +248,6 @@ def dashboard(request):
             procesando_color = en_cambio
         cache.set('procesando_color', procesando_color, 300)
     
-    # Procesando badge: count from the envio-dimension base (respects canal filter)
     procesando_count = base_for_envio_badges.filter(
         Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
     ).count()
@@ -272,22 +258,17 @@ def dashboard(request):
         'color': procesando_color
     }]
     
-    # Total de envíos
     total_envios = sum(item['count'] for item in envio_estados_con_conteo)
-    
-    # Paginación (20 por página)
-    paginator = Paginator(historial_ventas, 20)
-    page = paginator.get_page(request.GET.get('page', 1))
 
-    # Comprobantes fiscales de los pedidos en la página actual
+    # Comprobantes fiscales de los pedidos en la pagina actual
     from fiscal.models import ComprobanteVenta
-    page_pks = [p.pk for p in page]
+    page_pks = [p.pk for p in page_pedidos]
     comprobantes_map = {}
     if page_pks:
         for cv in ComprobanteVenta.objects.filter(pedido_id__in=page_pks).select_related('jurisdiccion'):
             comprobantes_map[cv.pedido_id] = cv
     
-    # Años y meses disponibles (cached 5 min)
+    # Anos disponibles (cached 5 min)
     anos_disponibles = cache.get('ventas_anos_disponibles')
     if anos_disponibles is None:
         anos_disponibles = sorted(
