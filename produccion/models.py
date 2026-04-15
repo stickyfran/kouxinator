@@ -3,7 +3,7 @@ from decimal import Decimal
 from PIL import Image as PILImage
 
 from django.db import models
-from django.db.models import Sum, Q
+from django.db.models import Sum, Q, F
 from django.conf import settings
 from django.utils import timezone
 from simple_history.models import HistoricalRecords

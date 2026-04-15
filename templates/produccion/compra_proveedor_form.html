@@ -34,7 +34,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
         </div>
     </div>
 
-    <form method="post" id="compra-form">
+    <form method="post" id="compra-form" data-saldo-actual="{{ saldo_actual|floatformat:'2' }}">
         {% csrf_token %}
 
         <!-- Items de compra (opcional) -->
@@ -122,10 +122,31 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                            class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200">
                 </div>
             </div>
-            <!-- Saldo estimado -->
-            <div id="saldo-estimado-box" class="mt-4 hidden rounded-xl px-4 py-3 flex items-center gap-3">
+        </div>
+
+        <!-- Saldo Restante estimado -->
+        <div id="saldo-estimado-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-5 hidden">
+            <div class="flex items-center gap-2 mb-3">
+                <i class="fas fa-balance-scale text-slate-400"></i>
+                <h2 class="font-semibold text-slate-700">Saldo estimado tras este remito</h2>
+            </div>
+            <div class="flex flex-wrap gap-x-8 gap-y-2 text-sm text-slate-600 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">Saldo actual:</span>
+                    <span id="desglose-saldo-actual" class="font-semibold text-slate-700"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">+ Nueva compra:</span>
+                    <span id="desglose-compra" class="font-semibold text-orange-600"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">&minus; Pago:</span>
+                    <span id="desglose-pago" class="font-semibold text-emerald-600"></span>
+                </div>
+            </div>
+            <div id="saldo-estimado-box" class="rounded-xl px-4 py-3 flex items-center gap-3">
                 <i class="fas fa-calculator text-slate-400"></i>
-                <span class="text-sm text-slate-600">Saldo después de este remito: <strong id="saldo-estimado-val" class="font-bold"></strong></span>
+                <span class="text-sm text-slate-600">Saldo resultante: <strong id="saldo-estimado-val" class="font-bold text-lg"></strong></span>
             </div>
         </div>
 
@@ -153,15 +174,26 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
 {% block extra_js %}
 <script>
 (function() {
-    const container = document.getElementById('items-container');
-    const SALDO_ACTUAL = {{ saldo_actual|default:"0" }};
+    var form = document.getElementById('compra-form');
+    var container = document.getElementById('items-container');
+    var SALDO_ACTUAL = parseFloat(form.getAttribute('data-saldo-actual')) || 0;
+    var _totalCompra = 0;
+
+    function fmt(n) {
+        return '$' + n.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+    }
+
+    function parse(val) {
+        if (typeof PrecioFormatter !== 'undefined') return PrecioFormatter.parse(val);
+        return parseFloat(String(val || '').replace(/\./g, '').replace(',', '.')) || 0;
+    }
 
     // Auto-fill price on insumo select
     container.addEventListener('change', function(e) {
         if (e.target.name === 'item_insumo') {
-            const opt = e.target.selectedOptions[0];
-            const row = e.target.closest('.item-row');
-            const precioInput = row.querySelector('[name="item_precio"]');
+            var opt = e.target.selectedOptions[0];
+            var row = e.target.closest('.item-row');
+            var precioInput = row.querySelector('[name="item_precio"]');
             if (opt && opt.dataset.precio && !precioInput.value) {
                 if (typeof PrecioFormatter !== 'undefined') {
                     PrecioFormatter.set(precioInput, opt.dataset.precio);
@@ -179,57 +211,59 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
         }
     });
 
-    function parsePrecio(val) {
-        if (!val) return 0;
-        return parseFloat(String(val).replace(/\./g, '').replace(',', '.')) || 0;
-    }
-
-    function fmt(n) {
-        return '$' + n.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
-    }
-
     window.updateTotal = function() {
-        let total = 0;
+        var total = 0;
         container.querySelectorAll('.item-row').forEach(function(row) {
-            const cant = parseFloat(row.querySelector('[name="item_cantidad"]').value) || 0;
-            const precio = parsePrecio(row.querySelector('[name="item_precio"]').value);
-            const sub = cant * precio;
+            var cant = parseFloat(row.querySelector('[name="item_cantidad"]').value) || 0;
+            var precio = parse(row.querySelector('[name="item_precio"]').value);
+            var sub = cant * precio;
             row.querySelector('.subtotal').textContent = fmt(sub);
             total += sub;
         });
+        _totalCompra = total;
         document.getElementById('total-compra').textContent = fmt(total);
         updateSaldoEstimado();
     };
 
     window.updateSaldoEstimado = function() {
-        const totalCompra = parsePrecio(document.getElementById('total-compra').textContent.replace('$', ''));
-        const pagoMonto = parsePrecio(document.getElementById('pago_monto').value);
-        const box = document.getElementById('saldo-estimado-box');
-        const val = document.getElementById('saldo-estimado-val');
-        if (totalCompra === 0 && pagoMonto === 0) {
-            box.classList.add('hidden');
+        var pagoMonto = parse(document.getElementById('pago_monto').value);
+        var card = document.getElementById('saldo-estimado-card');
+        var box  = document.getElementById('saldo-estimado-box');
+        var val  = document.getElementById('saldo-estimado-val');
+
+        if (_totalCompra === 0 && pagoMonto === 0) {
+            card.classList.add('hidden');
             return;
         }
-        const nuevoSaldo = SALDO_ACTUAL + totalCompra - pagoMonto;
-        box.classList.remove('hidden');
+
+        card.classList.remove('hidden');
+
+        var saldoActualAbs = Math.abs(SALDO_ACTUAL);
+        document.getElementById('desglose-saldo-actual').textContent =
+            SALDO_ACTUAL > 0 ? fmt(SALDO_ACTUAL) + ' (a pagar)' :
+            SALDO_ACTUAL < 0 ? fmt(saldoActualAbs) + ' (a favor)' : '$0';
+        document.getElementById('desglose-compra').textContent = fmt(_totalCompra);
+        document.getElementById('desglose-pago').textContent = pagoMonto > 0 ? fmt(pagoMonto) : '$0';
+
+        var nuevoSaldo = SALDO_ACTUAL + _totalCompra - pagoMonto;
         if (nuevoSaldo > 0) {
-            box.className = 'mt-4 rounded-xl px-4 py-3 flex items-center gap-3 bg-red-50 border border-red-200';
-            val.className = 'font-bold text-red-700';
-            val.textContent = fmt(nuevoSaldo) + ' (a pagar)';
+            box.className = 'rounded-xl px-4 py-3 flex items-center gap-3 bg-red-50 border border-red-200';
+            val.className = 'font-bold text-red-700 text-lg';
+            val.textContent = fmt(nuevoSaldo) + ' a pagar';
         } else if (nuevoSaldo < 0) {
-            box.className = 'mt-4 rounded-xl px-4 py-3 flex items-center gap-3 bg-emerald-50 border border-emerald-200';
-            val.className = 'font-bold text-emerald-700';
-            val.textContent = fmt(-nuevoSaldo) + ' (a favor)';
+            box.className = 'rounded-xl px-4 py-3 flex items-center gap-3 bg-emerald-50 border border-emerald-200';
+            val.className = 'font-bold text-emerald-700 text-lg';
+            val.textContent = fmt(-nuevoSaldo) + ' a favor';
         } else {
-            box.className = 'mt-4 rounded-xl px-4 py-3 flex items-center gap-3 bg-slate-50 border border-slate-200';
-            val.className = 'font-bold text-slate-700';
-            val.textContent = '$0 (saldo cero)';
+            box.className = 'rounded-xl px-4 py-3 flex items-center gap-3 bg-slate-50 border border-slate-200';
+            val.className = 'font-bold text-slate-700 text-lg';
+            val.textContent = '$0 — saldo cero';
         }
     };
 
     window.addRow = function() {
-        const firstRow = container.querySelector('.item-row');
-        const newRow = firstRow.cloneNode(true);
+        var firstRow = container.querySelector('.item-row');
+        var newRow = firstRow.cloneNode(true);
         newRow.querySelectorAll('input').forEach(function(i) { i.value = ''; });
         newRow.querySelector('select').selectedIndex = 0;
         newRow.querySelector('.subtotal').textContent = '$0';
@@ -249,9 +283,9 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
     };
 
     function updateRemoveButtons() {
-        const rows = container.querySelectorAll('.item-row');
+        var rows = container.querySelectorAll('.item-row');
         rows.forEach(function(r) {
-            const btn = r.querySelector('.remove-btn');
+            var btn = r.querySelector('.remove-btn');
             if (rows.length > 1) btn.classList.remove('hidden');
             else btn.classList.add('hidden');
         });

@@ -317,6 +317,25 @@ def pago_proveedor_delete(request, pk):
 
 @login_required
 @require_POST
+@login_required
+def compra_proveedor_ver(request, pk):
+    """Ver/imprimir remito de compra a proveedor."""
+    compra = get_object_or_404(
+        CompraProveedor.objects.select_related('proveedor', 'registrado_por')
+                               .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago'),
+        pk=pk
+    )
+    config = ConfiguracionSistema.get_solo()
+    app_nombre = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    app_logo_url = config.logo.url if config and config.logo else ''
+    return render(request, 'produccion/compra_proveedor_ver.html', {
+        'compra': compra,
+        'proveedor': compra.proveedor,
+        'app_nombre': app_nombre,
+        'app_logo_url': app_logo_url,
+    })
+
+
 def compra_proveedor_delete(request, pk):
     compra = get_object_or_404(CompraProveedor, pk=pk)
     proveedor_pk = compra.proveedor_id
@@ -407,7 +426,6 @@ def insumo_list(request):
 
 
 @login_required
-@permiso_required('insumos.crear')
 def insumo_create(request):
     form = InsumoForm(request.POST or None)
     if form.is_valid():
@@ -415,12 +433,11 @@ def insumo_create(request):
         insumo.registrar_precio('Precio inicial')
         audit_crear(request, insumo)
         messages.success(request, 'Insumo creado correctamente.')
-        return redirect('produccion:insumo_list')
+        return redirect('produccion:proveedor_list')
     return render(request, 'produccion/insumo_form.html', {'form': form, 'titulo': 'Nuevo Insumo'})
 
 
 @login_required
-@permiso_required('insumos.editar')
 def insumo_edit(request, pk):
     insumo = get_object_or_404(Insumo, pk=pk)
     antes = snapshot(insumo)
@@ -434,7 +451,7 @@ def insumo_edit(request, pk):
             insumo.registrar_precio('Actualización de precio')
         audit_editar(request, insumo, antes)
         messages.success(request, 'Insumo actualizado.')
-        return redirect('produccion:insumo_list')
+        return redirect('produccion:proveedor_list')
     historial = insumo.historial_precios.all()[:20]
     return render(request, 'produccion/insumo_form.html', {
         'form': form,
@@ -445,7 +462,6 @@ def insumo_edit(request, pk):
 
 
 @login_required
-@permiso_required('insumos.eliminar')
 def insumo_delete(request, pk):
     insumo = get_object_or_404(Insumo, pk=pk)
     if request.method == 'POST':
@@ -454,7 +470,7 @@ def insumo_delete(request, pk):
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({'ok': True, 'msg': 'Insumo eliminado.'})
         messages.success(request, 'Insumo eliminado.')
-        return redirect('produccion:insumo_list')
+        return redirect('produccion:proveedor_list')
     return render(request, 'produccion/confirm_delete.html', {'objeto': insumo, 'tipo': 'Insumo'})
 
 
