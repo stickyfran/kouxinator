@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Facturar Pedido #{{ pedido.pk }} — Kouxinator{% endblock %}
+{% block title %}Facturar Pedido #{{ pedido.pk }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="{% url 'ventas:pedido_detail' pedido.pk %}" class="hover:text-slate-700">Pedido #{{ pedido.pk }}</a> / Facturar{% endblock %}
 
 {% block content %}

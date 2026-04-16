@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load ventas_tags %}
 
-{% block title %}Modelos — Kouxinator{% endblock %}
+{% block title %}Modelos — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
 <span class="inline-flex items-center gap-2 text-xs font-bold ml-3 overflow-x-auto whitespace-nowrap">
     <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0" style="{% if not estado_filter and not genero_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">{{ total_unidades }} total</a>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load l10n %}
 
-{% block title %}{{ taller.nombre }} — Kouxinator{% endblock %}
+{% block title %}{{ taller.nombre }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
 <span class="inline-flex items-center gap-2 text-xs font-bold ml-3 overflow-x-auto whitespace-nowrap">
     <a href="?seccion=info" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load widget_tweaks ventas_tags %}
 
-{% block title %}Pedido #{{ pedido.pk }} — Kouxinator{% endblock %}
+{% block title %}Pedido #{{ pedido.pk }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
 
 {% block content %}

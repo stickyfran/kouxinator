@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Talleres — Kouxinator{% endblock %}
+{% block title %}Talleres — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
 <span class="inline-flex items-center gap-2 text-xs font-bold ml-3 flex-wrap">
     <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80" style="{% if not taller_filter %}background-color:#881337;color:#fff;border-color:#881337{% else %}background-color:#fff1f2;color:#881337;border-color:#fecdd3{% endif %}">{{ total_en_proceso }} total</a>

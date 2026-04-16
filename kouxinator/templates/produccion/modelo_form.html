@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load widget_tweaks ventas_tags %}
 
-{% block title %}{{ titulo }} — Kouxinator{% endblock %}
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-tshirt mr-2"></i> Producción / <a href="{% url 'produccion:modelo_list' %}" class="hover:text-slate-700">Modelos</a> / {{ titulo }}{% endblock %}
 
 {% block content %}

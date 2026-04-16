@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load l10n %}
 
-{% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% endif %} — Kouxinator{% endblock %}
+{% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% endif %} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-bolt mr-2"></i> <a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Venta Rápida{% endblock %}
 
 {% block content %}

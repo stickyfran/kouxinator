@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load ventas_tags %}
 
-{% block title %}Insumos — Kouxinator{% endblock %}
+{% block title %}Insumos — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
 <i class="fas fa-cubes mr-2"></i> Producción / Insumos
 <span class="text-xs font-bold ml-3 px-2.5 py-1 rounded-lg" style="background-color:#334155;color:#fff;">{{ insumos.paginator.count }} total</span>

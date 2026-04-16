@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load ventas_tags %}
 
-{% block title %}Movimientos de {{ insumo.nombre }} — Kouxinator{% endblock %}
+{% block title %}Movimientos de {{ insumo.nombre }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
 <i class="fas fa-boxes-stacked mr-2"></i> Producción /
 <a href="{% url 'produccion:insumo_stock' %}" class="hover:text-slate-700">Stock</a> /

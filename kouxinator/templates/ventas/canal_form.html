@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
 
-{% block title %}{{ titulo }} — Kouxinator{% endblock %}
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-satellite-dish mr-2"></i> Ventas / <a href="{% url 'ventas:canal_list' %}" class="hover:text-slate-700">Canales</a> / {{ titulo }}{% endblock %}
 
 {% block content %}

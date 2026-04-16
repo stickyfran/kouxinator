@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
 
-{% block title %}{{ titulo }} — Kouxinator{% endblock %}
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
     <i class="fas fa-users-cog mr-2"></i>
     <a href="{% url 'usuarios:user_list' %}" class="hover:text-indigo-600 transition">Usuarios</a>
