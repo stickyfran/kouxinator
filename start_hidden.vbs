@@ -1,11 +1,12 @@
 Set WshShell = CreateObject("WScript.Shell")
-Set FSO = CreateObject("Scripting.FileSystemObject")
-strPath = FSO.GetParentFolderName(WScript.ScriptFullName)
+strPath = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
 
-' Generar certificado SSL si no existe
-If Not FSO.FileExists(strPath & "\ssl\fullchain.pem") Then
-    WshShell.Run "cmd /c cd /d """ & strPath & """ && .\venv\Scripts\activate.bat && python generate_ssl_cert.py", 0, True
-End If
+' 1. Matar instancias existentes de python.exe
+' /F fuerza el cierre, /IM es el nombre de la imagen, /T cierra procesos hijos
+' Usamos , 0, True para que se ejecute oculto y el script espere a que termine de cerrar todo
+On Error Resume Next
+WshShell.Run "taskkill /F /IM python.exe /T", 0, True
+On Error GoTo 0
 
-' Iniciar servidor con HTTPS (ventana oculta)
-WshShell.Run "cmd /c cd /d """ & strPath & """ && .\venv\Scripts\activate.bat && python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin --reloader-type watchdog", 0, False
+' 2. Iniciar el servidor normalmente
+WshShell.Run "cmd /c cd /d """ & strPath & """ && .\venv\Scripts\activate.bat && python manage.py runserver", 0, False
