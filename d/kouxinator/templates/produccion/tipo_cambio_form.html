@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-dollar-sign mr-2"></i> <a href="{% url 'produccion:tipo_cambio_list' %}" class="hover:text-slate-700">Tipo de Cambio</a> / {{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-slate-800">{{ titulo }}</h1>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+        {% for error in form.non_field_errors %}
+        <p><i class="fas fa-exclamation-circle mr-1"></i> {{ error }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        {% csrf_token %}
+
+        <div class="px-6 py-4 border-b border-slate-200 bg-emerald-50 flex items-center gap-2">
+            <i class="fas fa-chart-line text-emerald-600"></i>
+            <h2 class="text-sm font-bold text-emerald-800 uppercase tracking-wide">Datos Económicos</h2>
+        </div>
+
+        <div class="px-6 py-6 space-y-5">
+            <!-- Fecha -->
+            <div>
+                <label for="{{ form.fecha.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.fecha.label }}</label>
+                {{ form.fecha|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
+                {% for error in form.fecha.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Dólar Oficial -->
+                <div>
+                    <label for="{{ form.dolar_oficial.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                        <i class="fas fa-dollar-sign text-emerald-600 mr-1"></i>{{ form.dolar_oficial.label }}
+                    </label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
+                        {{ form.dolar_oficial|add_class:"w-full border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
+                    </div>
+                    {% if form.dolar_oficial.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.dolar_oficial.help_text }}</p>{% endif %}
+                    {% for error in form.dolar_oficial.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+
+                <!-- Dólar Blue -->
+                <div>
+                    <label for="{{ form.dolar_blue.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                        <i class="fas fa-dollar-sign text-blue-600 mr-1"></i>{{ form.dolar_blue.label }}
+                    </label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
+                        {{ form.dolar_blue|add_class:"w-full border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" }}
+                    </div>
+                    {% for error in form.dolar_blue.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- IPC Mensual -->
+                <div>
+                    <label for="{{ form.ipc_mensual.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                        <i class="fas fa-chart-line text-amber-600 mr-1"></i>{{ form.ipc_mensual.label }}
+                    </label>
+                    <div class="relative">
+                        {{ form.ipc_mensual|add_class:"w-full border border-slate-300 rounded-xl px-4 pr-10 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
+                        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">%</span>
+                    </div>
+                    {% if form.ipc_mensual.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.ipc_mensual.help_text }}</p>{% endif %}
+                    {% for error in form.ipc_mensual.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+
+                <!-- IPC Acumulado -->
+                <div>
+                    <label for="{{ form.ipc_acumulado.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                        <i class="fas fa-chart-bar text-amber-600 mr-1"></i>{{ form.ipc_acumulado.label }}
+                    </label>
+                    {{ form.ipc_acumulado|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
+                    {% if form.ipc_acumulado.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.ipc_acumulado.help_text }}</p>{% endif %}
+                    {% for error in form.ipc_acumulado.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <!-- Notas -->
+            <div>
+                <label for="{{ form.notas.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.notas.label }}</label>
+                {{ form.notas|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
+                {% for error in form.notas.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50">
+            <a href="{% url 'produccion:tipo_cambio_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+                <i class="fas fa-times mr-1"></i> Cancelar
+            </a>
+            <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm" style="background-color:#059669;color:#fff;">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

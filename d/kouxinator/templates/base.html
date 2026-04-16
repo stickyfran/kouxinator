@@ -1,0 +1,266 @@
+{% load widget_tweaks %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="{% url 'pwa_manifest' %}">
+    {% if app_favicon_url %}
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ app_favicon_url }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ app_favicon_url }}">
+    <link rel="apple-touch-icon" href="{{ app_favicon_url }}">
+    {% else %}
+    <link rel="icon" type="image/png" sizes="512x512" href="{% static 'icons/icon-512.png' %}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+    {% endif %}
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="preload" as="font" href="{% static 'fontawesome/webfonts/fa-solid-900.woff2' %}" type="font/woff2" crossorigin>
+    <link rel="preload" as="style" href="{% static 'css/output.css' %}" fetchpriority="high">
+    <link rel="stylesheet" href="{% static 'fontawesome/css/all.min.css' %}" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="{% static 'fontawesome/css/all.min.css' %}"></noscript>
+    <link rel="stylesheet" href="{% static 'css/output.css' %}">
+</head>
+<body class="bg-slate-50 font-sans text-slate-900 h-full">
+    <div class="flex h-screen">
+
+        <!-- ═══════════ SIDEBAR ═══════════ -->
+        <aside id="sidebar"
+               class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white flex flex-col shadow-xl
+                      -translate-x-full md:translate-x-0 md:static transition-transform duration-200">
+
+            <!-- Logo -->
+            <div class="h-16 flex items-center px-5 border-b border-slate-800 shrink-0">
+                <a href="{% url 'ventas:dashboard' %}" class="flex items-center gap-2">
+                    {% if app_logo_url %}
+                    <img src="{{ app_logo_url }}" alt="{{ app_name }}" class="h-9 w-9 rounded-lg object-contain">
+                    {% endif %}
+                    <span class="text-xl font-bold tracking-tighter italic text-white truncate">{{ app_name }}</span>
+                </a>
+            </div>
+
+            <!-- Nav -->
+            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 flex flex-col">
+                <!-- Sección superior (flex-1 para que crezca) -->
+                <div>
+
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Gestión</p>
+                <a href="{% url 'ventas:dashboard' %}"
+                       class="flex items-center space-x-3 p-3 rounded-lg transition
+                              {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}style="background-color:#2563eb; box-shadow: 0 10px 15px -3px rgba(37,99,235,0.3);"{% endif %}
+                   {% if not request.resolver_match.url_name == 'dashboard' or 'ventas' not in request.path %}data-hover-bg="rgba(37,99,235,0.2)" data-hover-text="#93c5fd"{% endif %}>
+                        <i class="fas fa-chart-line w-5 text-center"></i>
+                        <span>Ventas</span>
+                    </a>
+
+                <a href="{% url 'produccion:modelo_list' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'modelos' in request.path %}bg-emerald-600 text-white shadow-lg shadow-emerald-500/30{% else %}text-slate-400{% endif %}"
+                   {% if 'modelos' not in request.path %}data-hover-bg="rgba(5,150,105,0.2)" data-hover-text="#6ee7b7"{% endif %}>
+                    <i class="fas fa-tshirt w-5 text-center"></i>
+                    <span>Modelos</span>
+                </a>
+
+                {% if 'talleres.ver' in user_permisos or is_admin or user.is_superuser %}
+                <div class="mb-1">
+                    <a href="{% url 'produccion:taller_list' %}"
+                       class="w-full flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'talleres' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                       {% if 'talleres' not in request.path %}data-hover-bg="rgba(136,19,55,0.3)" data-hover-text="#fda4af"{% endif %}
+                       {% if 'talleres' in request.path %}style="background-color: #881337; box-shadow: 0 10px 15px -3px rgba(136,19,55,0.3);"{% endif %}>
+                        <i class="fas fa-industry w-5 text-center"></i>
+                        <span class="flex-1 text-left">Talleres</span>
+                    </a>
+                    
+                    <!-- Sub-links de talleres -->
+                    <div class="ml-8 mt-1.5 mb-2 space-y-0.5 border-l-2 border-slate-700/60 pl-0">
+                        {% for taller in talleres_menu %}
+                        <a href="{% url 'produccion:taller_detail' taller.pk %}"
+                           class="group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2
+                                  {% if active_taller_id == taller.pk %}border-indigo-400 bg-indigo-500/25 text-white font-medium{% else %}border-transparent text-slate-500 hover:border-indigo-400/50 hover:bg-slate-800 hover:text-white{% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0 transition-transform duration-150
+                                  {% if active_taller_id == taller.pk %}scale-125{% else %}group-hover:scale-125{% endif %}
+                                  {% if taller.tipo == 'CORTE' %}bg-amber-400
+                                  {% elif taller.tipo == 'CONFECCION' %}bg-blue-400
+                                  {% else %}bg-indigo-400{% endif %}"></span>
+                            <span class="truncate">{{ taller.nombre }}</span>
+                        </a>
+                        {% empty %}
+                        <span class="text-xs text-slate-600 px-3 py-1.5 italic">Sin talleres</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <hr class="border-slate-700 my-2">
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parametros</p>
+
+                {% if 'fiscal.ver' in user_permisos or is_admin or user.is_superuser %}
+                <a href="{% url 'fiscal:dashboard' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'fiscal' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'fiscal' not in request.path %}data-hover-bg="rgba(139,92,246,0.2)" data-hover-text="#c4b5fd"{% endif %}
+                   {% if 'fiscal' in request.path %}style="background-color: #7c3aed; box-shadow: 0 10px 15px -3px rgba(124,58,237,0.3);"{% endif %}>
+                    <i class="fas fa-file-invoice-dollar w-5 text-center"></i>
+                    <span>Fiscal</span>
+                </a>
+                {% endif %}
+
+                <a href="{% url 'produccion:insumo_list' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'insumos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'insumos' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
+                   {% if 'insumos' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}>
+                    <i class="fas fa-cubes w-5 text-center"></i>
+                    <span>Insumos</span>
+                </a>
+
+                <hr class="border-slate-700 my-2">
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Análisis</p>
+
+                {% if 'reportes.ver' in user_permisos or is_admin or user.is_superuser %}
+                <a href="{% url 'reports_dashboard' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'reportes' in request.path %}bg-indigo-600 text-white shadow-lg shadow-indigo-500/30{% else %}text-slate-400 hover:bg-indigo-600/20 hover:text-indigo-300{% endif %}">
+                    <i class="fas fa-chart-bar w-5 text-center"></i>
+                    <span>Reportes</span>
+                </a>
+                {% endif %}
+
+                {% if 'auditoria.ver' in user_permisos or is_admin or user.is_superuser %}
+                <a href="{% url 'auditoria:auditoria_list' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'auditoria' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'auditoria' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
+                   {% if 'auditoria' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}>
+                    <i class="fas fa-shield-halved w-5 text-center"></i>
+                    <span>Auditoría</span>
+                </a>
+                {% endif %}
+
+                {% if 'ajustes.editar' in user_permisos or is_admin or user.is_superuser %}
+                <a href="{% url 'produccion:ajustes' %}"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'ajustes' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
+                   {% if 'ajustes' not in request.path %}data-hover-bg="rgba(220,38,38,0.2)" data-hover-text="#fca5a5"{% endif %}
+                   {% if 'ajustes' in request.path %}style="background-color: #dc2626; box-shadow: 0 10px 15px -3px rgba(220,38,38,0.3);"{% endif %}>
+                    <i class="fas fa-cog w-5 text-center"></i>
+                    <span>Ajustes</span>
+                </a>
+                {% endif %}
+
+                </div>
+            </nav>
+
+            <!-- Footer sidebar -->
+            <div class="px-5 py-4 border-t border-slate-800 shrink-0">
+                <div class="flex items-center gap-3">
+                    {% if user.perfil.avatar %}
+                    <img src="{{ user.perfil.avatar.url }}" alt="Avatar {{ user.username }}"
+                         class="h-8 w-8 rounded-full object-cover border border-indigo-200" loading="lazy">
+                    {% else %}
+                    <div class="h-8 w-8 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-sm">
+                        {{ user.username|first|upper }}
+                    </div>
+                    {% endif %}
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-white truncate">{{ user.username }}</p>
+                        <span class="inline-block bg-purple-800 text-purple-200 text-xs font-bold px-2 py-0.5 rounded-full">{{ user_role|default:"Admin" }}</span>
+                    </div>
+                    <a href="{% url 'logout' %}" class="text-slate-500 hover:text-white transition" title="Cerrar sesión">
+                        <i class="fas fa-right-from-bracket"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Overlay mobile -->
+        <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-30 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+        <!-- ═══════════ MAIN ═══════════ -->
+        <main class="flex-1 flex flex-col overflow-y-auto">
+
+            <!-- Header -->
+            <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shrink-0">
+              <div class="h-16 flex items-center justify-between gap-4 px-4 md:px-8">
+                <div class="flex items-center gap-4">
+                    <!-- Hamburger mobile -->
+                    <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-slate-700">
+                        <i class="fas fa-bars text-lg"></i>
+                    </button>
+                    <!-- Breadcrumb -->
+                    <span class="text-slate-500 font-medium text-sm">{% block breadcrumb %}{% endblock %}</span>
+                </div>
+                <!-- Filters block (badges) -->
+                {% block header_filters %}{% endblock %}
+                <div class="flex items-center gap-4 shrink-0">
+                    <!-- Search -->
+                    <form method="get" action="" class="relative hidden sm:block">
+                        {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
+                        {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
+                               class="w-64 pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition outline-none">
+                    </form>
+                    <!-- Nueva Venta -->
+                    {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
+                    <a href="{% url 'ventas:venta_rapida' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                        <i class="fas fa-bolt"></i>
+                        <span class="hidden sm:inline">Nueva Venta</span>
+                    </a>
+                    {% endif %}
+                    <!-- Notifications bell -->
+                    <a href="{% url 'notificaciones:notificacion_list' %}" class="relative text-slate-500 hover:text-slate-700 transition" title="Notificaciones">
+                        <i class="fas fa-bell text-lg"></i>
+                        {% if notificaciones_count %}
+                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold h-5 w-5 flex items-center justify-center rounded-full">{{ notificaciones_count }}</span>
+                        {% endif %}
+                    </a>
+                    <!-- User -->
+                    <div class="h-8 w-8 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-sm">
+                        {% if user.perfil.avatar %}
+                        <img src="{{ user.perfil.avatar.url }}" alt="Avatar {{ user.username }}" class="h-8 w-8 rounded-full object-cover" loading="lazy">
+                        {% else %}
+                        {{ user.username|first|upper }}
+                        {% endif %}
+                    </div>
+                </div>
+              </div><!-- /h-16 row -->
+            </header>
+
+            <!-- Flash Messages -->
+            {% if messages %}
+            <div class="px-4 sm:px-8 pt-4 space-y-2">
+                {% for message in messages %}
+                <div class="p-4 rounded-xl font-medium text-sm flex items-center gap-3
+                    {% if message.tags == 'success' %}bg-green-50 text-green-800 border border-green-200
+                    {% elif message.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
+                    {% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border border-amber-200
+                    {% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">
+                    <i class="fas {% if message.tags == 'success' %}fa-check-circle{% elif message.tags == 'error' %}fa-exclamation-circle{% elif message.tags == 'warning' %}fa-exclamation-triangle{% else %}fa-info-circle{% endif %}"></i>
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Page Content -->
+            <section class="px-4 py-5 sm:p-8 flex-1">
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+    </div>
+
+    <script>
+        function toggleSidebar(){const s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');s.classList.toggle('-translate-x-full');o.classList.toggle('hidden')}
+        document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.color=t});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.color=''})});
+        if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Emitir Nota de Crédito{% endblock %}
+{% block breadcrumb %}Fiscal → Nota de Crédito{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-5 border-b border-slate-200 bg-red-50">
+            <h2 class="text-xl font-bold text-red-800">
+                <i class="fas fa-file-invoice mr-2"></i>Emitir Nota de Crédito
+            </h2>
+            <p class="text-sm text-red-600 mt-1">
+                Contra: {{ comprobante.get_tipo_display }} {{ comprobante.punto_venta|stringformat:"05d" }}-{{ comprobante.numero|stringformat:"08d" }}
+            </p>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <!-- Info del comprobante original -->
+            <div class="bg-slate-50 rounded-xl p-4 space-y-2 text-sm">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <span class="text-slate-500">Receptor:</span>
+                        <span class="font-medium">{{ comprobante.razon_social_receptor }}</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">CUIT:</span>
+                        <span class="font-medium">{{ comprobante.nro_doc_receptor }}</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">Fecha emisión:</span>
+                        <span class="font-medium">{{ comprobante.fecha_emision|date:"d/m/Y" }}</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">Total original:</span>
+                        <span class="font-bold text-lg">${{ comprobante.total|floatformat:2 }}</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">CAE:</span>
+                        <span class="font-medium">{{ comprobante.cae }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'fiscal:nota_credito_emitir' comprobante.pk %}" class="space-y-4">
+                {% csrf_token %}
+
+                <!-- Tipo NC -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Tipo de Nota de Crédito</label>
+                    <div class="flex gap-4">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="tipo_nc" value="total" checked
+                                   class="text-red-600" onchange="toggleMonto(this)">
+                            <span class="text-sm">Anulación Total</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="tipo_nc" value="parcial"
+                                   class="text-red-600" onchange="toggleMonto(this)">
+                            <span class="text-sm">Crédito Parcial</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Monto parcial -->
+                <div id="monto_parcial" class="hidden">
+                    <label for="monto" class="block text-sm font-semibold text-slate-700 mb-1">Monto de la NC</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                        <input type="number" name="monto" id="monto" step="0.01" min="0.01"
+                               max="{{ comprobante.total }}" placeholder="0.00"
+                               class="w-full pl-8 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500">
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Máximo: ${{ comprobante.total|floatformat:2 }}</p>
+                </div>
+
+                <!-- Motivo -->
+                <div>
+                    <label for="motivo" class="block text-sm font-semibold text-slate-700 mb-1">Motivo</label>
+                    <textarea name="motivo" id="motivo" rows="2" placeholder="Motivo de la nota de crédito..."
+                              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 text-sm"></textarea>
+                </div>
+
+                <!-- Acciones -->
+                <div class="flex items-center justify-between pt-4 border-t border-slate-200">
+                    <a href="{% url 'fiscal:comprobantes_venta' %}"
+                       class="text-sm text-slate-500 hover:text-slate-700">
+                        <i class="fas fa-arrow-left mr-1"></i>Cancelar
+                    </a>
+                    <button type="submit"
+                            class="px-6 py-2.5 bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition shadow-sm"
+                            onclick="return confirm('¿Emitir Nota de Crédito? Esta acción se comunica con ARCA y no se puede deshacer.')">
+                        <i class="fas fa-paper-plane mr-2"></i>Emitir Nota de Crédito
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleMonto(radio) {
+    const panel = document.getElementById('monto_parcial');
+    const input = document.getElementById('monto');
+    if (radio.value === 'parcial') {
+        panel.classList.remove('hidden');
+        input.required = true;
+    } else {
+        panel.classList.add('hidden');
+        input.required = false;
+        input.value = '';
+    }
+}
+</script>
+{% endblock %}

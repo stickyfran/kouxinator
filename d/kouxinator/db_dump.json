@@ -1,0 +1,925 @@
+[
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "Admin",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "Operario",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.group",
+  "fields": {
+    "name": "Vendedor",
+    "permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1200000$fVUubknmwgVXNkwY6bImQi$MVlYvMnRbsR43NevIezJadYxU564GX8LV/ZUOqQxERY=",
+    "last_login": "2026-03-03T04:12:35Z",
+    "is_superuser": true,
+    "username": "Koux",
+    "first_name": "",
+    "last_name": "",
+    "email": "admin@koux.com",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2026-02-23T03:05:52Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "",
+    "last_login": "2026-03-06T22:06:18.934Z",
+    "is_superuser": true,
+    "username": "testuser",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2026-03-06T22:06:11.660Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1200000$7Q4rMHXAq5x5ZcyaYQ2c6t$R41EGgXy44g6mG8bglfJUEh1e4nEx52jdALpxN06aXY=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "test_operario",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2026-03-07T17:22:42.269Z",
+    "groups": [
+      [
+        "Operario"
+      ]
+    ],
+    "user_permissions": []
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "3wpnm1ze9isk37dvx6pqhd5034iubtzj",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHEU6_TDg_y7QLffB0n02ep3UZxeyJOWwzt1nL63q0f4PKrUIHg0cKTD6gJhRRh4ktFyIuMYm4RNbHwAXDxVLM9mwJ1Wlk9INTUfh8AdruN7E:1vydJD:t6Y7GG9M-xwwvLoQcliJPHN5b-DucQHUTdbJNEsArgA",
+    "expire_date": "2026-03-20T22:06:11.701Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "4d2va0nj1kix3tdfj366n3ozsaz0b2bf",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHHk6_TDg_y7QLffB0n02ep3UZxeyJOWwzt1nL63q0f4PKrUIHg0cKTD6gJhRRh4ktFyIuMYm4RNbHwAXDxVLM9mwJ1Wlk9INTUfh8AdfxN6w:1vyai7:2lQSDB0h9SkoiQg5ABvO_VdDU76P9MS13ZqLUBnvwtg",
+    "expire_date": "2026-03-20T19:19:43.266Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "6hbjcgl2nzyi0bu1ejthurh8sutyt6ea",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHCKdfJpyfZdqFPni6zybP07qMYvbEHLaZ26zldT3av0HlVqGDwSMFJh9QE4qow8SWCxGXmERcIutj4ILhYilme7aE6jQy-sGpKHy-2SM3rg:1vyaih:SNvMwAiaEbtvXNJOcUhmm8xttgL18_DEa3JM_GzZao0",
+    "expire_date": "2026-03-20T19:20:19.950Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "9hf3xpp54mjjn0zo996gpqizvavrsd5k",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHEU6_TDg_y7QLffB0n02ep3UZxeyJOWwzt1nL63q0f4PKrUIHg0cKTD6gJhRRh4ktFyIuMYm4RNbHwAXDxVLM9mwJ1Wlk9INTUfh8AdruN7E:1vydJK:ljeP9KibKmsgK1CPnhFMi4OxdIr2qOdbrG9bnpqOPjk",
+    "expire_date": "2026-03-20T22:06:18.939Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "e6ex93ozenorqhdtuh8mnsqrwq0l9h6t",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHAU6_TDg_y7QLffB0n02ep3UZxeyJOWwzt1nL63q0f4PKrUIHg0cKTD6gJhRRh4ktFyIuMYm4RNbHwAXDxVLM9mwJ1Wlk9INTUfh8AdiKN60:1vyaiU:PrHJaFJJeqQAzcJB8oKlnSlb1idjCY2nH66WQW7FCQY",
+    "expire_date": "2026-03-20T19:20:06.227Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "frk97aouvqm7s20u3ucn2gpvvrsa7uem",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHBKdfJpyfZdqFPni6zybP07qMYvbEHLaZ26zldT3av0HlVqGDwSMFJh9QE4qow8SWCxGXmERcIutj4ILhYilme7aE6jQy-sGpKHy-2lU3sA:1vyajQ:gzI4V8Sct_-jxUPZv2c6NySUlQ8tiZ7kUS3vDTDWZoU",
+    "expire_date": "2026-03-20T19:21:04.482Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "lbo4lzwai1jr7gtycnd8bq6c8z4rihc3",
+  "fields": {
+    "session_data": ".eJxVjDkOwjAQAP-yNbJ2c9gmJT1viPYwJIBsKU4qxN9RpBTQzozmDSNv6zRuNS3jbDAAwemXCesz5V3Yg_O9OC15XWZxe-IOW921WHpdjvZvMHGdYICI2DetmnKkVuO58dyLoXhBISIL3AdVC0LchRsSUsNsnReV1iISfL7efTf2:1vxVl4:nXxweWzUxpQ0HIsG--4KppI8MrydUYx-Jb9EO4xiizs",
+    "expire_date": "2026-03-17T19:50:18.729Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "mufgfh8l3xpj9v1sze7bbwesmltqr4h7",
+  "fields": {
+    "session_data": ".eJxVjEEKwyAQAP-y5yKridHNsfe-QVZdatqiEJNT6d9LIIf2OjPMGwLvWwl7lzUsGWbQcPllkdNT6iHyg-u9qdTqti5RHYk6bVe3luV1Pdu_QeFeYAZJRNGhY4opmYEsDp5NjJbFWG3RTEaLl4mcYNbW4TCalFGINOGoPXy-1mU23Q:1vuWO5:Qxc7xcZAZq6dQwdr6_MDpqd0WVueI0YzgLSavfknNdM",
+    "expire_date": "2026-03-09T13:54:13.694Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "wisj5uzs4berzgezu0q2avrd9b6z7wvl",
+  "fields": {
+    "session_data": ".eJxVjEEKwyAQAP-y5yKridHNsfe-QVZdatqiEJNT6d9LIIf2OjPMGwLvWwl7lzUsGWbQcPllkdNT6iHyg-u9qdTqti5RHYk6bVe3luV1Pdu_QeFeYAZJRNGhY4opmYEsDp5NjJbFWG3RTEaLl4mcYNbW4TCalFGINOGoPXy-1mU23Q:1vvmby:0ZoprxVS33BcVTuBh9K-iHFfTb7pok-17-dlDW_VF5o",
+    "expire_date": "2026-03-13T01:25:46.840Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "xit7lhculyxylfz55oc74g1lbwdzxhqx",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIw3XSkb3fUNlxSgqolfqYEP-OKnWA9e50b-h532q_r2XpR4UWGrj8MuH8LNMh9MHTfTZ5nrZlFHMk5rSr6WYtr9vZ_g0qrxVaGDxSYPIBNaGIOkxsuRBxiUnEJbI-Bi4YGksx26slVKeR0Q9OReHzBdm8N68:1vyait:5irtT6pxZ0pu2n_HtOsAyFIV2qJKlv_LUrKns0oE22o",
+    "expire_date": "2026-03-20T19:20:31.509Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "xr1rswzkbzuzaphq4gzp11myhsnnhcg1",
+  "fields": {
+    "session_data": ".eJxVjLsOwjAMAP_FM4rIwzjpyM43VHackgJqpaadEP-OKnWA9e50b-h5W2u_tbL0o0IHDk6_TDg_y7QLffB0n02ep3UZxeyJOWwzt1nL63q0f4PKrUIHg0cKTD6gJhRRh4ktFyIuMYm4RNbHwAXDxVLM9mwJ1Wlk9INTUfh8AddYN6s:1vyahx:XyPvjnByqKFrnm3lIpX3JDiXQa4yqTPxqpAvhpBKkB0",
+    "expire_date": "2026-03-20T19:19:33.488Z"
+  }
+},
+{
+  "model": "usuarios.rol",
+  "pk": 1,
+  "fields": {
+    "nombre": "Admin",
+    "permisos": [
+      "__all__"
+    ],
+    "color": "#7c3aed",
+    "icono": "fa-shield-halved",
+    "descripcion": "Acceso completo a todas las secciones del sistema."
+  }
+},
+{
+  "model": "usuarios.rol",
+  "pk": 2,
+  "fields": {
+    "nombre": "Operario",
+    "permisos": [
+      "modelos.ver",
+      "modelos.crear",
+      "modelos.editar",
+      "modelos.eliminar",
+      "talleres.ver",
+      "talleres.crear",
+      "talleres.editar",
+      "talleres.eliminar",
+      "talleres.pagos",
+      "insumos.ver",
+      "insumos.crear",
+      "insumos.editar",
+      "insumos.eliminar",
+      "unidades.ver",
+      "unidades.crear",
+      "unidades.editar",
+      "unidades.eliminar",
+      "pipeline.ver",
+      "pipeline.avanzar",
+      "pipeline.enviar_corte",
+      "pipeline.enviar_confeccion",
+      "ajustes.ver",
+      "ajustes.editar"
+    ],
+    "color": "#d97706",
+    "icono": "fa-hard-hat",
+    "descripcion": "Gestión de producción: talleres, modelos, insumos, unidades y pipeline."
+  }
+},
+{
+  "model": "usuarios.rol",
+  "pk": 3,
+  "fields": {
+    "nombre": "Vendedor",
+    "permisos": [
+      "ventas.ver",
+      "ventas.crear",
+      "ventas.editar",
+      "ventas.eliminar",
+      "ventas.exportar",
+      "clientes.ver",
+      "clientes.crear",
+      "clientes.editar",
+      "clientes.eliminar",
+      "canales.ver",
+      "canales.gestionar",
+      "estados.ver",
+      "envios.ver",
+      "envios.gestionar",
+      "unidades.ver",
+      "fiscal.ver",
+      "fiscal.facturar",
+      "reportes.ver",
+      "reportes.exportar"
+    ],
+    "color": "#059669",
+    "icono": "fa-cash-register",
+    "descripcion": "Gestión de ventas, clientes, envíos y facturación."
+  }
+},
+{
+  "model": "usuarios.perfilusuario",
+  "pk": 1,
+  "fields": {
+    "user": [
+      "Koux"
+    ],
+    "rol": null,
+    "avatar": "avatars/avatar_wH1vm0E.webp"
+  }
+},
+{
+  "model": "usuarios.perfilusuario",
+  "pk": 2,
+  "fields": {
+    "user": [
+      "testuser"
+    ],
+    "rol": null,
+    "avatar": ""
+  }
+},
+{
+  "model": "usuarios.perfilusuario",
+  "pk": 3,
+  "fields": {
+    "user": [
+      "test_operario"
+    ],
+    "rol": 2,
+    "avatar": ""
+  }
+},
+{
+  "model": "produccion.configuracionsistema",
+  "pk": 1,
+  "fields": {
+    "formato_precio": "DOT_MIL"
+  }
+},
+{
+  "model": "produccion.configuraciongsheets",
+  "pk": 1,
+  "fields": {
+    "credenciales_json": "",
+    "spreadsheet_id": "",
+    "hora_exportacion": null,
+    "exportacion_activa": false,
+    "ultimo_export": null,
+    "ultimo_error": ""
+  }
+},
+{
+  "model": "ventas.metodopago",
+  "pk": 1,
+  "fields": {
+    "nombre": "Transferencia",
+    "activo": true
+  }
+},
+{
+  "model": "ventas.metodopago",
+  "pk": 2,
+  "fields": {
+    "nombre": "Efectivo",
+    "activo": true
+  }
+},
+{
+  "model": "ventas.metodopago",
+  "pk": 3,
+  "fields": {
+    "nombre": "Tarjeta",
+    "activo": true
+  }
+},
+{
+  "model": "ventas.canalventa",
+  "pk": 1,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Local",
+    "color": "#000000"
+  }
+},
+{
+  "model": "ventas.canalventa",
+  "pk": 2,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Mercadolibre",
+    "color": "#a8a300"
+  }
+},
+{
+  "model": "ventas.canalventa",
+  "pk": 3,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Web",
+    "color": "#0004ff"
+  }
+},
+{
+  "model": "ventas.canalventa",
+  "pk": 4,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Instagram",
+    "color": "#d04e86"
+  }
+},
+{
+  "model": "ventas.canalventa",
+  "pk": 5,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Mayorista",
+    "color": "#6366f1"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 1,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Enviar",
+    "color": "#eab308",
+    "icono": "fa-box-open"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 2,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "En camino saasdadasd",
+    "color": "#3b82f6",
+    "icono": "fa-truck"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 3,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Finalizado",
+    "color": "#22c55e",
+    "icono": "fa-check-circle"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 4,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "En Cambio",
+    "color": "#f97316",
+    "icono": "fa-exchange-alt"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 5,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "En Devolucion",
+    "color": "#f97316",
+    "icono": "fa-undo"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 6,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Cancelado",
+    "color": "#ef4444",
+    "icono": "fa-ban"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 7,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Enviado",
+    "color": "#f59e0b",
+    "icono": "fa-truck"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 9,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Cambio",
+    "color": "#f59e0b",
+    "icono": "fa-tag"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 12,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Proceso de Envío",
+    "color": "#f59e0b",
+    "icono": "fa-tag"
+  }
+},
+{
+  "model": "ventas.estadopedido",
+  "pk": 13,
+  "fields": {
+    "is_deleted": false,
+    "deleted_at": null,
+    "deleted_by": null,
+    "nombre": "Nuevo",
+    "color": "#3b82f6",
+    "icono": "fa-star"
+  }
+},
+{
+  "model": "fiscal.historicalconfiguracionfiscal",
+  "pk": 1,
+  "fields": {
+    "id": 1,
+    "cuit": "00000000000",
+    "razon_social": "Sin configurar",
+    "domicilio_fiscal": "",
+    "inicio_actividades": "2026-03-05",
+    "condicion_iva": "RI",
+    "cert_pem": "",
+    "key_pem": "",
+    "homologacion": true,
+    "punto_venta_default": 1,
+    "nro_inscripcion_cm": "",
+    "coeficiente_unificado": "1.000000",
+    "es_monotributo": false,
+    "categoria_monotributo": "",
+    "history_date": "2026-03-05T16:08:45.189Z",
+    "history_change_reason": null,
+    "history_type": "+",
+    "history_user": [
+      "Koux"
+    ]
+  }
+},
+{
+  "model": "fiscal.configuracionfiscal",
+  "pk": 1,
+  "fields": {
+    "cuit": "00000000000",
+    "razon_social": "Sin configurar",
+    "domicilio_fiscal": "",
+    "inicio_actividades": "2026-03-05",
+    "condicion_iva": "RI",
+    "cert_pem": "",
+    "key_pem": "",
+    "homologacion": true,
+    "punto_venta_default": 1,
+    "nro_inscripcion_cm": "",
+    "coeficiente_unificado": "1.000000",
+    "es_monotributo": false,
+    "categoria_monotributo": ""
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 1,
+  "fields": {
+    "codigo_arca": 3,
+    "descripcion": "0%",
+    "porcentaje": "0.00",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 2,
+  "fields": {
+    "codigo_arca": 9,
+    "descripcion": "2.5%",
+    "porcentaje": "2.50",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 3,
+  "fields": {
+    "codigo_arca": 8,
+    "descripcion": "5%",
+    "porcentaje": "5.00",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 4,
+  "fields": {
+    "codigo_arca": 4,
+    "descripcion": "10.5%",
+    "porcentaje": "10.50",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 5,
+  "fields": {
+    "codigo_arca": 5,
+    "descripcion": "21%",
+    "porcentaje": "21.00",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.alicuotaiva",
+  "pk": 6,
+  "fields": {
+    "codigo_arca": 6,
+    "descripcion": "27%",
+    "porcentaje": "27.00",
+    "vigente": true
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 1,
+  "fields": {
+    "codigo": 901,
+    "nombre": "Ciudad Autónoma de Buenos Aires",
+    "alicuota_iibb": "0.0300",
+    "activa": true,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 2,
+  "fields": {
+    "codigo": 902,
+    "nombre": "Buenos Aires",
+    "alicuota_iibb": "0.0350",
+    "activa": true,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 3,
+  "fields": {
+    "codigo": 903,
+    "nombre": "Catamarca",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 4,
+  "fields": {
+    "codigo": 904,
+    "nombre": "Córdoba",
+    "alicuota_iibb": "0.0400",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 5,
+  "fields": {
+    "codigo": 905,
+    "nombre": "Corrientes",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 6,
+  "fields": {
+    "codigo": 906,
+    "nombre": "Chaco",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 7,
+  "fields": {
+    "codigo": 907,
+    "nombre": "Chubut",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 8,
+  "fields": {
+    "codigo": 908,
+    "nombre": "Entre Ríos",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 9,
+  "fields": {
+    "codigo": 909,
+    "nombre": "Formosa",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 10,
+  "fields": {
+    "codigo": 910,
+    "nombre": "Jujuy",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 11,
+  "fields": {
+    "codigo": 911,
+    "nombre": "La Pampa",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 12,
+  "fields": {
+    "codigo": 912,
+    "nombre": "La Rioja",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 13,
+  "fields": {
+    "codigo": 913,
+    "nombre": "Mendoza",
+    "alicuota_iibb": "0.0400",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 14,
+  "fields": {
+    "codigo": 914,
+    "nombre": "Misiones",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 15,
+  "fields": {
+    "codigo": 915,
+    "nombre": "Neuquén",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 16,
+  "fields": {
+    "codigo": 916,
+    "nombre": "Río Negro",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 17,
+  "fields": {
+    "codigo": 917,
+    "nombre": "Salta",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 18,
+  "fields": {
+    "codigo": 918,
+    "nombre": "San Juan",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 19,
+  "fields": {
+    "codigo": 919,
+    "nombre": "San Luis",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 20,
+  "fields": {
+    "codigo": 920,
+    "nombre": "Santa Cruz",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 21,
+  "fields": {
+    "codigo": 921,
+    "nombre": "Santa Fe",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 22,
+  "fields": {
+    "codigo": 922,
+    "nombre": "Santiago del Estero",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 23,
+  "fields": {
+    "codigo": 923,
+    "nombre": "Tucumán",
+    "alicuota_iibb": "0.0350",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "fiscal.jurisdiccion",
+  "pk": 24,
+  "fields": {
+    "codigo": 924,
+    "nombre": "Tierra del Fuego",
+    "alicuota_iibb": "0.0300",
+    "activa": false,
+    "nro_inscripcion": "",
+    "fecha_inicio_actividad": null
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 1,
+  "fields": {
+    "action_time": "2026-03-03T19:50:18.704Z",
+    "user": [
+      "Koux"
+    ],
+    "content_type": [
+      "auth",
+      "user"
+    ],
+    "object_id": "1",
+    "object_repr": "admin",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"password\"]}}]"
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 2,
+  "fields": {
+    "action_time": "2026-03-03T19:50:31.668Z",
+    "user": [
+      "Koux"
+    ],
+    "content_type": [
+      "auth",
+      "user"
+    ],
+    "object_id": "1",
+    "object_repr": "Koux",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Username\"]}}]"
+  }
+}
+]

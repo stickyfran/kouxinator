@@ -1,0 +1,76 @@
+from django.urls import path
+from . import views
+
+app_name = 'produccion'
+
+urlpatterns = [
+    path('', views.dashboard, name='dashboard'),
+
+    # Talleres
+    path('talleres/', views.taller_list, name='taller_list'),
+    path('talleres/configuracion/', views.taller_config, name='taller_config'),
+    path('talleres/<int:pk>/', views.taller_detail, name='taller_detail'),
+    path('talleres/nuevo/', views.taller_create, name='taller_create'),
+    path('talleres/<int:pk>/editar/', views.taller_edit, name='taller_edit'),
+    path('talleres/<int:pk>/eliminar/', views.taller_delete, name='taller_delete'),
+    path('talleres/exportar/', views.taller_export, name='taller_export'),
+    path('pagos/<int:pago_pk>/comprobante/', views.pago_comprobante, name='pago_comprobante'),
+
+    # Modelos
+    path('modelos/', views.modelo_list, name='modelo_list'),
+    path('modelos/nuevo/', views.modelo_create, name='modelo_create'),
+    path('modelos/<int:pk>/editar/', views.modelo_edit, name='modelo_edit'),
+    path('modelos/<int:pk>/eliminar/', views.modelo_delete, name='modelo_delete'),
+    path('modelos/<int:pk>/quick-add/', views.modelo_quick_add, name='modelo_quick_add'),
+    path('modelos/quick-add-talle/', views.modelo_quick_add_talle, name='modelo_quick_add_talle'),
+    path('modelos/<int:pk>/insumos-json/', views.modelo_insumos_json, name='modelo_insumos_json'),
+    path('modelos/exportar/', views.modelo_export, name='modelo_export'),
+
+    # Insumos
+    path('insumos/', views.insumo_list, name='insumo_list'),
+    path('insumos/nuevo/', views.insumo_create, name='insumo_create'),
+    path('insumos/<int:pk>/editar/', views.insumo_edit, name='insumo_edit'),
+    path('insumos/<int:pk>/eliminar/', views.insumo_delete, name='insumo_delete'),
+    path('insumos/exportar/', views.insumo_export, name='insumo_export'),
+
+    # Stock de Insumos
+    path('insumos/stock/', views.insumo_stock, name='insumo_stock'),
+    path('insumos/stock/movimiento/', views.movimiento_insumo_crear, name='movimiento_insumo_crear'),
+    path('insumos/<int:pk>/movimientos/', views.movimiento_insumo_historial, name='movimiento_insumo_historial'),
+
+    # Tipo de Cambio / Indicadores
+    path('tipo-cambio/', views.tipo_cambio_list, name='tipo_cambio_list'),
+    path('tipo-cambio/nuevo/', views.tipo_cambio_create, name='tipo_cambio_create'),
+    path('tipo-cambio/<int:pk>/editar/', views.tipo_cambio_edit, name='tipo_cambio_edit'),
+    path('tipo-cambio/<int:pk>/eliminar/', views.tipo_cambio_delete, name='tipo_cambio_delete'),
+
+    # Unidades Físicas
+    path('unidades/', views.unidad_list, name='unidad_list'),
+    path('unidades/nueva/', views.unidad_create, name='unidad_create'),
+    path('unidades/lote/', views.unidad_bulk_create, name='unidad_bulk_create'),
+    path('unidades/<int:pk>/quick-stock/', views.unidad_quick_stock_add, name='unidad_quick_stock_add'),
+    path('unidades/<int:pk>/editar/', views.unidad_edit, name='unidad_edit'),
+    path('unidades/<int:pk>/eliminar/', views.unidad_delete, name='unidad_delete'),
+    path('unidades/exportar/', views.unidad_export, name='unidad_export'),
+
+    # Pipeline y flujo de producción
+    path('pipeline/', views.pipeline, name='pipeline'),
+    path('unidades/<int:pk>/avanzar/', views.avanzar_estado, name='avanzar_estado'),
+    path('unidades/avanzar-lote/', views.avanzar_estado_bulk, name='avanzar_estado_bulk'),
+
+    # Pedidos rápidos
+    path('enviar-a-corte/', views.enviar_a_corte, name='enviar_a_corte'),
+    path('enviar-a-confeccion/', views.enviar_a_confeccion, name='enviar_a_confeccion'),
+
+    # Papelera & Historial
+    path('papelera/', views.papelera, name='papelera'),
+    path('restaurar/<str:modelo_nombre>/<int:pk>/', views.restore_item, name='restore_item'),
+    path('historial/<str:modelo_nombre>/<int:pk>/', views.object_history, name='object_history'),
+
+    # Ajustes
+    path('ajustes/', views.ajustes, name='ajustes'),
+
+    # Google Sheets Export
+    path('gsheets/configurar/', views.gsheets_config, name='gsheets_config'),
+    path('gsheets/exportar/', views.gsheets_exportar, name='gsheets_exportar'),
+]

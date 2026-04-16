@@ -1,0 +1,360 @@
+from django.db import models
+from django.conf import settings
+from simple_history.models import HistoricalRecords
+from produccion.models import UnidadFisica, SoftDeleteMixin
+
+
+class Cliente(SoftDeleteMixin):
+    nombre = models.CharField(max_length=150, verbose_name="Nombre completo")
+    telefono = models.CharField(max_length=50, blank=True, verbose_name="Teléfono")
+    email = models.EmailField(blank=True, verbose_name="Email")
+    direccion = models.TextField(blank=True, default='', verbose_name="Dirección")
+    notas = models.TextField(blank=True, verbose_name="Notas")
+    es_mayorista = models.BooleanField(default=False, verbose_name="Cliente mayorista")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Cliente'
+        verbose_name_plural = 'Clientes'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class MetodoPago(models.Model):
+    nombre = models.CharField(max_length=50, unique=True, help_text="Ej: Transferencia, Efectivo, Tarjeta")
+    activo = models.BooleanField(default=True, verbose_name="Activo")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Método de Pago'
+        verbose_name_plural = 'Métodos de Pago'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class CanalVenta(SoftDeleteMixin):
+    nombre = models.CharField(max_length=50, unique=True, help_text="Ej: Local, MercadoLibre, Web")
+    color = models.CharField(
+        max_length=7, default='#6366f1',
+        verbose_name="Color",
+        help_text="Color hexádecimal para identificar el canal (ej: #3b82f6)"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Canal de Venta'
+        verbose_name_plural = 'Canales de Venta'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class EsquemaPrecioCanal(models.Model):
+    canal = models.ForeignKey(CanalVenta, on_delete=models.CASCADE, related_name='esquemas_precio')
+    metodo_pago = models.ForeignKey(MetodoPago, on_delete=models.CASCADE, related_name='esquemas_precio')
+    porcentaje = models.DecimalField(
+        max_digits=6, decimal_places=2, default=0,
+        verbose_name="% de aumento",
+        help_text="0 = precio lista. 20 = precio lista + 20%"
+    )
+
+    class Meta:
+        verbose_name = 'Esquema de Precio'
+        verbose_name_plural = 'Esquemas de Precio'
+        unique_together = [['canal', 'metodo_pago']]
+        ordering = ['canal__nombre', 'metodo_pago__nombre']
+
+    def __str__(self):
+        return f"{self.canal} → {self.metodo_pago}: +{self.porcentaje}%"
+
+
+class EstadoPedido(SoftDeleteMixin):
+    nombre = models.CharField(
+        max_length=50, unique=True, help_text="Ej: Etiqueta, Enviado, Cambio, Devolución"
+    )
+    color = models.CharField(
+        max_length=7, default='#f59e0b',
+        verbose_name="Color",
+        help_text="Color hexadecimal para el badge del estado (ej: #22c55e)"
+    )
+    icono = models.CharField(
+        max_length=50, default='fa-tag',
+        verbose_name="Ícono",
+        help_text="Clase de Font Awesome sin el prefijo 'fas' (ej: fa-check-circle, fa-truck)"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Estado de Pedido'
+        verbose_name_plural = 'Estados de Pedido'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class Pedido(SoftDeleteMixin):
+    MONEDA_CHOICES = [
+        ('ARS', 'Pesos (ARS)'),
+        ('USD', 'Dólares (USD)'),
+    ]
+    canal = models.ForeignKey(CanalVenta, on_delete=models.PROTECT, verbose_name="Canal de venta")
+    estado_logistico = models.ForeignKey(
+        EstadoPedido, on_delete=models.PROTECT, verbose_name="Estado logístico"
+    )
+    cliente = models.ForeignKey(
+        Cliente, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Cliente"
+    )
+    nombre_comprador = models.CharField(
+        max_length=150, blank=True, default='',
+        verbose_name="Nombre del comprador",
+        help_text="Nombre para este pedido (no se guarda como cliente)"
+    )
+    metodo_pago = models.ForeignKey(
+        MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name="Método de pago"
+    )
+    moneda_pago = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS', blank=True,
+        verbose_name="Moneda"
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
+    monto_total = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, verbose_name="Monto total"
+    )
+    # Datos de envío
+    telefono_envio = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name="Teléfono de contacto"
+    )
+    direccion_envio = models.TextField(
+        blank=True, default='',
+        verbose_name="Dirección de envío"
+    )
+    notas = models.TextField(blank=True, verbose_name="Notas")
+    # Flujo de envío
+    requiere_envio = models.BooleanField(default=False, verbose_name="Requiere envío")
+    estado_envio = models.CharField(
+        max_length=25, blank=True, default='', db_index=True,
+        verbose_name="Estado de envío",
+        help_text="Estado actual en el flujo de envío"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Pedido'
+        verbose_name_plural = 'Pedidos'
+        ordering = ['-fecha_creacion']
+
+    def __str__(self):
+        return f"Pedido #{self.pk} - {self.canal} - ${self.monto_total}"
+
+    def calcular_total(self):
+        total = sum(item.precio_final_cobrado for item in self.items.all())
+        self.monto_total = total
+        self.save(update_fields=['monto_total'])
+        return total
+
+
+class DetallePedido(SoftDeleteMixin):
+    pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
+    unidad_fisica = models.OneToOneField(
+        UnidadFisica, on_delete=models.PROTECT, verbose_name="Unidad física",
+        null=True, blank=True,
+    )
+    descripcion = models.CharField(
+        max_length=255, blank=True, default='',
+        verbose_name="Descripción",
+        help_text="Para items personalizados sin modelo/unidad",
+    )
+    precio_final_cobrado = models.DecimalField(
+        max_digits=10, decimal_places=2, verbose_name="Precio final cobrado",
+        help_text="Precio personalizado si se negoció"
+    )
+    estado_previo = models.CharField(
+        max_length=20, blank=True, default='STOCK',
+        verbose_name="Estado previo de la unidad",
+        help_text="Estado de la unidad antes de ser vendida, para restaurar al quitar"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Detalle de Pedido'
+        verbose_name_plural = 'Detalles de Pedido'
+
+    def __str__(self):
+        if self.unidad_fisica:
+            return f"{self.unidad_fisica} - ${self.precio_final_cobrado}"
+        return f"{self.descripcion} - ${self.precio_final_cobrado}"
+
+
+
+
+
+# ─── Flujo de Envíos ──────────────────────────────────────────
+
+ESTADO_ENVIO_CHOICES = [
+    ('ENVIAR', 'Enviar'),
+    ('EN_CAMINO', 'En Camino'),
+    ('ENTREGADO', 'Entregado'),
+    ('DEVOLUCION', 'Devolución'),
+    ('CAMBIO', 'Cambio'),
+    ('ENVIO_KOUX', 'Envío hacia Koux'),
+    ('RECIBIDO_KOUX', 'Recibido en Koux'),
+    ('CAMBIO_ENVIAR', 'Enviar Cambio'),
+    ('CAMBIO_EN_CAMINO', 'Cambio en Camino'),
+    ('CAMBIO_ENTREGADO', 'Cambio Entregado'),
+]
+
+ESTADO_ENVIO_DICT = dict(ESTADO_ENVIO_CHOICES)
+
+# Mapeo: estado_envio → nombre de EstadoPedido para sincronización automática
+# None = mantener el estado_logistico actual; 'DYNAMIC' = resolver en runtime
+ENVIO_A_LOGISTICO = {
+    'ENVIAR': 'Proceso de Envío',
+    'EN_CAMINO': 'Proceso de Envío',
+    'ENTREGADO': 'Finalizado',
+    'DEVOLUCION': 'Devolución',
+    'CAMBIO': 'Cambio',
+    'ENVIO_KOUX': None,               # Mantiene Devolución o Cambio
+    'RECIBIDO_KOUX': 'DYNAMIC',       # Finalizado si Devolución, Cambio si Cambio
+    'CAMBIO_ENVIAR': 'Cambio',
+    'CAMBIO_EN_CAMINO': 'Cambio',
+    'CAMBIO_ENTREGADO': 'Finalizado',
+}
+
+
+def sincronizar_estado_logistico(pedido, estado_envio_key, save=False):
+    """Sincroniza estado_logistico con el estado_envio actual.
+
+    Busca (o crea) el EstadoPedido cuyo nombre corresponde al estado_envio
+    según ENVIO_A_LOGISTICO y lo asigna al pedido.
+    """
+    from django.db import IntegrityError
+    
+    nombre = ENVIO_A_LOGISTICO.get(estado_envio_key)
+    if nombre is None:
+        # Mantener estado actual
+        if save:
+            pedido.save(update_fields=['estado_logistico'])
+        return
+    if nombre == 'DYNAMIC':
+        # RECIBIDO_KOUX: si es Devolución → Finalizado, si es Cambio → mantener
+        estado_actual = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+        if estado_actual == 'Devolución':
+            nombre = 'Finalizado'
+        else:
+            # Cambio: mantener estado actual
+            if save:
+                pedido.save(update_fields=['estado_logistico'])
+            return
+    
+    # Manejo de race condition: si dos procesos intentan crear simultáneamente
+    try:
+        estado_obj, _ = EstadoPedido.objects.get_or_create(nombre=nombre)
+    except IntegrityError:
+        # Otro proceso creó el registro entre get() y create()
+        # Usar all_objects para incluir registros soft-deleted
+        try:
+            estado_obj = EstadoPedido.all_objects.get(nombre=nombre)
+        except EstadoPedido.DoesNotExist:
+            # Si aún no existe, saltar la sincronización
+            return
+    
+    pedido.estado_logistico = estado_obj
+    if save:
+        pedido.save(update_fields=['estado_logistico'])
+
+
+# Transiciones válidas: estado_actual → [estados posibles]
+TRANSICIONES_ENVIO = {
+    'ENVIAR': ['EN_CAMINO'],
+    'EN_CAMINO': ['ENTREGADO'],
+    'ENTREGADO': ['DEVOLUCION', 'CAMBIO'],
+    'DEVOLUCION': ['ENVIO_KOUX'],
+    'CAMBIO': ['ENVIO_KOUX'],
+    'ENVIO_KOUX': ['RECIBIDO_KOUX'],
+    'RECIBIDO_KOUX': ['CAMBIO_ENVIAR'],   # Solo visible si Cambio (filtrado en view)
+    'CAMBIO_ENVIAR': ['CAMBIO_EN_CAMINO'],
+    'CAMBIO_EN_CAMINO': ['CAMBIO_ENTREGADO'],
+    'CAMBIO_ENTREGADO': ['DEVOLUCION', 'CAMBIO'],  # Puede repetirse
+}
+
+# Tramos lógicos que tienen costo configurable
+TRAMO_CHOICES = [
+    ('ENVIO_INICIAL', 'Envío Inicial'),
+    ('DEVOLUCION', 'Devolución al Local'),
+    ('CAMBIO', 'Envío de Cambio'),
+]
+
+
+class CostoTramoEnvio(models.Model):
+    """Costos estándar por tramo de envío (configurables globalmente)."""
+    tramo = models.CharField(
+        max_length=20, choices=TRAMO_CHOICES, unique=True,
+        verbose_name="Tramo"
+    )
+    costo_estandar = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        verbose_name="Costo estándar"
+    )
+
+    class Meta:
+        verbose_name = 'Costo de Tramo de Envío'
+        verbose_name_plural = 'Costos de Tramos de Envío'
+        ordering = ['tramo']
+
+    def __str__(self):
+        return f"{self.get_tramo_display()} — ${self.costo_estandar}"
+
+
+class MovimientoEnvio(models.Model):
+    """Cada transición de estado en el flujo de envío de un pedido."""
+    pedido = models.ForeignKey(
+        Pedido, related_name='movimientos_envio', on_delete=models.CASCADE
+    )
+    estado = models.CharField(
+        max_length=25, choices=ESTADO_ENVIO_CHOICES,
+        verbose_name="Estado"
+    )
+    tramo = models.CharField(
+        max_length=20, choices=TRAMO_CHOICES, blank=True, default='',
+        verbose_name="Tramo de costo",
+        help_text="Tramo asociado a este movimiento (si tiene costo)"
+    )
+    costo = models.DecimalField(
+        max_digits=15, decimal_places=2, default=0, null=True, blank=True,
+        verbose_name="Costo de envío",
+        help_text="Costo real; pre-cargado del estándar, editable"
+    )
+    numero_seguimiento = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name="Número de seguimiento",
+        help_text="Tracking number del envío en este tramo"
+    )
+    notas = models.TextField(blank=True, verbose_name="Notas")
+    fecha = models.DateTimeField(auto_now_add=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Movimiento de Envío'
+        verbose_name_plural = 'Movimientos de Envío'
+        ordering = ['fecha']
+
+    def __str__(self):
+        return f"Pedido #{self.pedido_id} → {self.get_estado_display()}"

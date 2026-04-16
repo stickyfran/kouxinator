@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load ventas_tags %}
+
+{% block title %}Movimientos de {{ insumo.nombre }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-boxes-stacked mr-2"></i> Producción /
+<a href="{% url 'produccion:insumo_stock' %}" class="hover:text-slate-700">Stock</a> /
+{{ insumo.nombre }}
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">{{ insumo.nombre }}</h1>
+        <p class="text-sm text-slate-500 mt-1">
+            Stock actual:
+            <span class="font-bold {% if insumo.stock_bajo %}text-red-600{% else %}text-emerald-700{% endif %}">
+                {{ insumo.stock_actual|pesos }} {{ insumo.get_unidad_medida_display }}
+            </span>
+            {% if insumo.stock_minimo > 0 %}
+            · Mínimo: {{ insumo.stock_minimo|pesos }}
+            {% endif %}
+        </p>
+    </div>
+    <div class="flex items-center gap-2">
+        <a href="{% url 'produccion:movimiento_insumo_crear' %}?insumo={{ insumo.pk }}&tipo=ENTRADA"
+           class="flex items-center gap-2 font-bold px-4 py-2 rounded-xl text-sm transition bg-emerald-600 text-white hover:bg-emerald-700">
+            <i class="fas fa-arrow-down"></i> Entrada
+        </a>
+        <a href="{% url 'produccion:movimiento_insumo_crear' %}?insumo={{ insumo.pk }}&tipo=SALIDA"
+           class="flex items-center gap-2 font-bold px-4 py-2 rounded-xl text-sm transition bg-orange-500 text-white hover:bg-orange-600">
+            <i class="fas fa-arrow-up"></i> Salida
+        </a>
+    </div>
+</div>
+
+{% if movimientos %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-5 py-3 text-left">Fecha</th>
+                    <th class="px-5 py-3 text-center">Tipo</th>
+                    <th class="px-5 py-3 text-right">Cantidad</th>
+                    <th class="px-5 py-3 text-left">Notas</th>
+                    <th class="px-5 py-3 text-left">Registrado por</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for mov in movimientos %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-5 py-3 text-slate-600">{{ mov.fecha|date:"d/m/Y H:i" }}</td>
+                    <td class="px-5 py-3 text-center">
+                        {% if mov.tipo == 'ENTRADA' %}
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">
+                            <i class="fas fa-arrow-down mr-1"></i>Entrada
+                        </span>
+                        {% else %}
+                        <span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold">
+                            <i class="fas fa-arrow-up mr-1"></i>Salida
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right font-bold {% if mov.tipo == 'ENTRADA' %}text-emerald-700{% else %}text-orange-700{% endif %}">
+                        {% if mov.tipo == 'ENTRADA' %}+{% else %}-{% endif %}{{ mov.cantidad|pesos }}
+                    </td>
+                    <td class="px-5 py-3 text-slate-600 max-w-xs truncate">{{ mov.notas|default:"—" }}</td>
+                    <td class="px-5 py-3 text-slate-500 text-xs">{{ mov.registrado_por|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if movimientos.has_other_pages %}
+<div class="mt-6 flex items-center justify-center gap-2">
+    {% if movimientos.has_previous %}
+    <a href="?page={{ movimientos.previous_page_number }}" class="px-3 py-2 rounded-lg border border-slate-300 text-sm hover:bg-slate-50 transition">← Anterior</a>
+    {% endif %}
+    <span class="text-sm text-slate-500">Página {{ movimientos.number }} de {{ movimientos.paginator.num_pages }}</span>
+    {% if movimientos.has_next %}
+    <a href="?page={{ movimientos.next_page_number }}" class="px-3 py-2 rounded-lg border border-slate-300 text-sm hover:bg-slate-50 transition">Siguiente →</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-clock-rotate-left text-slate-400 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800">Sin movimientos</h3>
+    <p class="mt-1 text-sm text-slate-500">No hay movimientos registrados para este insumo.</p>
+</div>
+{% endif %}
+{% endblock %}
