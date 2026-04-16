@@ -42,6 +42,15 @@ def _ajax_or_redirect(request, msg, redirect_url):
     return redirect(redirect_url)
 
 
+def _metodos_pago_cached():
+    """MetodoPago activos cacheados 10 min (rara vez cambia)."""
+    result = cache.get('metodos_pago_activos')
+    if result is None:
+        result = list(MetodoPago.objects.filter(activo=True))
+        cache.set('metodos_pago_activos', result, 600)
+    return result
+
+
 # ─── Dashboard Ventas ─────────────────────────────────────────
 @login_required
 def dashboard(request):
@@ -109,17 +118,37 @@ def dashboard(request):
             | Q(items__descripcion__icontains=q)
         ).distinct()
     
-    total_pedidos = pedidos_qs.count()
-    monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
-    
-    por_canal = CanalVenta.objects.annotate(
-        num_pedidos=Count('pedido', filter=Q(pedido__in=base_for_canal_badges)),
-        total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=base_for_canal_badges)),
-    )
-    por_estado = EstadoPedido.objects.annotate(
-        num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
-    )
-    
+    # Stats block — cacheado 60s por combo de filtros (salvo con búsqueda de texto)
+    stats_cache_key = f'dash_stats__{canal_filter}__{estado_envio_filter}'
+    cached_stats = cache.get(stats_cache_key) if not q else None
+    if cached_stats:
+        total_pedidos = cached_stats['total_pedidos']
+        monto_total = cached_stats['monto_total']
+        por_canal = cached_stats['por_canal']
+        por_estado = cached_stats['por_estado']
+        procesando_count = cached_stats['procesando_count']
+    else:
+        total_pedidos = pedidos_qs.count()
+        monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
+        por_canal = list(CanalVenta.objects.annotate(
+            num_pedidos=Count('pedido', filter=Q(pedido__in=base_for_canal_badges)),
+            total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=base_for_canal_badges)),
+        ))
+        por_estado = list(EstadoPedido.objects.annotate(
+            num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
+        ))
+        procesando_count = base_for_envio_badges.filter(
+            Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+        ).count()
+        if not q:
+            cache.set(stats_cache_key, {
+                'total_pedidos': total_pedidos,
+                'monto_total': monto_total,
+                'por_canal': por_canal,
+                'por_estado': por_estado,
+                'procesando_count': procesando_count,
+            }, 60)
+
     # Historial: filtrar por fecha, mantener como queryset (no materializar)
     fecha_hace_3_meses = timezone.now() - timedelta(days=90)
     
@@ -144,10 +173,11 @@ def dashboard(request):
     page = paginator.get_page(request.GET.get('page', 1))
     page_pedidos = list(page.object_list)
 
-    # Pre-cargar costos estandar una sola vez
-    costos_std_cache = dict(
-        CostoTramoEnvio.objects.values_list('tramo', 'costo_estandar')
-    )
+    # Pre-cargar costos estandar (cacheado 10 min — rara vez cambia)
+    costos_std_cache = cache.get('costos_tramo_std')
+    if costos_std_cache is None:
+        costos_std_cache = dict(CostoTramoEnvio.objects.values_list('tramo', 'costo_estandar'))
+        cache.set('costos_tramo_std', costos_std_cache, 600)
 
     # Estado produccion labels para el stepper
     ESTADO_PROD_LABELS = dict(UnidadFisica.ESTADOS)
@@ -248,9 +278,6 @@ def dashboard(request):
             procesando_color = en_cambio
         cache.set('procesando_color', procesando_color, 300)
     
-    procesando_count = base_for_envio_badges.filter(
-        Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
-    ).count()
     envio_estados_con_conteo = [{
         'key': 'procesando',
         'label': 'Procesando',
@@ -293,7 +320,7 @@ def dashboard(request):
         'procesando_states': procesando_states,
         'canal_filter': canal_filter,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
         'q': q,
         'year_filter': year_filter,
         'month_filter': month_filter,
@@ -387,7 +414,7 @@ def canal_create(request):
         return redirect('ventas:canal_list')
     return render(request, 'ventas/canal_form.html', {
         'form': form, 'formset': formset, 'titulo': 'Nuevo Canal',
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
     })
 
 
@@ -406,7 +433,7 @@ def canal_edit(request, pk):
         return redirect('ventas:canal_list')
     return render(request, 'ventas/canal_form.html', {
         'form': form, 'formset': formset, 'titulo': f'Editar {canal.nombre}',
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
     })
 
 
@@ -530,7 +557,7 @@ def estado_delete(request, pk):
 @login_required
 def pedido_list(request):
     pedidos = Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related(
-        'items__unidad_fisica__modelo', 'movimientos_envio__registrado_por',
+        'items__unidad_fisica__modelo', 'movimientos_envio__registrado_por', 'pagos',
     ).annotate(
         num_items=Count('items')
     )
@@ -653,7 +680,7 @@ def pedido_edit(request, pk):
 
 @login_required
 def pedido_detail(request, pk):
-    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente'), pk=pk)
+    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo')
 
     # Auto-corregir: si todos los items están en STOCK/VENDIDO y el estado es "En Producción"
@@ -799,7 +826,7 @@ def pedido_detail(request, pk):
         'items_cambiados': items_cambiados,
         'imagenes': pedido.imagenes.all(),
         'pagos_pedido': pedido.pagos.select_related('metodo_pago'),
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
         'monto_restante': pedido.monto_total - (pedido.monto_sena or Decimal('0')),
         'edit_form': edit_form,
         'detalle_form': detalle_form,
@@ -814,7 +841,7 @@ def pedido_detail(request, pk):
 @permiso_required('ventas.ver')
 def pedido_remito(request, pk):
     from produccion.models import ConfiguracionSistema
-    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago'), pk=pk)
+    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related('pagos'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo')
     config = ConfiguracionSistema.get_solo()
     # Último número de seguimiento (si hay envío)
@@ -864,7 +891,7 @@ def pedido_remito(request, pk):
         'remito_titulo': config.remito_titulo or config.nombre_app or 'Kouxinator',
         'qr_data': qr_data,
         'items_texto': items_texto,
-        'saldo_pendiente': pedido.monto_total - (pedido.monto_sena or 0),
+        'saldo_pendiente': pedido.saldo_pendiente,
     })
 
 
@@ -1167,7 +1194,7 @@ def venta_rapida(request, modelo_pk=None):
             esquemas_precios[canal_key] = {}
         esquemas_precios[canal_key][str(e.metodo_pago_id)] = float(e.porcentaje)
 
-    metodos_pago = list(MetodoPago.objects.filter(activo=True).values('pk', 'nombre'))
+    metodos_pago = [{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()]
 
     if request.method == 'POST':
         canal_id = request.POST.get('canal')
@@ -1535,7 +1562,7 @@ def venta_rapida(request, modelo_pk=None):
         'todos_modelos_json': json.dumps(todos_modelos),
         'esquemas_precios_json': json.dumps(esquemas_precios),
         'metodos_pago_json': json.dumps(metodos_pago),
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
         'costo_envio_predeterminado': 0,  # Costo de envío por defecto
     })
 
@@ -2010,7 +2037,7 @@ def cliente_detail(request, pk):
         'total_pagado': total_pagado,
         'saldo_pendiente': saldo_pendiente,
         'saldo_a_favor': saldo_a_favor,
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
         'historial_pagos': historial_pagos,
         'remitos': remitos,
         'from_produccion': request.GET.get('from') == 'produccion',
@@ -2232,7 +2259,7 @@ def remito_mayorista_crear(request, cliente_pk):
     return render(request, 'ventas/remito_mayorista_crear.html', {
         'cliente': cliente,
         'items_disponibles': items_disponibles,
-        'metodos_pago': MetodoPago.objects.filter(activo=True),
+        'metodos_pago': _metodos_pago_cached(),
         'saldo_a_favor': saldo_a_favor,
     })
 

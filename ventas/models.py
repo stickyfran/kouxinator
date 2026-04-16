@@ -193,9 +193,14 @@ class Pedido(SoftDeleteMixin):
 
     @property
     def total_pagado(self):
-        """Suma de todos los pagos parciales + la seña legacy."""
-        from django.db.models import Sum
-        pagos = self.pagos.aggregate(total=Sum('monto'))['total'] or Decimal('0')
+        """Suma de todos los pagos parciales + la seña legacy.
+        Usa el prefetch cache si está disponible, evitando queries N+1."""
+        # Si pagos fue prefetcheado, all() viene de cache — sumar en Python
+        if 'pagos' in getattr(self, '_prefetched_objects_cache', {}):
+            pagos = sum((p.monto for p in self.pagos.all()), Decimal('0'))
+        else:
+            from django.db.models import Sum
+            pagos = self.pagos.aggregate(total=Sum('monto'))['total'] or Decimal('0')
         return pagos + (self.monto_sena or Decimal('0'))
 
     @property
