@@ -451,6 +451,11 @@ class Modelo(SoftDeleteMixin):
         verbose_name="Imagen del modelo",
         help_text="Foto del producto para catálogo visual"
     )
+    imagen_produccion = models.ImageField(
+        upload_to='modelos/produccion/', blank=True, null=True,
+        verbose_name="Imagen de producción",
+        help_text="Foto con instrucciones/detalles para corte y confección"
+    )
 
     # ─── Talleres de corte y confección ───────────────────────
     taller_corte = models.ForeignKey(
@@ -483,12 +488,14 @@ class Modelo(SoftDeleteMixin):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         if self.imagen:
-            self._resize_image(720)
+            self._resize_image(self.imagen)
+        if self.imagen_produccion:
+            self._resize_image(self.imagen_produccion)
 
-    def _resize_image(self, max_size):
+    def _resize_image(self, field, max_size=720):
         """Redimensiona la imagen para que el lado más largo no supere max_size px."""
         try:
-            img_path = self.imagen.path
+            img_path = field.path
             img = PILImage.open(img_path)
             if max(img.size) > max_size:
                 img.thumbnail((max_size, max_size), PILImage.LANCZOS)

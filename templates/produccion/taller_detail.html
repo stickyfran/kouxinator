@@ -102,6 +102,7 @@
                         <th class="px-4 py-3 text-left">Modelo</th>
                         <th class="px-4 py-3 text-center">Costo</th>
                         <th class="px-4 py-3 text-center">Fecha Ingreso</th>
+                        <th class="px-4 py-3 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -129,6 +130,13 @@
                             {% else %}
                                 <span class="text-slate-400">—</span>
                             {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
                         </td>
                     </tr>
                     {% endfor %}
@@ -705,6 +713,14 @@
     {% endif %}
 
     {% endif %}
+
+    <!-- Etiqueta Custom -->
+    <div class="mt-8 flex justify-start">
+        <a href="{% url 'produccion:etiqueta_custom' %}" target="_blank"
+           class="flex items-center gap-2 border border-purple-300 text-purple-700 bg-purple-50 font-semibold px-4 py-2.5 rounded-xl hover:bg-purple-100 transition text-sm">
+            <i class="fas fa-tag"></i> Crear etiqueta custom
+        </a>
+    </div>
 
 </div>
 

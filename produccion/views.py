@@ -1406,6 +1406,79 @@ def pago_comprobante(request, pago_pk):
 
 
 @login_required
+def imprimir_corte(request, pk):
+    """Genera una etiqueta imprimible para una unidad en corte."""
+    unidad = get_object_or_404(
+        UnidadFisica.objects.select_related('modelo', 'taller_corte', 'pedido'),
+        pk=pk
+    )
+    # Resolver imagen para la etiqueta:
+    # 1) imagen_produccion del modelo, 2) imagen del modelo,
+    # 3) para libres/personalizadas: primera imagen del pedido asociado
+    imagen_url = None
+    if unidad.modelo:
+        if unidad.modelo.imagen_produccion:
+            imagen_url = unidad.modelo.imagen_produccion.url
+        elif unidad.modelo.imagen:
+            imagen_url = unidad.modelo.imagen.url
+    if not imagen_url and unidad.pedido_id:
+        primera_img = unidad.pedido.imagenes.first()
+        if primera_img:
+            imagen_url = primera_img.imagen.url
+    return render(request, 'produccion/imprimir_corte.html', {
+        'unidad': unidad,
+        'taller': unidad.taller_corte,
+        'imagen_url': imagen_url,
+    })
+
+
+@login_required
+def etiqueta_custom(request):
+    """Crea una etiqueta imprimible con datos personalizados."""
+    modelos = Modelo.objects.order_by('nombre', 'talle', 'color')
+
+    modelo_id = request.GET.get('modelo_id', '')
+    id_label = request.GET.get('id_label', '')
+    modelo_nombre = request.GET.get('modelo_nombre', '')
+    talle = request.GET.get('talle', '')
+    color = request.GET.get('color', '')
+    notas = request.GET.get('notas', '')
+
+    imagen_url = None
+    modelo_sel = None
+    if modelo_id:
+        try:
+            modelo_sel = Modelo.objects.get(pk=modelo_id)
+            if modelo_sel.imagen_produccion:
+                imagen_url = modelo_sel.imagen_produccion.url
+            elif modelo_sel.imagen:
+                imagen_url = modelo_sel.imagen.url
+            # Auto-complete campos si están vacíos
+            if not modelo_nombre:
+                modelo_nombre = modelo_sel.nombre
+            if not talle:
+                talle = modelo_sel.talle
+            if not color:
+                color = modelo_sel.color
+        except Modelo.DoesNotExist:
+            pass
+
+    mostrar_etiqueta = bool(modelo_id or id_label or modelo_nombre)
+
+    return render(request, 'produccion/etiqueta_custom.html', {
+        'modelos': modelos,
+        'modelo_sel': modelo_sel,
+        'imagen_url': imagen_url,
+        'id_label': id_label,
+        'modelo_nombre': modelo_nombre,
+        'talle': talle,
+        'color': color,
+        'notas': notas,
+        'mostrar_etiqueta': mostrar_etiqueta,
+    })
+
+
+@login_required
 @permiso_required('talleres.crear')
 def taller_create(request):
     form = TallerForm(request.POST or None)

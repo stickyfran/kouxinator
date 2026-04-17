@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Etiqueta Custom — {{ app_name }}</title>
+<style>
+    @page {
+        size: 150mm 100mm;
+        margin: 0;
+    }
+    @media print {
+        html, body { margin: 0; padding: 0; }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print { display: none !important; }
+        .label { box-shadow: none !important; margin: 0 !important; border: none !important; }
+        .form-section { display: none !important; }
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9pt;
+        color: #000;
+        background: #e5e7eb;
+        min-height: 100vh;
+    }
+
+    /* ── Formulario ── */
+    .form-section {
+        max-width: 660px;
+        margin: 24px auto;
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 12px rgba(0,0,0,.08);
+        overflow: hidden;
+    }
+    .form-header {
+        background: #7c3aed;
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13pt;
+        font-weight: 700;
+    }
+    .form-body {
+        padding: 20px 24px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+    .form-body .full { grid-column: 1 / -1; }
+    label {
+        display: block;
+        font-size: 8pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: #64748b;
+        margin-bottom: 4px;
+    }
+    select, input[type="text"], textarea {
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 10pt;
+        font-family: Arial, sans-serif;
+        color: #1e293b;
+        outline: none;
+        transition: border-color .2s;
+        background: #f8fafc;
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+        border-color: #7c3aed;
+        background: #faf5ff;
+    }
+    textarea { resize: vertical; min-height: 54px; }
+    .form-footer {
+        padding: 14px 24px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .btn-gen {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #7c3aed; color: #fff; border: none;
+        padding: 10px 22px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+        text-decoration: none;
+    }
+    .btn-gen:hover { background: #6d28d9; }
+    .btn-back {
+        display: inline-flex; align-items: center; gap: 6px;
+        color: #64748b; text-decoration: none; font-size: 10pt;
+        font-weight: 600; font-family: Arial, sans-serif;
+    }
+    .btn-back:hover { color: #334155; }
+
+    /* ── Etiqueta ── */
+    .label-section { display: none; }
+    .label-section.visible { display: block; }
+
+    .print-bar {
+        max-width: 660px;
+        margin: 0 auto 12px;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 4px 0 12px;
+    }
+    .print-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #4f46e5; color: #fff; border: none;
+        padding: 10px 24px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .print-btn:hover { background: #4338ca; }
+
+    .label {
+        width: 150mm;
+        height: 100mm;
+        padding: 3mm;
+        margin: 0 auto;
+        background: #fff;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 2px 12px rgba(0,0,0,.12);
+        border: 1px solid #ccc;
+        display: flex;
+        gap: 3mm;
+    }
+    .col-img {
+        width: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-right: 1pt solid #ddd;
+        padding-right: 2mm;
+    }
+    .col-img img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    .col-img .no-img {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #999;
+        font-size: 10pt;
+        gap: 2mm;
+    }
+    .col-img .no-img-icon { font-size: 28pt; color: #ccc; }
+    .col-data {
+        width: 50%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2mm;
+        padding-left: 2mm;
+    }
+    .data-row {
+        display: flex;
+        align-items: baseline;
+        gap: 1.5mm;
+        line-height: 1.4;
+        border-bottom: .3pt solid #eee;
+        padding-bottom: 1mm;
+    }
+    .data-row:last-child { border-bottom: none; }
+    .data-lbl {
+        font-size: 7pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: #777;
+        min-width: 16mm;
+        flex-shrink: 0;
+    }
+    .data-val {
+        font-size: 10pt;
+        font-weight: 700;
+        color: #111;
+        word-break: break-word;
+    }
+    .data-val.id-val { font-size: 14pt; font-weight: 900; font-family: 'Courier New', monospace; }
+    .data-val.modelo-val { font-size: 12pt; font-weight: 900; }
+    .data-val.nota-val { font-size: 8pt; font-weight: 600; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<!-- ════════ FORMULARIO ════════ -->
+<div class="form-section no-print">
+    <div class="form-header">
+        ✂ Crear Etiqueta Personalizada
+    </div>
+    <form method="get" action="">
+        <div class="form-body">
+
+            <!-- Selector de modelo (imagen) -->
+            <div class="full">
+                <label for="modelo_id">Modelo (para la imagen)</label>
+                <select name="modelo_id" id="modelo_id">
+                    <option value="">— Sin imagen —</option>
+                    {% for m in modelos %}
+                    <option value="{{ m.pk }}"
+                        data-nombre="{{ m.nombre }}"
+                        data-talle="{{ m.talle }}"
+                        data-color="{{ m.color }}"
+                        {% if modelo_sel and modelo_sel.pk == m.pk %}selected{% endif %}>
+                        {{ m.nombre }} — {{ m.talle }} / {{ m.color }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- ID placeholder -->
+            <div>
+                <label for="id_label">ID / Nº</label>
+                <input type="text" name="id_label" id="id_label"
+                       value="{{ id_label }}" placeholder="Ej: 281">
+            </div>
+
+            <!-- Modelo nombre -->
+            <div>
+                <label for="modelo_nombre">Nombre del Modelo</label>
+                <input type="text" name="modelo_nombre" id="modelo_nombre"
+                       value="{{ modelo_nombre }}" placeholder="Ej: Biker Pro">
+            </div>
+
+            <!-- Talle -->
+            <div>
+                <label for="talle">Talle</label>
+                <input type="text" name="talle" id="talle"
+                       value="{{ talle }}" placeholder="Ej: XL">
+            </div>
+
+            <!-- Color -->
+            <div>
+                <label for="color">Color</label>
+                <input type="text" name="color" id="color"
+                       value="{{ color }}" placeholder="Ej: Negro">
+            </div>
+
+            <!-- Notas -->
+            <div class="full">
+                <label for="notas">Notas / Instrucciones</label>
+                <textarea name="notas" id="notas" placeholder="Ej: Bolsillos internos, cremallera YKK...">{{ notas }}</textarea>
+            </div>
+
+        </div>
+        <div class="form-footer">
+            <button type="submit" class="btn-gen">✂ Generar Etiqueta</button>
+            <a href="javascript:history.back()" class="btn-back">← Volver</a>
+        </div>
+    </form>
+</div>
+
+<!-- ════════ ETIQUETA 150mm × 100mm ════════ -->
+{% if mostrar_etiqueta %}
+<div class="label-section visible no-print">
+    <div class="print-bar">
+        <button class="print-btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
+    </div>
+</div>
+
+<div class="label">
+    <div class="col-img">
+        {% if imagen_url %}
+        <img src="{{ imagen_url }}" alt="Imagen de producción">
+        {% else %}
+        <div class="no-img">
+            <div class="no-img-icon">✂</div>
+            <div>Sin imagen</div>
+        </div>
+        {% endif %}
+    </div>
+    <div class="col-data">
+        {% if id_label %}
+        <div class="data-row">
+            <span class="data-lbl">ID</span>
+            <span class="data-val id-val">#{{ id_label }}</span>
+        </div>
+        {% endif %}
+        {% if modelo_nombre %}
+        <div class="data-row">
+            <span class="data-lbl">Modelo</span>
+            <span class="data-val modelo-val">{{ modelo_nombre }}</span>
+        </div>
+        {% endif %}
+        {% if talle %}
+        <div class="data-row">
+            <span class="data-lbl">Talle</span>
+            <span class="data-val">{{ talle }}</span>
+        </div>
+        {% endif %}
+        {% if color %}
+        <div class="data-row">
+            <span class="data-lbl">Color</span>
+            <span class="data-val">{{ color }}</span>
+        </div>
+        {% endif %}
+        {% if notas %}
+        <div class="data-row">
+            <span class="data-lbl">Nota</span>
+            <span class="data-val nota-val">{{ notas }}</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<script>
+// Al cambiar el modelo, auto-completar nombre/talle/color si están vacíos
+document.getElementById('modelo_id').addEventListener('change', function() {
+    var opt = this.options[this.selectedIndex];
+    var nombre = document.getElementById('modelo_nombre');
+    var talle = document.getElementById('talle');
+    var color = document.getElementById('color');
+    if (opt.value) {
+        if (!nombre.value) nombre.value = opt.dataset.nombre || '';
+        if (!talle.value) talle.value = opt.dataset.talle || '';
+        if (!color.value) color.value = opt.dataset.color || '';
+    }
+});
+</script>
+
+</body>
+</html>

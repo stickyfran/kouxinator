@@ -144,6 +144,36 @@
             </div>
         </div>
 
+        <!-- Sección: Imagen de Producción -->
+        <div class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-orange-200 bg-orange-50 flex items-center gap-2">
+                <i class="fas fa-scissors text-orange-600"></i>
+                <h2 class="text-sm font-bold text-orange-800 uppercase tracking-wide">Imagen de Producción</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                {% if form.instance.imagen_produccion %}
+                <div class="mb-5 flex flex-col sm:flex-row items-start gap-5">
+                    <img src="{{ form.instance.imagen_produccion.url }}" alt="Imagen de producción" class="h-32 w-32 object-cover rounded-xl border border-slate-200 shadow-sm">
+                    <div class="pt-1">
+                        <p class="text-sm font-semibold text-slate-700">Imagen de producción actual</p>
+                        <p class="text-xs text-slate-500 mt-1">Esta imagen se usa en las etiquetas de corte. Subí una nueva para reemplazarla.</p>
+                    </div>
+                </div>
+                {% else %}
+                <div class="mb-5 flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-dashed border-slate-300">
+                    <i class="fas fa-image text-slate-400 text-lg"></i>
+                    <p class="text-sm text-slate-500">Sin imagen de producción. Se usará la imagen del producto en las etiquetas.</p>
+                </div>
+                {% endif %}
+                <div>
+                    <label for="{{ form.imagen_produccion.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.imagen_produccion.label }}</label>
+                    {{ form.imagen_produccion|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm file:mr-4 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 file:cursor-pointer cursor-pointer" }}
+                    {% if form.imagen_produccion.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.imagen_produccion.help_text }}</p>{% endif %}
+                    {% for error in form.imagen_produccion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+        </div>
+
         {% if is_edit and insumo_formset %}
         <!-- Sección: Insumos / Costos -->
         <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">

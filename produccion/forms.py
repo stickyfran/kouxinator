@@ -13,7 +13,7 @@ class ModeloForm(forms.ModelForm):
     class Meta:
         model = Modelo
         fields = [
-            'nombre', 'color', 'genero', 'precio_lista', 'imagen',
+            'nombre', 'color', 'genero', 'precio_lista', 'imagen', 'imagen_produccion',
             'taller_corte', 'costo_corte',
             'taller_confeccion', 'costo_confeccion',
         ]

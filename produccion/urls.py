@@ -15,6 +15,8 @@ urlpatterns = [
     path('talleres/<int:pk>/eliminar/', views.taller_delete, name='taller_delete'),
     path('talleres/exportar/', views.taller_export, name='taller_export'),
     path('pagos/<int:pago_pk>/comprobante/', views.pago_comprobante, name='pago_comprobante'),
+    path('unidades/<int:pk>/imprimir-corte/', views.imprimir_corte, name='imprimir_corte'),
+    path('etiqueta-custom/', views.etiqueta_custom, name='etiqueta_custom'),
 
     # Depósitos
     path('depositos/', views.deposito_list, name='deposito_list'),
