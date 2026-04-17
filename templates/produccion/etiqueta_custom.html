@@ -183,7 +183,7 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: .5px;
-        color: #777;
+        color: #000;
         min-width: 16mm;
         flex-shrink: 0;
     }
@@ -219,7 +219,7 @@
                         data-talle="{{ m.talle }}"
                         data-color="{{ m.color }}"
                         {% if modelo_sel and modelo_sel.pk == m.pk %}selected{% endif %}>
-                        {{ m.nombre }} — {{ m.talle }} / {{ m.color }}
+                        {{ m.nombre }}
                     </option>
                     {% endfor %}
                 </select>
@@ -317,6 +317,10 @@
             <span class="data-val nota-val">{{ notas }}</span>
         </div>
         {% endif %}
+        <div class="data-row">
+            <span class="data-lbl">Fecha</span>
+            <span class="data-val">{{ "now"|date:"d/m/Y" }}</span>
+        </div>
     </div>
 </div>
 {% endif %}

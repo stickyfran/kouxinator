@@ -1435,7 +1435,10 @@ def imprimir_corte(request, pk):
 @login_required
 def etiqueta_custom(request):
     """Crea una etiqueta imprimible con datos personalizados."""
-    modelos = Modelo.objects.order_by('nombre', 'talle', 'color')
+    # Solo modelos únicos por nombre (un representante de cada nombre)
+    from django.db.models import Min
+    modelos_pks = Modelo.objects.values('nombre').annotate(pk_min=Min('pk')).values_list('pk_min', flat=True)
+    modelos = Modelo.objects.filter(pk__in=modelos_pks).order_by('nombre')
 
     modelo_id = request.GET.get('modelo_id', '')
     id_label = request.GET.get('id_label', '')
