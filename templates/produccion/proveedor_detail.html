@@ -21,6 +21,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                 <div class="flex flex-wrap gap-2 mt-1">
                     {% if proveedor.telefono %}<span class="text-sm text-slate-500"><i class="fas fa-phone mr-1"></i>{{ proveedor.telefono }}</span>{% endif %}
                     {% if proveedor.email %}<span class="text-sm text-slate-500"><i class="fas fa-envelope mr-1"></i>{{ proveedor.email }}</span>{% endif %}
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full {% if proveedor.moneda_cuenta == 'USD' %}bg-blue-100 text-blue-700{% else %}bg-emerald-100 text-emerald-700{% endif %}">Cuenta en {% if proveedor.moneda_cuenta == 'USD' %}USD{% else %}ARS{% endif %}</span>
                 </div>
                 {% if proveedor.direccion %}
                 <p class="text-sm text-slate-500 mt-1"><i class="fas fa-map-marker-alt mr-1"></i>{{ proveedor.direccion }}</p>
@@ -46,22 +47,22 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
     </div>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
         <div class="text-xs font-semibold text-slate-500 uppercase">Total Comprado</div>
-        <div class="text-2xl font-bold text-orange-600 mt-1">${{ total_comprado|pesos }}</div>
+        <div class="text-2xl font-bold text-orange-600 mt-1">{{ proveedor.moneda_simbolo }}{{ total_comprado|pesos }}</div>
     </div>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
         <div class="text-xs font-semibold text-slate-500 uppercase">Total Pagado</div>
-        <div class="text-2xl font-bold text-indigo-600 mt-1">${{ total_pagado|pesos }}</div>
+        <div class="text-2xl font-bold text-indigo-600 mt-1">{{ proveedor.moneda_simbolo }}{{ total_pagado|pesos }}</div>
     </div>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
         {% if saldo_deudor > 0 %}
         <div class="text-xs font-semibold text-slate-500 uppercase">Saldo Deudor</div>
-        <div class="text-2xl font-bold text-red-600 mt-1">${{ saldo_deudor|pesos }}</div>
+        <div class="text-2xl font-bold text-red-600 mt-1">{{ proveedor.moneda_simbolo }}{{ saldo_deudor|pesos }}</div>
         {% elif saldo_deudor < 0 %}
         <div class="text-xs font-semibold text-emerald-600 uppercase">Saldo a Favor</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1">${{ saldo_a_favor|pesos }}</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1">{{ proveedor.moneda_simbolo }}{{ saldo_a_favor|pesos }}</div>
         {% else %}
         <div class="text-xs font-semibold text-slate-500 uppercase">Saldo</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1">$0</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1">{{ proveedor.moneda_simbolo }}0</div>
         {% endif %}
     </div>
 </div>
@@ -126,7 +127,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-xs text-slate-500">{{ pago.notas|default:"—" }}</td>
-                    <td class="px-4 py-3 text-right font-bold text-emerald-700">${{ pago.monto|pesos }}</td>
+                    <td class="px-4 py-3 text-right font-bold text-emerald-700">{{ pago.moneda_simbolo }}{{ pago.monto|pesos }}{% if pago.moneda != proveedor.moneda_cuenta and pago.tipo_cambio %} <span class="text-xs font-normal text-slate-400">(TC: {{ pago.tipo_cambio }})</span>{% endif %}</td>
                     <td class="px-4 py-3 text-center">
                         <form method="post" action="{% url 'produccion:pago_proveedor_delete' pago.pk %}" class="inline">
                             {% csrf_token %}
@@ -174,6 +175,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                             <th class="py-1 text-left">Insumo</th>
                             <th class="py-1 text-right">Cantidad</th>
                             <th class="py-1 text-right">Precio Unit.</th>
+                            <th class="py-1 text-center">Moneda</th>
                             <th class="py-1 text-right">Subtotal</th>
                         </tr>
                     </thead>
@@ -182,15 +184,16 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                         <tr>
                             <td class="py-1.5 font-semibold text-slate-700">{{ item.insumo.nombre }}</td>
                             <td class="py-1.5 text-right text-slate-600">{{ item.cantidad }} {{ item.insumo.get_unidad_medida_display }}</td>
-                            <td class="py-1.5 text-right text-slate-600">${{ item.precio_unitario|pesos }}</td>
-                            <td class="py-1.5 text-right font-bold text-slate-800">${{ item.subtotal|pesos }}</td>
+                            <td class="py-1.5 text-right text-slate-600">{{ item.moneda_simbolo }}{{ item.precio_unitario|pesos }}</td>
+                            <td class="py-1.5 text-center"><span class="text-xs px-1.5 py-0.5 rounded {% if item.moneda == 'USD' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ item.moneda }}</span></td>
+                            <td class="py-1.5 text-right font-bold text-slate-800">{{ item.moneda_simbolo }}{{ item.subtotal|pesos }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                     <tfoot>
                         <tr class="border-t border-slate-200">
-                            <td colspan="3" class="py-2 text-right font-bold text-slate-600">Total insumos:</td>
-                            <td class="py-2 text-right font-bold text-orange-700">${{ compra.total|pesos }}</td>
+                            <td colspan="4" class="py-2 text-right font-bold text-slate-600">Total ({{ proveedor.moneda_simbolo }}):</td>
+                            <td class="py-2 text-right font-bold text-orange-700">{{ proveedor.moneda_simbolo }}{{ compra.total|pesos }}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -202,7 +205,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                 {% for pago in compra.pagos_asociados.all %}
                 <div class="flex items-center gap-3 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 mb-2 text-sm">
                     <i class="fas fa-money-bill-wave text-emerald-500"></i>
-                    <span class="font-bold text-emerald-700">${{ pago.monto|pesos }}</span>
+                    <span class="font-bold text-emerald-700">{{ pago.moneda_simbolo }}{{ pago.monto|pesos }}</span>
                     {% if pago.metodo_pago %}<span class="text-xs text-emerald-600">· {{ pago.metodo_pago.nombre }}</span>{% endif %}
                     {% if pago.notas %}<span class="text-xs text-slate-500">· {{ pago.notas }}</span>{% endif %}
                     <span class="text-xs text-slate-400 ml-auto">Pago incluido en remito</span>
@@ -214,11 +217,11 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
                     <span class="text-xs font-semibold text-slate-500">Saldo restante al {{ compra.fecha|date:"d/m/Y H:i" }}:</span>
                     <span class="font-bold text-sm {% if compra.saldo_al_momento > 0 %}text-red-600{% elif compra.saldo_al_momento < 0 %}text-emerald-600{% else %}text-slate-500{% endif %}">
                         {% if compra.saldo_al_momento > 0 %}
-                        ${{ compra.saldo_al_momento|pesos }} <span class="font-normal text-xs">a pagar</span>
+                        {{ proveedor.moneda_simbolo }}{{ compra.saldo_al_momento|pesos }} <span class="font-normal text-xs">a pagar</span>
                         {% elif compra.saldo_al_momento < 0 %}
-                        ${{ compra.saldo_al_momento|pesos|slice:"1:" }} <span class="font-normal text-xs">a favor</span>
+                        {{ proveedor.moneda_simbolo }}{{ compra.saldo_al_momento|pesos|slice:"1:" }} <span class="font-normal text-xs">a favor</span>
                         {% else %}
-                        $0
+                        {{ proveedor.moneda_simbolo }}0
                         {% endif %}
                     </span>
                 </div>

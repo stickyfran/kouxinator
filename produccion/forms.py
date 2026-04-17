@@ -31,7 +31,7 @@ class ModeloForm(forms.ModelForm):
 class ProveedorForm(forms.ModelForm):
     class Meta:
         model = Proveedor
-        fields = ['nombre', 'telefono', 'email', 'direccion', 'notas']
+        fields = ['nombre', 'telefono', 'email', 'direccion', 'moneda_cuenta', 'notas']
         widgets = {
             'notas': forms.Textarea(attrs={'rows': 2}),
         }
@@ -141,7 +141,7 @@ class DetalleCompraForm(forms.ModelForm):
 class PagoProveedorForm(forms.ModelForm):
     class Meta:
         model = PagoProveedor
-        fields = ['monto', 'metodo_pago', 'notas']
+        fields = ['monto', 'moneda', 'tipo_cambio', 'metodo_pago', 'notas']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -149,6 +149,7 @@ class PagoProveedorForm(forms.ModelForm):
         self.fields['metodo_pago'].queryset = MetodoPago.objects.filter(activo=True)
         self.fields['metodo_pago'].required = False
         self.fields['metodo_pago'].empty_label = '— Método de pago —'
+        self.fields['tipo_cambio'].required = False
 
 
 class TipoCambioForm(forms.ModelForm):

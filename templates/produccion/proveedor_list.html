@@ -54,9 +54,9 @@
                 </td>
                 <td class="px-5 py-3 text-right">
                     {% if p.saldo_deudor > 0 %}
-                    <span class="text-sm font-bold text-red-600">${{ p.saldo_deudor|pesos }}</span>
+                    <span class="text-sm font-bold text-red-600">{{ p.moneda_simbolo }}{{ p.saldo_deudor|pesos }}</span>
                     {% elif p.saldo_deudor < 0 %}
-                    <span class="text-sm font-bold text-emerald-600">${{ p.saldo_deudor|pesos }}</span>
+                    <span class="text-sm font-bold text-emerald-600">{{ p.moneda_simbolo }}{{ p.saldo_deudor|pesos }}</span>
                     {% else %}
                     <span class="text-xs text-slate-300">—</span>
                     {% endif %}

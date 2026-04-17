@@ -202,10 +202,19 @@ class HistorialPrecioInsumo(models.Model):
 # ─── Proveedor ───────────────────────────────────────────────
 class Proveedor(SoftDeleteMixin):
     """Proveedor de insumos."""
+    MONEDA_CHOICES = [
+        ('ARS', 'Pesos (ARS)'),
+        ('USD', 'Dólares (USD)'),
+    ]
     nombre = models.CharField(max_length=150, verbose_name="Nombre / Razón social")
     telefono = models.CharField(max_length=50, blank=True, verbose_name="Teléfono")
     email = models.EmailField(blank=True, verbose_name="Email")
     direccion = models.CharField(max_length=200, blank=True, verbose_name="Dirección")
+    moneda_cuenta = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS',
+        verbose_name="Moneda de cuenta",
+        help_text="Moneda en la que se lleva el saldo de este proveedor"
+    )
     notas = models.TextField(blank=True, verbose_name="Notas")
 
     history = HistoricalRecords()
@@ -217,6 +226,10 @@ class Proveedor(SoftDeleteMixin):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def moneda_simbolo(self):
+        return 'US$' if self.moneda_cuenta == 'USD' else '$'
 
 
 class Insumo(SoftDeleteMixin):
@@ -346,6 +359,11 @@ class CompraProveedor(models.Model):
     )
     fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
     notas = models.TextField(blank=True, verbose_name="Notas")
+    tipo_cambio = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        verbose_name="Tipo de cambio (ARS/USD)",
+        help_text="Cotización del dólar al momento del remito"
+    )
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True
@@ -361,14 +379,27 @@ class CompraProveedor(models.Model):
 
     @property
     def total(self):
-        agg = self.items.aggregate(
-            total=Sum(F('cantidad') * F('precio_unitario'))
-        )
-        return agg['total'] or Decimal('0')
+        """Total del remito en la moneda de cuenta del proveedor."""
+        moneda_cuenta = self.proveedor.moneda_cuenta
+        tc = self.tipo_cambio or Decimal('1')
+        total = Decimal('0')
+        for item in self.items.all():
+            sub = item.cantidad * item.precio_unitario
+            if item.moneda == moneda_cuenta:
+                total += sub
+            elif item.moneda == 'USD' and moneda_cuenta == 'ARS':
+                total += sub * tc
+            elif item.moneda == 'ARS' and moneda_cuenta == 'USD':
+                total += (sub / tc) if tc > 0 else sub
+        return total.quantize(Decimal('0.01'))
 
 
 class DetalleCompra(models.Model):
     """Línea de compra: insumo + cantidad + precio unitario."""
+    MONEDA_CHOICES = [
+        ('ARS', 'Pesos (ARS)'),
+        ('USD', 'Dólares (USD)'),
+    ]
     compra = models.ForeignKey(
         CompraProveedor, on_delete=models.CASCADE, related_name='items'
     )
@@ -380,21 +411,34 @@ class DetalleCompra(models.Model):
     precio_unitario = models.DecimalField(
         max_digits=10, decimal_places=2, verbose_name="Precio unitario"
     )
+    moneda = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS',
+        verbose_name="Moneda"
+    )
 
     class Meta:
         verbose_name = 'Detalle de Compra'
         verbose_name_plural = 'Detalles de Compra'
 
     def __str__(self):
-        return f"{self.cantidad} x {self.insumo.nombre} @ ${self.precio_unitario}"
+        simbolo = 'US$' if self.moneda == 'USD' else '$'
+        return f"{self.cantidad} x {self.insumo.nombre} @ {simbolo}{self.precio_unitario}"
 
     @property
     def subtotal(self):
         return self.cantidad * self.precio_unitario
 
+    @property
+    def moneda_simbolo(self):
+        return 'US$' if self.moneda == 'USD' else '$'
+
 
 class PagoProveedor(models.Model):
     """Pago realizado a un proveedor."""
+    MONEDA_CHOICES = [
+        ('ARS', 'Pesos (ARS)'),
+        ('USD', 'Dólares (USD)'),
+    ]
     proveedor = models.ForeignKey(
         Proveedor, on_delete=models.CASCADE, related_name='pagos',
         verbose_name="Proveedor"
@@ -405,6 +449,15 @@ class PagoProveedor(models.Model):
         verbose_name="Remito asociado"
     )
     monto = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Monto")
+    moneda = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS',
+        verbose_name="Moneda del pago"
+    )
+    tipo_cambio = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        verbose_name="Tipo de cambio (ARS/USD)",
+        help_text="Cotización del dólar al momento del pago"
+    )
     metodo_pago = models.ForeignKey(
         'ventas.MetodoPago', on_delete=models.SET_NULL,
         null=True, blank=True, verbose_name="Método de pago"
@@ -422,7 +475,25 @@ class PagoProveedor(models.Model):
         ordering = ['-fecha']
 
     def __str__(self):
-        return f"Pago ${self.monto} — {self.proveedor.nombre} ({self.fecha:%d/%m/%Y})"
+        simbolo = 'US$' if self.moneda == 'USD' else '$'
+        return f"Pago {simbolo}{self.monto} — {self.proveedor.nombre} ({self.fecha:%d/%m/%Y})"
+
+    @property
+    def monto_cuenta(self):
+        """Monto convertido a la moneda de cuenta del proveedor."""
+        moneda_cuenta = self.proveedor.moneda_cuenta
+        tc = self.tipo_cambio or Decimal('1')
+        if self.moneda == moneda_cuenta:
+            return self.monto
+        elif self.moneda == 'USD' and moneda_cuenta == 'ARS':
+            return (self.monto * tc).quantize(Decimal('0.01'))
+        elif self.moneda == 'ARS' and moneda_cuenta == 'USD':
+            return (self.monto / tc).quantize(Decimal('0.01')) if tc > 0 else self.monto
+        return self.monto
+
+    @property
+    def moneda_simbolo(self):
+        return 'US$' if self.moneda == 'USD' else '$'
 
 
 class Modelo(SoftDeleteMixin):

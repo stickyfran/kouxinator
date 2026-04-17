@@ -59,12 +59,12 @@ VALID_TRANSITIONS = UnidadFisica.VALID_TRANSITIONS
 @login_required
 def proveedor_list(request):
     proveedores = Proveedor.objects.annotate(num_insumos=Count('insumos'))
-    # Calcular saldo para cada proveedor
+    # Calcular saldo para cada proveedor (en su moneda de cuenta)
     for p in proveedores:
         total_comprado = Decimal('0')
         for c in p.compras.all():
             total_comprado += c.total
-        total_pagado = p.pagos.aggregate(total=Sum('monto'))['total'] or Decimal('0')
+        total_pagado = sum(pago.monto_cuenta for pago in p.pagos.all())
         p.saldo_deudor = total_comprado - total_pagado
 
     # Insumos con búsqueda y paginación
@@ -141,9 +141,9 @@ def proveedor_detail(request, pk):
         .order_by('-fecha')
     )
 
-    # Totales globales
+    # Totales globales (en moneda de cuenta del proveedor)
     total_comprado = sum(c.total for c in compras)
-    total_pagado = sum(p.monto for p in pagos)
+    total_pagado = sum(p.monto_cuenta for p in pagos)
     saldo_deudor = total_comprado - total_pagado
     saldo_a_favor = max(Decimal('0'), -saldo_deudor)
 
@@ -155,7 +155,7 @@ def proveedor_detail(request, pk):
     for compra in compras_asc:
         # Sumar pagos anteriores o simultáneos a esta compra
         while pago_idx < len(pagos_asc) and pagos_asc[pago_idx].fecha <= compra.fecha:
-            running -= pagos_asc[pago_idx].monto
+            running -= pagos_asc[pago_idx].monto_cuenta
             pago_idx += 1
         running += compra.total
         compra.saldo_al_momento = running
@@ -193,23 +193,42 @@ def proveedor_detail(request, pk):
 def compra_proveedor_create(request, pk):
     proveedor = get_object_or_404(Proveedor, pk=pk)
 
-    # Current balance
+    # Current balance (en moneda de cuenta del proveedor)
     total_comprado_actual = sum(c.total for c in CompraProveedor.objects.filter(proveedor=proveedor).prefetch_related('items'))
-    total_pagado_actual = PagoProveedor.objects.filter(proveedor=proveedor).aggregate(t=Sum('monto'))['t'] or Decimal('0')
+    total_pagado_actual = sum(p.monto_cuenta for p in PagoProveedor.objects.filter(proveedor=proveedor))
     saldo_actual = total_comprado_actual - total_pagado_actual
 
     from ventas.models import MetodoPago
     metodos_pago = MetodoPago.objects.filter(activo=True)
+
+    # Último tipo de cambio usado en remitos de este proveedor
+    ultima_compra_con_tc = CompraProveedor.objects.filter(
+        proveedor=proveedor, tipo_cambio__isnull=False
+    ).order_by('-fecha').first()
+    ultimo_tc = ultima_compra_con_tc.tipo_cambio if ultima_compra_con_tc else TipoCambio.dolar_actual()
 
     if request.method == 'POST':
         form = CompraProveedorForm(request.POST)
         insumo_ids = request.POST.getlist('item_insumo')
         cantidades = request.POST.getlist('item_cantidad')
         precios = request.POST.getlist('item_precio')
+        monedas_items = request.POST.getlist('item_moneda')
+
+        # Tipo de cambio del remito
+        tc_raw = request.POST.get('tipo_cambio', '').strip()
+        tipo_cambio_remito = None
+        if tc_raw:
+            try:
+                tipo_cambio_remito = Decimal(str(tc_raw).replace(',', '.'))
+                if tipo_cambio_remito <= 0:
+                    tipo_cambio_remito = None
+            except Exception:
+                tipo_cambio_remito = None
 
         # Payment fields
         pago_monto_raw = request.POST.get('pago_monto', '').strip()
         pago_metodo_id = request.POST.get('pago_metodo_pago', '').strip()
+        pago_moneda = request.POST.get('pago_moneda', 'ARS').strip()
 
         # PrecioFormatter already unformats on submit (removes dots, converts comma→dot)
         pago_monto = None
@@ -229,26 +248,32 @@ def compra_proveedor_create(request, pk):
             return render(request, 'produccion/compra_proveedor_form.html', {
                 'form': form, 'proveedor': proveedor, 'insumos': Insumo.objects.all(),
                 'metodos_pago': metodos_pago, 'saldo_actual': saldo_actual,
+                'ultimo_tc': ultimo_tc,
             })
 
         if form.is_valid():
             with transaction.atomic():
                 compra = form.save(commit=False)
                 compra.proveedor = proveedor
+                compra.tipo_cambio = tipo_cambio_remito
                 compra.registrado_por = request.user
                 compra.save()
 
-                for ins_id, cant, precio in zip(insumo_ids, cantidades, precios):
+                for i, (ins_id, cant, precio) in enumerate(zip(insumo_ids, cantidades, precios)):
                     if not ins_id or not cant or not precio:
                         continue
                     insumo = Insumo.objects.get(pk=int(ins_id))
                     cant_dec = Decimal(str(cant))
                     precio_dec = Decimal(str(precio).replace(',', '.'))
+                    moneda_item = monedas_items[i] if i < len(monedas_items) else 'ARS'
+                    if moneda_item not in ('ARS', 'USD'):
+                        moneda_item = 'ARS'
                     DetalleCompra.objects.create(
                         compra=compra,
                         insumo=insumo,
                         cantidad=cant_dec,
                         precio_unitario=precio_dec,
+                        moneda=moneda_item,
                     )
                     MovimientoInsumo.objects.create(
                         insumo=insumo,
@@ -269,6 +294,8 @@ def compra_proveedor_create(request, pk):
                         proveedor=proveedor,
                         compra=compra,
                         monto=pago_monto,
+                        moneda=pago_moneda if pago_moneda in ('ARS', 'USD') else 'ARS',
+                        tipo_cambio=tipo_cambio_remito,
                         metodo_pago=metodo,
                         notas=request.POST.get('pago_notas', '').strip(),
                         registrado_por=request.user,
@@ -284,6 +311,7 @@ def compra_proveedor_create(request, pk):
     return render(request, 'produccion/compra_proveedor_form.html', {
         'form': form, 'proveedor': proveedor, 'insumos': Insumo.objects.all(),
         'metodos_pago': metodos_pago, 'saldo_actual': saldo_actual,
+        'ultimo_tc': ultimo_tc,
     })
 
 
@@ -298,7 +326,8 @@ def pago_proveedor_add(request, pk):
         pago.registrado_por = request.user
         pago.save()
         audit_crear(request, pago)
-        messages.success(request, f'Pago de ${pago.monto} registrado.')
+        simbolo = 'US$' if pago.moneda == 'USD' else '$'
+        messages.success(request, f'Pago de {simbolo}{pago.monto} registrado.')
     else:
         messages.error(request, 'Error al registrar el pago.')
     return redirect('produccion:proveedor_detail', pk=pk)
