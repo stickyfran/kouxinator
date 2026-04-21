@@ -72,6 +72,9 @@ urlpatterns = [
     path('envios/costos/', views.costos_envio, name='costos_envio'),
     path('pedidos/<int:pk>/envio/avanzar/', views.envio_avanzar, name='envio_avanzar'),
 
+    # Reportes
+    path('reportes/', views.reportes_mensuales, name='reportes_mensuales'),
+
     # Papelera & Historial
     path('papelera/', views.papelera, name='papelera'),
     path('restaurar/<str:modelo_nombre>/<int:pk>/', views.restore_item, name='restore_item'),

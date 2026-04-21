@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% load ventas_tags %}
+
+{% block title %}Reportes Mensuales — {{ app_name }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="text-sm text-slate-500 mb-4">
+    <a href="{% url 'ventas:dashboard' %}" class="hover:text-indigo-600">Ventas</a>
+    <span class="mx-2">/</span>
+    <span class="text-slate-700 font-semibold">Reportes Mensuales</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+
+<!-- Filtros -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <form method="get" class="flex flex-wrap items-end gap-4">
+        <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Año</label>
+            <select name="año" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <option value="">Todos</option>
+                {% for año in años_disponibles %}
+                <option value="{{ año }}" {% if año_filter == año|stringformat:'d' %}selected{% endif %}>{{ año }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mes</label>
+            <select name="mes" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <option value="">Todos</option>
+                {% for num, nombre in meses %}
+                <option value="{{ num }}" {% if mes_filter == num|stringformat:'d' %}selected{% endif %}>{{ nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tipo de Cliente</label>
+            <select name="tipo_cliente" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <option value="todos" {% if tipo_cliente == 'todos' %}selected{% endif %}>Todos</option>
+                <option value="minorista" {% if tipo_cliente == 'minorista' %}selected{% endif %}>Minorista</option>
+                <option value="mayorista" {% if tipo_cliente == 'mayorista' %}selected{% endif %}>Mayorista</option>
+            </select>
+        </div>
+
+        <button type="submit" class="bg-indigo-600 text-white font-semibold px-5 py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm">
+            <i class="fas fa-filter mr-2"></i>Filtrar
+        </button>
+
+        {% if año_filter or mes_filter or tipo_cliente != 'todos' %}
+        <a href="{% url 'ventas:reportes_mensuales' %}" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 transition">
+            <i class="fas fa-times mr-1"></i>Limpiar
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Tarjetas de Totales -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Ventas Brutas -->
+    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-dollar-sign text-3xl opacity-80"></i>
+            <span class="text-xs font-semibold bg-white/20 px-2 py-1 rounded">Total</span>
+        </div>
+        <div class="text-3xl font-bold mb-1">${{ totales.ventas_brutas|pesos }}</div>
+        <div class="text-sm opacity-90">Ventas Brutas</div>
+    </div>
+
+    <!-- Ganancias Netas -->
+    <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-chart-line text-3xl opacity-80"></i>
+            <span class="text-xs font-semibold bg-white/20 px-2 py-1 rounded">Estimado</span>
+        </div>
+        <div class="text-3xl font-bold mb-1">${{ totales.ganancias_netas|pesos }}</div>
+        <div class="text-sm opacity-90">Ganancias Netas</div>
+    </div>
+
+    <!-- Camperas Vendidas -->
+    <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-tshirt text-3xl opacity-80"></i>
+            <span class="text-xs font-semibold bg-white/20 px-2 py-1 rounded">Unidades</span>
+        </div>
+        <div class="text-3xl font-bold mb-1">{{ totales.cantidad_camperas }}</div>
+        <div class="text-sm opacity-90">Camperas Vendidas</div>
+    </div>
+
+    <!-- Pedidos -->
+    <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white">
+        <div class="flex items-center justify-between mb-2">
+            <i class="fas fa-shopping-cart text-3xl opacity-80"></i>
+            <span class="text-xs font-semibold bg-white/20 px-2 py-1 rounded">Total</span>
+        </div>
+        <div class="text-3xl font-bold mb-1">{{ totales.cantidad_pedidos }}</div>
+        <div class="text-sm opacity-90">Pedidos</div>
+    </div>
+</div>
+
+<!-- Tarjetas adicionales -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Devoluciones -->
+    <div class="bg-white rounded-xl shadow-sm border border-orange-200 p-5">
+        <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-undo text-orange-600 text-lg"></i>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-slate-800">{{ totales.devoluciones }}</div>
+                <div class="text-xs text-slate-500">Devoluciones</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cambios -->
+    <div class="bg-white rounded-xl shadow-sm border border-amber-200 p-5">
+        <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-exchange-alt text-amber-600 text-lg"></i>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-slate-800">{{ totales.cambios }}</div>
+                <div class="text-xs text-slate-500">Cambios</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confeccionados Minorista -->
+    <div class="bg-white rounded-xl shadow-sm border border-blue-200 p-5">
+        <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-user text-blue-600 text-lg"></i>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-slate-800">{{ totales.confeccionados_minorista }}</div>
+                <div class="text-xs text-slate-500">Confec. Minorista</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confeccionados Mayorista -->
+    <div class="bg-white rounded-xl shadow-sm border border-violet-200 p-5">
+        <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg bg-violet-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-users text-violet-600 text-lg"></i>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-slate-800">{{ totales.confeccionados_mayorista }}</div>
+                <div class="text-xs text-slate-500">Confec. Mayorista</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Reporte Mensual -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <i class="fas fa-calendar-alt text-indigo-500"></i>
+            Reporte por Mes
+        </h3>
+    </div>
+
+    {% if reporte_meses %}
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Mes</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Ventas Brutas</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Ganancias Netas</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Pedidos</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Camperas</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Devoluciones</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Cambios</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Conf. Minor.</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Conf. Mayor.</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for mes in reporte_meses %}
+                <tr class="hover:bg-slate-50/60 transition">
+                    <td class="px-4 py-4 text-sm font-semibold text-slate-700">
+                        {{ mes.mes_año|date:"F Y" }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-right font-bold text-green-600">
+                        ${{ mes.ventas_brutas|pesos }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-right font-bold text-emerald-600">
+                        ${{ mes.ganancias_netas|pesos }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-600">
+                        {{ mes.cantidad_pedidos }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-600 font-semibold">
+                        {{ mes.cantidad_camperas }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center">
+                        {% if mes.devoluciones > 0 %}
+                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700">
+                            {{ mes.devoluciones }}
+                        </span>
+                        {% else %}
+                        <span class="text-slate-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center">
+                        {% if mes.cambios > 0 %}
+                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+                            {{ mes.cambios }}
+                        </span>
+                        {% else %}
+                        <span class="text-slate-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center text-blue-600 font-semibold">
+                        {{ mes.confeccionados_minorista }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-center text-violet-600 font-semibold">
+                        {{ mes.confeccionados_mayorista }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="bg-slate-50 border-t-2 border-slate-300">
+                <tr class="font-bold">
+                    <td class="px-4 py-4 text-sm text-slate-700">TOTALES</td>
+                    <td class="px-4 py-4 text-sm text-right text-green-600">${{ totales.ventas_brutas|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-emerald-600">${{ totales.ganancias_netas|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.cantidad_pedidos }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.cantidad_camperas }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.devoluciones }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.cambios }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-blue-600">{{ totales.confeccionados_minorista }}</td>
+                    <td class="px-4 py-4 text-sm text-center text-violet-600">{{ totales.confeccionados_mayorista }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-12 text-center">
+        <i class="fas fa-chart-bar text-slate-300 text-5xl mb-4"></i>
+        <p class="text-slate-500 text-sm">No hay datos para el período seleccionado.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Nota sobre ganancias netas -->
+<div class="mt-4 bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+    <div class="flex items-start">
+        <i class="fas fa-info-circle text-blue-400 mt-0.5 mr-3"></i>
+        <div class="text-sm text-blue-700">
+            <p class="font-semibold mb-1">Nota sobre Ganancias Netas:</p>
+            <p>Las ganancias netas son un <strong>estimado</strong> calculado restando un 40% de costos de producción estimados del monto de ventas brutas. Para cálculos precisos, considere los costos reales de talleres e insumos.</p>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

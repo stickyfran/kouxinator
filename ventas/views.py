@@ -2557,3 +2557,141 @@ def remito_mayorista_ver(request, pk):
         'app_logo_url': app_logo_url,
         'qr_data': qr_data,
     })
+
+
+# ─── Reportes Mensuales ───────────────────────────────────────
+@login_required
+@permiso_required('ventas.ver')
+def reportes_mensuales(request):
+    """Reportes mensuales de ventas, ganancias, producción y devoluciones/cambios."""
+    from datetime import datetime
+    from django.db.models import Count, Sum, Q, F
+    from django.db.models.functions import TruncMonth
+    
+    # Filtros
+    año_filter = request.GET.get('año', '')
+    mes_filter = request.GET.get('mes', '')
+    tipo_cliente = request.GET.get('tipo_cliente', 'todos')  # 'todos', 'minorista', 'mayorista'
+    
+    # Obtener años disponibles
+    años_disponibles = sorted(
+        set(Pedido.objects.values_list('fecha_creacion__year', flat=True).distinct()),
+        reverse=True
+    )
+    
+    # Query base de pedidos
+    pedidos_qs = Pedido.objects.all()
+    
+    if año_filter:
+        pedidos_qs = pedidos_qs.filter(fecha_creacion__year=int(año_filter))
+    if mes_filter:
+        pedidos_qs = pedidos_qs.filter(fecha_creacion__month=int(mes_filter))
+    
+    # Filtro por tipo de cliente
+    if tipo_cliente == 'mayorista':
+        pedidos_qs = pedidos_qs.filter(cliente__es_mayorista=True)
+    elif tipo_cliente == 'minorista':
+        pedidos_qs = pedidos_qs.filter(Q(cliente__es_mayorista=False) | Q(cliente__isnull=True))
+    
+    # Agrupación mensual
+    pedidos_por_mes = pedidos_qs.annotate(
+        mes_año=TruncMonth('fecha_creacion')
+    ).values('mes_año').annotate(
+        ventas_brutas=Sum('monto_total'),
+        cantidad_pedidos=Count('pk'),
+        cantidad_items=Count('items')
+    ).order_by('-mes_año')
+    
+    # Calcular ganancias netas (ventas - costos de producción)
+    # Costo estimado: sumar costos de talleres + insumos por unidad
+    reporte_meses = []
+    for mes_data in pedidos_por_mes:
+        mes_año = mes_data['mes_año']
+        
+        # Pedidos del mes
+        pedidos_mes = pedidos_qs.filter(
+            fecha_creacion__year=mes_año.year,
+            fecha_creacion__month=mes_año.month
+        )
+        
+        # Cantidad total de camperas (unidades físicas vendidas)
+        cantidad_camperas = DetallePedido.objects.filter(
+            pedido__in=pedidos_mes,
+            unidad_fisica__isnull=False
+        ).count()
+        
+        # Devoluciones y cambios
+        movimientos_mes = MovimientoEnvio.objects.filter(
+            pedido__in=pedidos_mes
+        )
+        
+        devoluciones = movimientos_mes.filter(
+            estado__in=['DEVOLUCION']
+        ).values('pedido').distinct().count()
+        
+        cambios = movimientos_mes.filter(
+            estado__in=['CAMBIO', 'CAMBIO_ENVIAR']
+        ).values('pedido').distinct().count()
+        
+        # Artículos confeccionados por tipo (unidades creadas en el mes)
+        unidades_mes = UnidadFisica.objects.filter(
+            created_at__year=mes_año.year,
+            created_at__month=mes_año.month
+        ) if hasattr(UnidadFisica, 'created_at') else UnidadFisica.objects.filter(
+            pedido__fecha_creacion__year=mes_año.year,
+            pedido__fecha_creacion__month=mes_año.month
+        )
+        
+        # Separar por tipo de cliente del pedido
+        confeccionados_mayorista = unidades_mes.filter(
+            pedido__cliente__es_mayorista=True
+        ).count()
+        
+        confeccionados_minorista = unidades_mes.filter(
+            Q(pedido__cliente__es_mayorista=False) | Q(pedido__cliente__isnull=True)
+        ).count()
+        
+        # Costos estimados (simplificado - puede mejorarse con costos reales)
+        # Por ahora usamos un costo promedio estimado del 40% del precio de venta
+        costos_estimados = (mes_data['ventas_brutas'] or 0) * Decimal('0.40')
+        ganancias_netas = (mes_data['ventas_brutas'] or 0) - costos_estimados
+        
+        reporte_meses.append({
+            'mes_año': mes_año,
+            'ventas_brutas': mes_data['ventas_brutas'] or 0,
+            'ganancias_netas': ganancias_netas,
+            'cantidad_pedidos': mes_data['cantidad_pedidos'],
+            'cantidad_camperas': cantidad_camperas,
+            'devoluciones': devoluciones,
+            'cambios': cambios,
+            'confeccionados_mayorista': confeccionados_mayorista,
+            'confeccionados_minorista': confeccionados_minorista,
+        })
+    
+    # Totales generales
+    totales = {
+        'ventas_brutas': sum(m['ventas_brutas'] for m in reporte_meses),
+        'ganancias_netas': sum(m['ganancias_netas'] for m in reporte_meses),
+        'cantidad_pedidos': sum(m['cantidad_pedidos'] for m in reporte_meses),
+        'cantidad_camperas': sum(m['cantidad_camperas'] for m in reporte_meses),
+        'devoluciones': sum(m['devoluciones'] for m in reporte_meses),
+        'cambios': sum(m['cambios'] for m in reporte_meses),
+        'confeccionados_mayorista': sum(m['confeccionados_mayorista'] for m in reporte_meses),
+        'confeccionados_minorista': sum(m['confeccionados_minorista'] for m in reporte_meses),
+    }
+    
+    contexto = {
+        'reporte_meses': reporte_meses,
+        'totales': totales,
+        'años_disponibles': años_disponibles,
+        'año_filter': año_filter,
+        'mes_filter': mes_filter,
+        'tipo_cliente': tipo_cliente,
+        'meses': [
+            (1, 'Enero'), (2, 'Febrero'), (3, 'Marzo'), (4, 'Abril'),
+            (5, 'Mayo'), (6, 'Junio'), (7, 'Julio'), (8, 'Agosto'),
+            (9, 'Septiembre'), (10, 'Octubre'), (11, 'Noviembre'), (12, 'Diciembre')
+        ],
+    }
+    
+    return render(request, 'ventas/reportes_mensuales.html', contexto)
