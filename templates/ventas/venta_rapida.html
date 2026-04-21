@@ -801,7 +801,7 @@
         // Siempre mostrar los 8 talles completos (no limitar a los existentes en BD)
         const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
-        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talleSelect.innerHTML = '<option value="" disabled selected>— Talle —</option>';
         TALLES_PRODUCIR.forEach(t => {
             const opt = document.createElement('option');
             opt.value = t;
@@ -902,11 +902,17 @@
     };
 
     function clearProducirModeloPk(pidx) {
-        const row = document.querySelector(`.producir-row`);
+        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
+        if (!modeloSelect) return;
+        const row = modeloSelect.closest('.item-row');
         if (!row) return;
         const pkInput = row.querySelector('.producir-modelo-pk-input');
+        const refInput = row.querySelector('.producir-ref-modelo-pk-input');
+        const talleOvInput = row.querySelector('.producir-talle-override-input');
         const precioInput = row.querySelector('.item-precio');
         if (pkInput) pkInput.value = '';
+        if (refInput) refInput.value = '';
+        if (talleOvInput) talleOvInput.value = '';
         if (precioInput) precioInput.value = '';
         recalcTotal();
     }
@@ -978,6 +984,8 @@
 
             if (producirSel) {
                 const modeloVal = producirSel.value;
+                const pkInput = row.querySelector('.producir-modelo-pk-input');
+                const refInput = row.querySelector('.producir-ref-modelo-pk-input');
                 let errMsg = null;
 
                 if (!modeloVal) {
@@ -986,6 +994,8 @@
                     errMsg = 'Por favor elegí un talle para este modelo a producir.';
                 } else if (producirColorSel && !producirColorSel.disabled && !producirColorSel.value) {
                     errMsg = 'Por favor elegí un color para este modelo a producir.';
+                } else if ((!pkInput || !pkInput.value) && (!refInput || !refInput.value)) {
+                    errMsg = 'No se pudo identificar el modelo. Volvé a seleccionar modelo, talle y color.';
                 }
 
                 if (errMsg) {

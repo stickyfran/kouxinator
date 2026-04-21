@@ -47,17 +47,23 @@ class TokenWSAA(models.Model):
 def _generar_tra(servicio: str) -> str:
     """Genera el XML de Ticket de Requerimiento de Acceso."""
     ahora = timezone.now()
-    # Ventana: desde 5 min atrás hasta 12 horas adelante
-    desde = ahora - datetime.timedelta(minutes=5)
+    # Ventana: desde 10 min atrás hasta 12 horas adelante
+    # ARCA es muy estricto con los tiempos (más de 24h rechaza)
+    desde = ahora - datetime.timedelta(minutes=10)
     hasta = ahora + datetime.timedelta(hours=12)
+
+    # Formato ISO 8601 con zona horaria (ARCA lo requiere)
+    # Ejemplo: 2026-04-18T14:14:11-03:00
+    desde_iso = desde.isoformat()
+    hasta_iso = hasta.isoformat()
 
     tra = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<loginTicketRequest version="1.0">'
         '<header>'
         f'<uniqueId>{int(ahora.timestamp())}</uniqueId>'
-        f'<generationTime>{desde.strftime("%Y-%m-%dT%H:%M:%S")}</generationTime>'
-        f'<expirationTime>{hasta.strftime("%Y-%m-%dT%H:%M:%S")}</expirationTime>'
+        f'<generationTime>{desde_iso}</generationTime>'
+        f'<expirationTime>{hasta_iso}</expirationTime>'
         '</header>'
         f'<service>{servicio}</service>'
         '</loginTicketRequest>'
@@ -121,9 +127,27 @@ def _login_cms(cms_base64: str, homologacion: bool = True) -> dict:
     root = ET.fromstring(response)
     header = root.find('.//header')
 
+    if header is None:
+        raise ValueError(
+            'ARCA no devolvió un header válido. '
+            'Posible causa: El alias NO está autorizado para el servicio solicitado.\n\n'
+            'Solución:\n'
+            '1. Ir a https://www.arca.gob.ar\n'
+            '2. Servicio: "Administrador de Relaciones de Clave Fiscal"\n'
+            '3. "Nueva Relación" → Servicio: "WSFe - Facturación Electrónica"\n'
+            '4. Confirmar y logout/login'
+        )
+
     token = header.findtext('token')
     sign = header.findtext('sign')
     expira_str = header.findtext('expirationTime')
+
+    if not token or not sign or not expira_str:
+        raise ValueError(
+            f'ARCA devolvió campos vacíos: token={token}, sign={sign}, expira={expira_str}\n'
+            'Causa probable: El computador fiscal NO está autorizado para este servicio en ARCA.\n'
+            'Debes autorizar el alias en "Administrador de Relaciones de Clave Fiscal" → "Nueva Relación"'
+        )
 
     # Parsear fecha ISO
     expira = datetime.datetime.fromisoformat(expira_str.replace('Z', '+00:00'))
@@ -167,17 +191,26 @@ def obtener_autorizacion(servicio: str = 'wsfe') -> dict:
 
     tra_xml = _generar_tra(servicio)
     cms = _firmar_tra(tra_xml, config.cert_pem, config.key_pem)
-    resultado = _login_cms(cms, homologacion=config.homologacion)
+    
+    try:
+        resultado = _login_cms(cms, homologacion=config.homologacion)
+    except ValueError as e:
+        logger.error(f'WSAA: Error de autorización: {e}')
+        raise
 
     # Guardar en cache
-    TokenWSAA.objects.update_or_create(
-        servicio=servicio,
-        defaults={
-            'token': resultado['token'],
-            'sign': resultado['sign'],
-            'expira': resultado['expira'],
-        },
-    )
+    try:
+        TokenWSAA.objects.update_or_create(
+            servicio=servicio,
+            defaults={
+                'token': resultado['token'],
+                'sign': resultado['sign'],
+                'expira': resultado['expira'],
+            },
+        )
+    except Exception as e:
+        logger.error(f'WSAA: Error al guardar token: {e}')
+        raise
 
     logger.info(f'WSAA: token renovado para {servicio}, expira {resultado["expira"]}')
     return {'token': resultado['token'], 'sign': resultado['sign']}

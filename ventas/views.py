@@ -6,6 +6,7 @@ from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from django.core.files.base import ContentFile
@@ -304,6 +305,13 @@ def dashboard(request):
         )
         cache.set('ventas_anos_disponibles', anos_disponibles, 300)
     
+    # Datos para modal de agregar item (para transiciones de cambio)
+    todos_modelos = list(
+        Modelo.objects.values(
+            'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+        )
+    )
+    
     contexto = {
         'total_pedidos': total_pedidos,
         'monto_total': monto_total,
@@ -325,6 +333,8 @@ def dashboard(request):
         'year_filter': year_filter,
         'month_filter': month_filter,
         'anos_disponibles': anos_disponibles,
+        'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
+        'metodos_pago_json': json.dumps([{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()], cls=DjangoJSONEncoder),
     }
     return render(request, 'ventas/dashboard.html', contexto)
 
@@ -820,6 +830,14 @@ def pedido_detail(request, pk):
     except Exception:
         pass
 
+    # Datos para modal de agregar item (producción/libre)
+    # Todos los modelos para cascada de producción
+    todos_modelos = list(
+        Modelo.objects.values(
+            'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+        )
+    )
+
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
         'detalles': detalles,
@@ -834,7 +852,164 @@ def pedido_detail(request, pk):
         'transiciones_posibles': transiciones_posibles,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
         'comprobante_fiscal': comprobante_fiscal,
+        'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
+        'metodos_pago_json': json.dumps([{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()], cls=DjangoJSONEncoder),
     })
+
+
+@login_required
+@permiso_required('ventas.editar')
+def agregar_item_pedido(request, pk):
+    """Agrega un item de producción o personalizado a un pedido existente."""
+    pedido = get_object_or_404(Pedido, pk=pk)
+    
+    # Detectar si viene del dashboard para redirigir correctamente
+    from_dashboard = request.POST.get('from_dashboard', request.GET.get('from_dashboard', '')) == '1'
+    
+    if request.method != 'POST':
+        if from_dashboard:
+            return redirect('ventas:dashboard')
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    tipo_item = request.POST.get('tipo_item', '').strip()  # 'producir' o 'libre'
+
+    if tipo_item == 'producir':
+        # Item a producir (cascada modelo/talle/color)
+        p_modelo_pk = request.POST.get('modelo_pk', '').strip()
+        p_ref_modelo_pk = request.POST.get('ref_modelo_pk', '').strip()
+        p_talle_override = request.POST.get('talle_override', '').strip()
+        p_precio = request.POST.get('precio', '0').strip()
+        p_cantidad = request.POST.get('cantidad', '1').strip()
+        p_notas = request.POST.get('notas', '').strip()
+
+        if not (p_modelo_pk or p_ref_modelo_pk):
+            messages.error(request, 'Seleccioná un modelo para el item a producir.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        try:
+            precio = Decimal(p_precio)
+            cantidad = int(p_cantidad)
+        except (ValueError, InvalidOperation):
+            messages.error(request, 'Precio o cantidad inválidos.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        # Resolver modelo
+        modelo_final = None
+        if p_modelo_pk:
+            try:
+                modelo_final = Modelo.objects.get(pk=int(p_modelo_pk))
+            except Modelo.DoesNotExist:
+                messages.error(request, f'Modelo #{p_modelo_pk} no existe.')
+                if from_dashboard:
+                    return redirect('ventas:dashboard')
+                return redirect('ventas:pedido_detail', pk=pk)
+        else:
+            # Crear modelo nuevo basado en referencia
+            try:
+                ref = Modelo.objects.get(pk=int(p_ref_modelo_pk))
+                modelo_final, _ = Modelo.objects.get_or_create(
+                    nombre=ref.nombre,
+                    talle=p_talle_override,
+                    color=ref.color,
+                    defaults={
+                        'genero': ref.genero,
+                        'precio_lista': ref.precio_lista,
+                        'taller_corte': ref.taller_corte,
+                        'taller_confeccion': ref.taller_confeccion,
+                    }
+                )
+            except Modelo.DoesNotExist:
+                messages.error(request, f'Modelo de referencia #{p_ref_modelo_pk} no existe.')
+                if from_dashboard:
+                    return redirect('ventas:dashboard')
+                return redirect('ventas:pedido_detail', pk=pk)
+
+        # Crear unidades a producir
+        with transaction.atomic():
+            for _ in range(cantidad):
+                unidad = UnidadFisica.objects.create(
+                    modelo=modelo_final,
+                    estado_produccion='PENDIENTE',
+                    pedido=pedido,
+                )
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    precio_final_cobrado=precio,
+                    estado_previo='PENDIENTE',
+                )
+                audit_crear(request, unidad)
+                audit_crear(request, detalle)
+
+            # Actualizar estado del pedido a "En Producción"
+            estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+            pedido.estado_logistico = estado_prod
+            pedido.save(update_fields=['estado_logistico'])
+            pedido.calcular_total()
+
+        msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
+        messages.success(request, f'Se agregaron {cantidad} unidad(es) de {modelo_final} a producir.{msg_extra}')
+
+    elif tipo_item == 'libre':
+        # Item personalizado libre
+        desc = request.POST.get('descripcion', '').strip()
+        p_precio = request.POST.get('precio', '0').strip()
+        p_cantidad = request.POST.get('cantidad', '1').strip()
+
+        if not desc:
+            messages.error(request, 'Ingresá una descripción para el item.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        try:
+            precio = Decimal(p_precio)
+            cantidad = int(p_cantidad)
+        except (ValueError, InvalidOperation):
+            messages.error(request, 'Precio o cantidad inválidos.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        # Crear unidades personalizadas
+        with transaction.atomic():
+            for _ in range(cantidad):
+                unidad = UnidadFisica.objects.create(
+                    modelo=None,
+                    es_personalizada=True,
+                    notas_medidas=desc,
+                    estado_produccion='PENDIENTE',
+                    pedido=pedido,
+                )
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    descripcion=desc,
+                    precio_final_cobrado=precio,
+                    estado_previo='PENDIENTE',
+                )
+                audit_crear(request, unidad)
+                audit_crear(request, detalle)
+
+            # Actualizar estado del pedido a "En Producción"
+            estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+            pedido.estado_logistico = estado_prod
+            pedido.save(update_fields=['estado_logistico'])
+            pedido.calcular_total()
+
+        msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
+        messages.success(request, f'Se agregaron {cantidad} item(s) personalizado(s) "{desc}".{msg_extra}')
+
+    else:
+        messages.error(request, 'Tipo de item no válido.')
+
+    if from_dashboard:
+        return redirect('ventas:dashboard')
+    return redirect('ventas:pedido_detail', pk=pk)
 
 
 @login_required
@@ -1386,6 +1561,7 @@ def venta_rapida(request, modelo_pk=None):
             estado, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
 
         # Crear Pedido (atomic: si algo falla, se revierte todo)
+        _stock_error = None
         with transaction.atomic():
             pedido = Pedido.objects.create(
                 canal=canal,
@@ -1414,6 +1590,8 @@ def venta_rapida(request, modelo_pk=None):
 
             # Crear DetallePedidos
             for item in items_data:
+                if _stock_error:
+                    break
                 item_modelo = modelos_bulk[item['modelo_pk']]
                 for _ in range(item['cantidad']):
                     unidad = item_modelo.unidades.filter(
@@ -1423,8 +1601,9 @@ def venta_rapida(request, modelo_pk=None):
                         detallepedido__is_deleted=False,
                     ).first()
                     if not unidad:
-                        messages.error(request, f'No hay unidades disponibles de {item_modelo.nombre} {item_modelo.talle} {item_modelo.color}')
-                        return _redirect_back()
+                        _stock_error = f'No hay unidades disponibles de {item_modelo.nombre} {item_modelo.talle} {item_modelo.color}'
+                        transaction.set_rollback(True)
+                        break
                     
                     # Hard-delete cualquier DetallePedido anterior para esta unidad
                     # (soft-delete no funciona con UNIQUE constraint en SQLite; el historial se preserva en simple_history)
@@ -1542,6 +1721,10 @@ def venta_rapida(request, modelo_pk=None):
                 except Exception:
                     pass  # Skip invalid images silently
 
+        if _stock_error:
+            messages.error(request, _stock_error)
+            return _redirect_back()
+
         msg_tipo = '¡Pedido de producción creado!' if tiene_produccion else '¡Venta registrada!'
         messages.success(
             request,
@@ -1558,10 +1741,10 @@ def venta_rapida(request, modelo_pk=None):
         'clientes': clientes,
         'canal_local_pk': canal_local.pk if canal_local else '',
         'estado_finalizado_pk': estado_finalizado.pk if estado_finalizado else '',
-        'modelos_con_stock_json': json.dumps(modelos_con_stock),
-        'todos_modelos_json': json.dumps(todos_modelos),
-        'esquemas_precios_json': json.dumps(esquemas_precios),
-        'metodos_pago_json': json.dumps(metodos_pago),
+        'modelos_con_stock_json': json.dumps(modelos_con_stock, cls=DjangoJSONEncoder),
+        'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
+        'esquemas_precios_json': json.dumps(esquemas_precios, cls=DjangoJSONEncoder),
+        'metodos_pago_json': json.dumps(metodos_pago, cls=DjangoJSONEncoder),
         'metodos_pago': _metodos_pago_cached(),
         'costo_envio_predeterminado': 0,  # Costo de envío por defecto
     })

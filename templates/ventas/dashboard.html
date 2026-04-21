@@ -294,8 +294,8 @@
                                                     class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] font-mono focus:ring-1 focus:ring-indigo-500 outline-none">
                                                 {% endif %}
                                                 {% if t.key == 'CAMBIO_ENVIAR' %}
-                                                <select name="unidad_cambio" required class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] focus:ring-1 focus:ring-amber-500 outline-none">
-                                                    <option value="">— Reemplazo —</option>
+                                                <select name="unidad_cambio" required class="flex-1 min-w-[200px] max-w-[280px] border border-amber-300 rounded px-2.5 py-1.5 text-[11px] font-medium focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
+                                                    <option value="" disabled selected class="text-slate-400">Seleccionar unidad de reemplazo...</option>
                                                     {% for u in unidades_disponibles_cambio %}
                                                     <option value="{{ u.pk }}">#{{ u.pk }} {% if u.modelo %}{{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}{% else %}{{ u.notas_medidas|default:"Personalizada" }}{% endif %}</option>
                                                     {% endfor %}
@@ -320,6 +320,9 @@
                                                 {% elif t.key == 'CAMBIO_ENVIAR' %}
                                                 <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #b45309; border-color: #b45309;" onmouseover="this.style.backgroundColor='#92400e'" onmouseout="this.style.backgroundColor='#b45309'">
                                                     <i class="fas fa-box-open mr-1"></i>Avanzar
+                                                </button>
+                                                <button type="button" onclick="openAgregarItemModal({{ p.pk }}, event)" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1 ml-2" style="background-color: #7c2d12; border-color: #7c2d12;" onmouseover="this.style.backgroundColor='#65a30d'" onmouseout="this.style.backgroundColor='#7c2d12'">
+                                                    <i class="fas fa-plus mr-1"></i>Personalizado
                                                 </button>
                                                 {% elif t.key == 'EN_CAMINO' or t.key == 'CAMBIO_EN_CAMINO' %}
                                                 <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #2563eb; border-color: #2563eb;" onmouseover="this.style.backgroundColor='#1d4ed8'" onmouseout="this.style.backgroundColor='#2563eb'">
@@ -569,6 +572,132 @@
     </div>
 </div>
 
+<!-- Modal Agregar Item (para cambios personalizados) -->
+<div id="agregar-item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10 rounded-t-2xl">
+            <h3 class="text-lg font-bold text-slate-800"><i class="fas fa-plus-circle text-indigo-500 mr-2"></i>Agregar Item Personalizado</h3>
+            <button onclick="closeAgregarItemModal()" class="text-slate-400 hover:text-slate-600 transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex border-b border-slate-200 bg-slate-50">
+            <button id="tab-producir-btn-modal" onclick="showTabModal('producir')" class="flex-1 px-6 py-3 text-sm font-bold text-purple-600 border-b-2 border-purple-600 bg-white">
+                <i class="fas fa-industry mr-1.5"></i> A Producir
+            </button>
+            <button id="tab-libre-btn-modal" onclick="showTabModal('libre')" class="flex-1 px-6 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition">
+                <i class="fas fa-edit mr-1.5"></i> Pedido Libre
+            </button>
+        </div>
+
+        <!-- Tab: A Producir -->
+        <div id="tab-producir-modal" class="p-6">
+            <form id="form-producir-modal" method="post" action="">
+                {% csrf_token %}
+                <input type="hidden" name="tipo_item" value="producir">
+                <input type="hidden" name="from_dashboard" value="1">
+                <input type="hidden" id="producir-modelo-pk-modal" name="modelo_pk" value="">
+                <input type="hidden" id="producir-ref-modelo-pk-modal" name="ref_modelo_pk" value="">
+                <input type="hidden" id="producir-talle-override-modal" name="talle_override" value="">
+
+                <div class="space-y-4">
+                    <!-- Cascada Modelo/Talle/Color -->
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Modelo</label>
+                            <select id="producir-modelo-select-modal" class="w-full border border-purple-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
+                                <option value="">Modelo...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Talle</label>
+                            <select id="producir-talle-select-modal" class="w-full border border-purple-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" disabled>
+                                <option value="" disabled selected>— Talle —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Color</label>
+                            <select id="producir-color-select-modal" class="w-full border border-purple-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" disabled>
+                                <option value="">Color</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Cantidad y Precio -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cantidad</label>
+                            <input type="number" name="cantidad" value="1" min="1" step="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Precio</label>
+                            <input type="text" id="producir-precio-input-modal" name="precio" value="" data-pf placeholder="0" inputmode="numeric" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Notas -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Notas de producción (opcional)</label>
+                        <textarea name="notas" rows="2" placeholder="Notas especiales..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"></textarea>
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="flex items-center gap-3 justify-end pt-2">
+                        <button type="button" onclick="closeAgregarItemModal()" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="flex items-center gap-2 bg-purple-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-purple-700 transition shadow-sm">
+                            <i class="fas fa-plus"></i> Agregar y Continuar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab: Pedido Libre -->
+        <div id="tab-libre-modal" class="hidden p-6">
+            <form id="form-libre-modal" method="post" action="">
+                {% csrf_token %}
+                <input type="hidden" name="tipo_item" value="libre">
+                <input type="hidden" name="from_dashboard" value="1">
+
+                <div class="space-y-4">
+                    <!-- Descripción -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Descripción del item</label>
+                        <input type="text" name="descripcion" placeholder="Ej: Campera personalizada amarilla..." required class="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                    </div>
+
+                    <!-- Cantidad y Precio -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cantidad</label>
+                            <input type="number" name="cantidad" value="1" min="1" step="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Precio</label>
+                            <input type="text" name="precio" value="" data-pf placeholder="0" inputmode="numeric" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="flex items-center gap-3 justify-end pt-2">
+                        <button type="button" onclick="closeAgregarItemModal()" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="flex items-center gap-2 bg-amber-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-amber-700 transition shadow-sm">
+                            <i class="fas fa-plus"></i> Agregar y Continuar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -777,6 +906,224 @@ document.addEventListener('DOMContentLoaded', function() {
         var m = {'ENTREGADO':'#16a34a','CAMBIO_ENTREGADO':'#16a34a','DEVOLUCION':'#ea580c','CAMBIO':'#ea580c','RECIBIDO_KOUX':'#059669','ENVIO_KOUX':'#a855f7','CAMBIO_ENVIAR':'#b45309','EN_CAMINO':'#2563eb','CAMBIO_EN_CAMINO':'#2563eb'};
         return m[k] || '#4f46e5';
     }
+
+    // ─── MODAL AGREGAR ITEM (para cambios personalizados) ─────────────────────────────────
+    const todosModelos = {{ todos_modelos_json|safe }};
+    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+    const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+    let currentPedidoPk = null;
+
+    window.openAgregarItemModal = function(pedidoPk, event) {
+        if (event) event.stopPropagation();
+        currentPedidoPk = pedidoPk;
+        document.getElementById('agregar-item-modal').classList.remove('hidden');
+        document.getElementById('form-producir-modal').action = '/ventas/pedidos/' + pedidoPk + '/agregar-item/';
+        document.getElementById('form-libre-modal').action = '/ventas/pedidos/' + pedidoPk + '/agregar-item/';
+        initProducirCascadaModal();
+        
+        // Re-attach precio formatter to modal inputs
+        document.querySelectorAll('#agregar-item-modal [data-pf]').forEach(function(el) {
+            if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.attach(el);
+        });
+    };
+
+    window.closeAgregarItemModal = function() {
+        document.getElementById('agregar-item-modal').classList.add('hidden');
+        document.getElementById('form-producir-modal').reset();
+        document.getElementById('form-libre-modal').reset();
+        document.getElementById('producir-modelo-pk-modal').value = '';
+        document.getElementById('producir-ref-modelo-pk-modal').value = '';
+        document.getElementById('producir-talle-override-modal').value = '';
+        document.getElementById('producir-precio-input-modal').value = '';
+        currentPedidoPk = null;
+    };
+
+    window.showTabModal = function(tab) {
+        const tabProducir = document.getElementById('tab-producir-modal');
+        const tabLibre = document.getElementById('tab-libre-modal');
+        const btnProducir = document.getElementById('tab-producir-btn-modal');
+        const btnLibre = document.getElementById('tab-libre-btn-modal');
+
+        if (tab === 'producir') {
+            tabProducir.classList.remove('hidden');
+            tabLibre.classList.add('hidden');
+            btnProducir.classList.add('text-purple-600', 'border-purple-600', 'bg-white');
+            btnProducir.classList.remove('text-slate-500', 'border-transparent');
+            btnLibre.classList.remove('text-amber-600', 'border-amber-600', 'bg-white');
+            btnLibre.classList.add('text-slate-500', 'border-transparent');
+        } else {
+            tabProducir.classList.add('hidden');
+            tabLibre.classList.remove('hidden');
+            btnLibre.classList.add('text-amber-600', 'border-amber-600', 'bg-white');
+            btnLibre.classList.remove('text-slate-500', 'border-transparent');
+            btnProducir.classList.remove('text-purple-600', 'border-purple-600', 'bg-white');
+            btnProducir.classList.add('text-slate-500', 'border-transparent');
+        }
+    };
+
+    // ─── CASCADA PRODUCIR ───────────────────────────────────
+    function initProducirCascadaModal() {
+        const modeloSelect = document.getElementById('producir-modelo-select-modal');
+        if (!modeloSelect) return;
+
+        const unicos = new Map();
+        todosModelos.forEach(m => {
+            const key = `${m.nombre}|${m.genero}`;
+            if (!unicos.has(key)) {
+                unicos.set(key, { nombre: m.nombre, genero: m.genero });
+            }
+        });
+
+        modeloSelect.innerHTML = '<option value="">Modelo...</option>';
+        unicos.forEach((data, key) => {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = data.nombre;
+            opt.style.backgroundColor = GENERO_COLORS[data.genero] || GENERO_COLORS.U;
+            opt.style.color = '#fff';
+            modeloSelect.appendChild(opt);
+        });
+
+        modeloSelect.removeEventListener('change', updateProducirTallesModal);
+        modeloSelect.addEventListener('change', updateProducirTallesModal);
+    }
+
+    function updateProducirTallesModal() {
+        const modeloSelect = document.getElementById('producir-modelo-select-modal');
+        const talleSelect = document.getElementById('producir-talle-select-modal');
+        const colorSelect = document.getElementById('producir-color-select-modal');
+
+        const val = modeloSelect.value;
+        if (!val) {
+            talleSelect.innerHTML = '<option value="" disabled selected>— Talle —</option>';
+            talleSelect.disabled = true;
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearProducirPksModal();
+            return;
+        }
+
+        talleSelect.innerHTML = '<option value="" disabled selected>— Talle —</option>';
+        TALLES_PRODUCIR.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            talleSelect.appendChild(opt);
+        });
+
+        talleSelect.disabled = false;
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colorSelect.disabled = true;
+        clearProducirPksModal();
+
+        talleSelect.removeEventListener('change', updateProducirColoresModal);
+        talleSelect.addEventListener('change', updateProducirColoresModal);
+    }
+
+    function updateProducirColoresModal() {
+        const modeloSelect = document.getElementById('producir-modelo-select-modal');
+        const talleSelect = document.getElementById('producir-talle-select-modal');
+        const colorSelect = document.getElementById('producir-color-select-modal');
+
+        const modeloVal = modeloSelect.value;
+        const talleVal = talleSelect.value;
+
+        if (!modeloVal || !talleVal) {
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearProducirPksModal();
+            return;
+        }
+
+        const [nombre, genero] = modeloVal.split('|');
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
+        const colores = [...new Set(filtered.map(m => m.color))];
+
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colores.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            colorSelect.appendChild(opt);
+        });
+
+        colorSelect.disabled = false;
+
+        // Auto-select primer color
+        if (colores.length > 0) {
+            colorSelect.value = colores[0];
+            selectProducirColorModal();
+        } else {
+            clearProducirPksModal();
+        }
+
+        colorSelect.removeEventListener('change', selectProducirColorModal);
+        colorSelect.addEventListener('change', selectProducirColorModal);
+    }
+
+    function selectProducirColorModal() {
+        const modeloSelect = document.getElementById('producir-modelo-select-modal');
+        const talleSelect = document.getElementById('producir-talle-select-modal');
+        const colorSelect = document.getElementById('producir-color-select-modal');
+        const pkInput = document.getElementById('producir-modelo-pk-modal');
+        const refInput = document.getElementById('producir-ref-modelo-pk-modal');
+        const talleOvInput = document.getElementById('producir-talle-override-modal');
+        const precioInput = document.getElementById('producir-precio-input-modal');
+
+        const modeloVal = modeloSelect.value;
+        const talleVal = talleSelect.value;
+        const colorVal = colorSelect.value;
+
+        if (!modeloVal || !talleVal || !colorVal) {
+            clearProducirPksModal();
+            return;
+        }
+
+        const [nombre, genero] = modeloVal.split('|');
+        const exacto = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+
+        if (exacto) {
+            // Combinación exacta existe
+            pkInput.value = exacto.pk;
+            refInput.value = '';
+            talleOvInput.value = '';
+            if (typeof PrecioFormatter !== 'undefined') {
+                PrecioFormatter.set(precioInput, exacto.precio_lista);
+            } else {
+                precioInput.value = exacto.precio_lista;
+            }
+        } else {
+            // Talle no existe: usar referencia
+            const ref = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.color === colorVal);
+            pkInput.value = '';
+            refInput.value = ref ? ref.pk : '';
+            talleOvInput.value = talleVal;
+            if (ref) {
+                if (typeof PrecioFormatter !== 'undefined') {
+                    PrecioFormatter.set(precioInput, ref.precio_lista);
+                } else {
+                    precioInput.value = ref.precio_lista;
+                }
+            }
+        }
+    }
+
+    function clearProducirPksModal() {
+        document.getElementById('producir-modelo-pk-modal').value = '';
+        document.getElementById('producir-ref-modelo-pk-modal').value = '';
+        document.getElementById('producir-talle-override-modal').value = '';
+        document.getElementById('producir-precio-input-modal').value = '';
+    }
+
+    // Validación del form antes de submit
+    document.getElementById('form-producir-modal').addEventListener('submit', function(e) {
+        const pkInput = document.getElementById('producir-modelo-pk-modal');
+        const refInput = document.getElementById('producir-ref-modelo-pk-modal');
+        if (!pkInput.value && !refInput.value) {
+            e.preventDefault();
+            alert('Por favor seleccioná modelo, talle y color.');
+        }
+    });
 });
 </script>
 {% endblock %}
