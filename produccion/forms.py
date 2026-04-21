@@ -40,7 +40,7 @@ class ProveedorForm(forms.ModelForm):
 class InsumoForm(forms.ModelForm):
     class Meta:
         model = Insumo
-        fields = ['nombre', 'descripcion', 'unidad_medida', 'moneda', 'costo_unitario', 'proveedor', 'stock_minimo']
+        fields = ['nombre', 'descripcion', 'unidad_medida', 'moneda', 'costo_unitario', 'proveedor', 'stock_minimo', 'imagen']
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }

@@ -456,7 +456,7 @@ def insumo_list(request):
 
 @login_required
 def insumo_create(request):
-    form = InsumoForm(request.POST or None)
+    form = InsumoForm(request.POST or None, request.FILES or None)
     if form.is_valid():
         insumo = form.save()
         insumo.registrar_precio('Precio inicial')
@@ -472,7 +472,7 @@ def insumo_edit(request, pk):
     antes = snapshot(insumo)
     precio_anterior = insumo.costo_unitario
     moneda_anterior = insumo.moneda
-    form = InsumoForm(request.POST or None, instance=insumo)
+    form = InsumoForm(request.POST or None, request.FILES or None, instance=insumo)
     if form.is_valid():
         insumo = form.save()
         # Registrar en historial si cambió precio o moneda

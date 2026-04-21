@@ -18,7 +18,7 @@
     </div>
     {% endif %}
 
-    <form method="post" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <form method="post" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {% csrf_token %}
 
         <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
@@ -85,6 +85,25 @@
                 <label for="{{ form.descripcion.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">Descripción adicional</label>
                 {{ form.descripcion|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
                 {% for error in form.descripcion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            </div>
+
+            <!-- Imagen -->
+            <div>
+                <label for="{{ form.imagen.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                    <i class="fas fa-image text-indigo-500 mr-1"></i>{{ form.imagen.label }}
+                </label>
+                {% if insumo.imagen %}
+                <div class="mb-3 flex items-start gap-3">
+                    <img src="{{ insumo.imagen.url }}" alt="{{ insumo.nombre }}" class="w-24 h-24 object-cover rounded-lg border-2 border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 mt-1">
+                        <p class="font-semibold text-slate-700 mb-1">Imagen actual</p>
+                        <p>Subí una nueva para reemplazarla</p>
+                    </div>
+                </div>
+                {% endif %}
+                {{ form.imagen|add_class:"w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" }}
+                {% if form.imagen.help_text %}<p class="mt-1.5 text-xs text-slate-500">{{ form.imagen.help_text }}</p>{% endif %}
+                {% for error in form.imagen.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
             </div>
         </div>
 

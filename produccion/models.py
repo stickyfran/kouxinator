@@ -270,6 +270,11 @@ class Insumo(SoftDeleteMixin):
         verbose_name="Stock mínimo",
         help_text="Cantidad mínima antes de generar alerta"
     )
+    imagen = models.ImageField(
+        upload_to='insumos/', blank=True, null=True,
+        verbose_name="Imagen del insumo",
+        help_text="Foto de vista previa del insumo o materia prima"
+    )
 
     history = HistoricalRecords()
 
@@ -277,6 +282,22 @@ class Insumo(SoftDeleteMixin):
         verbose_name = 'Insumo'
         verbose_name_plural = 'Insumos'
         ordering = ['nombre']
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.imagen:
+            self._resize_image(self.imagen)
+
+    def _resize_image(self, field, max_size=720):
+        """Redimensiona la imagen para que el lado más largo no supere max_size px."""
+        try:
+            img_path = field.path
+            img = PILImage.open(img_path)
+            if max(img.size) > max_size:
+                img.thumbnail((max_size, max_size), PILImage.LANCZOS)
+                img.save(img_path, quality=85, optimize=True)
+        except (FileNotFoundError, OSError) as e:
+            logger.warning("No se pudo redimensionar imagen de insumo %s: %s", self.pk, e)
 
     def __str__(self):
         return f"{self.nombre} ({self.moneda_simbolo}{self.costo_unitario}/{self.get_unidad_medida_display()})"
