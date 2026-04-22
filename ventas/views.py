@@ -19,7 +19,7 @@ from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, Co
 from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, DetallePedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
 from produccion.models import UnidadFisica, Modelo, DepositoMovimiento
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
-from kouxinator.roles import permiso_required
+from kouxinator.roles import permiso_required, tiene_permiso
 
 
 def _safe_redirect(next_url, fallback_url):
@@ -935,6 +935,7 @@ def agregar_item_pedido(request, pk):
                     modelo=modelo_final,
                     estado_produccion='PENDIENTE',
                     pedido=pedido,
+                    notas_produccion=p_notas,
                 )
                 detalle = DetallePedido.objects.create(
                     pedido=pedido,
@@ -1186,6 +1187,14 @@ def unidad_historial(request, pk):
         UnidadFisica.objects.select_related('modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido'),
         pk=pk,
     )
+    if request.method == 'POST' and request.POST.get('guardar_notas_produccion'):
+        if not tiene_permiso(request.user, 'ventas.editar'):
+            messages.error(request, 'No tenés permisos para editar notas de producción.')
+            return redirect('ventas:unidad_historial', pk=pk)
+        unidad.notas_produccion = (request.POST.get('notas_produccion') or '').strip()
+        unidad.save(update_fields=['notas_produccion'])
+        messages.success(request, 'Notas de producción guardadas.')
+        return redirect('ventas:unidad_historial', pk=pk)
     # Historial de cambios (django-simple-history)
     historial = unidad.history.all().order_by('-history_date')[:50]
     # Pedidos donde esta unidad participó (activos + soft-deleted)
@@ -1695,6 +1704,7 @@ def venta_rapida(request, modelo_pk=None):
                         modelo=p_modelo,
                         estado_produccion='PENDIENTE',
                         pedido=pedido,
+                        notas_produccion=pitem['notas'],
                     )
                     detalle = DetallePedido.objects.create(
                         pedido=pedido,

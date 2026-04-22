@@ -727,6 +727,12 @@ class UnidadFisica(SoftDeleteMixin):
     notas_medidas = models.TextField(
         blank=True, null=True, verbose_name="Notas de personalización / medidas"
     )
+    notas_produccion = models.TextField(
+        blank=True,
+        default='',
+        verbose_name="Notas de producción",
+        help_text="Observaciones del artículo para taller (venta rápida / a producir).",
+    )
 
     # Fechas de cada etapa de producción
     fecha_corte = models.DateTimeField(

@@ -198,6 +198,10 @@
                 {% endif %}
             </span>
         </div>
+        <div class="data-row">
+            <span class="data-lbl">Notas</span>
+            <span class="data-val nota-val">{% if unidad.notas_produccion %}{{ unidad.notas_produccion }}{% else %}—{% endif %}</span>
+        </div>
         {% if unidad.notas_medidas %}
         <div class="data-row">
             <span class="data-lbl">Nota</span>

@@ -36,6 +36,30 @@
             {% if unidad.notas_medidas %}
             <p class="mt-3 text-sm text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100"><i class="fas fa-sticky-note mr-1 text-slate-400"></i> {{ unidad.notas_medidas }}</p>
             {% endif %}
+
+            <div class="mt-4 rounded-xl border border-purple-100 bg-purple-50/80 p-4">
+                <h2 class="text-xs font-bold uppercase tracking-wide text-purple-800 mb-2 flex items-center gap-2">
+                    <i class="fas fa-industry text-purple-500"></i> Notas de producción
+                </h2>
+                {% if unidad.notas_produccion %}
+                <p class="text-sm text-purple-900 whitespace-pre-wrap">{{ unidad.notas_produccion }}</p>
+                {% else %}
+                <p class="text-sm text-purple-600/80 italic">Sin notas registradas. Podés agregarlas abajo si tenés permiso de edición.</p>
+                {% endif %}
+                {% if 'ventas.editar' in user_permisos or is_admin or user.is_superuser %}
+                <form method="post" class="mt-3 space-y-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="guardar_notas_produccion" value="1">
+                    <label for="id_notas_produccion" class="sr-only">Notas de producción</label>
+                    <textarea id="id_notas_produccion" name="notas_produccion" rows="3"
+                        class="w-full text-sm border border-purple-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-white text-slate-800"
+                        placeholder="Instrucciones para corte, confección, etc.">{{ unidad.notas_produccion }}</textarea>
+                    <button type="submit" class="inline-flex items-center gap-2 bg-purple-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-purple-700 transition">
+                        <i class="fas fa-save"></i> Guardar notas de producción
+                    </button>
+                </form>
+                {% endif %}
+            </div>
         </div>
     </div>
 </div>
