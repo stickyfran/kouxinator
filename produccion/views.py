@@ -1778,6 +1778,8 @@ def modelo_edit(request, pk):
         ModeloInsumo.objects.filter(modelo=modelo).delete()
         instances = insumo_formset.save(commit=False)
         for obj in instances:
+            if not obj.insumo_id:
+                continue
             obj.modelo = modelo
             obj.save()
 

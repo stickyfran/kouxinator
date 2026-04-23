@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.db.models import Q
 from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor
@@ -72,6 +74,19 @@ class ModeloInsumoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['insumo'].queryset = Insumo.objects.all()
+        # Permite filas vacías en el formset (p. ej. "Agregar insumo" sin completar aún).
+        self.fields['insumo'].required = False
+        self.fields['cantidad'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        insumo = cleaned.get('insumo')
+        cantidad = cleaned.get('cantidad')
+        if not insumo:
+            return cleaned
+        if cantidad is None or cantidad == '':
+            cleaned['cantidad'] = Decimal('1')
+        return cleaned
 
 
 class UnidadFisicaForm(forms.ModelForm):

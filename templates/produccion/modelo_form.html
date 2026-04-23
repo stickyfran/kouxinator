@@ -225,6 +225,7 @@
                     </span>
                     {% endif %}
                 </div>
+            </div>
             <div class="px-4 sm:px-6 py-4 sm:py-6">
                 <div class="mb-6 p-4 rounded-xl bg-sky-50 border border-sky-200">
                     <div class="flex items-center gap-2 mb-4">
@@ -261,6 +262,13 @@
 
                 {{ insumo_formset.management_form }}
 
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <p class="text-xs text-slate-600 font-medium"><i class="fas fa-plus-circle text-amber-600 mr-1"></i> Agregá filas para más insumos sin guardar todavía.</p>
+                    <button type="button" id="btn-add-insumo" class="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition">
+                        <i class="fas fa-plus"></i> Agregar insumo
+                    </button>
+                </div>
+
                 <div id="insumo-forms" class="space-y-3">
                     {% for insumo_form in insumo_formset %}
                     <div class="insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 border border-slate-200 {% if insumo_form.instance.pk %}{% else %}{% endif %}">
@@ -283,7 +291,7 @@
                         </div>
 
                         {% if insumo_form.instance.pk %}
-                        <div class="w-full sm:w-28 text-right">
+                        <div class="w-full sm:w-28 text-right insumo-subtotal">
                             <label class="block text-xs font-semibold text-slate-500 mb-1">Subtotal</label>
                             <span class="text-sm font-bold text-emerald-700">${{ insumo_form.instance.subtotal|floatformat:2 }}</span>
                             {% if insumo_form.instance.insumo.moneda == 'USD' %}
@@ -387,6 +395,56 @@ document.addEventListener('click', function(e) {
         lista.classList.add('hidden');
     }
 });
+
+(function () {
+    var prefix = 'insumos';
+    var btn = document.getElementById('btn-add-insumo');
+    if (!btn) return;
+
+    function totalForms() {
+        var el = document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]');
+        return el ? parseInt(el.value, 10) || 0 : 0;
+    }
+    function setTotalForms(n) {
+        var el = document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]');
+        if (el) el.value = String(n);
+    }
+
+    btn.addEventListener('click', function () {
+        var container = document.getElementById('insumo-forms');
+        if (!container) return;
+        var rows = container.querySelectorAll('.insumo-row');
+        if (!rows.length) return;
+
+        var idx = totalForms();
+        var tmpl = rows[rows.length - 1];
+        var clone = tmpl.cloneNode(true);
+
+        clone.querySelectorAll('[name]').forEach(function (el) {
+            el.name = (el.name || '').replace(new RegExp(prefix + '-\\d+-', 'g'), prefix + '-' + idx + '-');
+        });
+        clone.querySelectorAll('[id]').forEach(function (el) {
+            if (el.id && el.id.indexOf('id_' + prefix + '-') === 0) {
+                el.id = el.id.replace(/id_insumos-\d+-/g, 'id_insumos-' + idx + '-');
+            }
+        });
+
+        var sel = clone.querySelector('select[name$="-insumo"]');
+        if (sel) sel.value = '';
+        var qty = clone.querySelector('input[name$="-cantidad"]');
+        if (qty) qty.value = '';
+        var idInp = clone.querySelector('input[name$="-id"]');
+        if (idInp) idInp.value = '';
+        var del = clone.querySelector('input[name$="-DELETE"]');
+        if (del) del.checked = false;
+
+        var sub = clone.querySelector('.insumo-subtotal');
+        if (sub) sub.remove();
+
+        container.appendChild(clone);
+        setTotalForms(idx + 1);
+    });
+})();
 
 function importarInsumos(pk, nombre) {
     if (!confirm('¿Importar insumos de "' + nombre + '"? Se reemplazarán los insumos actuales (no guardados).')) return;

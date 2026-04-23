@@ -5,131 +5,216 @@
 {% block breadcrumb %}<i class="fas fa-chart-pie mr-2"></i> Análisis / Reportes{% endblock %}
 
 {% block content %}
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+<div class="flex flex-col gap-4 mb-6 sm:flex-row sm:items-center sm:justify-between">
     <div>
-        <h1 class="text-3xl font-bold text-slate-800">Reportes</h1>
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-800">Reportes</h1>
         <p class="mt-1 text-sm text-slate-500">Análisis de rentabilidad, ventas y producción</p>
     </div>
-    <div class="mt-3 sm:mt-0 flex items-center gap-3">
-        <a href="{% url 'report_comparacion' %}" class="flex items-center gap-2 bg-indigo-600 text-white font-semibold px-4 py-2.5 rounded-xl hover:bg-indigo-700 transition text-sm">
-            <i class="fas fa-scale-balanced"></i> Comparar Años
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <a href="{% url 'report_comparacion' %}" class="inline-flex items-center gap-2 bg-indigo-600 text-white font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-indigo-700 transition text-xs sm:text-sm">
+            <i class="fas fa-scale-balanced"></i><span class="hidden sm:inline">Comparar Años</span><span class="sm:hidden">Comparar</span>
         </a>
-        <a href="{% url 'report_export' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+        <a href="{% url 'report_export' %}" class="inline-flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-slate-50 transition text-xs sm:text-sm">
             <i class="fas fa-file-csv"></i> CSV
         </a>
-        <a href="{% url 'report_export_excel' %}" class="flex items-center gap-2 border border-emerald-300 text-emerald-700 font-semibold px-4 py-2.5 rounded-xl hover:bg-emerald-50 transition text-sm">
+        <a href="{% url 'report_export_excel' %}" class="inline-flex items-center gap-2 border border-emerald-300 text-emerald-700 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-emerald-50 transition text-xs sm:text-sm">
             <i class="fas fa-file-excel"></i> Excel
         </a>
     </div>
 </div>
 
 <!-- KPI cards -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-6 sm:mb-8">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-dollar-sign text-emerald-600"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Ingresos Totales</p>
-                <p class="text-xl font-bold text-slate-800 tabular-nums">${{ total_ingresos|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate">${{ total_ingresos|pesos }}</p>
             </div>
         </div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-receipt text-red-600"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Costos Totales</p>
-                <p class="text-xl font-bold text-slate-800 tabular-nums">${{ total_costos|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate">${{ total_costos|pesos }}</p>
             </div>
         </div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-chart-line text-indigo-600"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Ganancia</p>
-                <p class="text-xl font-bold {% if ganancia_total >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums">${{ ganancia_total|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold tabular-nums truncate {% if ganancia_total >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">${{ ganancia_total|pesos }}</p>
             </div>
         </div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-boxes-stacked text-amber-600"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Stock / Vendidas</p>
-                <p class="text-xl font-bold text-slate-800 tabular-nums">{{ total_stock }} / {{ total_vendidas }}</p>
+                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums">{{ total_stock }} / {{ total_vendidas }}</p>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Valor del stock -->
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">
-    <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-5">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 mb-6 sm:mb-8">
+    <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-tag text-emerald-600 text-lg"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">Valor de Venta del Stock</p>
-                <p class="text-2xl font-bold text-emerald-700 tabular-nums">${{ valor_venta_stock|pesos }}</p>
+                <p class="text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums truncate">${{ valor_venta_stock|pesos }}</p>
                 <p class="text-xs text-slate-400 mt-0.5">{{ total_stock }} unidades × precio lista</p>
             </div>
         </div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-sky-200 p-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-sky-200 p-4 sm:p-5">
         <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-xl bg-sky-100 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-layer-group text-sky-600 text-lg"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">Valor de Costo del Stock</p>
-                <p class="text-2xl font-bold text-sky-700 tabular-nums">${{ valor_costo_stock|pesos }}</p>
+                <p class="text-xl sm:text-2xl font-bold text-sky-700 tabular-nums truncate">${{ valor_costo_stock|pesos }}</p>
                 <p class="text-xs text-slate-400 mt-0.5">Insumos + talleres por unidad en stock</p>
             </div>
         </div>
     </div>
 </div>
 
+<!-- ───────────── Reporte Anual Interactivo ───────────── -->
+<section class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
+    <header class="flex flex-col gap-4 p-4 sm:p-6 border-b border-slate-200 md:flex-row md:items-center md:justify-between">
+        <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-chart-column text-indigo-500"></i>
+                Reporte anual {{ selected_year }}
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">Ventas, operaciones y logística — Enero a Diciembre</p>
+        </div>
+        <form method="get" id="yearForm" class="flex items-center gap-2">
+            <label for="yearSelect" class="text-xs font-semibold text-slate-500">Año</label>
+            <select id="yearSelect" name="year" onchange="document.getElementById('yearForm').submit()"
+                class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                {% for y in available_years %}
+                <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit" class="bg-indigo-600 text-white font-semibold px-3 py-2 rounded-xl text-sm">Ver</button></noscript>
+        </form>
+    </header>
+
+    <!-- Totales por serie -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-4 sm:p-6 bg-slate-50/40 border-b border-slate-200">
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-indigo-600">Ventas totales</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_total_monto|pesos }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_total_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-sky-600">Minorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_minor_monto|pesos }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_minor_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-purple-600">Mayorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_mayor_monto|pesos }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_mayor_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-emerald-600">Ganancias</p>
+            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums">${{ annual_totals.ganancias|pesos }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">Costes ${{ annual_totals.costes|pesos }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-amber-600">Cortes</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cortes }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-cyan-600">Confecciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.confecciones }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-rose-600">Devoluciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.devoluciones }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-pink-600">Cambios</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cambios }}</p>
+        </div>
+    </div>
+
+    <!-- Categoría (agrupar) -->
+    <div class="flex flex-wrap items-center gap-2 px-4 sm:px-6 pt-4">
+        <span class="text-xs font-semibold text-slate-500 mr-1">Categoría:</span>
+        <button type="button" data-category="all" class="category-btn px-3 py-1 rounded-full text-xs font-bold border transition bg-slate-800 text-white border-slate-800">Todas</button>
+        <button type="button" data-category="ventas" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Ventas</button>
+        <button type="button" data-category="operaciones" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Operaciones</button>
+        <button type="button" data-category="logistica" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Logística</button>
+    </div>
+
+    <!-- Filter badges por serie -->
+    <div id="seriesBadges" class="flex flex-wrap gap-2 px-4 sm:px-6 py-4 border-b border-slate-200">
+        <!-- rendered by JS -->
+    </div>
+
+    <!-- Chart canvas -->
+    <div class="p-4 sm:p-6">
+        <div class="relative w-full" style="min-height: 320px;">
+            <canvas id="annualChart"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
+    </div>
+</section>
+
 <!-- Rentabilidad por modelo -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-8 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-200">
-        <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-ranking-star text-amber-500 mr-2"></i>Rentabilidad por Modelo</h2>
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800"><i class="fas fa-ranking-star text-amber-500 mr-2"></i>Rentabilidad por Modelo</h2>
     </div>
     {% if modelo_stats %}
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>
-                    <th class="px-6 py-3 text-left">Modelo</th>
-                    <th class="px-6 py-3 text-right">Ingreso</th>
-                    <th class="px-6 py-3 text-right">Costo</th>
-                    <th class="px-6 py-3 text-right">Ganancia</th>
-                    <th class="px-6 py-3 text-right">Margen</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Modelo</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Ingreso</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Costo</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Ganancia</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Margen</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 {% for s in modelo_stats %}
                 <tr class="hover:bg-slate-50 transition">
-                    <td class="px-6 py-3 font-semibold text-slate-800">
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800">
                         {{ s.modelo.nombre }}
                         <span class="text-xs text-slate-400 ml-1">{{ s.modelo.talle }} · {{ s.modelo.color }}</span>
                     </td>
-                    <td class="px-6 py-3 text-right text-emerald-600 font-bold tabular-nums">${{ s.ingreso }}</td>
-                    <td class="px-6 py-3 text-right text-red-500 tabular-nums">${{ s.costo }}</td>
-                    <td class="px-6 py-3 text-right font-bold tabular-nums {% if s.ganancia >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">
-                        ${{ s.ganancia }}
+                    <td class="px-4 sm:px-6 py-3 text-right text-emerald-600 font-bold tabular-nums">${{ s.ingreso|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden sm:table-cell">${{ s.costo|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right font-bold tabular-nums {% if s.ganancia >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">
+                        ${{ s.ganancia|pesos }}
                     </td>
-                    <td class="px-6 py-3 text-right">
-                        <span class="px-2 py-0.5 rounded-full text-xs font-bold
+                    <td class="px-4 sm:px-6 py-3 text-right">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap
                             {% if s.margen >= 40 %}bg-emerald-100 text-emerald-700
                             {% elif s.margen >= 20 %}bg-amber-100 text-amber-700
                             {% else %}bg-red-100 text-red-700{% endif %}">
@@ -146,78 +231,53 @@
     {% endif %}
 </div>
 
-<!-- Ventas mensuales + Canal -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
-    <!-- Ventas por mes -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200">
-            <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-calendar-days text-indigo-500 mr-2"></i>Ventas Mensuales</h2>
-        </div>
-        {% if ventas_mensuales %}
-        <div class="p-6 space-y-3">
-            {% for vm in ventas_mensuales %}
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-slate-600 font-medium">{{ vm.mes|date:"M Y" }}</span>
-                <div class="flex items-center gap-3">
-                    <span class="text-xs text-slate-400 tabular-nums">{{ vm.total_pedidos }} pedidos</span>
-                    <span class="text-sm font-bold text-emerald-600 tabular-nums">${{ vm.total_monto }}</span>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="p-6 text-sm text-slate-500">Sin ventas en los últimos 6 meses.</p>
-        {% endif %}
+<!-- Ventas por canal -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6 sm:mb-8">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800"><i class="fas fa-satellite-dish text-purple-500 mr-2"></i>Ventas por Canal</h2>
     </div>
-
-    <!-- Ventas por canal -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200">
-            <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-satellite-dish text-purple-500 mr-2"></i>Ventas por Canal</h2>
-        </div>
-        {% if canal_stats %}
-        <div class="p-6 space-y-3">
-            {% for cs in canal_stats %}
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-slate-600 font-medium">{{ cs.nombre }}</span>
-                <div class="flex items-center gap-3">
-                    <span class="text-xs text-slate-400 tabular-nums">{{ cs.num_pedidos }} pedidos</span>
-                    <span class="text-sm font-bold text-emerald-600 tabular-nums">${{ cs.total_ventas }}</span>
-                </div>
+    {% if canal_stats %}
+    <div class="p-4 sm:p-6 space-y-3">
+        {% for cs in canal_stats %}
+        <div class="flex items-center justify-between gap-3">
+            <span class="text-sm text-slate-600 font-medium truncate">{{ cs.nombre }}</span>
+            <div class="flex items-center gap-3 flex-shrink-0">
+                <span class="text-xs text-slate-400 tabular-nums">{{ cs.num_pedidos }} pedidos</span>
+                <span class="text-sm font-bold text-emerald-600 tabular-nums">${{ cs.total_ventas|pesos }}</span>
             </div>
-            {% endfor %}
         </div>
-        {% else %}
-        <p class="p-6 text-sm text-slate-500">Sin canales de venta configurados.</p>
-        {% endif %}
+        {% endfor %}
     </div>
+    {% else %}
+    <p class="p-6 text-sm text-slate-500">Sin canales de venta configurados.</p>
+    {% endif %}
 </div>
 
 <!-- Rendimiento de talleres -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-200">
-        <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-industry text-slate-500 mr-2"></i>Rendimiento de Talleres</h2>
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800"><i class="fas fa-industry text-slate-500 mr-2"></i>Rendimiento de Talleres</h2>
     </div>
     {% if taller_stats %}
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>
-                    <th class="px-6 py-3 text-left">Taller</th>
-                    <th class="px-6 py-3 text-center">Cortes</th>
-                    <th class="px-6 py-3 text-right">Costo Cortes</th>
-                    <th class="px-6 py-3 text-center">Confecciones</th>
-                    <th class="px-6 py-3 text-right">Costo Conf.</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Taller</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Cortes</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Costo Cortes</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Confecciones</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Costo Conf.</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 {% for t in taller_stats %}
                 <tr class="hover:bg-slate-50 transition">
-                    <td class="px-6 py-3 font-semibold text-slate-800">{{ t.nombre }}</td>
-                    <td class="px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_cortes }}</td>
-                    <td class="px-6 py-3 text-right tabular-nums text-slate-700">${{ t.costo_cortes_total }}</td>
-                    <td class="px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_confecciones }}</td>
-                    <td class="px-6 py-3 text-right tabular-nums text-slate-700">${{ t.costo_confecciones_total }}</td>
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800">{{ t.nombre }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_cortes }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell">${{ t.costo_cortes_total|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_confecciones }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell">${{ t.costo_confecciones_total|pesos }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -227,4 +287,176 @@
     <p class="p-6 text-sm text-slate-500">Sin talleres registrados.</p>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const labels = {{ annual_labels_json|safe }};
+    const rawSeries = {{ annual_series_json|safe }};
+
+    // Paleta consistente con Tailwind — cada serie tiene un color distinto
+    const SERIES_DEF = [
+        // Ventas
+        { key: 'ventas_total_monto', label: 'Ventas Totales ($)',    category: 'ventas',      axis: 'y',  color: '#6366f1', kind: 'bar',  unit: '$'      },
+        { key: 'ventas_total_units', label: 'Ventas Totales (u.)',   category: 'ventas',      axis: 'y1', color: '#818cf8', kind: 'line', unit: 'u'      },
+        { key: 'ventas_minor_monto', label: 'Minorista ($)',         category: 'ventas',      axis: 'y',  color: '#0ea5e9', kind: 'bar',  unit: '$'      },
+        { key: 'ventas_minor_units', label: 'Minorista (u.)',        category: 'ventas',      axis: 'y1', color: '#7dd3fc', kind: 'line', unit: 'u'      },
+        { key: 'ventas_mayor_monto', label: 'Mayorista ($)',         category: 'ventas',      axis: 'y',  color: '#a855f7', kind: 'bar',  unit: '$'      },
+        { key: 'ventas_mayor_units', label: 'Mayorista (u.)',        category: 'ventas',      axis: 'y1', color: '#d8b4fe', kind: 'line', unit: 'u'      },
+        // Operaciones
+        { key: 'ganancias',          label: 'Ganancias ($)',         category: 'operaciones', axis: 'y',  color: '#10b981', kind: 'line', unit: '$'      },
+        { key: 'costes',             label: 'Costes ($)',            category: 'operaciones', axis: 'y',  color: '#ef4444', kind: 'line', unit: '$'      },
+        { key: 'cortes',             label: 'Cortes (u.)',           category: 'operaciones', axis: 'y1', color: '#f59e0b', kind: 'line', unit: 'u'      },
+        { key: 'confecciones',       label: 'Confecciones (u.)',     category: 'operaciones', axis: 'y1', color: '#06b6d4', kind: 'line', unit: 'u'      },
+        // Logística
+        { key: 'devoluciones',       label: 'Devoluciones (u.)',     category: 'logistica',   axis: 'y1', color: '#fb7185', kind: 'line', unit: 'u'      },
+        { key: 'cambios',            label: 'Cambios (u.)',          category: 'logistica',   axis: 'y1', color: '#ec4899', kind: 'line', unit: 'u'      },
+    ];
+
+    // Series visibles por defecto: las $ de Ventas Totales + Ganancias + Costes
+    const DEFAULT_VISIBLE = new Set([
+        'ventas_total_monto', 'ventas_minor_monto', 'ventas_mayor_monto',
+        'ganancias', 'costes',
+    ]);
+
+    function fmtMoney(v) {
+        return '$' + Math.round(v).toLocaleString('es-AR');
+    }
+    function fmtUnits(v) {
+        return Math.round(v).toLocaleString('es-AR') + ' u.';
+    }
+
+    // Build datasets once; we hide/show via dataset.hidden toggle.
+    const datasets = SERIES_DEF.map(function (d) {
+        const values = rawSeries[d.key] || [];
+        const base = {
+            _key: d.key,
+            _category: d.category,
+            _unit: d.unit,
+            label: d.label,
+            data: values,
+            backgroundColor: d.kind === 'bar' ? d.color + 'CC' : d.color + '33',
+            borderColor: d.color,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 5,
+            yAxisID: d.axis,
+            hidden: !DEFAULT_VISIBLE.has(d.key),
+        };
+        if (d.kind === 'bar') {
+            return Object.assign(base, {
+                type: 'bar',
+                borderRadius: 6,
+                borderWidth: 1,
+            });
+        }
+        return Object.assign(base, {
+            type: 'line',
+            tension: 0.3,
+            fill: false,
+        });
+    });
+
+    const ctx = document.getElementById('annualChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        data: { labels: labels, datasets: datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            const ds = ctx.dataset;
+                            const v = ctx.raw || 0;
+                            return ds.label + ': ' + (ds._unit === '$' ? fmtMoney(v) : fmtUnits(v));
+                        }
+                    }
+                },
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    position: 'left',
+                    title: { display: true, text: 'Pesos ($)', color: '#475569', font: { size: 11, weight: '600' } },
+                    ticks: {
+                        callback: function (v) { return '$' + Number(v).toLocaleString('es-AR'); },
+                        color: '#64748b',
+                    },
+                    grid: { color: 'rgba(148,163,184,0.15)' },
+                },
+                y1: {
+                    beginAtZero: true,
+                    position: 'right',
+                    title: { display: true, text: 'Unidades', color: '#475569', font: { size: 11, weight: '600' } },
+                    ticks: {
+                        callback: function (v) { return Number(v).toLocaleString('es-AR'); },
+                        color: '#64748b',
+                    },
+                    grid: { display: false },
+                },
+                x: { grid: { display: false }, ticks: { color: '#64748b' } },
+            },
+        },
+    });
+
+    // ── Filter badges ──
+    const badgesContainer = document.getElementById('seriesBadges');
+    SERIES_DEF.forEach(function (d, i) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.key = d.key;
+        btn.dataset.category = d.category;
+        btn.className = 'series-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border transition';
+        btn.innerHTML =
+            '<span class="w-2.5 h-2.5 rounded-full" style="background:' + d.color + '"></span>' +
+            '<span>' + d.label + '</span>';
+        btn.addEventListener('click', function () {
+            const ds = chart.data.datasets[i];
+            ds.hidden = !ds.hidden;
+            updateBadgeStyle(btn, !ds.hidden);
+            chart.update();
+        });
+        badgesContainer.appendChild(btn);
+        updateBadgeStyle(btn, !datasets[i].hidden);
+    });
+
+    function updateBadgeStyle(btn, active) {
+        if (active) {
+            btn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
+            btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200', 'opacity-60');
+        } else {
+            btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200', 'opacity-60');
+            btn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
+        }
+    }
+
+    // ── Category buttons ──
+    document.querySelectorAll('.category-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const cat = btn.dataset.category;
+            // Update active style on category buttons
+            document.querySelectorAll('.category-btn').forEach(function (b) {
+                b.classList.remove('bg-slate-800', 'text-white', 'border-slate-800');
+                b.classList.add('border-slate-300', 'text-slate-600');
+            });
+            btn.classList.add('bg-slate-800', 'text-white', 'border-slate-800');
+            btn.classList.remove('border-slate-300', 'text-slate-600');
+
+            // Update datasets visibility
+            chart.data.datasets.forEach(function (ds, idx) {
+                const badge = badgesContainer.querySelector('[data-key="' + ds._key + '"]');
+                const visible = (cat === 'all') ? DEFAULT_VISIBLE.has(ds._key) : (ds._category === cat);
+                ds.hidden = !visible;
+                if (badge) updateBadgeStyle(badge, visible);
+            });
+            chart.update();
+        });
+    });
+})();
+</script>
 {% endblock %}

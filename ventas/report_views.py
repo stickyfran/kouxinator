@@ -1,25 +1,254 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum, Avg, F, Q, DecimalField
+from django.db.models import Count, Sum, Avg, F, Q, DecimalField, Case, When, Value, BooleanField
 from django.db.models.functions import ExtractYear, ExtractMonth, Coalesce
 from django.http import HttpResponse
 from django.utils import timezone
 from collections import defaultdict, Counter
 import csv, json
+from datetime import datetime
 from decimal import Decimal
 from produccion.models import Modelo, UnidadFisica, Taller, TipoCambio
-from ventas.models import Pedido, DetallePedido, CanalVenta, EstadoPedido
+from ventas.models import Pedido, DetallePedido, CanalVenta, EstadoPedido, MovimientoEnvio
 from kouxinator.roles import permiso_required
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 MONTH_NAMES = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+MONTH_NAMES_FULL = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+
+def _zeros12():
+    return [0 for _ in range(12)]
+
+
+def _dec_zeros12():
+    return [Decimal('0') for _ in range(12)]
+
+
+def _annual_series(year):
+    """Compute 12-month series for the selected year.
+
+    Returns dict with:
+      * labels: ['Ene' .. 'Dic']
+      * series: dict[key] -> list[12] of numbers
+      * totals: dict[key] -> aggregated total over the year
+    All money values are Decimal; unit counts are ints.
+    """
+    def _is_mayo_annot():
+        return Case(
+            When(cliente__es_mayorista=True, then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        )
+
+    tz = timezone.get_current_timezone()
+    start_local = datetime(year, 1, 1, 0, 0, 0, tzinfo=tz)
+    end_local = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=tz)
+
+    # Nota: en MySQL con USE_TZ=True pero sin tablas TZ, las extracciones por mes/año
+    # pueden quedar corridas. Agrupamos en Python usando hora local.
+    def _local_month_idx(dt):
+        if not dt:
+            return None
+        if getattr(dt, 'tzinfo', None) is not None:
+            dt = dt.astimezone(tz)
+        # Filtrar estrictamente por año local
+        if dt.year != year:
+            return None
+        return dt.month - 1
+
+    # --- Pedidos montos (total / minorista / mayorista) ---
+    ventas_total_monto = _dec_zeros12()
+    ventas_minor_monto = _dec_zeros12()
+    ventas_mayor_monto = _dec_zeros12()
+
+    pedidos_qs = (
+        Pedido.objects
+        .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local)
+        .select_related('cliente')
+        .only('fecha_creacion', 'monto_total', 'cliente__es_mayorista')
+    )
+    for p in pedidos_qs.iterator():
+        idx = _local_month_idx(p.fecha_creacion)
+        if idx is None:
+            continue
+        monto = p.monto_total or Decimal('0')
+        ventas_total_monto[idx] += monto
+        if p.cliente_id and getattr(p.cliente, 'es_mayorista', False):
+            ventas_mayor_monto[idx] += monto
+        else:
+            ventas_minor_monto[idx] += monto
+
+    # --- Unidades vendidas (DetallePedido con unidad o descripcion) ---
+    ventas_total_units = _zeros12()
+    ventas_minor_units = _zeros12()
+    ventas_mayor_units = _zeros12()
+
+    dp_qs = (
+        DetallePedido.objects
+        .filter(pedido__fecha_creacion__gte=start_local, pedido__fecha_creacion__lt=end_local)
+        .select_related('pedido__cliente')
+        .only('id', 'pedido__fecha_creacion', 'pedido__cliente__es_mayorista')
+    )
+    for d in dp_qs.iterator():
+        idx = _local_month_idx(d.pedido.fecha_creacion)
+        if idx is None:
+            continue
+        ventas_total_units[idx] += 1
+        if d.pedido.cliente_id and getattr(d.pedido.cliente, 'es_mayorista', False):
+            ventas_mayor_units[idx] += 1
+        else:
+            ventas_minor_units[idx] += 1
+
+    # --- Costos reales (corte + confección) por mes del pedido ---
+    costos_total = _dec_zeros12()
+    costos_qs = (
+        DetallePedido.objects
+        .filter(
+            pedido__fecha_creacion__gte=start_local,
+            pedido__fecha_creacion__lt=end_local,
+            unidad_fisica__isnull=False,
+        )
+        .select_related('pedido', 'unidad_fisica')
+        .only(
+            'pedido__fecha_creacion',
+            'unidad_fisica__costo_corte_real',
+            'unidad_fisica__costo_confeccion_real',
+        )
+    )
+    for d in costos_qs.iterator():
+        idx = _local_month_idx(d.pedido.fecha_creacion)
+        if idx is None:
+            continue
+        costos_total[idx] += (d.unidad_fisica.costo_corte_real or Decimal('0')) + (d.unidad_fisica.costo_confeccion_real or Decimal('0'))
+
+    # Ganancias = ventas - costos (por mes)
+    ganancias_total = [
+        ventas_total_monto[i] - costos_total[i] for i in range(12)
+    ]
+
+    # --- Cortes / Confecciones (por fecha de etapa, agrupado en hora local) ---
+    cortes_count = _zeros12()
+    cortes_qs = UnidadFisica.objects.filter(fecha_corte__gte=start_local, fecha_corte__lt=end_local).only('fecha_corte')
+    for u in cortes_qs.iterator():
+        idx = _local_month_idx(u.fecha_corte)
+        if idx is None:
+            continue
+        cortes_count[idx] += 1
+
+    confecciones_count = _zeros12()
+    confecciones_qs = UnidadFisica.objects.filter(fecha_confeccion__gte=start_local, fecha_confeccion__lt=end_local).only('fecha_confeccion')
+    for u in confecciones_qs.iterator():
+        idx = _local_month_idx(u.fecha_confeccion)
+        if idx is None:
+            continue
+        confecciones_count[idx] += 1
+
+    # --- Devoluciones / Cambios (pedidos distintos con al menos un movimiento) ---
+    devoluciones_count = _zeros12()
+    cambios_count = _zeros12()
+    for (mes, estado), pedidos in _movimientos_por_mes(year, start_local, end_local).items():
+        idx = mes - 1
+        if estado == 'DEVOLUCION':
+            devoluciones_count[idx] = len(pedidos)
+        elif estado == 'CAMBIO':
+            cambios_count[idx] = len(pedidos)
+
+    series = {
+        'ventas_total_monto': [float(v) for v in ventas_total_monto],
+        'ventas_minor_monto': [float(v) for v in ventas_minor_monto],
+        'ventas_mayor_monto': [float(v) for v in ventas_mayor_monto],
+        'ventas_total_units': ventas_total_units,
+        'ventas_minor_units': ventas_minor_units,
+        'ventas_mayor_units': ventas_mayor_units,
+        'ganancias': [float(v) for v in ganancias_total],
+        'costes': [float(v) for v in costos_total],
+        'cortes': cortes_count,
+        'confecciones': confecciones_count,
+        'devoluciones': devoluciones_count,
+        'cambios': cambios_count,
+    }
+
+    totals = {
+        'ventas_total_monto': sum(ventas_total_monto),
+        'ventas_minor_monto': sum(ventas_minor_monto),
+        'ventas_mayor_monto': sum(ventas_mayor_monto),
+        'ventas_total_units': sum(ventas_total_units),
+        'ventas_minor_units': sum(ventas_minor_units),
+        'ventas_mayor_units': sum(ventas_mayor_units),
+        'ganancias': sum(ganancias_total),
+        'costes': sum(costos_total),
+        'cortes': sum(cortes_count),
+        'confecciones': sum(confecciones_count),
+        'devoluciones': sum(devoluciones_count),
+        'cambios': sum(cambios_count),
+    }
+
+    return {
+        'labels': MONTH_NAMES[1:],
+        'labels_full': MONTH_NAMES_FULL[1:],
+        'series': series,
+        'totals': totals,
+    }
+
+
+def _movimientos_por_mes(year, start_local, end_local):
+    """Devuelve { (mes, estado_agrupado): set(pedido_ids) } para el año.
+
+    Agrupa CAMBIO*/DEVOLUCION en las dos categorías que usa el reporte.
+    """
+    result = defaultdict(set)
+    qs = (
+        MovimientoEnvio.objects
+        .filter(
+            pedido__fecha_creacion__gte=start_local,
+            pedido__fecha_creacion__lt=end_local,
+            estado__in=['DEVOLUCION', 'CAMBIO', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO', 'CAMBIO_ENTREGADO'],
+        )
+        .select_related('pedido')
+        .only('pedido__fecha_creacion', 'pedido_id', 'estado')
+    )
+    tz = timezone.get_current_timezone()
+    for m in qs.iterator():
+        dt = m.pedido.fecha_creacion
+        if getattr(dt, 'tzinfo', None) is not None:
+            dt = dt.astimezone(tz)
+        if not dt or dt.year != year:
+            continue
+        mes = dt.month
+        estado = 'DEVOLUCION' if m.estado == 'DEVOLUCION' else 'CAMBIO'
+        result[(mes, estado)].add(m.pedido_id)
+    return result
 
 
 @login_required
 @permiso_required('reportes.ver')
 def reports_dashboard(request):
     """Main reports page with profit margins, sales trends, taller performance."""
+
+    now = timezone.now()
+    try:
+        year = int(request.GET.get('year', now.year))
+    except (TypeError, ValueError):
+        year = now.year
+
+    # Años disponibles según datos de pedidos + corte + confección
+    years_set = set()
+    for qs in (
+        Pedido.objects.dates('fecha_creacion', 'year'),
+        UnidadFisica.objects.filter(fecha_corte__isnull=False).dates('fecha_corte', 'year'),
+        UnidadFisica.objects.filter(fecha_confeccion__isnull=False).dates('fecha_confeccion', 'year'),
+    ):
+        # `dates()` puede incluir `None` si hay registros con fecha NULL.
+        for d in qs:
+            if d:
+                years_set.add(d.year)
+    years_set.add(now.year)
+    years_set.add(year)
+    available_years = sorted(years_set, reverse=True)
+
+    annual = _annual_series(year)
 
     # ─── Profit per model ───
     modelos = list(
@@ -157,6 +386,12 @@ def reports_dashboard(request):
         'ganancia_total': ganancia_total,
         'valor_venta_stock': valor_venta_stock,
         'valor_costo_stock': valor_costo_stock,
+        # Nuevos: gráfico anual y selector
+        'selected_year': year,
+        'available_years': available_years,
+        'annual_labels_json': json.dumps(annual['labels']),
+        'annual_series_json': json.dumps(annual['series']),
+        'annual_totals': annual['totals'],
     })
 
 
