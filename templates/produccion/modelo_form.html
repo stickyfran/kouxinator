@@ -176,7 +176,8 @@
 
         {% if is_edit and insumo_formset %}
         <!-- Sección: Insumos / Costos -->
-        <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
+        {# overflow-visible: permite desplegar el dropdown \"Importar de...\" sin recortarlo #}
+        <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-visible">
             <div class="px-4 sm:px-6 py-4 border-b border-amber-200 bg-amber-50 flex items-center justify-between flex-wrap gap-3">
                 <div class="flex items-center gap-2">
                     <i class="fas fa-cubes text-amber-600"></i>
@@ -207,23 +208,23 @@
                         </div>
                     </div>
                     {% endif %}
-                    {% if costo_total %}
-                    <div class="flex items-center gap-2">
-                        {% if costo_talleres %}
-                        <span class="text-xs text-amber-700 hidden sm:inline">
-                            <i class="fas fa-cubes mr-0.5"></i>${{ costo_insumos|pesos }}
-                            <i class="fas fa-scissors ml-2 mr-0.5"></i>${{ costo_talleres|pesos }}
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
+                            <i class="fas fa-cubes mr-1"></i>Insumos: ${{ costo_insumos|pesos }}
                         </span>
-                        {% endif %}
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
+                            <i class="fas fa-cut mr-1"></i>Corte: ${{ costo_corte_calc|pesos }}
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
+                            <i class="fas fa-shirt mr-1"></i>Confección: ${{ costo_confeccion_calc|pesos }}
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
+                            <i class="fas fa-scissors mr-1"></i>Talleres: ${{ costo_talleres|pesos }}
+                        </span>
                         <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
                             Total: ${{ costo_total|pesos }}
                         </span>
                     </div>
-                    {% elif costo_insumos %}
-                    <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
-                        Costo insumos: ${{ costo_insumos|pesos }}
-                    </span>
-                    {% endif %}
                 </div>
             </div>
             <div class="px-4 sm:px-6 py-4 sm:py-6">
@@ -269,6 +270,14 @@
                     </button>
                 </div>
 
+                <!-- Encabezado de columnas (una sola vez) -->
+                <div class="hidden sm:flex items-end gap-3 px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <div class="flex-1 min-w-0">Insumo</div>
+                    <div class="w-32 text-center">Cantidad</div>
+                    <div class="w-28 text-right">Subtotal</div>
+                    <div class="w-24 text-right">Acción</div>
+                </div>
+
                 <div id="insumo-forms" class="space-y-3">
                     {% for insumo_form in insumo_formset %}
                     <div class="insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 border border-slate-200 {% if insumo_form.instance.pk %}{% else %}{% endif %}">
@@ -279,20 +288,20 @@
                         {% endif %}
 
                         <div class="flex-1 min-w-0">
-                            <label class="block text-xs font-semibold text-slate-500 mb-1">Insumo</label>
+                            <label class="sr-only">Insumo</label>
                             {{ insumo_form.insumo|add_class:"w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
                             {% for error in insumo_form.insumo.errors %}<p class="mt-0.5 text-xs text-red-600">{{ error }}</p>{% endfor %}
                         </div>
 
                         <div class="w-full sm:w-32">
-                            <label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>
+                            <label class="sr-only">Cantidad</label>
                             {{ insumo_form.cantidad|add_class:"w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
                             {% for error in insumo_form.cantidad.errors %}<p class="mt-0.5 text-xs text-red-600">{{ error }}</p>{% endfor %}
                         </div>
 
                         {% if insumo_form.instance.pk %}
                         <div class="w-full sm:w-28 text-right insumo-subtotal">
-                            <label class="block text-xs font-semibold text-slate-500 mb-1">Subtotal</label>
+                            <label class="sr-only">Subtotal</label>
                             <span class="text-sm font-bold text-emerald-700">${{ insumo_form.instance.subtotal|floatformat:2 }}</span>
                             {% if insumo_form.instance.insumo.moneda == 'USD' %}
                             <div class="text-[10px] text-blue-600 font-semibold">US${{ insumo_form.instance.subtotal_original|floatformat:2 }}</div>
@@ -301,10 +310,14 @@
                         {% endif %}
 
                         <div class="flex items-end pb-1">
-                            <label class="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">
-                                {{ insumo_form.DELETE }}
+                            {# Checkbox real del formset (queda oculto) #}
+                            <span class="hidden">{{ insumo_form.DELETE }}</span>
+                            <button type="button"
+                                    class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition"
+                                    title="Quitar este insumo">
                                 <i class="fas fa-trash text-xs"></i>
-                            </label>
+                                <span class="hidden sm:inline">Quitar</span>
+                            </button>
                         </div>
                     </div>
                     {% endfor %}
@@ -436,13 +449,22 @@ document.addEventListener('click', function(e) {
         var idInp = clone.querySelector('input[name$="-id"]');
         if (idInp) idInp.value = '';
         var del = clone.querySelector('input[name$="-DELETE"]');
-        if (del) del.checked = false;
+        if (del) { del.checked = false; del.disabled = false; }
 
         var sub = clone.querySelector('.insumo-subtotal');
         if (sub) sub.remove();
 
         container.appendChild(clone);
         setTotalForms(idx + 1);
+
+        // Evitar duplicados en selects (si existe la función)
+        if (typeof refreshInsumoSelects === 'function') {
+            refreshInsumoSelects();
+        }
+
+                // Si el template viene con checkbox oculto, mantenerlo accesible al botón delete
+                var delBtn = clone.querySelector('.btn-del-insumo');
+                if (delBtn) delBtn.classList.remove('hidden');
     });
 })();
 
@@ -469,6 +491,29 @@ function importarInsumos(pk, nombre) {
             // Clear existing rows
             container.innerHTML = '';
 
+            // Señal para backend: importar “en espejo” (reemplazar todo)
+            let mirrorInp = document.querySelector('input[name="insumos_mirror"]');
+            if (!mirrorInp) {
+                mirrorInp = document.createElement('input');
+                mirrorInp.type = 'hidden';
+                mirrorInp.name = 'insumos_mirror';
+                mirrorInp.value = '1';
+                const form = container.closest('form');
+                if (form) form.appendChild(mirrorInp);
+            } else {
+                mirrorInp.value = '1';
+            }
+
+            // De-dup por si el endpoint trae repetidos (defensivo)
+            const seen = new Set();
+            data = data.filter(function(item) {
+                const k = String(item.insumo_id || '');
+                if (!k) return false;
+                if (seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+
             data.forEach(function(item, i) {
                 const row = document.createElement('div');
                 row.className = 'insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 border border-slate-200';
@@ -482,13 +527,14 @@ function importarInsumos(pk, nombre) {
                     '</div>' +
                     '<div class="w-full sm:w-32">' +
                         '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
-                        '<input type="number" name="' + prefix + '-' + i + '-cantidad" value="' + item.cantidad + '" step="1" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                        '<input type="text" inputmode="decimal" name="' + prefix + '-' + i + '-cantidad" value="' + item.cantidad + '" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" placeholder="1">' +
                     '</div>' +
                     '<div class="flex items-end pb-1">' +
-                        '<label class="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">' +
-                            '<input type="checkbox" name="' + prefix + '-' + i + '-DELETE" style="display:none">' +
+                        '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + i + '-DELETE"></span>' +
+                        '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition" title="Quitar este insumo">' +
                             '<i class="fas fa-trash text-xs"></i>' +
-                        '</label>' +
+                            '<span class="hidden sm:inline">Quitar</span>' +
+                        '</button>' +
                     '</div>';
                 container.appendChild(row);
 
@@ -511,24 +557,89 @@ function importarInsumos(pk, nombre) {
                 '</div>' +
                 '<div class="w-full sm:w-32">' +
                     '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
-                    '<input type="number" name="' + prefix + '-' + extra + '-cantidad" value="" step="1" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' +
+                    '<input type="text" inputmode="decimal" name="' + prefix + '-' + extra + '-cantidad" value=\"\" class=\"w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition\" placeholder=\"1\">' +
                 '</div>' +
                 '<div class="flex items-end pb-1">' +
-                    '<label class="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">' +
-                        '<input type="checkbox" name="' + prefix + '-' + extra + '-DELETE" style="display:none">' +
+                    '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + extra + '-DELETE"></span>' +
+                    '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition" title="Quitar este insumo">' +
                         '<i class="fas fa-trash text-xs"></i>' +
-                    '</label>' +
+                        '<span class="hidden sm:inline">Quitar</span>' +
+                    '</button>' +
                 '</div>';
             container.appendChild(extraRow);
 
             // Update management form
             document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]').value = data.length + 1;
             document.querySelector('[name="' + prefix + '-INITIAL_FORMS"]').value = 0;
+
+            // Recalcular opciones para evitar duplicados
+            refreshInsumoSelects();
         })
         .catch(function() {
             alert('Error al importar insumos.');
         });
 }
+
+// ── Evitar duplicados: deshabilitar insumos ya seleccionados ──
+function refreshInsumoSelects() {
+    var container = document.getElementById('insumo-forms');
+    if (!container) return;
+
+    var selects = Array.prototype.slice.call(container.querySelectorAll('select[name$="-insumo"]'));
+    if (!selects.length) return;
+
+    // Contar selecciones actuales
+    var selected = new Set();
+    selects.forEach(function(sel) {
+        if (sel.value) selected.add(sel.value);
+    });
+
+    selects.forEach(function(sel) {
+        var myValue = sel.value;
+        Array.prototype.slice.call(sel.options).forEach(function(opt) {
+            if (!opt.value) return; // placeholder
+            // Deshabilitar si está seleccionado en otra fila (pero no el propio valor)
+            var disable = (opt.value !== myValue) && selected.has(opt.value);
+            opt.disabled = disable;
+            opt.hidden = disable; // UX: ocultar también
+        });
+    });
+}
+
+// Bind changes (incluye filas clonadas/importadas)
+document.addEventListener('change', function(e) {
+    if (e.target && e.target.matches('select[name$="-insumo"]')) {
+        refreshInsumoSelects();
+    }
+});
+
+// Inicial
+document.addEventListener('DOMContentLoaded', function() {
+    refreshInsumoSelects();
+});
+
+// ── Delete por fila: no borrar todo ──
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.btn-del-insumo');
+    if (!btn) return;
+    e.preventDefault();
+
+    var row = btn.closest('.insumo-row');
+    if (!row) return;
+
+    // Si existe el checkbox DELETE de esta fila, marcarlo y ocultar la fila.
+    var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+    if (del) {
+        del.checked = true;
+        row.classList.add('hidden');
+        refreshInsumoSelects();
+        return;
+    }
+
+    // Fallback: si no hay checkbox, remover nodo (para filas JS importadas/clonadas)
+    row.remove();
+    refreshInsumoSelects();
+});
 </script>
 {% endif %}
 {% endblock %}

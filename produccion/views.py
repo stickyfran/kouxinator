@@ -1,4 +1,5 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum, Q, Case, When, Value, DecimalField, F
@@ -8,13 +9,17 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.utils import timezone
-from django.forms import modelformset_factory
+from django.forms import modelformset_factory, formset_factory
 from collections import Counter, OrderedDict
 import csv
 import json
 from decimal import Decimal
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor
-from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm
+from .models import (
+    Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo,
+    PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
+    DetalleCompra, PagoProveedor, ImagenComprobanteCompra,
+)
+from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
@@ -132,7 +137,7 @@ def proveedor_detail(request, pk):
 
     compras = list(
         CompraProveedor.objects.filter(proveedor=proveedor)
-        .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago')
+        .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago', 'imagenes_comprobante')
         .order_by('-fecha')
     )
     pagos = list(
@@ -207,8 +212,12 @@ def compra_proveedor_create(request, pk):
     ).order_by('-fecha').first()
     ultimo_tc = ultima_compra_con_tc.tipo_cambio if ultima_compra_con_tc else TipoCambio.dolar_actual()
 
+    _MIME_COMPROBANTE = frozenset({'image/jpeg', 'image/png', 'image/webp', 'image/gif'})
+    _MAX_ADJUNTOS = 20
+    _MAX_BYTES_ADJUNTO = 10 * 1024 * 1024  # 10 MB
+
     if request.method == 'POST':
-        form = CompraProveedorForm(request.POST)
+        form = CompraProveedorForm(request.POST, request.FILES or None)
         insumo_ids = request.POST.getlist('item_insumo')
         cantidades = request.POST.getlist('item_cantidad')
         precios = request.POST.getlist('item_precio')
@@ -251,60 +260,86 @@ def compra_proveedor_create(request, pk):
                 'ultimo_tc': ultimo_tc,
             })
 
-        if form.is_valid():
-            with transaction.atomic():
-                compra = form.save(commit=False)
-                compra.proveedor = proveedor
-                compra.tipo_cambio = tipo_cambio_remito
-                compra.registrado_por = request.user
-                compra.save()
+        if not form.is_valid():
+            messages.error(request, 'Revisá las notas u otros datos del remito.')
+            return render(request, 'produccion/compra_proveedor_form.html', {
+                'form': form, 'proveedor': proveedor, 'insumos': Insumo.objects.all(),
+                'metodos_pago': metodos_pago, 'saldo_actual': saldo_actual,
+                'ultimo_tc': ultimo_tc,
+            })
 
-                for i, (ins_id, cant, precio) in enumerate(zip(insumo_ids, cantidades, precios)):
-                    if not ins_id or not cant or not precio:
-                        continue
-                    insumo = Insumo.objects.get(pk=int(ins_id))
-                    cant_dec = Decimal(str(cant))
-                    precio_dec = Decimal(str(precio).replace(',', '.'))
-                    moneda_item = monedas_items[i] if i < len(monedas_items) else 'ARS'
-                    if moneda_item not in ('ARS', 'USD'):
-                        moneda_item = 'ARS'
-                    DetalleCompra.objects.create(
-                        compra=compra,
-                        insumo=insumo,
-                        cantidad=cant_dec,
-                        precio_unitario=precio_dec,
-                        moneda=moneda_item,
+        with transaction.atomic():
+            compra = form.save(commit=False)
+            compra.proveedor = proveedor
+            compra.tipo_cambio = tipo_cambio_remito
+            compra.registrado_por = request.user
+            compra.save()
+
+            uploads = request.FILES.getlist('comprobantes_imagenes')
+            for upload in uploads[:_MAX_ADJUNTOS]:
+                if not upload or not getattr(upload, 'size', 0):
+                    continue
+                if upload.size > _MAX_BYTES_ADJUNTO:
+                    messages.warning(
+                        request,
+                        f'Se omitió un archivo mayor a {_MAX_BYTES_ADJUNTO // (1024 * 1024)} MB.',
                     )
-                    MovimientoInsumo.objects.create(
-                        insumo=insumo,
-                        tipo='ENTRADA',
-                        cantidad=cant_dec,
-                        notas=f'Compra #{compra.pk} — Proveedor: {proveedor.nombre}',
-                        registrado_por=request.user,
+                    continue
+                ct = (getattr(upload, 'content_type', '') or '').split(';', 1)[0].strip()
+                if ct not in _MIME_COMPROBANTE:
+                    messages.warning(
+                        request,
+                        'Solo se aceptan imágenes JPEG, PNG, WebP o GIF como comprobantes.',
                     )
+                    continue
+                ImagenComprobanteCompra.objects.create(compra=compra, imagen=upload)
 
-                if has_payment:
-                    metodo = None
-                    if pago_metodo_id:
-                        try:
-                            metodo = MetodoPago.objects.get(pk=int(pago_metodo_id))
-                        except MetodoPago.DoesNotExist:
-                            pass
-                    PagoProveedor.objects.create(
-                        proveedor=proveedor,
-                        compra=compra,
-                        monto=pago_monto,
-                        moneda=pago_moneda if pago_moneda in ('ARS', 'USD') else 'ARS',
-                        tipo_cambio=tipo_cambio_remito,
-                        metodo_pago=metodo,
-                        notas=request.POST.get('pago_notas', '').strip(),
-                        registrado_por=request.user,
-                    )
+            for i, (ins_id, cant, precio) in enumerate(zip(insumo_ids, cantidades, precios)):
+                if not ins_id or not cant or not precio:
+                    continue
+                insumo = Insumo.objects.get(pk=int(ins_id))
+                cant_dec = Decimal(str(cant))
+                precio_dec = Decimal(str(precio).replace(',', '.'))
+                moneda_item = monedas_items[i] if i < len(monedas_items) else 'ARS'
+                if moneda_item not in ('ARS', 'USD'):
+                    moneda_item = 'ARS'
+                DetalleCompra.objects.create(
+                    compra=compra,
+                    insumo=insumo,
+                    cantidad=cant_dec,
+                    precio_unitario=precio_dec,
+                    moneda=moneda_item,
+                )
+                MovimientoInsumo.objects.create(
+                    insumo=insumo,
+                    tipo='ENTRADA',
+                    cantidad=cant_dec,
+                    notas=f'Compra #{compra.pk} — Proveedor: {proveedor.nombre}',
+                    registrado_por=request.user,
+                )
 
-                audit_crear(request, compra)
+            if has_payment:
+                metodo = None
+                if pago_metodo_id:
+                    try:
+                        metodo = MetodoPago.objects.get(pk=int(pago_metodo_id))
+                    except MetodoPago.DoesNotExist:
+                        pass
+                PagoProveedor.objects.create(
+                    proveedor=proveedor,
+                    compra=compra,
+                    monto=pago_monto,
+                    moneda=pago_moneda if pago_moneda in ('ARS', 'USD') else 'ARS',
+                    tipo_cambio=tipo_cambio_remito,
+                    metodo_pago=metodo,
+                    notas=request.POST.get('pago_notas', '').strip(),
+                    registrado_por=request.user,
+                )
 
-            messages.success(request, f'Remito #{compra.pk} registrado.')
-            return redirect('produccion:proveedor_detail', pk=proveedor.pk)
+            audit_crear(request, compra)
+
+        messages.success(request, f'Remito #{compra.pk} registrado.')
+        return redirect('produccion:proveedor_detail', pk=proveedor.pk)
     else:
         form = CompraProveedorForm()
 
@@ -351,7 +386,7 @@ def compra_proveedor_ver(request, pk):
     """Ver/imprimir remito de compra a proveedor."""
     compra = get_object_or_404(
         CompraProveedor.objects.select_related('proveedor', 'registrado_por')
-                               .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago'),
+        .prefetch_related('items__insumo', 'pagos_asociados__metodo_pago', 'imagenes_comprobante'),
         pk=pk
     )
     config = ConfiguracionSistema.get_solo()
@@ -434,6 +469,149 @@ def ajustes(request):
     return render(request, 'produccion/ajustes.html', {
         'config': config,
         'formato_precio_choices': ConfiguracionSistema.FORMATO_PRECIO_CHOICES,
+    })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def costos_masivos(request):
+    """Administración masiva de costos (tipo excel) por grupo de Modelo (nombre+color)."""
+    # Representantes por grupo (nombre+color) para editar una sola vez y propagar a talles.
+    reps = []
+    for g in (Modelo.objects.values('nombre', 'color').distinct().order_by('nombre', 'color')):
+        rep = (
+            Modelo.objects.filter(nombre=g['nombre'], color=g['color'])
+            .select_related('taller_corte', 'taller_confeccion')
+            .first()
+        )
+        if rep:
+            reps.append(rep)
+
+    rep_ids = [m.pk for m in reps]
+    import_qs = Modelo.objects.filter(pk__in=rep_ids).order_by('nombre', 'color', 'talle')
+
+    RowFormSet = formset_factory(ModeloCostosMasivosRowForm, extra=0)
+
+    def _initial_for(rep):
+        insumos_list = list(
+            ModeloInsumo.objects.filter(modelo=rep).values('insumo_id', 'cantidad')
+        )
+        return {
+            'modelo_pk': rep.pk,
+            'modelo_label': f'{rep.nombre} — {rep.color}',
+            'taller_corte': rep.taller_corte_id,
+            'taller_confeccion': rep.taller_confeccion_id,
+            'costo_corte': '' if rep.costo_corte is None else str(rep.costo_corte),
+            'costo_confeccion': '' if rep.costo_confeccion is None else str(rep.costo_confeccion),
+            'importar_de': None,
+            'insumos_json': json.dumps([
+                {'insumo_id': x['insumo_id'], 'cantidad': str(x['cantidad'])}
+                for x in insumos_list
+            ]),
+        }
+
+    if request.method == 'POST':
+        formset = RowFormSet(request.POST, form_kwargs={'import_queryset': import_qs})
+        if formset.is_valid():
+            updated = 0
+            imported = 0
+
+            for f in formset:
+                rep_pk = f.cleaned_data.get('modelo_pk')
+                if not rep_pk:
+                    continue
+
+                rep = Modelo.objects.select_related('taller_corte', 'taller_confeccion').get(pk=rep_pk)
+                antes = snapshot(rep)
+
+                rep.taller_corte = f.cleaned_data.get('taller_corte')
+                rep.taller_confeccion = f.cleaned_data.get('taller_confeccion')
+                rep.costo_corte = f.cleaned_data.get('costo_corte')
+                rep.costo_confeccion = f.cleaned_data.get('costo_confeccion')
+                rep.save()
+                audit_editar(request, rep, antes)
+
+                # Propagar a hermanos del grupo
+                Modelo.objects.filter(nombre=rep.nombre, color=rep.color).exclude(pk=rep.pk).update(
+                    taller_corte=rep.taller_corte,
+                    taller_confeccion=rep.taller_confeccion,
+                    costo_corte=rep.costo_corte,
+                    costo_confeccion=rep.costo_confeccion,
+                )
+                updated += 1
+
+                # Insumos: importar de otro modelo o aplicar JSON editado en grilla
+                src = f.cleaned_data.get('importar_de')
+                target_ids = list(
+                    Modelo.objects.filter(nombre=rep.nombre, color=rep.color).values_list('pk', flat=True)
+                )
+
+                if src and src.pk != rep.pk:
+                    src_insumos = list(
+                        ModeloInsumo.objects.filter(modelo=src).values_list('insumo_id', 'cantidad')
+                    )
+                    for tpk in target_ids:
+                        ModeloInsumo.objects.filter(modelo_id=tpk).delete()
+                        if src_insumos:
+                            ModeloInsumo.objects.bulk_create([
+                                ModeloInsumo(modelo_id=tpk, insumo_id=ins_id, cantidad=cant)
+                                for ins_id, cant in src_insumos
+                            ])
+                    imported += 1
+                else:
+                    raw = (f.cleaned_data.get('insumos_json') or '').strip()
+                    if raw != '':
+                        try:
+                            data = json.loads(raw)
+                        except Exception:
+                            data = []
+
+                        rows = []
+                        for item in (data or []):
+                            try:
+                                ins_id = int(item.get('insumo_id'))
+                            except Exception:
+                                continue
+                            cant_raw = item.get('cantidad', '')
+                            if isinstance(cant_raw, str):
+                                cant_raw = cant_raw.strip().replace(',', '.')
+                            try:
+                                cant = Decimal(str(cant_raw)) if str(cant_raw).strip() != '' else Decimal('1')
+                            except Exception:
+                                cant = Decimal('1')
+                            rows.append((ins_id, cant))
+
+                        for tpk in target_ids:
+                            ModeloInsumo.objects.filter(modelo_id=tpk).delete()
+                            if rows:
+                                ModeloInsumo.objects.bulk_create([
+                                    ModeloInsumo(modelo_id=tpk, insumo_id=ins_id, cantidad=cant)
+                                    for ins_id, cant in rows
+                                ])
+
+            messages.success(
+                request,
+                f'Actualización masiva guardada. {updated} modelos actualizados, {imported} importaciones de insumos.'
+            )
+            return redirect('produccion:costos_masivos')
+
+        messages.error(request, 'Hay errores en la grilla. Revisá los campos.')
+    else:
+        formset = RowFormSet(
+            initial=[_initial_for(r) for r in reps],
+            form_kwargs={'import_queryset': import_qs},
+        )
+
+    # Catálogo de insumos para los selects en grilla
+    insumos_catalogo = list(
+        Insumo.objects.all().order_by('nombre').values('id', 'nombre', 'unidad_medida')
+    )
+
+    return render(request, 'produccion/costos_masivos.html', {
+        'titulo': 'Administración masiva de costos',
+        'formset': formset,
+        'reps': reps,
+        'insumos_catalogo_json': json.dumps(insumos_catalogo),
     })
 
 
@@ -1434,6 +1612,25 @@ def pago_comprobante(request, pago_pk):
     return render(request, 'produccion/pago_comprobante.html', {'pago': pago})
 
 
+def _imagen_corte_url_para_modelo(modelo):
+    """URL para etiqueta de corte: producción de este talle o de cualquier otro mismo nombre+color; si no, imagen de catálogo."""
+    if not modelo:
+        return None
+    if modelo.imagen_produccion:
+        return modelo.imagen_produccion.url
+    otro = (
+        Modelo.objects.filter(nombre=modelo.nombre, color=modelo.color)
+        .exclude(imagen_produccion='')
+        .exclude(imagen_produccion__isnull=True)
+        .first()
+    )
+    if otro:
+        return otro.imagen_produccion.url
+    if modelo.imagen:
+        return modelo.imagen.url
+    return None
+
+
 @login_required
 def imprimir_corte(request, pk):
     """Genera una etiqueta imprimible para una unidad en corte."""
@@ -1442,14 +1639,11 @@ def imprimir_corte(request, pk):
         pk=pk
     )
     # Resolver imagen para la etiqueta:
-    # 1) imagen_produccion del modelo, 2) imagen del modelo,
-    # 3) para libres/personalizadas: primera imagen del pedido asociado
+    # producción (este talle o hermano mismo nombre+color), luego stock del modelo;
+    # para libres/personalizadas: primera imagen del pedido asociado
     imagen_url = None
     if unidad.modelo:
-        if unidad.modelo.imagen_produccion:
-            imagen_url = unidad.modelo.imagen_produccion.url
-        elif unidad.modelo.imagen:
-            imagen_url = unidad.modelo.imagen.url
+        imagen_url = _imagen_corte_url_para_modelo(unidad.modelo)
     if not imagen_url and unidad.pedido_id:
         primera_img = unidad.pedido.imagenes.first()
         if primera_img:
@@ -1481,10 +1675,7 @@ def etiqueta_custom(request):
     if modelo_id:
         try:
             modelo_sel = Modelo.objects.get(pk=modelo_id)
-            if modelo_sel.imagen_produccion:
-                imagen_url = modelo_sel.imagen_produccion.url
-            elif modelo_sel.imagen:
-                imagen_url = modelo_sel.imagen.url
+            imagen_url = _imagen_corte_url_para_modelo(modelo_sel)
             # Auto-complete campos si están vacíos
             if not modelo_nombre:
                 modelo_nombre = modelo_sel.nombre
@@ -1722,6 +1913,7 @@ def modelo_create(request):
         genero = form.cleaned_data['genero']
         precio_lista = form.cleaned_data['precio_lista']
         imagen = form.cleaned_data.get('imagen')
+        imagen_produccion = form.cleaned_data.get('imagen_produccion')
         creados = 0
         for talle in Modelo.TALLES_STANDARD:
             _, created = Modelo.objects.get_or_create(
@@ -1730,6 +1922,7 @@ def modelo_create(request):
                     'genero': genero,
                     'precio_lista': precio_lista,
                     'imagen': imagen or '',
+                    'imagen_produccion': imagen_produccion or '',
                 }
             )
             if created:
@@ -1760,9 +1953,33 @@ def modelo_edit(request, pk):
         del form.fields['talle']
 
     # Formset de insumos del modelo
+    from django.forms import BaseModelFormSet
+
+    class _ModeloInsumoBaseFormSet(BaseModelFormSet):
+        def clean(self):
+            super().clean()
+            vistos = set()
+            for f in self.forms:
+                if not hasattr(f, "cleaned_data"):
+                    continue
+                if f.cleaned_data.get('DELETE'):
+                    continue
+                insumo = f.cleaned_data.get('insumo')
+                if not insumo:
+                    continue
+                key = insumo.pk
+                if key in vistos:
+                    raise forms.ValidationError(
+                        f'El insumo "{insumo}" está repetido. Dejá una sola fila por insumo.'
+                    )
+                vistos.add(key)
+
     ModeloInsumoFormSet = modelformset_factory(
-        ModeloInsumo, form=ModeloInsumoForm,
-        extra=1, can_delete=True
+        ModeloInsumo,
+        form=ModeloInsumoForm,
+        formset=_ModeloInsumoBaseFormSet,
+        extra=1,
+        can_delete=True,
     )
     insumo_formset = ModeloInsumoFormSet(
         request.POST or None,
@@ -1774,16 +1991,26 @@ def modelo_edit(request, pk):
         modelo = form.save()
         audit_editar(request, modelo, antes)
 
-        # Guardar insumos: borrar todos los existentes primero para evitar conflictos de constraint
-        ModeloInsumo.objects.filter(modelo=modelo).delete()
+        # Guardar insumos: usar el formset (respeta UPDATE/CREATE/DELETE).
+        # OJO: si borramos todos primero, los forms "existentes" intentan hacer UPDATE
+        # sobre PKs ya eliminados y se pierde todo.
+        mirror = request.POST.get('insumos_mirror', '') == '1'
+        if mirror:
+            # Importar en espejo: el POST trae la lista completa de insumos “final”.
+            # Borrar actuales evita duplicados por UNIQUE(modelo, insumo) cuando el JS limpia filas.
+            ModeloInsumo.objects.filter(modelo=modelo).delete()
         instances = insumo_formset.save(commit=False)
+        # Borrados explícitos del formset
+        for obj in insumo_formset.deleted_objects:
+            obj.delete()
+        # Altas/ediciones
         for obj in instances:
             if not obj.insumo_id:
                 continue
             obj.modelo = modelo
             obj.save()
 
-        # Propagar nombre, color, precio, genero e imagen a todos los modelos del mismo grupo
+        # Propagar nombre, color, precio, género, imagen e imagen_producción a todos los modelos del mismo grupo
         hermanos = Modelo.objects.filter(
             nombre=original_nombre, color=original_color
         ).exclude(pk=modelo.pk)
@@ -1800,6 +2027,8 @@ def modelo_edit(request, pk):
             }
             if modelo.imagen:
                 update_fields['imagen'] = modelo.imagen
+            if modelo.imagen_produccion:
+                update_fields['imagen_produccion'] = modelo.imagen_produccion
             hermanos.update(**update_fields)
 
             # Sincronizar insumos a hermanos del grupo
@@ -1818,6 +2047,20 @@ def modelo_edit(request, pk):
     costo_insumos = modelo.costo_insumos
     costo_talleres = modelo.costo_talleres
     costo_total = modelo.costo_total
+    # Desglose talleres (usa costo explícito o precio estándar del taller)
+    from decimal import Decimal as _D
+    costo_corte_calc = _D('0')
+    costo_confeccion_calc = _D('0')
+    if modelo.taller_corte_id:
+        if modelo.costo_corte is not None:
+            costo_corte_calc = modelo.costo_corte
+        else:
+            costo_corte_calc = modelo.taller_corte.precio_estandar_corte or _D('0')
+    if modelo.taller_confeccion_id:
+        if modelo.costo_confeccion is not None:
+            costo_confeccion_calc = modelo.costo_confeccion
+        else:
+            costo_confeccion_calc = modelo.taller_confeccion.precio_estandar_confeccion or _D('0')
 
     # Talles del grupo para mostrar como badges
     grupo_talles = list(
@@ -1858,6 +2101,8 @@ def modelo_edit(request, pk):
         'costo_insumos': costo_insumos,
         'costo_talleres': costo_talleres,
         'costo_total': costo_total,
+        'costo_corte_calc': costo_corte_calc,
+        'costo_confeccion_calc': costo_confeccion_calc,
         'precios_matriz': precios_matriz,
         'modelos_para_importar': modelos_para_importar,
     })
@@ -2067,6 +2312,9 @@ def modelo_quick_add_talle(request):
                     'precio_lista': hermano.precio_lista if hermano else 0,
                     'genero': hermano.genero if hermano else 'U',
                     'imagen': hermano.imagen if hermano and hermano.imagen else '',
+                    'imagen_produccion': (
+                        hermano.imagen_produccion if hermano and hermano.imagen_produccion else ''
+                    ),
                 }
             )
             if created:
@@ -2439,12 +2687,19 @@ def enviar_a_corte(request):
                 continue
             nombre, color = parts[0], parts[1]
 
-            # Get reference modelo for this nombre+color (for precio_lista, imagen)
-            ref_modelo = Modelo.objects.filter(nombre=nombre, color=color).first()
+            # Referencia nombre+color: preferir un talle que ya tenga imagen de producción
+            base_qs = Modelo.objects.filter(nombre=nombre, color=color)
+            ref_modelo = (
+                base_qs.exclude(imagen_produccion='')
+                .exclude(imagen_produccion__isnull=True)
+                .first()
+                or base_qs.first()
+            )
             if not ref_modelo:
                 continue
             precio = ref_modelo.precio_lista
             imagen = ref_modelo.imagen
+            imagen_produccion = ref_modelo.imagen_produccion
 
             for talle in talles_seleccionados:
                 if talle not in Modelo.TALLES_STANDARD:
@@ -2462,7 +2717,12 @@ def enviar_a_corte(request):
                 # Get or create the Modelo record for this nombre+talle+color
                 modelo, created = Modelo.objects.get_or_create(
                     nombre=nombre, talle=talle, color=color,
-                    defaults={'precio_lista': precio, 'genero': ref_modelo.genero, 'imagen': imagen}
+                    defaults={
+                        'precio_lista': precio,
+                        'genero': ref_modelo.genero,
+                        'imagen': imagen,
+                        'imagen_produccion': imagen_produccion or '',
+                    }
                 )
 
                 # Create units in CORTE state

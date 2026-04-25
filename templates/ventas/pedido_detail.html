@@ -6,24 +6,40 @@
 
 {% block content %}
 <style>
-#pedido-edit select, #pedido-edit input[type="text"], #pedido-edit textarea {
-    width: 100%;
-    border: 1px solid #cbd5e1;
+#pedido-edit button[type="submit"][form="pedidoEditForm"] {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9999 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 1rem;
     border-radius: 0.75rem;
-    padding: 0.625rem 1rem;
-    font-size: 0.875rem;
-    outline: none;
-    transition: all 0.15s;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
 }
-#pedido-edit select:focus, #pedido-edit input[type="text"]:focus, #pedido-edit textarea:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 2px rgba(99,102,241,0.2);
+#pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
+    filter: brightness(1.05);
+}
+@media (max-width: 768px) {
+    #pedido-edit button[type="submit"][form="pedidoEditForm"] {
+        bottom: 16px !important;
+        right: 16px !important;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.875rem;
+    }
 }
 </style>
 <!-- Header del Pedido -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
     <!-- Vista normal (read-only) -->
-    <div id="pedido-view" class="sm:flex sm:items-start sm:justify-between">
+    <div id="pedido-view" class="sm:flex sm:items-start sm:justify-between{% if show_edit_panel %} hidden{% endif %}">
         <div>
             <h1 class="text-3xl font-bold text-slate-800">Pedido #{{ pedido.pk }}</h1>
             <div class="mt-3 flex flex-wrap gap-2">
@@ -80,28 +96,114 @@
         </div>
     </div>
 
-    <!-- Vista edición (inline form) -->
-    <div id="pedido-edit" class="hidden">
-        <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}">
+    <!-- Vista edición — mismo esquema que Venta Rápida (cliente, contacto, pago, notas, envío) -->
+    <div id="pedido-edit" class="space-y-4{% if not show_edit_panel %} hidden{% endif %}">
+        <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
+            <div>
+                <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-pen-to-square text-indigo-500 mr-2"></i>Editar pedido #{{ pedido.pk }}</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Misma información que al cargar la venta rápida. Los ítems se gestionan abajo en la tabla.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
+                    class="text-sm text-slate-500 hover:text-slate-700 font-semibold shrink-0">
+                <i class="fas fa-times mr-1"></i> Cancelar
+            </button>
+        </div>
+
+        <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" class="space-y-4 pb-24">
             {% csrf_token %}
             <input type="hidden" name="edit_pedido" value="1">
-            <div class="flex items-center justify-between mb-5">
-                <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-pen-to-square text-indigo-500 mr-2"></i>Editar Pedido #{{ pedido.pk }}</h2>
-                <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
-                        class="text-sm text-slate-500 hover:text-slate-700 font-semibold">
-                    <i class="fas fa-times mr-1"></i> Cancelar
-                </button>
+            {% if edit_form.non_field_errors %}
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {% for err in edit_form.non_field_errors %}{{ err }}{% endfor %}
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-                {% for field in edit_form %}
-                <div{% if field.name == 'notas' %} class="sm:col-span-2"{% endif %}>
-                    <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-1">{{ field.label }}</label>
-                    {{ field }}
-                    {% for error in field.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            {% endif %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- Cliente + estado -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center gap-2 mb-4 flex-wrap">
+                        <h3 class="text-lg font-bold text-slate-800"><i class="fas fa-user mr-2 text-indigo-500"></i>Cliente</h3>
+                        <div class="min-w-[10rem] flex-1 max-w-xs">
+                            <label for="{{ edit_form.canal.id_for_label }}" class="sr-only">{{ edit_form.canal.label }}</label>
+                            {{ edit_form.canal }}
+                            {% for error in edit_form.canal.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="{{ edit_form.estado_logistico.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.estado_logistico.label }}</label>
+                            {{ edit_form.estado_logistico }}
+                            {% for error in edit_form.estado_logistico.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.cliente.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label>
+                            {{ edit_form.cliente }}
+                            {% for error in edit_form.cliente.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.nombre_comprador.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.nombre_comprador.label }}</label>
+                            {{ edit_form.nombre_comprador }}
+                            {% for error in edit_form.nombre_comprador.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.telefono_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.telefono_envio.label }}</label>
+                            {{ edit_form.telefono_envio }}
+                            {% for error in edit_form.telefono_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.direccion_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.direccion_envio.label }}</label>
+                            {{ edit_form.direccion_envio }}
+                            {% for error in edit_form.direccion_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.localidad_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.localidad_envio.label }}</label>
+                            {{ edit_form.localidad_envio }}
+                            {% for error in edit_form.localidad_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
                 </div>
-                {% endfor %}
+
+                <!-- Pago del pedido -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4"><i class="fas fa-hand-holding-usd mr-2 text-purple-500"></i>Pago del pedido</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="{{ edit_form.metodo_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.metodo_pago.label }}</label>
+                            {{ edit_form.metodo_pago }}
+                            {% for error in edit_form.metodo_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.moneda_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.moneda_pago.label }}</label>
+                            {{ edit_form.moneda_pago }}
+                            {% for error in edit_form.moneda_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.monto_sena.id_for_label }}" class="block text-xs font-semibold text-purple-700 mb-1"><i class="fas fa-coins mr-1"></i>{{ edit_form.monto_sena.label }}</label>
+                            {{ edit_form.monto_sena }}
+                            {% for error in edit_form.monto_sena.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h3 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-sticky-note mr-2 text-amber-500"></i>Notas</h3>
+                    {{ edit_form.notas }}
+                    {% for error in edit_form.notas.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                </div>
             </div>
-            <div class="flex items-center gap-3">
+
+            <!-- Envío -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center gap-2 mb-1">
+                    {{ edit_form.requiere_envio }}
+                    <label for="{{ edit_form.requiere_envio.id_for_label }}" class="text-lg font-bold text-slate-800 cursor-pointer"><i class="fas fa-truck mr-2 text-slate-600"></i>{{ edit_form.requiere_envio.label }}</label>
+                </div>
+                {% for error in edit_form.requiere_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                <p id="pedido-edit-envio-hint" class="text-xs text-slate-500 mt-2{% if not edit_form.requiere_envio.value %} hidden{% endif %}">Usá teléfono, dirección y localidad de la columna Cliente para el envío.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
                     <i class="fas fa-check"></i> Guardar cambios
                 </button>
@@ -111,6 +213,10 @@
                 </button>
             </div>
         </form>
+
+        <button type="submit" form="pedidoEditForm">
+            <i class="fas fa-save"></i> Guardar pedido
+        </button>
     </div>
 </div>
 
@@ -859,6 +965,16 @@
     document.querySelectorAll('[data-pf]').forEach(function(el) {
         if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.attach(el);
     });
+
+    var reqEnv = document.getElementById('id_requiere_envio');
+    var envHint = document.getElementById('pedido-edit-envio-hint');
+    if (reqEnv && envHint) {
+        function syncEnvioHint() {
+            envHint.classList.toggle('hidden', !reqEnv.checked);
+        }
+        reqEnv.addEventListener('change', syncEnvioHint);
+        syncEnvioHint();
+    }
 
     // ─── MODAL AGREGAR ITEM ─────────────────────────────────
     const todosModelos = {{ todos_modelos_json|safe }};

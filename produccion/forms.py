@@ -64,12 +64,14 @@ class MovimientoInsumoForm(forms.ModelForm):
 
 
 class ModeloInsumoForm(forms.ModelForm):
+    cantidad = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': '1', 'autocomplete': 'off'}),
+    )
+
     class Meta:
         model = ModeloInsumo
         fields = ['insumo', 'cantidad']
-        widgets = {
-            'cantidad': forms.NumberInput(attrs={'step': '1', 'min': '0'}),
-        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -77,6 +79,46 @@ class ModeloInsumoForm(forms.ModelForm):
         # Permite filas vacías en el formset (p. ej. "Agregar insumo" sin completar aún).
         self.fields['insumo'].required = False
         self.fields['cantidad'].required = False
+
+    @staticmethod
+    def _parse_decimal_tolerante(value):
+        """
+        Acepta:
+        - "1,5" y "1.5"
+        - ",5" / ".5"  (interpreta 0,5)
+        - "1.234,50" o "1,234.50" (toma el último separador como decimal y el otro como miles)
+        """
+        if value is None:
+            return None
+        if isinstance(value, Decimal):
+            return value
+        v = str(value).strip()
+        if v == '':
+            return None
+        if v.startswith(',') or v.startswith('.'):
+            v = '0' + v
+
+        last_dot = v.rfind('.')
+        last_comma = v.rfind(',')
+        if last_dot != -1 and last_comma != -1:
+            # El último separador define el decimal; el otro se toma como miles
+            if last_comma > last_dot:
+                v = v.replace('.', '').replace(',', '.')
+            else:
+                v = v.replace(',', '')
+        else:
+            v = v.replace(',', '.')
+
+        try:
+            dec = Decimal(v)
+        except Exception:
+            raise forms.ValidationError('Cantidad inválida. Usá un número, por ejemplo 0,5 o 1.25.')
+        if dec <= 0:
+            raise forms.ValidationError('La cantidad debe ser mayor a 0.')
+        return dec
+
+    def clean_cantidad(self):
+        return self._parse_decimal_tolerante(self.cleaned_data.get('cantidad'))
 
     def clean(self):
         cleaned = super().clean()
@@ -86,8 +128,72 @@ class ModeloInsumoForm(forms.ModelForm):
             return cleaned
         if cantidad is None or cantidad == '':
             cleaned['cantidad'] = Decimal('1')
+            return cleaned
         return cleaned
 
+
+class ModeloCostosMasivosRowForm(forms.Form):
+    modelo_pk = forms.IntegerField(widget=forms.HiddenInput)
+    modelo_label = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    taller_corte = forms.ModelChoiceField(
+        queryset=Taller.objects.filter(tipo__in=['CORTE', 'AMBOS']),
+        required=False,
+        empty_label='—',
+    )
+    taller_confeccion = forms.ModelChoiceField(
+        queryset=Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']),
+        required=False,
+        empty_label='—',
+    )
+    costo_corte = forms.CharField(required=False)
+    costo_confeccion = forms.CharField(required=False)
+
+    importar_de = forms.ModelChoiceField(
+        queryset=Modelo.objects.none(),
+        required=False,
+        empty_label='— Sin importar —',
+    )
+
+    # JSON con lista de insumos editados en grilla:
+    # [{"insumo_id": 123, "cantidad": "1.5"}, ...]
+    insumos_json = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        self.import_queryset = kwargs.pop('import_queryset', None)
+        super().__init__(*args, **kwargs)
+        if self.import_queryset is not None:
+            self.fields['importar_de'].queryset = self.import_queryset
+
+        # Inputs “tipo excel”
+        self.fields['costo_corte'].widget = forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': 'auto'})
+        self.fields['costo_confeccion'].widget = forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': 'auto'})
+
+    @staticmethod
+    def _to_decimal_or_none(value):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            v = value.strip()
+            if v == '' or v.lower() == 'auto' or v == '—':
+                return None
+            v = v.replace('.', '').replace(',', '.') if v.count(',') == 1 and v.count('.') >= 1 else v.replace(',', '.')
+            # Nota: el replace anterior intenta tolerar formatos tipo 1.234,50
+            # Si el user escribe 1234.50, queda igual.
+            try:
+                return Decimal(v)
+            except Exception:
+                raise forms.ValidationError('Número inválido')
+        try:
+            return Decimal(str(value))
+        except Exception:
+            raise forms.ValidationError('Número inválido')
+
+    def clean_costo_corte(self):
+        return self._to_decimal_or_none(self.cleaned_data.get('costo_corte'))
+
+    def clean_costo_confeccion(self):
+        return self._to_decimal_or_none(self.cleaned_data.get('costo_confeccion'))
 
 class UnidadFisicaForm(forms.ModelForm):
     class Meta:

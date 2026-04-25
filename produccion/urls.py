@@ -94,6 +94,7 @@ urlpatterns = [
 
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),
+    path('ajustes/costos-masivos/', views.costos_masivos, name='costos_masivos'),
 
     # Google Sheets Export
     path('gsheets/configurar/', views.gsheets_config, name='gsheets_config'),

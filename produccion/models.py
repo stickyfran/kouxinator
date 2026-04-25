@@ -4,6 +4,8 @@ from PIL import Image as PILImage
 
 from django.db import models
 from django.db.models import Sum, Q, F
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.conf import settings
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
@@ -413,6 +415,27 @@ class CompraProveedor(models.Model):
             elif item.moneda == 'ARS' and moneda_cuenta == 'USD':
                 total += (sub / tc) if tc > 0 else sub
         return total.quantize(Decimal('0.01'))
+
+
+class ImagenComprobanteCompra(models.Model):
+    """Foto u escaneo del comprobante o remito físico adjunto a una compra."""
+    compra = models.ForeignKey(
+        CompraProveedor, on_delete=models.CASCADE, related_name='imagenes_comprobante',
+        verbose_name='Compra',
+    )
+    imagen = models.ImageField(
+        upload_to='compras/comprobantes/%Y/%m/',
+        verbose_name='Imagen del comprobante',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Subida el')
+
+    class Meta:
+        verbose_name = 'Imagen de comprobante'
+        verbose_name_plural = 'Imágenes de comprobantes'
+        ordering = ['creado_en', 'pk']
+
+    def __str__(self):
+        return f'Comprobante compra #{self.compra_id}'
 
 
 class DetalleCompra(models.Model):
@@ -1088,3 +1111,11 @@ class ConfiguracionGSheets(models.Model):
     def get_solo(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+@receiver(pre_delete, sender=CompraProveedor)
+def _borrar_archivos_imagenes_comprobante(sender, instance, **kwargs):
+    """Al anular un remito, eliminar los archivos de comprobantes del disco (CASCADE no llama delete() por fila)."""
+    for ic in instance.imagenes_comprobante.all():
+        if ic.imagen:
+            ic.imagen.delete(save=False)

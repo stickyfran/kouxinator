@@ -709,6 +709,7 @@ def pedido_detail(request, pk):
             pedido.save(update_fields=['estado_logistico'])
 
     # Form de edición inline del pedido
+    show_edit_panel = False
     edit_form = PedidoForm(instance=pedido)
     if request.method == 'POST' and 'edit_pedido' in request.POST:
         antes = snapshot(pedido)
@@ -721,6 +722,8 @@ def pedido_detail(request, pk):
             audit_editar(request, pedido, antes)
             messages.success(request, 'Pedido actualizado.')
             return redirect('ventas:pedido_detail', pk=pedido.pk)
+        messages.error(request, 'Revisá los datos del pedido.')
+        show_edit_panel = True
 
     # Form para agregar detalle — solo mostrar unidades en STOCK o PERSONALIZADA
     detalle_form = DetallePedidoForm(request.POST or None if request.method == 'POST' and 'edit_pedido' not in request.POST else None)
@@ -847,6 +850,7 @@ def pedido_detail(request, pk):
         'metodos_pago': _metodos_pago_cached(),
         'monto_restante': pedido.monto_total - (pedido.monto_sena or Decimal('0')),
         'edit_form': edit_form,
+        'show_edit_panel': show_edit_panel,
         'detalle_form': detalle_form,
         'movimientos': movimientos,
         'transiciones_posibles': transiciones_posibles,

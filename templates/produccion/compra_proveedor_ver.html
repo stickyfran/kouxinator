@@ -117,6 +117,23 @@
     .notas-box .sec-title { color: #b45309; border-color: #fde68a; }
     .notas-text { font-size: 9.5pt; color: #0f172a; }
 
+    /* Comprobantes adjuntos */
+    .comp-wrap {
+        margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0;
+        page-break-inside: avoid;
+    }
+    .comp-grid {
+        display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px;
+    }
+    .comp-item {
+        flex: 0 1 auto; max-width: 48%; min-width: 140px;
+        border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #f8fafc;
+    }
+    .comp-item img {
+        display: block; width: 100%; height: auto; max-height: 220px;
+        object-fit: contain; vertical-align: middle;
+    }
+
     /* Footer */
     .ftr {
         margin-top: 28px; border-top: 1px solid #e2e8f0; padding-top: 10px;
@@ -237,6 +254,20 @@
     <div class="notas-box">
         <div class="sec-title">Notas</div>
         <p class="notas-text">{{ compra.notas }}</p>
+    </div>
+    {% endif %}
+
+    {% if compra.imagenes_comprobante.all %}
+    <div class="comp-wrap">
+        <div class="sec-title">Comprobantes adjuntos</div>
+        <div class="comp-grid">
+            {% for ic in compra.imagenes_comprobante.all %}
+            <div class="comp-item">
+                <a href="{{ ic.imagen.url }}" target="_blank" rel="noopener noreferrer" class="no-print" style="display:block;font-size:8pt;padding:4px 8px;color:#2563eb;">Abrir original ↗</a>
+                <img src="{{ ic.imagen.url }}" alt="Comprobante">
+            </div>
+            {% endfor %}
+        </div>
     </div>
     {% endif %}
 
