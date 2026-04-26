@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Auditoría #{{ registro.pk }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-shield-halved mr-2"></i> <a href="{% url 'auditoria:auditoria_list' %}" class="hover:text-slate-700">Auditoría</a> / Detalle #{{ registro.pk }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-user-shield mr-2"></i> <a href="{% url 'auditoria:auditoria_list' %}" class="hover:text-slate-700">Auditoría</a> / Detalle #{{ registro.pk }}{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto">
