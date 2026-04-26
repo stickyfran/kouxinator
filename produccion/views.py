@@ -1017,39 +1017,13 @@ def dashboard(request):
 # ─── Talleres ─────────────────────────────────────────────────
 @login_required
 def taller_list(request):
-    talleres = Taller.objects.annotate(
-        num_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)),
-        num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
-        deuda_corte=Sum(
-            Case(
-                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', cortes__is_deleted=False, then='cortes__costo_corte_real'),
-                default=Value(0),
-                output_field=DecimalField(),
-            )
-        ),
-        deuda_confeccion=Sum(
-            Case(
-                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', confecciones__is_deleted=False, then='confecciones__costo_confeccion_real'),
-                default=Value(0),
-                output_field=DecimalField(),
-            )
-        ),
-    )
-    
+    # NOTE: el listado paginado de talleres con sus deudas/conteos vive en
+    # `taller_config` (taller_config.html). Esta vista sólo necesita los filtros
+    # actuales y los listados de unidades activas, así que evitamos el queryset
+    # anotado de Talleres que antes paginábamos sin usar.
     q = request.GET.get('q', '').strip()
     taller_filter = request.GET.get('taller', '').strip()
     vista_filter = request.GET.get('vista', '').strip()  # 'corte' | 'confeccion' | ''
-    if q:
-        talleres = talleres.filter(
-            Q(nombre__icontains=q) | Q(contacto__icontains=q) | Q(direccion__icontains=q)
-        )
-    talleres = talleres.order_by('nombre')
-    paginator = Paginator(talleres, 20)
-    page = paginator.get_page(request.GET.get('page'))
-    
-    # Calcular deuda total en Python para cada taller de la página
-    for t in page:
-        t.deuda_total = (t.deuda_corte or 0) + (t.deuda_confeccion or 0)
     
     # POST: asignar corte listo a taller de confección, o asignar pendiente a taller de corte
     if request.method == 'POST' and 'asignar_confeccion' in request.POST:
@@ -1327,11 +1301,15 @@ def taller_list(request):
         except (ValueError, TypeError):
             pass
     
-    talleres_corte = Taller.objects.filter(tipo__in=['CORTE', 'AMBOS'], is_deleted=False)
-    talleres_confeccion = Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False)
-    
+    # Materializamos los selectors (se iteran 1+ vez en el template).
+    talleres_corte = list(
+        Taller.objects.filter(tipo__in=['CORTE', 'AMBOS'], is_deleted=False).order_by('nombre')
+    )
+    talleres_confeccion = list(
+        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
+    )
+
     return render(request, 'produccion/taller_list.html', {
-        'talleres': page,
         'q': q,
         'taller_filter': taller_filter,
         'vista_filter': vista_filter,
@@ -1387,47 +1365,60 @@ def taller_detail(request, pk):
     en_confeccion = []
     cortes_pendientes_pago = []
     stock_pendiente = []
-    completadas = []
-    qs_completadas = UnidadFisica.objects.none()
-    
-    # Single bulk query for all active units related to this taller
-    taller_units_q = Q()
+
+    # Restringimos `all_taller_units` SOLO a las filas que efectivamente usamos:
+    # - producción activa (CORTE/CORTE_LISTO/CONFECCION) del taller
+    # - cortes con pagado_corte=False (cualquier estado)
+    # - confección en STOCK con pagado_confeccion=False
+    # Antes traíamos cualquier UnidadFisica relacionada al taller en cualquier
+    # estado (incluyendo VENDIDO ya pagado), lo que para talleres con mucho
+    # historial cargaba miles de filas innecesarias.
+    active_filter = Q()
     if taller.tipo in ('CORTE', 'AMBOS'):
-        taller_units_q |= Q(taller_corte=taller)
+        active_filter |= Q(taller_corte=taller) & (
+            Q(estado_produccion__in=['CORTE', 'CORTE_LISTO'])
+            | Q(pagado_corte=False)
+        )
     if taller.tipo in ('CONFECCION', 'AMBOS'):
-        taller_units_q |= Q(taller_confeccion=taller)
-    
+        active_filter |= Q(taller_confeccion=taller) & (
+            Q(estado_produccion='CONFECCION')
+            | Q(pagado_confeccion=False, estado_produccion='STOCK')
+        )
+
     all_taller_units = list(
-        UnidadFisica.objects.filter(taller_units_q)
+        UnidadFisica.objects.filter(active_filter)
         .select_related('modelo')
         .order_by('fecha_creacion')
     )
-    
+
+    # Filter completed units (used by paginator below) con un único Q,
+    # en vez de combinar querysets con `qs1 | qs2` (que generaba SQL más complejo).
+    completadas_q = Q()
     if taller.tipo in ('CORTE', 'AMBOS'):
         en_corte = [u for u in all_taller_units if u.taller_corte_id == taller.pk and u.estado_produccion == 'CORTE']
         cortes_listos = [u for u in all_taller_units if u.taller_corte_id == taller.pk and u.estado_produccion == 'CORTE_LISTO']
         cortes_pendientes_pago = [u for u in all_taller_units if u.taller_corte_id == taller.pk and not u.pagado_corte and u.estado_produccion != 'CORTE']
-        # Completadas de corte: unidades que pasaron del taller de corte
-        qs_completadas = qs_completadas | UnidadFisica.objects.filter(
-            taller_corte=taller
-        ).exclude(estado_produccion__in=['CORTE', 'CORTE_LISTO'])
-    
+        completadas_q |= Q(taller_corte=taller) & ~Q(estado_produccion__in=['CORTE', 'CORTE_LISTO'])
+
     if taller.tipo in ('CONFECCION', 'AMBOS'):
         en_confeccion = [u for u in all_taller_units if u.taller_confeccion_id == taller.pk and u.estado_produccion == 'CONFECCION']
         stock_confeccion_pendiente = [u for u in all_taller_units if u.taller_confeccion_id == taller.pk and u.estado_produccion == 'STOCK' and not u.pagado_confeccion]
         stock_pendiente.extend(stock_confeccion_pendiente)
-        # Completadas de confección: unidades que pasaron del taller de confección
-        qs_completadas = qs_completadas | UnidadFisica.objects.filter(
-            taller_confeccion=taller
-        ).exclude(estado_produccion='CONFECCION')
-    
+        completadas_q |= Q(taller_confeccion=taller) & ~Q(estado_produccion='CONFECCION')
+
     # Ordenar: unidades todavía en producción primero, luego por fecha más reciente
-    qs_completadas = qs_completadas.select_related('modelo').annotate(
-        en_produccion=Case(
-            When(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], then=Value(0)),
-            default=Value(1),
+    qs_completadas = (
+        UnidadFisica.objects.filter(completadas_q)
+        .select_related('modelo')
+        .annotate(
+            en_produccion=Case(
+                When(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], then=Value(0)),
+                default=Value(1),
+            )
         )
-    ).order_by('en_produccion', '-fecha_actualizacion').distinct()
+        .order_by('en_produccion', '-fecha_actualizacion')
+        .distinct()
+    )
     
     # POST para marcar como pagado
     if request.method == 'POST' and 'unidad_pagada' in request.POST:
@@ -1727,7 +1718,9 @@ def taller_detail(request, pk):
             return _ajax_error(request, str(e), ('produccion:taller_detail', pk))
     
     # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION
-    talleres_confeccion = Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False)
+    talleres_confeccion = list(
+        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
+    )
     
     # Calcular deuda total pendiente de pago (confección en stock)
     deuda_pendiente = sum(
@@ -1742,16 +1735,17 @@ def taller_detail(request, pk):
     # Filtro de sección (historial de cortes / historial de pagos)
     seccion_filter = request.GET.get('seccion', '')  # '' = ambas, 'historial', 'pagos'
 
-    # Historial de pagos
+    # Historial de pagos. Paginator.count es cached_property, así que lo
+    # reutilizamos para evitar un .count() duplicado.
     pagos_qs = PagoTaller.objects.filter(taller=taller).prefetch_related('unidades__modelo').order_by('-fecha')
-    historial_pagos_total = pagos_qs.count()
     pagos_paginator = Paginator(pagos_qs, 20)
     pagos_page = pagos_paginator.get_page(request.GET.get('pagos_page', 1))
+    historial_pagos_total = pagos_paginator.count
 
-    # Historial de completadas con paginación
-    completadas_total = qs_completadas.count()
+    # Historial de completadas con paginación (mismo patrón).
     historial_paginator = Paginator(qs_completadas, 20)
     completadas_page = historial_paginator.get_page(request.GET.get('historial_page', 1))
+    completadas_total = historial_paginator.count
 
     return render(request, 'produccion/taller_detail.html', {
         'taller': taller,
