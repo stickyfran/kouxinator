@@ -129,8 +129,19 @@ def dashboard(request):
         por_estado = cached_stats['por_estado']
         procesando_count = cached_stats['procesando_count']
     else:
-        total_pedidos = pedidos_qs.count()
-        monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
+        if q:
+            # Con búsqueda de texto el queryset usa .distinct() (por el JOIN con
+            # items). En ese caso .count() lo envuelve en subquery, pero
+            # aggregate(Sum) sumaría duplicados; los dejamos separados.
+            total_pedidos = pedidos_qs.count()
+            monto_total = pedidos_qs.aggregate(total=Sum('monto_total'))['total'] or 0
+        else:
+            agg = pedidos_qs.aggregate(
+                total_pedidos=Count('id'),
+                monto_total=Sum('monto_total'),
+            )
+            total_pedidos = agg['total_pedidos'] or 0
+            monto_total = agg['monto_total'] or 0
         por_canal = list(CanalVenta.objects.annotate(
             num_pedidos=Count('pedido', filter=Q(pedido__in=base_for_canal_badges)),
             total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=base_for_canal_badges)),
@@ -1318,15 +1329,26 @@ def venta_rapida(request, modelo_pk=None):
     stock_count = 0
     if modelo_pk:
         modelo = get_object_or_404(Modelo, pk=modelo_pk)
-        stock_count = modelo.unidades.filter(estado_produccion='STOCK').exclude(detallepedido__is_deleted=False).count()
-        # Block access if no stock at all
-        if stock_count == 0 and request.method == 'GET':
-            messages.error(request, f'No hay stock disponible de {modelo}.')
-            return redirect('produccion:modelo_list')
+        # Para el chequeo "no hay stock" alcanza con .exists() en GET; sólo contamos
+        # si llegamos a un POST (donde podríamos necesitar el número exacto).
+        stock_qs = (
+            modelo.unidades.filter(estado_produccion='STOCK')
+            .exclude(detallepedido__is_deleted=False)
+        )
+        if request.method == 'GET':
+            if not stock_qs.exists():
+                messages.error(request, f'No hay stock disponible de {modelo}.')
+                return redirect('produccion:modelo_list')
+        else:
+            stock_count = stock_qs.count()
 
     canales = list(CanalVenta.objects.all())
     estados = list(EstadoPedido.objects.all())
-    clientes = Cliente.objects.all()
+    # Sólo necesitamos los campos usados en el <select>; evita traer notas, email,
+    # historial, etc. que no se renderizan.
+    clientes = list(
+        Cliente.objects.only('pk', 'nombre', 'telefono', 'direccion').order_by('nombre')
+    )
 
     # Detect "Local" canal for default selection (Python filter, no extra query)
     canal_local = next((c for c in canales if 'local' in c.nombre.lower()), None)
@@ -1334,34 +1356,37 @@ def venta_rapida(request, modelo_pk=None):
     # Get "Finalizado" estado for default when Local + no requiere_envio
     estado_finalizado = next((e for e in estados if e.nombre.lower() == 'finalizado'), None)
 
-    # Modelos con stock disponible (para agregar items extra via JS)
-    # Estructura: flat list pero con genero incluido para UI mejorada
-    unidades_disponibles = UnidadFisica.objects.filter(
-        estado_produccion='STOCK',
-        is_deleted=False,
-        detallepedido__isnull=True,
-    ).select_related('modelo')
-    
-    modelos_flat = {}
-    talles_por_modelo = {}  # {nombre: set(talles)}
-    
-    for unidad in unidades_disponibles:
-        m = unidad.modelo
-        modelo_key = m.pk
-        
-        if modelo_key not in modelos_flat:
-            modelos_flat[modelo_key] = {
-                'pk': m.pk,
-                'nombre': m.nombre,
-                'genero': m.genero,
-                'talle': m.talle,
-                'color': m.color,
-                'precio_lista': str(m.precio_lista),
-                'stock_disponible': 0,
-            }
-        modelos_flat[modelo_key]['stock_disponible'] += 1
-    
-    modelos_con_stock = list(modelos_flat.values())
+    # Modelos con stock disponible (para agregar items extra via JS).
+    # Antes traíamos cada UnidadFisica en stock y agrupábamos en Python; ahora lo
+    # resolvemos con un único GROUP BY a nivel SQL: 1 fila por modelo.
+    stock_rows = (
+        UnidadFisica.objects.filter(
+            estado_produccion='STOCK',
+            is_deleted=False,
+            detallepedido__isnull=True,
+        )
+        .values(
+            'modelo_id',
+            'modelo__nombre',
+            'modelo__genero',
+            'modelo__talle',
+            'modelo__color',
+            'modelo__precio_lista',
+        )
+        .annotate(stock_disponible=Count('id'))
+    )
+    modelos_con_stock = [
+        {
+            'pk': r['modelo_id'],
+            'nombre': r['modelo__nombre'],
+            'genero': r['modelo__genero'],
+            'talle': r['modelo__talle'],
+            'color': r['modelo__color'],
+            'precio_lista': str(r['modelo__precio_lista']),
+            'stock_disponible': r['stock_disponible'],
+        }
+        for r in stock_rows
+    ]
     modelos_con_stock.sort(key=lambda x: (x['nombre'], Modelo.TALLES_STANDARD.index(x['talle']) if x['talle'] in Modelo.TALLES_STANDARD else 999, x['color']))
 
     # Todos los modelos (para "A Producir" — no requiere stock)

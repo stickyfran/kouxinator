@@ -2,7 +2,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum, Q, Case, When, Value, DecimalField, F
+from django.db.models import Count, Sum, Q, Case, When, Value, DecimalField, F, Min
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
@@ -2109,8 +2109,13 @@ def modelo_create(request):
 @login_required
 @permiso_required('modelos.editar')
 def modelo_edit(request, pk):
-    modelo = get_object_or_404(Modelo, pk=pk)
-    antes = snapshot(modelo)
+    # Pre-cargamos talleres para evitar queries extra al calcular costos.
+    modelo = get_object_or_404(
+        Modelo.objects.select_related('taller_corte', 'taller_confeccion'),
+        pk=pk,
+    )
+    # snapshot solo se necesita para auditoría en POST.
+    antes = snapshot(modelo) if request.method == 'POST' else None
     # Guardar nombre y color originales para propagar cambios al grupo
     original_nombre = modelo.nombre
     original_color = modelo.color
@@ -2153,6 +2158,16 @@ def modelo_edit(request, pk):
         queryset=ModeloInsumo.objects.filter(modelo=modelo).select_related('insumo'),
         prefix='insumos'
     )
+
+    # Compartir las choices del select de "insumo" entre todos los forms del formset.
+    # Sin esto, cada form ejecuta `Insumo.objects.all()` por separado al renderizar
+    # su <select>, generando N consultas (una por fila + el "extra").
+    if insumo_formset.forms:
+        insumos_cache = list(Insumo.objects.all().order_by('nombre'))
+        insumos_choices = [('', '---------')] + [(i.pk, str(i)) for i in insumos_cache]
+        for f in insumo_formset.forms:
+            if 'insumo' in f.fields:
+                f.fields['insumo'].choices = insumos_choices
 
     if request.method == 'POST' and form.is_valid() and insumo_formset.is_valid():
         modelo = form.save()
@@ -2210,11 +2225,13 @@ def modelo_edit(request, pk):
         messages.success(request, 'Modelo actualizado.')
         return redirect('produccion:modelo_list')
 
-    # Calcular costos
+    # Calcular costos. Reutilizamos costo_insumos para no consultar 2 veces los
+    # ModeloInsumo (la propiedad costo_total recalcula costo_insumos+costo_talleres).
     costo_insumos = modelo.costo_insumos
     costo_talleres = modelo.costo_talleres
-    costo_total = modelo.costo_total
-    # Desglose talleres (usa costo explícito o precio estándar del taller)
+    costo_total = costo_insumos + costo_talleres
+    # Desglose talleres (usa costo explícito o precio estándar del taller).
+    # taller_corte/taller_confeccion ya vienen via select_related, sin queries extra.
     from decimal import Decimal as _D
     costo_corte_calc = _D('0')
     costo_confeccion_calc = _D('0')
@@ -2245,18 +2262,20 @@ def modelo_edit(request, pk):
             esquemas.append((esq.metodo_pago.nombre, esq.porcentaje, precio_calc))
         precios_matriz.append((canal, esquemas))
 
-    # Modelos disponibles para importar insumos (uno por grupo nombre+color, excluyendo el actual)
-    modelos_importar = (
-        Modelo.objects.exclude(nombre=original_nombre, color=original_color)
-        .values('nombre', 'color').distinct()
-        .order_by('nombre', 'color')
+    # Modelos disponibles para importar insumos (uno por grupo nombre+color, excluyendo el actual).
+    # Antes había un N+1 (una consulta por grupo); ahora resolvemos con una sola query
+    # agrupada que devuelve el pk representativo (el menor) por (nombre, color), y luego
+    # un único SELECT con pk__in para hidratar los Modelo.
+    rep_pks = list(
+        Modelo.objects
+        .exclude(nombre=original_nombre, color=original_color)
+        .values('nombre', 'color')
+        .annotate(rep_pk=Min('pk'))
+        .values_list('rep_pk', flat=True)
     )
-    # Obtener un representante por grupo para tener el pk
-    modelos_para_importar = []
-    for grupo in modelos_importar:
-        rep = Modelo.objects.filter(nombre=grupo['nombre'], color=grupo['color']).first()
-        if rep:
-            modelos_para_importar.append(rep)
+    modelos_para_importar = list(
+        Modelo.objects.filter(pk__in=rep_pks).order_by('nombre', 'color')
+    )
 
     return render(request, 'produccion/modelo_form.html', {
         'form': form,
