@@ -17,7 +17,7 @@ from decimal import Decimal
 from .models import (
     Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo,
     PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
-    DetalleCompra, PagoProveedor, ImagenComprobanteCompra,
+    DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
@@ -470,6 +470,173 @@ def ajustes(request):
         'config': config,
         'formato_precio_choices': ConfiguracionSistema.FORMATO_PRECIO_CHOICES,
     })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def edicion_masiva_precios(request):
+    """Edición masiva de precios por Modelo (1 fila por nombre+color; aplica a todos los talles)."""
+    dolar = TipoCambio.dolar_actual()
+
+    # GET: one representative row per (nombre, color), ordered by price desc
+    reps = []
+    for g in (Modelo.objects.values('nombre', 'color').distinct().order_by('nombre', 'color')):
+        rep = (
+            Modelo.objects.filter(nombre=g['nombre'], color=g['color'])
+            .select_related('taller_corte', 'taller_confeccion')
+            .prefetch_related('modelo_insumos__insumo')
+            .first()
+        )
+        if rep:
+            reps.append(rep)
+
+    rows = []
+    for m in reps:
+        costo_ins = Decimal('0')
+        for mi in m.modelo_insumos.all():
+            if mi.insumo.moneda == 'USD':
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
+            else:
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario
+        costo_talleres = m.costo_talleres
+        costo_total = costo_ins + costo_talleres
+        talles = list(
+            Modelo.objects.filter(nombre=m.nombre, color=m.color)
+            .order_by('talle')
+            .values_list('talle', flat=True)
+        )
+        rows.append({
+            'pk': m.pk,
+            'label': f'{m.nombre} — {m.color}',
+            'talles': talles,
+            'genero': m.genero,
+            'genero_display': m.get_genero_display(),
+            'precio': m.precio_lista,
+            'categoria': m.categoria_precio or '',
+            'costo': costo_total,
+            'margen': m.precio_lista - costo_total,
+        })
+
+    rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or Decimal('0')), reverse=True)
+
+    # Ensure categories A–F exist and pass them to the template
+    for letra in ['A', 'B', 'C', 'D', 'E', 'F']:
+        PrecioCategoria.objects.get_or_create(letra=letra, defaults={'precio': 0})
+
+    rows_uncat = [r for r in rows if not r['categoria']]
+    rows_by_cat = {l: [r for r in rows if r['categoria'] == l] for l in ['A', 'B', 'C', 'D', 'E', 'F']}
+
+    return render(request, 'produccion/edicion_masiva_precios.html', {
+        'rows_uncat': rows_uncat,
+        'rows_by_cat': rows_by_cat,
+        'categoria_choices': Modelo.CATEGORIA_PRECIO_CHOICES,
+        'cat_rows': [{'letra': c.letra, 'precio': c.precio} for c in PrecioCategoria.objects.all().order_by('letra')],
+    })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def set_categoria_precio(request):
+    """Actualiza la categoría (y precio) de un grupo nombre+color, aplicando a todos los talles."""
+    rep_pk = request.POST.get('rep_pk')
+    categoria = (request.POST.get('categoria') or '').strip().upper()
+    if categoria not in ('A', 'B', 'C', 'D', 'E', 'F', ''):
+        return JsonResponse({'ok': False, 'msg': 'Categoría inválida.'}, status=400)
+    try:
+        rep_pk = int(rep_pk)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'ID inválido.'}, status=400)
+
+    with transaction.atomic():
+        rep = Modelo.objects.select_for_update().filter(pk=rep_pk).first()
+        if not rep:
+            return JsonResponse({'ok': False, 'msg': 'Modelo no encontrado.'}, status=404)
+
+        cat_price = {pc.letra: pc.precio for pc in PrecioCategoria.objects.select_for_update().all()}
+
+        modelos = list(Modelo.objects.select_for_update().filter(nombre=rep.nombre, color=rep.color))
+        edits = []
+        for m in modelos:
+            antes = snapshot(m)
+            m.categoria_precio = categoria or None
+            if categoria:
+                m.precio_lista = cat_price.get(categoria, m.precio_lista)
+            edits.append((m, antes))
+
+        if edits:
+            bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista', 'categoria_precio'])
+            audit_bulk_editar(request, edits)
+
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def categorias_precio(request):
+    """Tabla de precios por categoría (A–F). Al editar, sincroniza modelos automáticamente."""
+    letras = ['A', 'B', 'C', 'D', 'E', 'F']
+
+    if request.method == 'POST':
+        next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+        invalid = 0
+        updates = {}
+        for letra in letras:
+            raw = (request.POST.get(f'precio_{letra}', '') or '').strip()
+            try:
+                normalized = raw.replace('.', '').replace(',', '.')
+                updates[letra] = Decimal(normalized)
+            except Exception:
+                invalid += 1
+
+        if invalid:
+            messages.error(request, f'Hay {invalid} precio(s) inválido(s).')
+            return redirect(next_url or 'produccion:categorias_precio')
+
+        with transaction.atomic():
+            # Ensure A–F exist (even if migrations/seed weren't run)
+            for letra in letras:
+                PrecioCategoria.objects.select_for_update().get_or_create(letra=letra, defaults={'precio': 0})
+
+            cats = {c.letra: c for c in PrecioCategoria.objects.select_for_update().all()}
+            cat_edits = []
+            for letra, precio in updates.items():
+                c = cats.get(letra)
+                if not c:
+                    c = PrecioCategoria(letra=letra, precio=precio)
+                    c.save()
+                else:
+                    if c.precio != precio:
+                        c.precio = precio
+                        cat_edits.append(c)
+            if cat_edits:
+                PrecioCategoria.objects.bulk_update(cat_edits, ['precio', 'actualizado_en'])
+
+            # Sync modelos that have these categories
+            modelos = list(Modelo.objects.select_for_update().filter(categoria_precio__in=letras))
+            edits = []
+            for m in modelos:
+                target = updates.get(m.categoria_precio)
+                if target is None:
+                    continue
+                if m.precio_lista != target:
+                    antes = snapshot(m)
+                    m.precio_lista = target
+                    edits.append((m, antes))
+            if edits:
+                bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista'])
+                audit_bulk_editar(request, edits)
+
+        messages.success(request, 'Precios de categorías actualizados y modelos sincronizados.')
+        return redirect(next_url or 'produccion:categorias_precio')
+
+    # GET: ensure A–F exist so the user can edit them
+    for letra in letras:
+        PrecioCategoria.objects.get_or_create(letra=letra, defaults={'precio': 0})
+
+    cats = {c.letra: c for c in PrecioCategoria.objects.all()}
+    rows = [{'letra': l, 'precio': (cats.get(l).precio if cats.get(l) else Decimal('0'))} for l in letras]
+    return render(request, 'produccion/categorias_precio.html', {'rows': rows})
 
 
 @login_required

@@ -551,12 +551,28 @@ class Modelo(SoftDeleteMixin):
         ('U', 'SinGenero'),
     ]
 
+    CATEGORIA_PRECIO_CHOICES = [
+        ('A', 'A'),
+        ('B', 'B'),
+        ('C', 'C'),
+        ('D', 'D'),
+        ('E', 'E'),
+        ('F', 'F'),
+    ]
+
     nombre = models.CharField(max_length=100, help_text="Ej: Biker Pro")
     talle = models.CharField(max_length=10)
     color = models.CharField(max_length=50)
     genero = models.CharField(
         max_length=1, choices=GENERO_CHOICES, default='U',
         verbose_name="Género"
+    )
+    categoria_precio = models.CharField(
+        max_length=1,
+        choices=CATEGORIA_PRECIO_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name="Categoría de precio",
     )
     precio_lista = models.DecimalField(
         max_digits=10, decimal_places=2, verbose_name="Precio de lista"
@@ -688,6 +704,31 @@ class ModeloInsumo(models.Model):
     def subtotal_original(self):
         """Subtotal en la moneda original del insumo."""
         return self.cantidad * self.insumo.costo_unitario
+
+
+class PrecioCategoria(models.Model):
+    """Tabla de precios por categoría (A–F)."""
+
+    CATEGORIA_CHOICES = [
+        ('A', 'A'),
+        ('B', 'B'),
+        ('C', 'C'),
+        ('D', 'D'),
+        ('E', 'E'),
+        ('F', 'F'),
+    ]
+
+    letra = models.CharField(max_length=1, choices=CATEGORIA_CHOICES, unique=True)
+    precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Precio")
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Precio por Categoría'
+        verbose_name_plural = 'Precios por Categoría'
+        ordering = ['letra']
+
+    def __str__(self):
+        return f'Categoría {self.letra} — ${self.precio}'
 
 
 class UnidadFisica(SoftDeleteMixin):

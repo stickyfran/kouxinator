@@ -95,6 +95,9 @@ urlpatterns = [
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),
     path('ajustes/costos-masivos/', views.costos_masivos, name='costos_masivos'),
+    path('ajustes/edicion-masiva-precios/', views.edicion_masiva_precios, name='edicion_masiva_precios'),
+    path('ajustes/edicion-masiva-precios/set-categoria/', views.set_categoria_precio, name='set_categoria_precio'),
+    path('ajustes/categorias-precio/', views.categorias_precio, name='categorias_precio'),
 
     # Google Sheets Export
     path('gsheets/configurar/', views.gsheets_config, name='gsheets_config'),

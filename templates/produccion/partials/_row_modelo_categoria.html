@@ -1,0 +1,42 @@
+{% load ventas_tags %}
+<tr class="hover:bg-slate-50 transition"
+    data-genero="{{ r.genero }}"
+    data-costo="{{ r.costo }}"
+    data-row-pk="{{ r.pk }}"
+    {% if r.genero == 'M' %}style="background-color: rgba(59, 130, 246, 0.05);"
+    {% elif r.genero == 'F' %}style="background-color: rgba(236, 72, 153, 0.05);"
+    {% else %}style="background-color: rgba(100, 116, 139, 0.04);"{% endif %}>
+    <td class="px-3 py-3 align-middle">
+        <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-800">{{ r.label }}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 bg-white/70">
+                {{ r.genero_display }}
+            </span>
+        </div>
+        {% if r.talles %}
+        <div class="text-[11px] text-slate-400 mt-1">
+            Talles: <span class="font-semibold text-slate-500">{{ r.talles|join:", " }}</span>
+        </div>
+        {% endif %}
+    </td>
+    <td class="px-3 py-3 align-middle">
+        <select class="w-full max-w-[7rem] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none categoria-select"
+                data-pk="{{ r.pk }}">
+            <option value="">—</option>
+            {% for val, label in categoria_choices %}
+                <option value="{{ val }}" {% if r.categoria == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <div class="text-[11px] text-slate-400 mt-1">Mueve y sincroniza</div>
+    </td>
+    <td class="px-3 py-3 align-middle">
+        <span class="font-semibold text-slate-800" data-role="precio">${{ r.precio|pesos }}</span>
+    </td>
+    <td class="px-3 py-3 align-middle text-slate-700 font-semibold">
+        ${{ r.costo|pesos }}
+    </td>
+    <td class="px-3 py-3 align-middle">
+        <span class="font-bold text-slate-800" data-role="margen">${{ r.margen|pesos }}</span>
+    </td>
+</tr>
+

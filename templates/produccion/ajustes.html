@@ -179,6 +179,24 @@
                         <p class="text-xs text-slate-500">Tarifas por tramo</p>
                     </div>
                 </a>
+                <a href="{% url 'produccion:edicion_masiva_precios' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-fuchsia-100 group-hover:bg-fuchsia-200 flex items-center justify-center transition">
+                        <i class="fas fa-table text-fuchsia-700 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800">Edición masiva de precios</span>
+                        <p class="text-xs text-slate-500">Actualizar precios por modelo</p>
+                    </div>
+                </a>
+                <a href="{% url 'produccion:categorias_precio' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-indigo-100 group-hover:bg-indigo-200 flex items-center justify-center transition">
+                        <i class="fas fa-layer-group text-indigo-700 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800">Categorías de precio</span>
+                        <p class="text-xs text-slate-500">A–F y sincronización automática</p>
+                    </div>
+                </a>
             </div>
         </div>
     </div>
