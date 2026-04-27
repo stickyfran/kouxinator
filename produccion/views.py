@@ -2271,6 +2271,28 @@ def modelo_edit(request, pk):
         Modelo.objects.filter(pk__in=rep_pks).order_by('nombre', 'color')
     )
 
+    # Precios para cálculo en vivo en el cliente (subtotales insumo + total costo)
+    tc_dolar = TipoCambio.dolar_actual()
+    insumo_precios_client = {}
+    for ins in Insumo.objects.all().only('pk', 'moneda', 'costo_unitario'):
+        cu = ins.costo_unitario
+        if ins.moneda == 'USD':
+            costo_ars = cu * tc_dolar
+        else:
+            costo_ars = cu
+        insumo_precios_client[str(ins.pk)] = {
+            'costo_ars': float(costo_ars),
+            'moneda': ins.moneda,
+            'costo_unitario': float(cu),
+        }
+    taller_precios_client = {
+        str(t.pk): {
+            'corte': float(t.precio_estandar_corte or Decimal('0')),
+            'confeccion': float(t.precio_estandar_confeccion or Decimal('0')),
+        }
+        for t in Taller.objects.all().only('pk', 'precio_estandar_corte', 'precio_estandar_confeccion')
+    }
+
     return render(request, 'produccion/modelo_form.html', {
         'form': form,
         'titulo': f'Editar {modelo.nombre}',
@@ -2285,6 +2307,8 @@ def modelo_edit(request, pk):
         'costo_confeccion_calc': costo_confeccion_calc,
         'precios_matriz': precios_matriz,
         'modelos_para_importar': modelos_para_importar,
+        'insumo_precios_client': insumo_precios_client,
+        'taller_precios_client': taller_precios_client,
     })
 
 

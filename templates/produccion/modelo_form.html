@@ -210,7 +210,7 @@
                     {% endif %}
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
-                            <i class="fas fa-cubes mr-1"></i>Insumos: ${{ costo_insumos|pesos }}
+                            <i class="fas fa-cubes mr-1"></i>Insumos: $<span id="live-costo-insumos">{{ costo_insumos|pesos }}</span>
                         </span>
                         <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
                             <i class="fas fa-cut mr-1"></i>Corte: ${{ costo_corte_calc|pesos }}
@@ -219,10 +219,10 @@
                             <i class="fas fa-shirt mr-1"></i>Confección: ${{ costo_confeccion_calc|pesos }}
                         </span>
                         <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800">
-                            <i class="fas fa-scissors mr-1"></i>Talleres: ${{ costo_talleres|pesos }}
+                            <i class="fas fa-scissors mr-1"></i>Talleres: $<span id="live-costo-talleres">{{ costo_talleres|pesos }}</span>
                         </span>
                         <span class="text-sm font-bold px-3 py-1 rounded-lg" style="background-color:#d97706;color:#fff;">
-                            Total: ${{ costo_total|pesos }}
+                            Total: $<span id="live-costo-total">{{ costo_total|pesos }}</span>
                         </span>
                     </div>
                 </div>
@@ -299,15 +299,15 @@
                             {% for error in insumo_form.cantidad.errors %}<p class="mt-0.5 text-xs text-red-600">{{ error }}</p>{% endfor %}
                         </div>
 
-                        {% if insumo_form.instance.pk %}
                         <div class="w-full sm:w-28 text-right insumo-subtotal">
                             <label class="sr-only">Subtotal</label>
-                            <span class="text-sm font-bold text-emerald-700">${{ insumo_form.instance.subtotal|floatformat:2 }}</span>
-                            {% if insumo_form.instance.insumo.moneda == 'USD' %}
-                            <div class="text-[10px] text-blue-600 font-semibold">US${{ insumo_form.instance.subtotal_original|floatformat:2 }}</div>
-                            {% endif %}
+                            <span class="text-sm font-bold text-emerald-700 js-subtotal-ars">{% if insumo_form.instance.pk %}${{ insumo_form.instance.subtotal|floatformat:2 }}{% else %}—{% endif %}</span>
+                            <div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" {% if not insumo_form.instance.pk or insumo_form.instance.insumo.moneda != 'USD' %}style="display:none"{% endif %}>
+                                {% if insumo_form.instance.pk and insumo_form.instance.insumo.moneda == 'USD' %}
+                                US${{ insumo_form.instance.subtotal_original|floatformat:2 }}
+                                {% endif %}
+                            </div>
                         </div>
-                        {% endif %}
 
                         <div class="flex items-end pb-1">
                             {# Checkbox real del formset (queda oculto) #}
@@ -399,6 +399,8 @@
 
 {% block extra_js %}
 {% if is_edit and insumo_formset %}
+{{ insumo_precios_client|json_script:"insumo-precios-data" }}
+{{ taller_precios_client|json_script:"taller-precios-data" }}
 <script>
 // Close importar dropdown when clicking outside
 document.addEventListener('click', function(e) {
@@ -452,7 +454,12 @@ document.addEventListener('click', function(e) {
         if (del) { del.checked = false; del.disabled = false; }
 
         var sub = clone.querySelector('.insumo-subtotal');
-        if (sub) sub.remove();
+        if (sub) {
+            var ars = sub.querySelector('.js-subtotal-ars');
+            var usd = sub.querySelector('.js-subtotal-usd');
+            if (ars) ars.textContent = '—';
+            if (usd) { usd.textContent = ''; usd.style.display = 'none'; }
+        }
 
         container.appendChild(clone);
         setTotalForms(idx + 1);
@@ -461,6 +468,7 @@ document.addEventListener('click', function(e) {
         if (typeof refreshInsumoSelects === 'function') {
             refreshInsumoSelects();
         }
+        if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
 
                 // Si el template viene con checkbox oculto, mantenerlo accesible al botón delete
                 var delBtn = clone.querySelector('.btn-del-insumo');
@@ -529,6 +537,11 @@ function importarInsumos(pk, nombre) {
                         '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
                         '<input type="text" inputmode="decimal" name="' + prefix + '-' + i + '-cantidad" value="' + item.cantidad + '" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" placeholder="1">' +
                     '</div>' +
+                    '<div class="w-full sm:w-28 text-right insumo-subtotal">' +
+                        '<label class="sr-only">Subtotal</label>' +
+                        '<span class="text-sm font-bold text-emerald-700 js-subtotal-ars">—</span>' +
+                        '<div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" style="display:none"></div>' +
+                    '</div>' +
                     '<div class="flex items-end pb-1">' +
                         '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + i + '-DELETE"></span>' +
                         '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition" title="Quitar este insumo">' +
@@ -559,6 +572,11 @@ function importarInsumos(pk, nombre) {
                     '<label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad</label>' +
                     '<input type="text" inputmode="decimal" name="' + prefix + '-' + extra + '-cantidad" value=\"\" class=\"w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition\" placeholder=\"1\">' +
                 '</div>' +
+                '<div class="w-full sm:w-28 text-right insumo-subtotal">' +
+                    '<label class="sr-only">Subtotal</label>' +
+                    '<span class="text-sm font-bold text-emerald-700 js-subtotal-ars">—</span>' +
+                    '<div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" style="display:none"></div>' +
+                '</div>' +
                 '<div class="flex items-end pb-1">' +
                     '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + extra + '-DELETE"></span>' +
                     '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition" title="Quitar este insumo">' +
@@ -574,6 +592,7 @@ function importarInsumos(pk, nombre) {
 
             // Recalcular opciones para evitar duplicados
             refreshInsumoSelects();
+            if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
         })
         .catch(function() {
             alert('Error al importar insumos.');
@@ -613,9 +632,145 @@ document.addEventListener('change', function(e) {
     }
 });
 
+// ── Totales / subtotales en vivo (insumos + badges) ─────────────────────
+(function () {
+    function readJson(id) {
+        var el = document.getElementById(id);
+        if (!el || !el.textContent) return {};
+        try {
+            return JSON.parse(el.textContent);
+        } catch (e) {
+            return {};
+        }
+    }
+
+    var INSUMO_PRECIOS = readJson('insumo-precios-data');
+    var TALLER_PRECIOS = readJson('taller-precios-data');
+
+    function fmtMoney(n) {
+        if (!isFinite(n)) n = 0;
+        var s = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(n));
+        return s;
+    }
+
+    function parseDecimalLive(v) {
+        if (v === undefined || v === null) return null;
+        var str = String(v).trim();
+        if (str === '' || str.toLowerCase() === 'auto') return null;
+        if (str.startsWith(',') || str.startsWith('.')) str = '0' + str;
+        var lastDot = str.lastIndexOf('.');
+        var lastComma = str.lastIndexOf(',');
+        if (lastDot !== -1 && lastComma !== -1) {
+            if (lastComma > lastDot) str = str.replace(/\./g, '').replace(',', '.');
+            else str = str.replace(/,/g, '');
+        } else {
+            str = str.replace(',', '.');
+        }
+        var x = parseFloat(str);
+        return isFinite(x) ? x : null;
+    }
+
+    function parseCantidadLive(v) {
+        var r = parseDecimalLive(v);
+        return r;
+    }
+
+    function rowActive(row) {
+        if (!row || row.classList.contains('hidden')) return false;
+        var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+        if (del && del.checked) return false;
+        return true;
+    }
+
+    function costoTalleresLive() {
+        var selCorte = document.querySelector('[name="taller_corte"]');
+        var selConf = document.querySelector('[name="taller_confeccion"]');
+        var inpCorte = document.querySelector('[name="costo_corte"]');
+        var inpConf = document.querySelector('[name="costo_confeccion"]');
+        var tidCorte = selCorte && selCorte.value;
+        var tidConf = selConf && selConf.value;
+        var expCorte = parseDecimalLive(inpCorte && inpCorte.value);
+        var expConf = parseDecimalLive(inpConf && inpConf.value);
+        var stdCorte = 0;
+        var stdConf = 0;
+        if (tidCorte && TALLER_PRECIOS[tidCorte]) stdCorte = TALLER_PRECIOS[tidCorte].corte || 0;
+        if (tidConf && TALLER_PRECIOS[tidConf]) stdConf = TALLER_PRECIOS[tidConf].confeccion || 0;
+        var corte = tidCorte ? (expCorte !== null ? expCorte : stdCorte) : 0;
+        var conf = tidConf ? (expConf !== null ? expConf : stdConf) : 0;
+        return corte + conf;
+    }
+
+    function recalcModeloCostosLive() {
+        var container = document.getElementById('insumo-forms');
+        var sumInsumos = 0;
+        if (container) {
+            var rows = container.querySelectorAll('.insumo-row');
+            rows.forEach(function (row) {
+                if (!rowActive(row)) return;
+                var sel = row.querySelector('select[name$="-insumo"]');
+                var qtyInp = row.querySelector('input[name$="-cantidad"]');
+                var iid = sel && sel.value;
+                var meta = iid ? INSUMO_PRECIOS[iid] : null;
+                var qtyRaw = qtyInp ? qtyInp.value : '';
+                var qty = parseCantidadLive(qtyRaw);
+                var arsEl = row.querySelector('.js-subtotal-ars');
+                var usdEl = row.querySelector('.js-subtotal-usd');
+
+                if (!iid || !meta) {
+                    if (arsEl) arsEl.textContent = '—';
+                    if (usdEl) { usdEl.textContent = ''; usdEl.style.display = 'none'; }
+                    return;
+                }
+                if (qty === null) qty = 1;
+
+                var subArs = qty * meta.costo_ars;
+                sumInsumos += subArs;
+                if (arsEl) arsEl.textContent = '$' + subArs.toFixed(2).replace('.', ',');
+
+                if (meta.moneda === 'USD' && usdEl) {
+                    var subUsd = qty * meta.costo_unitario;
+                    usdEl.textContent = 'US$' + subUsd.toFixed(2).replace('.', ',');
+                    usdEl.style.display = '';
+                } else if (usdEl) {
+                    usdEl.textContent = '';
+                    usdEl.style.display = 'none';
+                }
+            });
+        }
+
+        var ct = costoTalleresLive();
+        var total = sumInsumos + ct;
+
+        var elIns = document.getElementById('live-costo-insumos');
+        var elTal = document.getElementById('live-costo-talleres');
+        var elTot = document.getElementById('live-costo-total');
+        if (elIns) elIns.textContent = fmtMoney(sumInsumos);
+        if (elTal) elTal.textContent = fmtMoney(ct);
+        if (elTot) elTot.textContent = fmtMoney(total);
+    }
+
+    window.recalcModeloCostosLive = recalcModeloCostosLive;
+
+    document.addEventListener('input', function (e) {
+        var t = e.target;
+        if (!t || !t.matches) return;
+        if (t.matches('select[name$="-insumo"], input[name$="-cantidad"], [name="costo_corte"], [name="costo_confeccion"], [name="taller_corte"], [name="taller_confeccion"]')) {
+            recalcModeloCostosLive();
+        }
+    });
+    document.addEventListener('change', function (e) {
+        var t = e.target;
+        if (!t || !t.matches) return;
+        if (t.matches('select[name$="-insumo"], input[name$="-cantidad"], [name="costo_corte"], [name="costo_confeccion"], [name="taller_corte"], [name="taller_confeccion"]')) {
+            recalcModeloCostosLive();
+        }
+    });
+})();
+
 // Inicial
 document.addEventListener('DOMContentLoaded', function() {
     refreshInsumoSelects();
+    if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
 });
 
 // ── Delete por fila: no borrar todo ──
@@ -633,12 +788,14 @@ document.addEventListener('click', function (e) {
         del.checked = true;
         row.classList.add('hidden');
         refreshInsumoSelects();
+        if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
         return;
     }
 
     // Fallback: si no hay checkbox, remover nodo (para filas JS importadas/clonadas)
     row.remove();
     refreshInsumoSelects();
+    if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
 });
 </script>
 {% endif %}
