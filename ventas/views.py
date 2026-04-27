@@ -818,9 +818,11 @@ def pedido_detail(request, pk):
                 'tramo': tramo,
             })
 
-    # Unidades disponibles para cambio (si hay transición CAMBIO_ENVIAR)
+    # Unidades disponibles para cambio:
+    # - Si existe la transición CAMBIO_ENVIAR en el flujo actual, o
+    # - Si NO hay estado_envio (venta/entrega sin envío): permitir iniciar cambio igual.
     unidades_disponibles_cambio = []
-    tiene_cambio_enviar = any(t['key'] == 'CAMBIO_ENVIAR' for t in transiciones_posibles)
+    tiene_cambio_enviar = (not pedido.estado_envio) or any(t['key'] == 'CAMBIO_ENVIAR' for t in transiciones_posibles)
     if tiene_cambio_enviar:
         # Excluir unidades que ya tienen un DetallePedido activo (no soft-deleted)
         unidades_con_pedido = DetallePedido.objects.filter(
@@ -1986,8 +1988,12 @@ def envio_avanzar(request, pk):
     # Validar transición
     estado_actual = pedido.estado_envio
     transiciones = TRANSICIONES_ENVIO.get(estado_actual, [])
-    if nuevo_estado not in transiciones:
-        messages.error(request, f'Transición no válida: {ESTADO_ENVIO_DICT.get(estado_actual, estado_actual)} → {ESTADO_ENVIO_DICT.get(nuevo_estado, nuevo_estado)}')
+    allow_start_change_without_envio = (not estado_actual) and (nuevo_estado == 'CAMBIO_ENVIAR')
+    if (nuevo_estado not in transiciones) and (not allow_start_change_without_envio):
+        messages.error(
+            request,
+            f'Transición no válida: {ESTADO_ENVIO_DICT.get(estado_actual, estado_actual)} → {ESTADO_ENVIO_DICT.get(nuevo_estado, nuevo_estado)}'
+        )
         return redirect('ventas:pedido_detail', pk=pk)
 
     # Determinar tramo y costo
@@ -2023,6 +2029,19 @@ def envio_avanzar(request, pk):
 
     # Si llega a CAMBIO_ENVIAR → seleccionar unidad de reemplazo
     if nuevo_estado == 'CAMBIO_ENVIAR':
+        # Si el cambio se inicia sin flujo de envío, primero “devolvemos” las unidades actuales:
+        # - liberar unidades (volver a STOCK)
+        # - soft-deletear detalles para preservar historial (items_cambiados)
+        if not pedido.estado_envio:
+            for detalle in pedido.items.select_related('unidad_fisica').all():
+                unidad = detalle.unidad_fisica
+                if unidad and unidad.estado_produccion == 'VENDIDO':
+                    unidad.estado_produccion = 'STOCK'
+                    unidad.fecha_vendido = None
+                    unidad.save()
+                detalle.is_deleted = True
+                detalle.save(update_fields=['is_deleted'])
+
         unidad_cambio_id = request.POST.get('unidad_cambio', '').strip()
         if not unidad_cambio_id:
             messages.error(request, 'Seleccioná una unidad de reemplazo para el cambio.')
@@ -2054,8 +2073,8 @@ def envio_avanzar(request, pk):
         # Usar precio del modelo como referencia
         precio = unidad_cambio.modelo.precio_lista if unidad_cambio.modelo.precio_lista else Decimal('0')
         
-        # Hard-deletar todos los detalles anteriores del pedido (para mostrar solo el último)
-        DetallePedido.objects.filter(pedido=pedido).delete()
+        # Hard-deletar detalles activos (los originales ya están soft-deleted si correspondía)
+        DetallePedido.objects.filter(pedido=pedido, is_deleted=False).delete()
         
         # Hard-delete cualquier DetallePedido que tenga la nueva unidad (de otros pedidos)
         DetallePedido.all_objects.filter(unidad_fisica=unidad_cambio).delete()

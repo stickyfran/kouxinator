@@ -85,6 +85,10 @@
                     class="mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
                 <i class="fas fa-pen-to-square"></i> Editar pedido
             </button>
+            <a href="#pedido-cambio"
+               class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-900 font-semibold">
+                <i class="fas fa-exchange-alt"></i> Cambio
+            </a>
             <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank"
                class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-emerald-600 hover:text-emerald-800 font-semibold">
                 <i class="fas fa-file-alt"></i> Generar Remito
@@ -490,9 +494,60 @@
 </div>
 {% endif %}
 
+<!-- Cambio (disponible incluso sin envío) -->
+<div id="pedido-cambio" class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden mt-6">
+    <div class="px-6 py-4 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50">
+        <div class="flex items-center gap-3">
+            <div class="h-9 w-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-exchange-alt text-amber-700"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-slate-800">Cambio</h2>
+                <p class="text-xs text-slate-500">Reemplazar la unidad del pedido (aunque haya sido entregado sin envío)</p>
+            </div>
+        </div>
+    </div>
+    <div class="p-6">
+        {% if unidades_disponibles_cambio %}
+        <form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            {% csrf_token %}
+            <input type="hidden" name="nuevo_estado" value="CAMBIO_ENVIAR">
+            <input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-cambio">
+
+            <div class="md:col-span-1">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad de reemplazo</label>
+                <select name="unidad_cambio" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
+                    <option value="">— Seleccionar —</option>
+                    {% for u in unidades_disponibles_cambio %}
+                    <option value="{{ u.pk }}">
+                        #{{ u.pk }} — {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="md:col-span-1">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Notas (opcional)</label>
+                <input type="text" name="notas" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white" placeholder="Ej: cambio por talle">
+            </div>
+
+            <div class="md:col-span-1 flex md:justify-end">
+                <button type="submit" class="inline-flex items-center gap-2 bg-amber-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-amber-700 transition shadow-sm whitespace-nowrap">
+                    <i class="fas fa-exchange-alt"></i> Hacer cambio
+                </button>
+            </div>
+        </form>
+        {% else %}
+        <div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4">
+            No hay unidades disponibles en stock para asignar como reemplazo.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
 {% if pedido.estado_envio %}
 <!-- Flujo de Envío -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
+<div id="pedido-envio" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
     <!-- Header compacto -->
     <div class="px-6 py-8 border-b border-slate-200 flex items-center justify-between gap-3 bg-gradient-to-r
         {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}from-green-50 to-emerald-50
