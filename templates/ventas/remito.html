@@ -6,6 +6,24 @@
 <title>Remito — Pedido #{{ pedido.pk }}</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+// Auto-print on load (unless preview=1).
+// Browser security note: the print dialog still requires user confirmation.
+window.addEventListener('load', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        setTimeout(function () { window.print(); }, 200);
+    } catch (e) {}
+});
+window.addEventListener('afterprint', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        window.close();
+    } catch (e) {}
+});
+</script>
 <style>
     /* ── Etiqueta térmica 150mm × 100mm (horizontal / landscape) ── */
     @page {

@@ -380,8 +380,6 @@ def pago_proveedor_delete(request, pk):
 
 
 @login_required
-@require_POST
-@login_required
 def compra_proveedor_ver(request, pk):
     """Ver/imprimir remito de compra a proveedor."""
     compra = get_object_or_404(

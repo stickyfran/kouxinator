@@ -135,6 +135,20 @@
     }
     .back-link:hover { color: #334155; }
 </style>
+<script>
+// Auto-print on load to avoid extra clicks.
+// Browser security note: the print dialog still requires user confirmation.
+window.addEventListener('load', function () {
+    try {
+        // Give the layout a tick so images/styles are applied.
+        setTimeout(function () { window.print(); }, 150);
+    } catch (e) {}
+});
+// After printing (or closing the dialog), try to close this tab/window.
+window.addEventListener('afterprint', function () {
+    try { window.close(); } catch (e) {}
+});
+</script>
 </head>
 <body>
 

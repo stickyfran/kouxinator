@@ -4,6 +4,24 @@
 <head>
 <meta charset="utf-8">
 <title>Remito de Compra #{{ compra.pk|stringformat:"05d" }} — {{ proveedor.nombre }}</title>
+<script>
+// Auto-print on load (unless preview=1).
+// Browser security note: the print dialog still requires user confirmation.
+window.addEventListener('load', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        setTimeout(function () { window.print(); }, 200);
+    } catch (e) {}
+});
+window.addEventListener('afterprint', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        window.close();
+    } catch (e) {}
+});
+</script>
 <style>
     @page { size: A4; margin: 15mm 20mm; }
     @media print {
