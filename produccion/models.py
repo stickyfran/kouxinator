@@ -1018,6 +1018,14 @@ class PagoTaller(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, verbose_name="Registrado por"
     )
+    remito_taller = models.ForeignKey(
+        'RemitoTaller',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pagos_del_remito',
+        verbose_name='Remito asociado',
+    )
 
     class Meta:
         verbose_name = 'Pago a Taller'
@@ -1026,6 +1034,42 @@ class PagoTaller(models.Model):
 
     def __str__(self):
         return f"Pago #{self.pk} — {self.taller.nombre} — ${self.monto_total}"
+
+
+class RemitoTaller(models.Model):
+    """Remito de taller: registro de unidades enviadas/gestionadas en confección/corte."""
+
+    TIPO_REMITO = [
+        ('CONFECCION', 'Confección'),
+        ('CORTE', 'Corte'),
+    ]
+
+    taller = models.ForeignKey(
+        Taller, on_delete=models.CASCADE, related_name='remitos',
+        verbose_name="Taller",
+    )
+    fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
+    tipo = models.CharField(
+        max_length=20, choices=TIPO_REMITO, default='CONFECCION',
+        verbose_name="Tipo",
+    )
+    notas = models.TextField(blank=True, default='', verbose_name="Notas")
+    unidades = models.ManyToManyField(
+        UnidadFisica, related_name='remitos_taller', blank=True,
+        verbose_name="Unidades incluidas",
+    )
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, verbose_name="Registrado por",
+    )
+
+    class Meta:
+        verbose_name = 'Remito de Taller'
+        verbose_name_plural = 'Remitos de Taller'
+        ordering = ['-fecha', '-pk']
+
+    def __str__(self):
+        return f"Remito #{self.pk} — {self.taller.nombre} ({self.get_tipo_display()})"
 
 
 # ─── Configuración del Sistema (singleton) ───────────────────

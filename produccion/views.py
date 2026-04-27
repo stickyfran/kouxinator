@@ -3,26 +3,30 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum, Q, Case, When, Value, DecimalField, F, Min
+from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
+from django.urls import reverse
 from django.db import transaction
 from django.utils import timezone
 from django.forms import modelformset_factory, formset_factory
 from collections import Counter, OrderedDict
+from typing import Optional
 import csv
 import json
 from decimal import Decimal
 from .models import (
     Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo,
-    PagoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
+    PagoTaller, RemitoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
     DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
+from kouxinator.roles import tiene_permiso
 from notificaciones.models import Notificacion
 from simple_history.utils import bulk_update_with_history
 
@@ -1435,40 +1439,6 @@ def taller_detail(request, pk):
         audit_editar(request, unidad, antes)
         return _ajax_or_redirect(request, 'Pago registrado.', ('produccion:taller_detail', pk))
 
-    # POST bulk: pagar múltiples unidades pendientes (confección — en STOCK)
-    if request.method == 'POST' and 'bulk_pagar' in request.POST:
-        unidad_ids = request.POST.getlist('unidad_ids')
-        if unidad_ids:
-            with transaction.atomic():
-                unidades = list(UnidadFisica.objects.select_for_update().filter(
-                    pk__in=unidad_ids, estado_produccion='STOCK',
-                    taller_confeccion=taller, pagado_confeccion=False
-                ))
-                if unidades:
-                    monto_total = Decimal('0')
-                    edits = []
-                    ahora = timezone.now()
-                    for unidad in unidades:
-                        antes = snapshot(unidad)
-                        unidad.pagado_confeccion = True
-                        unidad.fecha_pago_confeccion = ahora
-                        monto_total += unidad.costo_confeccion_real
-                        edits.append((unidad, antes))
-                    bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['pagado_confeccion', 'fecha_pago_confeccion'])
-                    audit_bulk_editar(request, edits)
-
-                    pago = PagoTaller.objects.create(
-                        taller=taller,
-                        tipo='CONFECCION',
-                        monto_total=monto_total,
-                        registrado_por=request.user if request.user.is_authenticated else None,
-                    )
-                    pago.unidades.set(unidades)
-                    return _ajax_or_redirect(request, f'Pago de ${monto_total} registrado ({len(unidades)} unidad{"es" if len(unidades) > 1 else ""}).', ('produccion:taller_detail', pk))
-        else:
-            return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
-        return redirect('produccion:taller_detail', pk=pk)
-
     # POST bulk: pagar cortes pendientes (unidades que ya salieron de CORTE)
     if request.method == 'POST' and 'bulk_pagar_corte' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
@@ -1740,6 +1710,21 @@ def taller_detail(request, pk):
     pagos_page = pagos_paginator.get_page(request.GET.get('pagos_page', 1))
     historial_pagos_total = pagos_paginator.count
 
+    # Historial de remitos del taller (confección/corte) — paginado.
+    remitos_qs = (
+        RemitoTaller.objects.filter(taller=taller)
+        .prefetch_related('unidades__modelo', 'pagos_del_remito')
+        .order_by('-fecha', '-pk')
+    )
+    remitos_paginator = Paginator(remitos_qs, 20)
+    remitos_page = remitos_paginator.get_page(request.GET.get('remitos_page', 1))
+    remitos_total = remitos_paginator.count
+    rids_remitos = [o.pk for o in remitos_page]
+    monto_por = _monto_suma_pagos_taller_por_remito_ids(taller.pk, rids_remitos)
+    zd = Decimal('0')
+    for o in remitos_page:
+        o.monto_pagos_taller = monto_por.get(o.pk, zd)
+
     # Historial de completadas con paginación (mismo patrón).
     historial_paginator = Paginator(qs_completadas, 20)
     completadas_page = historial_paginator.get_page(request.GET.get('historial_page', 1))
@@ -1758,6 +1743,8 @@ def taller_detail(request, pk):
         'talleres_confeccion': talleres_confeccion,
         'historial_pagos': pagos_page,
         'historial_pagos_total': historial_pagos_total,
+        'remitos_taller': remitos_page,
+        'remitos_taller_total': remitos_total,
         'completadas_total': completadas_total,
         'seccion_filter': seccion_filter,
     })
@@ -1769,6 +1756,435 @@ def pago_comprobante(request, pago_pk):
     """Genera un comprobante de pago imprimible."""
     pago = get_object_or_404(PagoTaller.objects.prefetch_related('unidades__modelo'), pk=pago_pk)
     return render(request, 'produccion/pago_comprobante.html', {'pago': pago})
+
+
+@login_required
+@permiso_required('talleres.ver')
+def taller_remito_ver(request, pk):
+    """Ver/imprimir remito de taller."""
+    remito = get_object_or_404(
+        RemitoTaller.objects.select_related('taller', 'registrado_por').prefetch_related('unidades__modelo'),
+        pk=pk,
+    )
+    config = ConfiguracionSistema.get_solo()
+    app_nombre = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    app_logo_url = config.logo.url if config and config.logo else ''
+    unidades_qs = list(remito.unidades.select_related('modelo').all())
+    total_abonado_remito = Decimal('0')
+    for u in unidades_qs:
+        if u.pagado_confeccion and u.costo_confeccion_real is not None:
+            total_abonado_remito += u.costo_confeccion_real
+
+    return render(request, 'produccion/remito_taller_ver.html', {
+        'remito': remito,
+        'taller': remito.taller,
+        'unidades': unidades_qs,
+        'total_abonado_remito': total_abonado_remito,
+        'app_nombre': app_nombre,
+        'app_logo_url': app_logo_url,
+    })
+
+
+@login_required
+@permiso_required('talleres.ver')
+def taller_remito_create(request, pk):
+    """Wizard/form para crear un remito persistido para el taller.
+
+    GET: muestra un formulario con unidades no pagadas (incluye CONFECCION y STOCK no pagado).
+    POST: crea el remito recién al confirmar.
+    """
+    taller = get_object_or_404(Taller, pk=pk)
+    # Unidades no pagadas de confección: incluye las que están en confección + stock pendiente pago.
+    unidades_no_pagadas = list(
+        UnidadFisica.objects.filter(
+            is_deleted=False,
+            taller_confeccion=taller,
+        ).filter(
+            Q(estado_produccion='CONFECCION') | Q(estado_produccion='STOCK', pagado_confeccion=False)
+        ).select_related('modelo').order_by('estado_produccion', 'fecha_creacion')
+    )
+    prechecked_ids = [u.pk for u in unidades_no_pagadas if u.estado_produccion == 'CONFECCION']
+
+    if request.method == 'GET':
+        return render(request, 'produccion/remito_taller_form.html', {
+            'taller': taller,
+            'unidades': unidades_no_pagadas,
+            'prechecked_ids': prechecked_ids,
+            'pks_pagado_remito': set(),
+        })
+
+    # POST: confirmar creación
+    remito_unidad_ids = request.POST.getlist('remito_unidad_ids')
+    remito_unidad_ids = [i for i in remito_unidad_ids if str(i).strip()]
+    if not remito_unidad_ids:
+        return _ajax_warn(request, 'Seleccioná al menos una campera para el remito.', ('produccion:taller_remito_create', pk))
+
+    unidades_sel = list(
+        UnidadFisica.objects.filter(pk__in=remito_unidad_ids, taller_confeccion=taller, is_deleted=False)
+        .select_related('modelo')
+    )
+    if not unidades_sel:
+        return _ajax_warn(request, 'No se encontraron unidades válidas para el remito.', ('produccion:taller_remito_create', pk))
+
+    notas = (request.POST.get('notas') or '').strip()
+
+    pay_ids_raw = [i for i in request.POST.getlist('pagar_unidad_ids') if str(i).strip()]
+    if pay_ids_raw and not tiene_permiso(request.user, 'talleres.pagos'):
+        return _ajax_error(request, 'No tenés permisos para registrar pagos a talleres.', ('produccion:taller_remito_create', pk))
+
+    remito = RemitoTaller.objects.create(
+        taller=taller,
+        tipo='CONFECCION',
+        notas=notas,
+        registrado_por=request.user if request.user.is_authenticated else None,
+    )
+    remito.unidades.set(unidades_sel)
+
+    pago_res = _taller_remito_registrar_pago_confeccion(
+        request, taller, remito, ('produccion:taller_remito_create', pk), en_edicion_remito=False
+    )
+    if pago_res is not None:
+        return pago_res
+
+    return redirect(f"{reverse('produccion:taller_remito_ver', args=[remito.pk])}?preview=1")
+
+
+def _historial_confeccion_antes_del_pago(unidad_pk):
+    """Último estado histórico con confección no pagada (para revertir un abono del remito)."""
+    for h in UnidadFisica.history.filter(id=unidad_pk).order_by('-history_date'):
+        if not h.pagado_confeccion:
+            return h
+    return None
+
+
+def _pago_taller_por_remito(remito_pk, taller_id):
+    return list(
+        PagoTaller.objects.filter(taller_id=taller_id).filter(
+            Q(remito_taller_id=remito_pk) | Q(notas=f'Remito #{remito_pk}')
+        ).distinct()
+    )
+
+
+def _monto_suma_pagos_taller_por_remito_ids(taller_id, rids):
+    """
+    Suma PagoTaller.monto_total por remito, igual criterio que reverter:
+    remito vinculado o notas exactas 'Remito #id' en este taller.
+    """
+    if not rids:
+        return {}
+    rset = set(int(x) for x in rids)
+    notas_por_id = {i: f'Remito #{i}' for i in rset}
+    inv = {s: k for k, s in notas_por_id.items()}
+
+    out = {}
+    for p in (
+        PagoTaller.objects.filter(taller_id=taller_id)
+        .filter(
+            Q(remito_taller_id__in=rset) | Q(notas__in=list(notas_por_id.values()))
+        )
+        .only('monto_total', 'remito_taller_id', 'notas')
+    ):
+        rid = None
+        if p.remito_taller_id and p.remito_taller_id in rset:
+            rid = p.remito_taller_id
+        elif p.notas in inv and inv[p.notas] in rset:
+            rid = inv[p.notas]
+        if rid is not None and p.monto_total is not None:
+            out[rid] = out.get(rid, Decimal('0')) + p.monto_total
+    return out
+
+
+def _revertir_pagos_taller_por_remito(request, remito) -> list:
+    """
+    Revierte estados y costo de unidades según historial y elimina PagoTaller
+    vinculados. No modifica el remito. Retorna la lista de pago (ya borrados).
+    """
+    pk = remito.pk
+    pagos = _pago_taller_por_remito(pk, remito.taller_id)
+    if not pagos:
+        return []
+
+    edits = []
+    seen_unit_ids = set()
+    for pago in pagos:
+        for unidad in pago.unidades.all():
+            if unidad.pk in seen_unit_ids:
+                continue
+            seen_unit_ids.add(unidad.pk)
+            antes = snapshot(unidad)
+            hist = _historial_confeccion_antes_del_pago(unidad.pk)
+            if hist is None:
+                continue
+            unidad.pagado_confeccion = hist.pagado_confeccion
+            unidad.fecha_pago_confeccion = hist.fecha_pago_confeccion
+            unidad.costo_confeccion_real = hist.costo_confeccion_real
+            edits.append((unidad, antes))
+
+    if edits:
+        bulk_update_with_history(
+            [u for u, _ in edits],
+            UnidadFisica,
+            ['pagado_confeccion', 'fecha_pago_confeccion', 'costo_confeccion_real'],
+        )
+        audit_bulk_editar(request, edits)
+
+    for pago in pagos:
+        audit_eliminar(request, pago)
+        pago.delete()
+
+    return pagos
+
+
+def _remito_taller_pks_candidatas(taller, pks_ya_en_remito) -> set:
+    pks_ya = set(pks_ya_en_remito) if pks_ya_en_remito is not None else set()
+    return set(
+        UnidadFisica.objects.filter(
+            is_deleted=False,
+            taller_confeccion=taller,
+        )
+        .filter(
+            Q(estado_produccion='CONFECCION') |
+            Q(estado_produccion='STOCK', pagado_confeccion=False) |
+            Q(pk__in=pks_ya)
+        )
+        .values_list('pk', flat=True)
+    )
+
+
+def _taller_remito_registrar_pago_confeccion(
+    request, taller, remito, err_redirect, *, en_edicion_remito: bool = False
+) -> Optional[HttpResponse]:
+    """Crea/actualiza abono a partir del POST. El remito ya está guardado con sus unidades."""
+    pay_ids_raw = [i for i in request.POST.getlist('pagar_unidad_ids') if str(i).strip()]
+    if not pay_ids_raw:
+        return None
+    puede = tiene_permiso(request.user, 'talleres.pagos') or (
+        en_edicion_remito and tiene_permiso(request.user, 'talleres.editar')
+    )
+    if not puede:
+        return _ajax_error(
+            request,
+            'No tenés permisos para registrar pagos a talleres.',
+            err_redirect,
+        )
+
+    precio_mode = (request.POST.get('precio_confeccion') or 'auto').strip()
+    aplicar_precio = None
+    if precio_mode == 'estandar':
+        if not taller.precio_estandar_confeccion:
+            return _ajax_error(
+                request,
+                'El taller no tiene precio estándar de confección configurado.',
+                err_redirect,
+            )
+        aplicar_precio = taller.precio_estandar_confeccion
+
+    with transaction.atomic():
+        unidades_pay = list(
+            UnidadFisica.objects.select_for_update()
+            .filter(
+                pk__in=pay_ids_raw,
+                taller_confeccion=taller,
+            )
+            .filter(
+                Q(estado_produccion='STOCK', pagado_confeccion=False) |
+                Q(estado_produccion='CONFECCION', pagado_confeccion=False)
+            )
+            .filter(is_deleted=False)
+            .select_related('modelo')
+        )
+        if not unidades_pay:
+            return _ajax_warn(
+                request,
+                'No hay unidades válidas para abonar (en confección o en stock, confección sin pago).',
+                err_redirect,
+            )
+        in_remito = set(remito.unidades.values_list('pk', flat=True))
+        for u in unidades_pay:
+            if u.pk not in in_remito:
+                return _ajax_error(
+                    request,
+                    'Las unidades abonadas deben formar parte del remito.',
+                    err_redirect,
+                )
+
+        monto_total = Decimal('0')
+        edits = []
+        ahora = timezone.now()
+        any_cost_changed = False
+        for unidad in unidades_pay:
+            antes = snapshot(unidad)
+            if aplicar_precio is not None:
+                new_cost = aplicar_precio
+            else:
+                raw = request.POST.get(f'costo_confeccion_{unidad.pk}', '')
+                s = str(raw or '').strip()
+                if s == '':
+                    new_cost = unidad.costo_confeccion_real
+                else:
+                    if s.startswith(',') or s.startswith('.'):
+                        s = '0' + s
+                    last_dot = s.rfind('.')
+                    last_comma = s.rfind(',')
+                    if last_dot != -1 and last_comma != -1:
+                        if last_comma > last_dot:
+                            s = s.replace('.', '').replace(',', '.')
+                        else:
+                            s = s.replace(',', '')
+                    else:
+                        s = s.replace(',', '.')
+                    try:
+                        new_cost = Decimal(s)
+                    except Exception:
+                        return _ajax_error(
+                            request,
+                            f'Costo inválido en unidad #{unidad.pk}.',
+                            err_redirect,
+                        )
+            if new_cost != unidad.costo_confeccion_real:
+                unidad.costo_confeccion_real = new_cost
+                any_cost_changed = True
+
+            unidad.pagado_confeccion = True
+            unidad.fecha_pago_confeccion = ahora
+            monto_total += unidad.costo_confeccion_real
+            edits.append((unidad, antes))
+
+        fields = ['pagado_confeccion', 'fecha_pago_confeccion']
+        if aplicar_precio is not None or any_cost_changed:
+            fields.append('costo_confeccion_real')
+        bulk_update_with_history([u for u, _ in edits], UnidadFisica, fields)
+        audit_bulk_editar(request, edits)
+
+        pago = PagoTaller.objects.create(
+            taller=taller,
+            tipo='CONFECCION',
+            monto_total=monto_total,
+            notas=f'Remito #{remito.pk}',
+            remito_taller=remito,
+            registrado_por=request.user if request.user.is_authenticated else None,
+        )
+        pago.unidades.set(unidades_pay)
+
+    return None
+
+
+@login_required
+@permiso_required('talleres.editar')
+def taller_remito_edit(request, pk):
+    remito = get_object_or_404(RemitoTaller.objects.select_related('taller'), pk=pk)
+    taller = remito.taller
+    err = ('produccion:taller_remito_edit', pk)
+    pks_ya = list(remito.unidades.values_list('pk', flat=True))
+
+    if remito.tipo != 'CONFECCION':
+        messages.info(request, 'Solo se pueden editar en la web remitos de confección (este es de otro tipo).')
+        return redirect('produccion:taller_detail', pk=taller.pk)
+
+    pks_pagado = set()
+    for p in _pago_taller_por_remito(remito.pk, taller.pk):
+        pks_pagado.update(p.unidades.values_list('pk', flat=True))
+
+    if request.method == 'GET':
+        unidades = list(
+            UnidadFisica.objects.filter(
+                is_deleted=False,
+                taller_confeccion=taller,
+            )
+            .filter(
+                Q(estado_produccion='CONFECCION') |
+                Q(estado_produccion='STOCK', pagado_confeccion=False) |
+                Q(pk__in=pks_ya)
+            )
+            .select_related('modelo')
+            .order_by('estado_produccion', 'fecha_creacion')
+        )
+        precheck_remito = set(pks_ya)
+        return render(request, 'produccion/remito_taller_form.html', {
+            'taller': taller,
+            'remito': remito,
+            'remito_edicion': True,
+            'unidades': unidades,
+            'prechecked_ids': precheck_remito,
+            'pks_pagado_remito': pks_pagado,
+        })
+
+    remito_unidad_ids = request.POST.getlist('remito_unidad_ids')
+    remito_unidad_ids = [i for i in remito_unidad_ids if str(i).strip()]
+    if not remito_unidad_ids:
+        return _ajax_warn(request, 'Debe quedar al menos una unidad en el remito.', err)
+
+    candid = _remito_taller_pks_candidatas(taller, pks_ya)
+    try:
+        pids = [int(x) for x in remito_unidad_ids]
+    except (TypeError, ValueError):
+        return _ajax_error(request, 'ID de unidad no válido.', err)
+    if not set(pids) <= candid:
+        return _ajax_error(request, 'Incluiste unidades no válidas para el remito.', err)
+
+    pay_proposed = [i for i in request.POST.getlist('pagar_unidad_ids') if str(i).strip()]
+    for pi in pay_proposed:
+        try:
+            pni = int(pi)
+        except (TypeError, ValueError):
+            return _ajax_error(request, 'Abono: ID no válido.', err)
+        if pni not in pids:
+            return _ajax_error(
+                request,
+                'Solo se puede abonar unidades que figuren en el remito.',
+                err,
+            )
+    if pay_proposed and not (
+        tiene_permiso(request.user, 'talleres.pagos')
+        or tiene_permiso(request.user, 'talleres.editar')
+    ):
+        return _ajax_error(
+            request,
+            'No tenés permisos para registrar o modificar pagos a talleres (requiere editar remitos o registrar pagos).',
+            err,
+        )
+
+    notas = (request.POST.get('notas') or '').strip()
+
+    with transaction.atomic():
+        _revertir_pagos_taller_por_remito(request, remito)
+        remito = RemitoTaller.objects.select_for_update().get(pk=remito.pk)
+        remito.notas = notas
+        remito.save()
+        unidades_nuevas = list(
+            UnidadFisica.objects.filter(
+                pk__in=pids,
+                taller_confeccion=taller,
+                is_deleted=False,
+            )
+        )
+        remito.unidades.set(unidades_nuevas)
+
+    pago_res = _taller_remito_registrar_pago_confeccion(
+        request, taller, remito, err, en_edicion_remito=True
+    )
+    if pago_res is not None:
+        return pago_res
+    return redirect(f"{reverse('produccion:taller_remito_ver', args=[remito.pk])}?preview=1")
+
+
+@login_required
+@permiso_required('talleres.editar')
+@require_POST
+def taller_remito_delete(request, pk):
+    remito = get_object_or_404(RemitoTaller.objects.select_related('taller'), pk=pk)
+    taller_pk = remito.taller_id
+
+    with transaction.atomic():
+        _revertir_pagos_taller_por_remito(request, remito)
+        audit_eliminar(request, remito)
+        remito.delete()
+
+    return _ajax_or_redirect(
+        request,
+        f'Remito #{pk} eliminado; pagos y estados de unidades revertidos.',
+        ('produccion:taller_detail', taller_pk),
+    )
 
 
 def _imagen_corte_url_para_modelo(modelo):
