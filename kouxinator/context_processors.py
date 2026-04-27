@@ -118,7 +118,12 @@ def nav_badges_context(request):
         procesando_states.remove('ENTREGADO')
         procesando_states.remove('CAMBIO_ENTREGADO')
 
-        ventas_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+        # "Procesando" para el header: estados de envío activos o estados logísticos intermedios,
+        # pero excluir pedidos ya Finalizados/Cancelados (p. ej. devoluciones finalizadas).
+        ventas_q = (
+            Q(estado_envio__in=procesando_states)
+            | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+        ) & ~Q(estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
 
         ventas_procesando_qs = list(
             Pedido.objects.filter(ventas_q)

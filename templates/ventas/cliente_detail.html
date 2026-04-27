@@ -199,8 +199,11 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-center flex items-center justify-center gap-3">
-                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}" class="text-indigo-600 hover:text-indigo-800 text-xs font-semibold" target="_blank">
-                            <i class="fas fa-print mr-1"></i>Ver
+                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}?preview=1" class="text-indigo-600 hover:text-indigo-800 text-xs font-semibold" target="_blank">
+                            <i class="fas fa-eye mr-1"></i>Ver
+                        </a>
+                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold" target="_blank">
+                            <i class="fas fa-print mr-1"></i>Imprimir
                         </a>
                         <form method="post" action="{% url 'ventas:remito_mayorista_anular' r.pk %}" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
                             {% csrf_token %}

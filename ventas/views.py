@@ -99,7 +99,12 @@ def dashboard(request):
     # Apply filters
     if estado_envio_filter:
         if estado_envio_filter == 'procesando':
-            _procesando_q = Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+            # "Procesando" = estados de envío activos o estados logísticos intermedios,
+            # pero NUNCA incluir pedidos ya Finalizados/Cancelados (p. ej. Devolución finalizada).
+            _procesando_q = (
+                Q(estado_envio__in=procesando_states)
+                | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+            ) & ~Q(estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
             pedidos_qs = pedidos_qs.filter(_procesando_q)
             base_for_canal_badges = base_for_canal_badges.filter(_procesando_q)
         else:
@@ -120,7 +125,8 @@ def dashboard(request):
         ).distinct()
     
     # Stats block — cacheado 60s por combo de filtros (salvo con búsqueda de texto)
-    stats_cache_key = f'dash_stats__{canal_filter}__{estado_envio_filter}'
+    # Versionado del cache key para evitar servir stats viejas si cambia la lógica
+    stats_cache_key = f'dash_stats_v2__{canal_filter}__{estado_envio_filter}'
     cached_stats = cache.get(stats_cache_key) if not q else None
     if cached_stats:
         total_pedidos = cached_stats['total_pedidos']
@@ -150,7 +156,10 @@ def dashboard(request):
             num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
         ))
         procesando_count = base_for_envio_badges.filter(
-            Q(estado_envio__in=procesando_states) | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+            (
+                Q(estado_envio__in=procesando_states)
+                | Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar'])
+            ) & ~Q(estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
         ).count()
         if not q:
             cache.set(stats_cache_key, {
