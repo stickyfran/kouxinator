@@ -9,7 +9,7 @@ from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from django.urls import reverse
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.forms import modelformset_factory, formset_factory
 from collections import Counter, OrderedDict
@@ -2373,6 +2373,7 @@ def modelo_list(request):
     badge_total_masculino = genero_totals.get('M', 0)
     badge_total_femenino = genero_totals.get('F', 0)
     badge_total_singenero = genero_totals.get('U', 0)
+    badge_total_accesorios = genero_totals.get('A', 0)
 
     # ── Apply display filters in Python (no extra DB query) ──
     filtered = all_modelos
@@ -2382,7 +2383,7 @@ def modelo_list(request):
         filtered = [m for m in filtered if m.en_corte > 0]
     elif estado_filter == 'confeccion':
         filtered = [m for m in filtered if m.en_confeccion > 0]
-    if genero_filter in ('M', 'F', 'U'):
+    if genero_filter in ('M', 'F', 'U', 'A'):
         filtered = [m for m in filtered if m.genero == genero_filter]
 
     # Cache exchange rate once for cost calculations
@@ -2441,27 +2442,40 @@ def modelo_list(request):
     
     grupos_list = []
     for g in grupos.values():
-        # Construir lista ordenada de datos por talle para el template
-        talles_data = []
-        for t in talles_order:
-            info = g['talles'].get(t)
-            talles_data.append({
-                'talle': t,
-                'pk': info['pk'] if info else None,
-                'num_unidades': info['num_unidades'] if info else 0,
-                'en_stock': info['en_stock'] if info else 0,
-                'en_corte': info['en_corte'] if info else 0,
-                'en_confeccion': info['en_confeccion'] if info else 0,
-                'existe': info is not None,
-            })
-        g['talles_data'] = talles_data
+        if g['genero_code'] == 'A':
+            info = g['talles'].get(Modelo.TALLE_ACCESORIOS)
+            g['talles_data'] = [
+                {
+                    'talle': Modelo.TALLE_ACCESORIOS,
+                    'talle_label': 'Único',
+                    'pk': info['pk'] if info else None,
+                    'num_unidades': info['num_unidades'] if info else 0,
+                    'en_stock': info['en_stock'] if info else 0,
+                    'en_corte': info['en_corte'] if info else 0,
+                    'en_confeccion': info['en_confeccion'] if info else 0,
+                    'existe': info is not None,
+                }
+            ]
+            g['es_accesorio'] = True
+        else:
+            talles_data = []
+            for t in talles_order:
+                info = g['talles'].get(t)
+                talles_data.append({
+                    'talle': t,
+                    'talle_label': t,
+                    'pk': info['pk'] if info else None,
+                    'num_unidades': info['num_unidades'] if info else 0,
+                    'en_stock': info['en_stock'] if info else 0,
+                    'en_corte': info['en_corte'] if info else 0,
+                    'en_confeccion': info['en_confeccion'] if info else 0,
+                    'existe': info is not None,
+                })
+            g['talles_data'] = talles_data
+            g['es_accesorio'] = False
         grupos_list.append(g)
     
     # Contar modelos por género (contar grupos, no registros individuales)
-    total_masculino = sum(1 for g in grupos_list if g['genero_code'] == 'M')
-    total_femenino = sum(1 for g in grupos_list if g['genero_code'] == 'F')
-    total_singenero = sum(1 for g in grupos_list if g['genero_code'] == 'U')
-
     return render(request, 'produccion/modelo_list.html', {
         'grupos': grupos_list,
         'talles': talles_order,
@@ -2475,6 +2489,7 @@ def modelo_list(request):
         'total_masculino': badge_total_masculino,
         'total_femenino': badge_total_femenino,
         'total_singenero': badge_total_singenero,
+        'total_accesorios': badge_total_accesorios,
     })
 
 
@@ -2490,26 +2505,45 @@ def modelo_create(request):
         imagen = form.cleaned_data.get('imagen')
         imagen_produccion = form.cleaned_data.get('imagen_produccion')
         creados = 0
-        for talle in Modelo.TALLES_STANDARD:
+        if genero == 'A':
             _, created = Modelo.objects.get_or_create(
-                nombre=nombre, talle=talle, color=color,
+                nombre=nombre, talle=Modelo.TALLE_ACCESORIOS, color=color,
                 defaults={
                     'genero': genero,
                     'precio_lista': precio_lista,
                     'imagen': imagen or '',
                     'imagen_produccion': imagen_produccion or '',
-                }
+                },
             )
             if created:
-                creados += 1
+                creados = 1
+        else:
+            for talle in Modelo.TALLES_STANDARD:
+                _, created = Modelo.objects.get_or_create(
+                    nombre=nombre, talle=talle, color=color,
+                    defaults={
+                        'genero': genero,
+                        'precio_lista': precio_lista,
+                        'imagen': imagen or '',
+                        'imagen_produccion': imagen_produccion or '',
+                    }
+                )
+                if created:
+                    creados += 1
         if creados:
             # Audit the first one as representative
             primero = Modelo.objects.filter(nombre=nombre, color=color).first()
             if primero:
                 audit_crear(request, primero)
-            messages.success(request, f'Modelo "{nombre} - {color}" creado con {creados} talles.')
+            if genero == 'A':
+                messages.success(request, f'Accesorio "{nombre} - {color}" creado (sin variación de talle).')
+            else:
+                messages.success(request, f'Modelo "{nombre} - {color}" creado con {creados} talles.')
         else:
-            messages.warning(request, f'El modelo "{nombre} - {color}" ya existe con todos los talles.')
+            if genero == 'A':
+                messages.warning(request, f'Ya existe "{nombre} - {color}" como accesorio.')
+            else:
+                messages.warning(request, f'El modelo "{nombre} - {color}" ya existe con todos los talles.')
         return redirect('produccion:modelo_list')
     return render(request, 'produccion/modelo_form.html', {'form': form, 'titulo': 'Nuevo Modelo'})
 
@@ -2578,60 +2612,91 @@ def modelo_edit(request, pk):
                 f.fields['insumo'].choices = insumos_choices
 
     if request.method == 'POST' and form.is_valid() and insumo_formset.is_valid():
-        modelo = form.save()
-        audit_editar(request, modelo, antes)
+        guardado_ok = False
+        try:
+            with transaction.atomic():
+                modelo = form.save()
+                audit_editar(request, modelo, antes)
 
-        # Guardar insumos: usar el formset (respeta UPDATE/CREATE/DELETE).
-        # OJO: si borramos todos primero, los forms "existentes" intentan hacer UPDATE
-        # sobre PKs ya eliminados y se pierde todo.
-        mirror = request.POST.get('insumos_mirror', '') == '1'
-        if mirror:
-            # Importar en espejo: el POST trae la lista completa de insumos “final”.
-            # Borrar actuales evita duplicados por UNIQUE(modelo, insumo) cuando el JS limpia filas.
-            ModeloInsumo.objects.filter(modelo=modelo).delete()
-        instances = insumo_formset.save(commit=False)
-        # Borrados explícitos del formset
-        for obj in insumo_formset.deleted_objects:
-            obj.delete()
-        # Altas/ediciones
-        for obj in instances:
-            if not obj.insumo_id:
-                continue
-            obj.modelo = modelo
-            obj.save()
+                # Guardar insumos: usar el formset (respeta UPDATE/CREATE/DELETE).
+                # OJO: si borramos todos primero, los forms "existentes" intentan hacer UPDATE
+                # sobre PKs ya eliminados y se pierde todo.
+                mirror = request.POST.get('insumos_mirror', '') == '1'
+                if mirror:
+                    # Importar en espejo: el POST trae la lista completa de insumos “final”.
+                    # Borrar actuales evita duplicados por UNIQUE(modelo, insumo) cuando el JS limpia filas.
+                    ModeloInsumo.objects.filter(modelo=modelo).delete()
+                instances = insumo_formset.save(commit=False)
+                # Borrados explícitos del formset
+                for obj in insumo_formset.deleted_objects:
+                    obj.delete()
+                # Altas/ediciones
+                for obj in instances:
+                    if not obj.insumo_id:
+                        continue
+                    obj.modelo = modelo
+                    obj.save()
 
-        # Propagar nombre, color, precio, género, imagen e imagen_producción a todos los modelos del mismo grupo
-        hermanos = Modelo.objects.filter(
-            nombre=original_nombre, color=original_color
-        ).exclude(pk=modelo.pk)
-        if hermanos.exists():
-            update_fields = {
-                'nombre': modelo.nombre,
-                'color': modelo.color,
-                'genero': modelo.genero,
-                'precio_lista': modelo.precio_lista,
-                'taller_corte': modelo.taller_corte,
-                'costo_corte': modelo.costo_corte,
-                'taller_confeccion': modelo.taller_confeccion,
-                'costo_confeccion': modelo.costo_confeccion,
-            }
-            if modelo.imagen:
-                update_fields['imagen'] = modelo.imagen
-            if modelo.imagen_produccion:
-                update_fields['imagen_produccion'] = modelo.imagen_produccion
-            hermanos.update(**update_fields)
+                # Propagar nombre, color, precio, género, imagen e imagen_producción a todos los modelos del mismo grupo
+                hermanos = Modelo.objects.filter(
+                    nombre=original_nombre, color=original_color
+                ).exclude(pk=modelo.pk)
+                if hermanos.exists():
+                    update_fields = {
+                        'nombre': modelo.nombre,
+                        'color': modelo.color,
+                        'genero': modelo.genero,
+                        'precio_lista': modelo.precio_lista,
+                        'taller_corte': modelo.taller_corte,
+                        'costo_corte': modelo.costo_corte,
+                        'taller_confeccion': modelo.taller_confeccion,
+                        'costo_confeccion': modelo.costo_confeccion,
+                    }
+                    if modelo.imagen:
+                        update_fields['imagen'] = modelo.imagen
+                    if modelo.imagen_produccion:
+                        update_fields['imagen_produccion'] = modelo.imagen_produccion
+                    hermanos.update(**update_fields)
 
-            # Sincronizar insumos a hermanos del grupo
-            current_insumos = ModeloInsumo.objects.filter(modelo=modelo)
-            for hermano in hermanos:
-                ModeloInsumo.objects.filter(modelo=hermano).delete()
-                for mi in current_insumos:
-                    ModeloInsumo.objects.create(
-                        modelo=hermano, insumo=mi.insumo, cantidad=mi.cantidad
-                    )
+                    # Sincronizar insumos a hermanos del grupo
+                    current_insumos = ModeloInsumo.objects.filter(modelo=modelo)
+                    for hermano in hermanos:
+                        ModeloInsumo.objects.filter(modelo=hermano).delete()
+                        for mi in current_insumos:
+                            ModeloInsumo.objects.create(
+                                modelo=hermano, insumo=mi.insumo, cantidad=mi.cantidad
+                            )
 
-        messages.success(request, 'Modelo actualizado.')
-        return redirect('produccion:modelo_list')
+            guardado_ok = True
+        except IntegrityError:
+            messages.error(
+                request,
+                'No se pudo guardar: el mismo insumo está repetido para este modelo '
+                '(no puede haber dos filas con el mismo insumo). Dejá una sola fila por insumo '
+                'o recargá la página e intentá de nuevo.',
+            )
+            modelo = get_object_or_404(
+                Modelo.objects.select_related('taller_corte', 'taller_confeccion'),
+                pk=pk,
+            )
+            form = ModeloForm(request.POST, request.FILES, instance=modelo)
+            if 'talle' in form.fields:
+                del form.fields['talle']
+            insumo_formset = ModeloInsumoFormSet(
+                request.POST,
+                queryset=ModeloInsumo.objects.filter(modelo=modelo).select_related('insumo'),
+                prefix='insumos',
+            )
+            if insumo_formset.forms:
+                insumos_cache = list(Insumo.objects.all().order_by('nombre'))
+                insumos_choices = [('', '---------')] + [(i.pk, str(i)) for i in insumos_cache]
+                for f in insumo_formset.forms:
+                    if 'insumo' in f.fields:
+                        f.fields['insumo'].choices = insumos_choices
+
+        if guardado_ok:
+            messages.success(request, 'Modelo actualizado.')
+            return redirect('produccion:modelo_list')
 
     # Calcular costos. Reutilizamos costo_insumos para no consultar 2 veces los
     # ModeloInsumo (la propiedad costo_total recalcula costo_insumos+costo_talleres).
@@ -2922,8 +2987,10 @@ def modelo_quick_add_talle(request):
         nombre = request.POST.get('nombre', '').strip()
         color = request.POST.get('color', '').strip()
         talle = request.POST.get('talle', '').strip()
+        hermano = Modelo.objects.filter(nombre=nombre, color=color).first()
+        if hermano and hermano.genero == 'A':
+            talle = Modelo.TALLE_ACCESORIOS
         if nombre and color and talle:
-            hermano = Modelo.objects.filter(nombre=nombre, color=color).first()
             modelo, created = Modelo.objects.get_or_create(
                 nombre=nombre, talle=talle, color=color,
                 defaults={

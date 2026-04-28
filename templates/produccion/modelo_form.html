@@ -79,16 +79,16 @@
                     <label class="block text-sm font-semibold text-slate-700 mb-2"><i class="fas fa-ruler-horizontal mr-1 text-slate-400"></i> Talles del grupo</label>
                     <div class="flex flex-wrap gap-2">
                         {% for talle in grupo_talles %}
-                        <span class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-sm font-bold border border-indigo-200">{{ talle }}</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-sm font-bold border border-indigo-200">{% if talle == 'UNI' %}Único{% else %}{{ talle }}{% endif %}</span>
                         {% endfor %}
                     </div>
                     <p class="mt-1.5 text-xs text-slate-500">Los cambios se aplican a todos los talles del grupo.</p>
                 </div>
                 {% elif not is_edit %}
                 <div class="mt-6 pt-5 border-t border-slate-100">
-                    <div class="flex items-center gap-2 px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200">
-                        <i class="fas fa-ruler-horizontal text-indigo-500"></i>
-                        <p class="text-sm text-indigo-700">Se crearán automáticamente todos los talles de la curva: <span class="font-bold">XXS, XS, S, M, L, XL, XXL, XXXL</span></p>
+                    <div class="flex items-start gap-2 px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                        <i class="fas fa-ruler-horizontal text-indigo-500 mt-0.5"></i>
+                        <p class="text-sm text-indigo-700"><span class="font-semibold">Indumentaria (género M, F o Sin género):</span> se crean los talles <span class="font-bold">XXS a XXXL</span>. <span class="font-semibold">Accesorios:</span> un solo item por nombre y color, <span class="font-bold">sin variación de talle</span> (bolsos, carteras, cinturones, etc.).</p>
                     </div>
                 </div>
                 {% endif %}

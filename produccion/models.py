@@ -549,7 +549,11 @@ class Modelo(SoftDeleteMixin):
         ('M', 'Masculino'),
         ('F', 'Femenino'),
         ('U', 'SinGenero'),
+        ('A', 'Accesorios'),
     ]
+
+    # Un solo registro por nombre+color (bolsos, carteras, etc.); no curva de talles.
+    TALLE_ACCESORIOS = 'UNI'
 
     CATEGORIA_PRECIO_CHOICES = [
         ('A', 'A'),
@@ -635,7 +639,8 @@ class Modelo(SoftDeleteMixin):
             logger.warning("No se pudo redimensionar imagen de modelo %s: %s", self.pk, e)
 
     def __str__(self):
-        return f"{self.nombre} - {self.talle} - {self.color}"
+        t = 'Único' if self.talle == self.TALLE_ACCESORIOS else self.talle
+        return f"{self.nombre} - {t} - {self.color}"
 
     @property
     def costo_insumos(self):
