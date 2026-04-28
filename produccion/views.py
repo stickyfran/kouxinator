@@ -2343,7 +2343,18 @@ def modelo_list(request):
         'modelo_insumos__insumo'
     ).annotate(
         num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False, unidades__pedido__isnull=True)),
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False, unidades__deposito__isnull=True, unidades__pedido__isnull=True)),
+        # Stock disponible: excluir unidades con DetallePedido activo (vendidas/reservadas).
+        # Si el detalle está soft-deleted, la unidad vuelve a ser disponible.
+        en_stock=Count(
+            'unidades',
+            filter=Q(
+                unidades__estado_produccion='STOCK',
+                unidades__is_deleted=False,
+                unidades__deposito__isnull=True,
+                unidades__pedido__isnull=True,
+            )
+            & (Q(unidades__detallepedido__isnull=True) | Q(unidades__detallepedido__is_deleted=True)),
+        ),
         en_corte=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'], unidades__is_deleted=False, unidades__pedido__isnull=True)),
         en_confeccion=Count('unidades', filter=Q(unidades__estado_produccion='CONFECCION', unidades__is_deleted=False, unidades__pedido__isnull=True)),
     )
@@ -2922,22 +2933,39 @@ def unidad_list(request):
         unidades = unidades.filter(es_personalizada=True)
     q = request.GET.get('q', '').strip()
     if q:
-        unidades = unidades.filter(
-            Q(modelo__nombre__icontains=q) | Q(modelo__color__icontains=q) | Q(notas_medidas__icontains=q)
-        )
+        # Búsqueda por palabras: cada token debe matchear en algún campo (AND entre tokens).
+        tokens = [t for t in q.split() if t.strip()]
+        q_obj = Q()
+        for tok in tokens:
+            sub = (
+                Q(modelo__nombre__icontains=tok)
+                | Q(modelo__color__icontains=tok)
+                | Q(modelo__talle__icontains=tok)
+                | Q(notas_medidas__icontains=tok)
+            )
+            if tok.isdigit():
+                sub |= Q(pk=int(tok))
+            q_obj &= sub
+        unidades = unidades.filter(q_obj)
     # Excluir unidades en STOCK que ya están asignadas a un depósito
     excluir_deposito = request.GET.get('excluir_deposito', '1')
     if excluir_deposito != '0':
         # Solo excluimos las de estado STOCK con depósito, el resto siempre se muestra
         unidades = unidades.exclude(estado_produccion='STOCK', deposito__isnull=False)
 
-    paginator = Paginator(unidades, 25)
+    # Más densidad para listados grandes
+    paginator = Paginator(unidades, 100)
     page = paginator.get_page(request.GET.get('page'))
+    qd = request.GET.copy()
+    if 'page' in qd:
+        qd.pop('page')
+    query_string = qd.urlencode()
     return render(request, 'produccion/unidad_list.html', {
         'unidades': page,
         'estados': UnidadFisica.ESTADOS,
         'estado_actual': estado,
         'q': q,
+        'query_string': query_string,
     })
 
 

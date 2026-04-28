@@ -128,7 +128,7 @@
         </table>
     </div>
 </div>
-{% with page_obj=unidades query_string="" %}{% include "includes/pagination.html" %}{% endwith %}
+{% with page_obj=unidades query_string=query_string %}{% include "includes/pagination.html" %}{% endwith %}
 {% else %}
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
     <div class="h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">

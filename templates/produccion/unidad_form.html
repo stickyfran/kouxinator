@@ -189,7 +189,17 @@
                         </div>
                         <div class="text-center p-4 rounded-xl bg-emerald-50 border border-emerald-100">
                             <div class="text-xs text-emerald-600 font-semibold mb-1.5"><i class="fas fa-warehouse mr-1"></i> Stock</div>
-                            <div class="text-sm font-bold text-slate-700">{% if unidad.fecha_stock %}{{ unidad.fecha_stock|date:"d/m/Y" }}<div class="text-xs text-slate-500 font-normal mt-0.5">{{ unidad.fecha_stock|date:"H:i" }}</div>{% else %}<span class="text-slate-400 font-normal">—</span>{% endif %}</div>
+                            <div class="text-sm font-bold text-slate-700">
+                                {% if unidad.fecha_stock %}
+                                    {{ unidad.fecha_stock|date:"d/m/Y" }}
+                                    <div class="text-xs text-slate-500 font-normal mt-0.5">{{ unidad.fecha_stock|date:"H:i" }}</div>
+                                {% elif unidad.estado_produccion == 'STOCK' %}
+                                    {{ unidad.fecha_creacion|date:"d/m/Y" }}
+                                    <div class="text-xs text-slate-500 font-normal mt-0.5">{{ unidad.fecha_creacion|date:"H:i" }}</div>
+                                {% else %}
+                                    <span class="text-slate-400 font-normal">—</span>
+                                {% endif %}
+                            </div>
                         </div>
                         <div class="text-center p-4 rounded-xl bg-purple-50 border border-purple-100">
                             <div class="text-xs text-purple-600 font-semibold mb-1.5"><i class="fas fa-tag mr-1"></i> Venta</div>

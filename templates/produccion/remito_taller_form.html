@@ -116,7 +116,7 @@ Producción / <a href="{% url 'produccion:taller_list' %}" class="hover:text-sla
                                     {% else %}
                                     <span class="text-slate-300 text-xs">—</span>
                                     {% endif %}
-                                {% elif (u.estado_produccion == 'STOCK' or u.estado_produccion == 'CONFECCION') and not u.pagado_confeccion %}
+                                {% elif u.estado_produccion == 'STOCK' and not u.pagado_confeccion or u.estado_produccion == 'CONFECCION' and not u.pagado_confeccion %}
                                 <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
                                        class="cb-pagar h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
                                 {% else %}
