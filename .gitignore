@@ -5,7 +5,17 @@ __pycache__/
 *.pyc
 db.sqlite3
 static/css/output.css
+# Media: por defecto ignorado, pero versionamos assets críticos.
 media/
+!media/
+!media/modelos/
+!media/modelos/**
+!media/modelos/produccion/
+!media/modelos/produccion/**
+!media/branding/
+!media/branding/**
+!media/avatars/
+!media/avatars/**
 staticfiles/
 .cache/
 ssl/
