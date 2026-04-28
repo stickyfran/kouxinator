@@ -30,6 +30,16 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 justify-end">
             {% if is_edit and modelo %}
+                <form method="post" action="{% url 'produccion:modelo_add_color' modelo.pk %}" class="flex items-center gap-2">
+                    {% csrf_token %}
+                    <input type="text" name="nuevo_color" placeholder="Nuevo color"
+                           class="w-40 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+                           autocomplete="off">
+                    <button type="submit"
+                            class="inline-flex items-center gap-2 border border-slate-200 bg-white text-slate-700 font-semibold px-4 py-2 rounded-xl hover:bg-slate-50 transition text-sm">
+                        <i class="fas fa-plus"></i> Agregar color
+                    </button>
+                </form>
                 {% if 'modelos.eliminar' in user_permisos or is_admin or user.is_superuser %}
                 <a href="{% url 'produccion:modelo_delete' modelo.pk %}"
                    class="inline-flex items-center gap-2 border border-red-200 bg-red-50 text-red-700 font-semibold px-4 py-2 rounded-xl hover:bg-red-100 transition text-sm">

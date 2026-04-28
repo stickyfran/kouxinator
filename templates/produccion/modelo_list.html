@@ -36,7 +36,7 @@
                 <div>
                     <h3 class="text-base font-bold text-slate-800">{{ grupo.nombre }}</h3>
                     <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-                        <span class="text-xs text-slate-500"><i class="fas fa-palette mr-1"></i>{{ grupo.color }}</span>
+                        <span class="text-xs text-slate-500"><i class="fas fa-palette mr-1"></i>{{ grupo.colores_count }} color{{ grupo.colores_count|pluralize:"es" }}</span>
                         <span class="text-xs text-slate-400">·</span>
                         <span class="text-xs font-bold text-green-700">${{ grupo.precio_lista|pesos }}</span>
                         <span class="text-xs text-slate-400">·</span>
@@ -69,6 +69,7 @@
                         </span>
                         {% endif %}
                     </div>
+
                 </div>
             </div>
             <div class="flex items-center gap-3">
@@ -76,11 +77,12 @@
             </div>
         </div>
 
-        <!-- Grilla de talles (o una sola columna Único para accesorios) -->
+        <!-- Grilla: una fila por color -->
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
+                        <th class="px-3 py-2.5 text-left min-w-[140px]">Color</th>
                         {% if grupo.es_accesorio %}
                         <th class="px-3 py-2.5 text-center min-w-[90px]">Único</th>
                         {% else %}
@@ -91,9 +93,15 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- Fila: stock y producción -->
+                    {% for row in grupo.colores_rows %}
                     <tr class="border-b border-slate-100">
-                        {% for td in grupo.talles_data %}
+                        <td class="px-3 py-3 text-left">
+                            <div class="text-sm font-semibold text-slate-700">
+                                <i class="fas fa-palette mr-1 text-slate-300"></i>
+                                <a href="{% url 'produccion:modelo_edit' row.first_pk %}" class="hover:text-indigo-700">{{ row.color }}</a>
+                            </div>
+                        </td>
+                        {% for td in row.talles_data %}
                         <td class="px-3 py-3 text-center">
                             {% if td.existe %}
                             <div class="inline-flex flex-col items-center">
@@ -124,7 +132,7 @@
                                 <form method="post" action="{% url 'produccion:modelo_quick_add_talle' %}" class="mt-1">
                                     {% csrf_token %}
                                     <input type="hidden" name="nombre" value="{{ grupo.nombre }}">
-                                    <input type="hidden" name="color" value="{{ grupo.color }}">
+                                    <input type="hidden" name="color" value="{{ row.color }}">
                                     <input type="hidden" name="talle" value="{{ td.talle }}">
                                     <button type="submit" title="Crear talle y agregar unidad" class="h-5 w-5 rounded-md bg-amber-100 text-amber-700 hover:bg-amber-600 hover:text-white text-xs font-bold leading-none transition flex items-center justify-center">
                                         <i class="fas fa-plus text-[9px]"></i>
@@ -136,6 +144,7 @@
                         </td>
                         {% endfor %}
                     </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>

@@ -2389,90 +2389,98 @@ def modelo_list(request):
     # Cache exchange rate once for cost calculations
     dolar = TipoCambio.dolar_actual()
     
-    # Agrupar por nombre + color con grilla de talles
-    talles_order = Modelo.TALLES_STANDARD  # ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+    # Agrupar por nombre (una sola tarjeta) y adentro una fila por color.
+    talles_order = Modelo.TALLES_STANDARD
     grupos = OrderedDict()
     for m in filtered:
-        key = (m.nombre, m.color)
+        key = m.nombre
         if key not in grupos:
-            # Compute costs using prefetched data + cached exchange rate (no extra queries)
+            # Costos desde el primero que aparece (mismo insumo/taller normalmente)
             costo_ins = Decimal('0')
-            for mi in m.modelo_insumos.all():  # uses prefetch cache
+            for mi in m.modelo_insumos.all():
                 if mi.insumo.moneda == 'USD':
                     costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
                 else:
                     costo_ins += mi.cantidad * mi.insumo.costo_unitario
-            costo_tall = m.costo_talleres  # uses select_related (no extra query)
+            costo_tall = m.costo_talleres
             costo_tot = costo_ins + costo_tall
             grupos[key] = {
                 'nombre': m.nombre,
-                'color': m.color,
                 'genero': m.get_genero_display(),
                 'genero_code': m.genero,
                 'precio_lista': m.precio_lista,
                 'imagen': m.imagen if m.imagen else None,
-                'first_pk': m.pk,
+                'first_pk': m.pk,  # edit del primer registro encontrado
                 'costo_insumos': costo_ins,
                 'costo_talleres': costo_tall,
                 'costo_total': costo_tot,
                 'margen_pesos': m.precio_lista - costo_tot,
                 'margen_pct': round((m.precio_lista - costo_tot) / m.precio_lista * 100, 1) if m.precio_lista else 0,
-                'talles': {},
+                'colores': {},  # color -> {talles:{}}
                 'total_unidades': 0,
                 'total_stock': 0,
                 'total_corte': 0,
                 'total_confeccion': 0,
-                'modelos_ids': [],
             }
-        grupos[key]['talles'][m.talle] = {
+        g = grupos[key]
+        c = g['colores'].setdefault(m.color, {'talles': {}, 'first_pk': m.pk})
+        if m.pk < c['first_pk']:
+            c['first_pk'] = m.pk
+        # guardar celda por talle (o UNI)
+        c['talles'][m.talle] = {
             'pk': m.pk,
             'num_unidades': m.num_unidades,
             'en_stock': m.en_stock,
             'en_corte': m.en_corte,
             'en_confeccion': m.en_confeccion,
         }
-        grupos[key]['total_unidades'] += m.num_unidades
-        grupos[key]['total_stock'] += m.en_stock
-        grupos[key]['total_corte'] += m.en_corte
-        grupos[key]['total_confeccion'] += m.en_confeccion
-        grupos[key]['modelos_ids'].append(m.pk)
-        # Usar imagen del primero que tenga
-        if m.imagen and not grupos[key]['imagen']:
-            grupos[key]['imagen'] = m.imagen
-    
+        g['total_unidades'] += m.num_unidades
+        g['total_stock'] += m.en_stock
+        g['total_corte'] += m.en_corte
+        g['total_confeccion'] += m.en_confeccion
+        if m.imagen and not g['imagen']:
+            g['imagen'] = m.imagen
+        if m.pk < g['first_pk']:
+            g['first_pk'] = m.pk
+
     grupos_list = []
     for g in grupos.values():
-        if g['genero_code'] == 'A':
-            info = g['talles'].get(Modelo.TALLE_ACCESORIOS)
-            g['talles_data'] = [
-                {
-                    'talle': Modelo.TALLE_ACCESORIOS,
-                    'talle_label': 'Único',
-                    'pk': info['pk'] if info else None,
-                    'num_unidades': info['num_unidades'] if info else 0,
-                    'en_stock': info['en_stock'] if info else 0,
-                    'en_corte': info['en_corte'] if info else 0,
-                    'en_confeccion': info['en_confeccion'] if info else 0,
-                    'existe': info is not None,
-                }
-            ]
-            g['es_accesorio'] = True
-        else:
-            talles_data = []
-            for t in talles_order:
-                info = g['talles'].get(t)
-                talles_data.append({
-                    'talle': t,
-                    'talle_label': t,
-                    'pk': info['pk'] if info else None,
-                    'num_unidades': info['num_unidades'] if info else 0,
-                    'en_stock': info['en_stock'] if info else 0,
-                    'en_corte': info['en_corte'] if info else 0,
-                    'en_confeccion': info['en_confeccion'] if info else 0,
-                    'existe': info is not None,
-                })
-            g['talles_data'] = talles_data
-            g['es_accesorio'] = False
+        es_accesorio = g['genero_code'] == 'A'
+        colores_rows = []
+        for color, info in sorted(g['colores'].items(), key=lambda it: (it[0] or '').lower()):
+            if es_accesorio:
+                cell = info['talles'].get(Modelo.TALLE_ACCESORIOS)
+                talles_data = [
+                    {
+                        'talle': Modelo.TALLE_ACCESORIOS,
+                        'talle_label': 'Único',
+                        'pk': cell['pk'] if cell else None,
+                        'num_unidades': cell['num_unidades'] if cell else 0,
+                        'en_stock': cell['en_stock'] if cell else 0,
+                        'en_corte': cell['en_corte'] if cell else 0,
+                        'en_confeccion': cell['en_confeccion'] if cell else 0,
+                        'existe': cell is not None,
+                    }
+                ]
+            else:
+                talles_data = []
+                for t in talles_order:
+                    cell = info['talles'].get(t)
+                    talles_data.append({
+                        'talle': t,
+                        'talle_label': t,
+                        'pk': cell['pk'] if cell else None,
+                        'num_unidades': cell['num_unidades'] if cell else 0,
+                        'en_stock': cell['en_stock'] if cell else 0,
+                        'en_corte': cell['en_corte'] if cell else 0,
+                        'en_confeccion': cell['en_confeccion'] if cell else 0,
+                        'existe': cell is not None,
+                    })
+            colores_rows.append({'color': color, 'first_pk': info['first_pk'], 'talles_data': talles_data})
+
+        g['es_accesorio'] = es_accesorio
+        g['colores_rows'] = colores_rows
+        g['colores_count'] = len(colores_rows)
         grupos_list.append(g)
     
     # Contar modelos por género (contar grupos, no registros individuales)
@@ -3080,6 +3088,62 @@ def modelo_quick_add_talle(request):
                 usuario=request.user,
             )
     return redirect('produccion:modelo_list')
+
+
+@login_required
+@permiso_required('modelos.editar')
+@require_POST
+def modelo_add_color(request, pk):
+    """Crea un nuevo color para el mismo producto (mismo nombre), copiando defaults e insumos."""
+    base = get_object_or_404(Modelo.objects.select_related('taller_corte', 'taller_confeccion'), pk=pk)
+    new_color = (request.POST.get('nuevo_color') or '').strip()
+    if not new_color:
+        return _ajax_warn(request, 'Ingresá un color para crear la variante.', ('produccion:modelo_edit', pk))
+
+    talles = [Modelo.TALLE_ACCESORIOS] if base.genero == 'A' else list(Modelo.TALLES_STANDARD)
+    creados = []
+    with transaction.atomic():
+        for t in talles:
+            obj, created = Modelo.objects.get_or_create(
+                nombre=base.nombre,
+                talle=t,
+                color=new_color,
+                defaults={
+                    'genero': base.genero,
+                    'precio_lista': base.precio_lista,
+                    'imagen': base.imagen or '',
+                    'imagen_produccion': base.imagen_produccion or '',
+                    'taller_corte': base.taller_corte,
+                    'costo_corte': base.costo_corte,
+                    'taller_confeccion': base.taller_confeccion,
+                    'costo_confeccion': base.costo_confeccion,
+                },
+            )
+            if created:
+                audit_crear(request, obj)
+                creados.append(obj)
+
+        # Copiar insumos a los nuevos modelos creados
+        if creados:
+            base_insumos = list(ModeloInsumo.objects.filter(modelo=base).values_list('insumo_id', 'cantidad'))
+            if base_insumos:
+                to_create = []
+                for m in creados:
+                    for ins_id, cant in base_insumos:
+                        to_create.append(ModeloInsumo(modelo=m, insumo_id=ins_id, cantidad=cant))
+                ModeloInsumo.objects.bulk_create(to_create)
+
+    # Redirigir a editar el representativo del nuevo color (o el existente)
+    target = (
+        Modelo.objects.filter(nombre=base.nombre, color=new_color)
+        .order_by('pk')
+        .first()
+    )
+    if creados:
+        messages.success(request, f'Color "{new_color}" creado para {base.nombre}.')
+    else:
+        messages.warning(request, f'El color "{new_color}" ya existe para {base.nombre}.')
+    return redirect('produccion:modelo_edit', pk=target.pk if target else base.pk)
 
 
 @login_required

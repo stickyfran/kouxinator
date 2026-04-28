@@ -36,6 +36,7 @@ urlpatterns = [
     path('modelos/', views.modelo_list, name='modelo_list'),
     path('modelos/nuevo/', views.modelo_create, name='modelo_create'),
     path('modelos/<int:pk>/editar/', views.modelo_edit, name='modelo_edit'),
+    path('modelos/<int:pk>/agregar-color/', views.modelo_add_color, name='modelo_add_color'),
     path('modelos/<int:pk>/eliminar/', views.modelo_delete, name='modelo_delete'),
     path('modelos/<int:pk>/quick-add/', views.modelo_quick_add, name='modelo_quick_add'),
     path('modelos/quick-add-talle/', views.modelo_quick_add_talle, name='modelo_quick_add_talle'),
