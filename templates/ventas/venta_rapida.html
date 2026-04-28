@@ -58,7 +58,7 @@
                     <input type="hidden" name="items[0][modelo_pk]" class="item-modelo-pk-input" value="{{ modelo.pk }}">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-bold text-slate-700 text-xs">{{ modelo.nombre }}</span>
-                        <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{{ modelo.talle }}</span>
+                        <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}</span>
                         <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{{ modelo.color }}</span>
                         <input type="number" name="items[0][cantidad]" value="1" min="1" step="1" class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
                         <input type="text" inputmode="numeric" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf class="w-20 border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-right item-precio">
@@ -228,7 +228,7 @@
     let producirIndex = 0;
 
     // ── COLOR POR GENERO ────────────────────────────────────
-    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b', A: '#059669' };
 
     // ── INICIALIZAR ─────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', function() {
@@ -332,6 +332,19 @@
             return orden.indexOf(a) - orden.indexOf(b);
         });
 
+        // Accesorios: talle único (UNI) → no pedir talle
+        if (genero === 'A' || (talles.length === 1 && talles[0] === 'UNI')) {
+            talleSelect.innerHTML = '<option value="UNI">Único</option>';
+            talleSelect.value = 'UNI';
+            talleSelect.disabled = true;
+            talleSelect.classList.add('hidden');
+            colorSelect.classList.remove('hidden');
+            clearModeloPk(index);
+            updateColores(index);
+            return;
+        }
+
+        talleSelect.classList.remove('hidden');
         talleSelect.innerHTML = '<option value="">Talle</option>';
         talles.forEach(t => {
             const stock = filtered.filter(m => m.talle === t).reduce((sum, m) => sum + m.stock_disponible, 0);
@@ -364,7 +377,9 @@
         }
 
         const [nombre, genero] = modeloVal.split('|');
-        const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal);
+        // Si es accesorio y el talle está oculto, forzar UNI
+        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+        const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle);
         const colores = [...new Set(filtered.map(m => m.color))];
 
         colorSelect.innerHTML = '<option value="">Color</option>';
@@ -408,7 +423,8 @@
         }
 
         const [nombre, genero] = modeloVal.split('|');
-        const modelo = modelosStock.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+        const modelo = modelosStock.find(m => m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle && m.color === colorVal);
 
         if (modelo) {
             pkInput.value = modelo.pk;
@@ -798,6 +814,20 @@
             return;
         }
 
+        const [_, genero] = val.split('|');
+
+        // Accesorios: talle único (UNI) → no pedir talle
+        if (genero === 'A') {
+            talleSelect.innerHTML = '<option value="UNI">Único</option>';
+            talleSelect.value = 'UNI';
+            talleSelect.disabled = true;
+            talleSelect.classList.add('hidden');
+            colorSelect.classList.remove('hidden');
+            clearProducirModeloPk(pidx);
+            updateProducirColores(pidx);
+            return;
+        }
+
         // Siempre mostrar los 8 talles completos (no limitar a los existentes en BD)
         const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
@@ -810,6 +840,7 @@
         });
 
         talleSelect.disabled = false;
+        talleSelect.classList.remove('hidden');
         colorSelect.innerHTML = '<option value="">Color</option>';
         colorSelect.disabled = true;
         clearProducirModeloPk(pidx);
@@ -824,16 +855,19 @@
         const modeloVal = modeloSelect.value;
         const talleVal = talleSelect.value;
 
-        if (!modeloVal || !talleVal) {
+        const genero = modeloVal ? modeloVal.split('|')[1] : '';
+        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+
+        if (!modeloVal || !effectiveTalle) {
             colorSelect.innerHTML = '<option value="">Color</option>';
             colorSelect.disabled = true;
             clearProducirModeloPk(pidx);
             return;
         }
 
-        const [nombre, genero] = modeloVal.split('|');
+        const [nombre, genero2] = modeloVal.split('|');
         // Colores de cualquier talle del modelo (para soportar talles no existentes en BD)
-        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero2);
         const colores = [...new Set(filtered.map(m => m.color))];
 
         colorSelect.innerHTML = '<option value="">Color</option>';
@@ -876,7 +910,8 @@
         }
 
         const [nombre, genero] = modeloVal.split('|');
-        const exacto = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === talleVal && m.color === colorVal);
+        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+        const exacto = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle && m.color === colorVal);
         const refInput = row.querySelector('.producir-ref-modelo-pk-input');
         const talleOvInput = row.querySelector('.producir-talle-override-input');
         const metodoId = metodoSel ? metodoSel.value : '';
@@ -893,7 +928,7 @@
             const ref = todosModelos.find(m => m.nombre === nombre && m.genero === genero && m.color === colorVal);
             pkInput.value = '';
             if (refInput) refInput.value = ref ? ref.pk : '';
-            if (talleOvInput) talleOvInput.value = talleVal;
+            if (talleOvInput) talleOvInput.value = effectiveTalle;
             if (ref) {
                 PrecioFormatter.set(precioInput, getPrecio(ref.precio_lista, metodoId));
                 recalcTotal();
