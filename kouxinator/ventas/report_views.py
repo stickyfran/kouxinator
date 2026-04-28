@@ -102,9 +102,10 @@ def reports_dashboard(request):
         costo_confecciones_total=Coalesce(Sum('confecciones__costo_confeccion_real', filter=Q(confecciones__is_deleted=False)), 0, output_field=DecimalField()),
     )
 
-    # ─── Stock turnover (1 query instead of 3) ───
+    # ─── Stock turnover (stock disponible local) ───
+    from produccion.models import q_stock_disponible_local
     stock_modelo_ids = list(
-        UnidadFisica.objects.filter(estado_produccion='STOCK')
+        UnidadFisica.objects.filter(q_stock_disponible_local())
         .values_list('modelo_id', flat=True)
     )
     total_stock = len(stock_modelo_ids)
@@ -399,20 +400,20 @@ def report_export_excel(request):
     for col in range(1, 4):
         ws2.column_dimensions[openpyxl.utils.get_column_letter(col)].width = 20
 
-    # ─── Hoja 3: Stock Actual ─────────────────────────────────
+    # ─── Hoja 3: Stock Actual (disponible local) ──────────────
     ws3 = wb.create_sheet('Stock')
     headers3 = ['Modelo', 'Talle', 'Color', 'Estado', 'Cantidad']
     _add_headers(ws3, headers3)
     stock_qs = (
         UnidadFisica.objects
-        .values('modelo__nombre', 'modelo__talle', 'modelo__color', 'estado_produccion')
+        .filter(q_stock_disponible_local())
+        .values('modelo__nombre', 'modelo__talle', 'modelo__color')
         .annotate(cantidad=Count('id'))
-        .order_by('modelo__nombre', 'modelo__talle', 'estado_produccion')
+        .order_by('modelo__nombre', 'modelo__talle', 'modelo__color')
     )
     for row_idx, s in enumerate(stock_qs, 2):
-        estado_display = dict(UnidadFisica.ESTADOS).get(s['estado_produccion'], s['estado_produccion'])
         for col, val in enumerate([s['modelo__nombre'], s['modelo__talle'], s['modelo__color'],
-                                   estado_display, s['cantidad']], 1):
+                                   'Stock disponible (local)', s['cantidad']], 1):
             ws3.cell(row=row_idx, column=col, value=val).border = thin_border
     for col in range(1, 6):
         ws3.column_dimensions[openpyxl.utils.get_column_letter(col)].width = 18

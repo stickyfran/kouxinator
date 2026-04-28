@@ -90,14 +90,14 @@ def _build_ventas_90d() -> list[list[str]]:
 
 
 def _build_modelos_stock() -> list[list[str]]:
-    """Todos los modelos que tienen al menos 1 unidad en STOCK."""
-    from produccion.models import Modelo
+    """Todos los modelos que tienen al menos 1 unidad en Stock disponible (local)."""
+    from produccion.models import Modelo, q_stock_disponible_local
 
     modelos = (
         Modelo.objects
         .select_related('taller_corte', 'taller_confeccion')
         .annotate(
-            en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
+            en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
         )
         .filter(en_stock__gt=0)
         .order_by('nombre', 'talle', 'color')

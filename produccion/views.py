@@ -1002,12 +1002,15 @@ def dashboard(request):
         UnidadFisica.objects.values_list('estado_produccion')
         .annotate(c=Count('id')).values_list('estado_produccion', 'c')
     )
+    from .models import q_stock_disponible_local
+    stock_disponible_local = UnidadFisica.objects.filter(q_stock_disponible_local()).count()
     contexto = {
         'total_unidades': total_unidades,
         'pendientes': por_estado.get('PENDIENTE', 0),
         'en_corte': por_estado.get('CORTE', 0),
         'en_confeccion': por_estado.get('CONFECCION', 0),
-        'en_stock': por_estado.get('STOCK', 0),
+        # Dashboard: stock vendible desde el local (no depósitos/pedidos/reservas).
+        'en_stock': stock_disponible_local,
         'vendidas': por_estado.get('VENDIDO', 0),
         'personalizadas': UnidadFisica.objects.filter(es_personalizada=True).count(),
         'talleres_count': Taller.objects.count(),
@@ -2337,6 +2340,8 @@ def taller_export(request):
 # ─── Modelos ──────────────────────────────────────────────────
 @login_required
 def modelo_list(request):
+    from django.db.models import Count
+    from django.db.models import Q as DJQ
     modelos_qs = Modelo.objects.select_related(
         'taller_corte', 'taller_confeccion'
     ).prefetch_related(
@@ -2494,9 +2499,25 @@ def modelo_list(request):
         g['colores_count'] = len(colores_rows)
         grupos_list.append(g)
     
+    # ── Pseudo-modelo: Personalizadas (unidades sin modelo / custom) ──
+    # Se muestra como "gran modelo" para tener visibilidad y acceso rápido.
+    personal_base = DJQ(is_deleted=False) & (DJQ(es_personalizada=True) | DJQ(modelo__isnull=True))
+    personal_agg = UnidadFisica.objects.filter(personal_base).aggregate(
+        total=Count('id'),
+        en_stock=Count('id', filter=DJQ(estado_produccion='STOCK')),
+        en_corte=Count('id', filter=DJQ(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'])),
+        en_confeccion=Count('id', filter=DJQ(estado_produccion='CONFECCION')),
+        en_personalizada=Count('id', filter=DJQ(estado_produccion='PERSONALIZADA')),
+        vendidas=Count('id', filter=DJQ(estado_produccion='VENDIDO')),
+        con_pedido=Count('id', filter=DJQ(pedido__isnull=False)),
+        en_deposito=Count('id', filter=DJQ(deposito__isnull=False)),
+        sin_modelo=Count('id', filter=DJQ(modelo__isnull=True)),
+    )
+
     # Contar modelos por género (contar grupos, no registros individuales)
     return render(request, 'produccion/modelo_list.html', {
         'grupos': grupos_list,
+        'personalizadas': personal_agg,
         'talles': talles_order,
         'q': q,
         'estado_filter': estado_filter,
@@ -2904,9 +2925,11 @@ def modelo_delete(request, pk):
 
 @login_required
 def modelo_export(request):
+    from .models import q_stock_disponible_local
     modelos = Modelo.objects.annotate(
         num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
+        # Consistencia: exporta stock disponible (local), igual que /produccion/modelos/ y dashboard.
+        en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
     )
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="modelos.csv"'
@@ -2930,7 +2953,7 @@ def unidad_list(request):
         unidades = unidades.filter(estado_produccion=estado)
     personalizada = request.GET.get('personalizada')
     if personalizada == '1':
-        unidades = unidades.filter(es_personalizada=True)
+        unidades = unidades.filter(Q(es_personalizada=True) | Q(modelo__isnull=True))
     q = request.GET.get('q', '').strip()
     if q:
         # Búsqueda por palabras: cada token debe matchear en algún campo (AND entre tokens).
@@ -2974,14 +2997,25 @@ def unidad_list(request):
 def unidad_create(request):
     form = UnidadFisicaForm(request.POST or None, initial={'estado_produccion': 'STOCK'})
     if form.is_valid():
-        unidad = form.save()
+        unidad = form.save(commit=False)
+        # Si se crea directamente en STOCK, registrar fecha_stock para evitar "generación espontánea".
+        if unidad.estado_produccion == 'STOCK' and not unidad.fecha_stock:
+            unidad.fecha_stock = timezone.now()
+        unidad.save()
         audit_crear(request, unidad)
-        messages.success(request, f'Unidad creada: {unidad.modelo.nombre} {unidad.modelo.talle} {unidad.modelo.color}.')
+        if unidad.modelo:
+            messages.success(
+                request,
+                f'Unidad creada: {unidad.modelo.nombre} {unidad.modelo.talle} {unidad.modelo.color}.'
+            )
+        else:
+            messages.success(request, f'Unidad creada: #{unidad.pk} (Personalizada).')
         return redirect('produccion:unidad_create')
 
     # Build modelos JSON for JS cascade and annotated grid in a single query
+    from .models import q_stock_disponible_local
     modelos_ann = list(Modelo.objects.annotate(
-        en_stock=Count('unidades', filter=Q(unidades__estado_produccion='STOCK', unidades__is_deleted=False)),
+        en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
         en_produccion=Count('unidades', filter=Q(unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], unidades__is_deleted=False)),
     ).order_by('nombre', 'color', 'talle'))
 
@@ -3039,7 +3073,11 @@ def unidad_quick_stock_add(request, pk):
     """Crea inmediatamente una unidad en STOCK para el modelo dado y vuelve a unidad_create."""
     if request.method == 'POST':
         modelo = get_object_or_404(Modelo, pk=pk)
-        unidad = UnidadFisica.objects.create(modelo=modelo, estado_produccion='STOCK')
+        unidad = UnidadFisica.objects.create(
+            modelo=modelo,
+            estado_produccion='STOCK',
+            fecha_stock=timezone.now(),
+        )
         audit_crear(request, unidad)
         messages.success(request, f'✓ {modelo.nombre} {modelo.talle} {modelo.color} — unidad en stock creada.')
     return redirect('produccion:unidad_create')
@@ -4082,7 +4120,15 @@ def vender_desde_deposito(request, pk):
             notas='Salida para venta',
         )
 
-        return redirect('ventas:venta_rapida_modelo', modelo_pk=unidad.modelo.pk)
+        if not unidad.modelo_id:
+            messages.error(
+                request,
+                "Esta unidad no tiene modelo asociado (personalizada). "
+                "No se puede abrir venta rápida por modelo desde depósito."
+            )
+            return redirect('produccion:deposito_detail', unidad.deposito_id or deposito.pk)
+
+        return redirect('ventas:venta_rapida_modelo', modelo_pk=unidad.modelo_id)
 
     # GET: mostrar confirmación rápida
     return render(request, 'produccion/vender_desde_deposito.html', {

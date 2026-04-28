@@ -781,6 +781,8 @@ def pedido_detail(request, pk):
         else:
             # Venta directa: marcar como vendido
             unidad.estado_produccion = 'VENDIDO'
+            if not unidad.fecha_vendido:
+                unidad.fecha_vendido = timezone.now()
             if unidad.deposito_id:
                 DepositoMovimiento.objects.create(
                     deposito=unidad.deposito,
@@ -1145,7 +1147,11 @@ def pedido_marcar_entregado(request, pk):
         unidad = detalle.unidad_fisica
         if unidad.estado_produccion in ('STOCK', 'PERSONALIZADA'):
             unidad.estado_produccion = 'VENDIDO'
-            unidad.save(update_fields=['estado_produccion'])
+            if not unidad.fecha_vendido:
+                unidad.fecha_vendido = timezone.now()
+                unidad.save(update_fields=['estado_produccion', 'fecha_vendido'])
+            else:
+                unidad.save(update_fields=['estado_produccion'])
 
     messages.success(request, f'Pedido #{pedido.pk} marcado como Entregado.')
     next_url = request.POST.get('next', '').strip()
@@ -1342,10 +1348,8 @@ def venta_rapida(request, modelo_pk=None):
         modelo = get_object_or_404(Modelo, pk=modelo_pk)
         # Para el chequeo "no hay stock" alcanza con .exists() en GET; sólo contamos
         # si llegamos a un POST (donde podríamos necesitar el número exacto).
-        stock_qs = (
-            modelo.unidades.filter(estado_produccion='STOCK')
-            .exclude(detallepedido__is_deleted=False)
-        )
+        from produccion.models import q_stock_disponible_local
+        stock_qs = modelo.unidades.filter(q_stock_disponible_local())
         if request.method == 'GET':
             if not stock_qs.exists():
                 messages.error(request, f'No hay stock disponible de {modelo}.')
@@ -1370,12 +1374,9 @@ def venta_rapida(request, modelo_pk=None):
     # Modelos con stock disponible (para agregar items extra via JS).
     # Antes traíamos cada UnidadFisica en stock y agrupábamos en Python; ahora lo
     # resolvemos con un único GROUP BY a nivel SQL: 1 fila por modelo.
+    from produccion.models import q_stock_disponible_local
     stock_rows = (
-        UnidadFisica.objects.filter(
-            estado_produccion='STOCK',
-            is_deleted=False,
-            detallepedido__isnull=True,
-        )
+        UnidadFisica.objects.filter(q_stock_disponible_local())
         .values(
             'modelo_id',
             'modelo__nombre',
@@ -1553,14 +1554,13 @@ def venta_rapida(request, modelo_pk=None):
         modelos_bulk = Modelo.objects.in_bulk(all_modelo_pks)
 
         # Batch stock check — one query for all models instead of N individual counts
+        from produccion.models import q_stock_disponible_local
         stock_disponible = dict(
-            UnidadFisica.objects.filter(
-                modelo_id__in=modelo_pks,
-                estado_produccion='STOCK',
-                is_deleted=False,
-            ).exclude(
-                detallepedido__is_deleted=False,
-            ).values('modelo_id').annotate(cnt=Count('id')).values_list('modelo_id', 'cnt')
+            UnidadFisica.objects.filter(q_stock_disponible_local())
+            .filter(modelo_id__in=modelo_pks)
+            .values('modelo_id')
+            .annotate(cnt=Count('id'))
+            .values_list('modelo_id', 'cnt')
         )
 
         # Pre-validate stock availability before creating anything
@@ -1643,12 +1643,7 @@ def venta_rapida(request, modelo_pk=None):
                     break
                 item_modelo = modelos_bulk[item['modelo_pk']]
                 for _ in range(item['cantidad']):
-                    unidad = item_modelo.unidades.filter(
-                        estado_produccion='STOCK',
-                    ).exclude(
-                        detallepedido__isnull=False,
-                        detallepedido__is_deleted=False,
-                    ).first()
+                    unidad = item_modelo.unidades.filter(q_stock_disponible_local()).first()
                     if not unidad:
                         _stock_error = f'No hay unidades disponibles de {item_modelo.nombre} {item_modelo.talle} {item_modelo.color}'
                         transaction.set_rollback(True)

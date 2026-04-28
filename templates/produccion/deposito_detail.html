@@ -77,15 +77,24 @@
                                 <tr class="hover:bg-slate-50 transition">
                                     <td class="px-6 py-4 text-sm font-bold text-indigo-600">#{{ unidad.pk }}</td>
                                     <td class="px-6 py-4 text-sm">
-                                        <div class="font-semibold text-slate-900">{{ unidad.modelo.nombre }}</div>
-                                        <div class="text-xs text-slate-600">{{ unidad.modelo.get_genero_display }}</div>
+                                        {% if unidad.modelo %}
+                                            <div class="font-semibold text-slate-900">{{ unidad.modelo.nombre }}</div>
+                                            <div class="text-xs text-slate-600">{{ unidad.modelo.get_genero_display }}</div>
+                                        {% else %}
+                                            <div class="font-semibold text-slate-900">Personalizada</div>
+                                            {% if unidad.notas_medidas %}
+                                                <div class="text-xs text-slate-600">{{ unidad.notas_medidas|truncatechars:60 }}</div>
+                                            {% endif %}
+                                        {% endif %}
                                     </td>
                                     <td class="px-6 py-4 text-sm">
                                         <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">
                                             {{ unidad.get_estado_produccion_display }}
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 text-sm text-slate-700">{{ unidad.modelo.talle }}</td>
+                                    <td class="px-6 py-4 text-sm text-slate-700">
+                                        {% if unidad.modelo %}{{ unidad.modelo.talle }}{% else %}—{% endif %}
+                                    </td>
                                     <td class="px-6 py-4 text-sm font-bold text-slate-900">${{ unidad.costo_total|floatformat:0 }}</td>
                                     <td class="px-6 py-4 text-center">
                                         <div class="flex items-center justify-center gap-2">

@@ -106,8 +106,20 @@
                 {% for unidad in pago.unidades.all %}
                 <tr>
                     <td class="font-mono">#{{ unidad.pk }}</td>
-                    <td>{{ unidad.modelo.nombre }}</td>
-                    <td>{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</td>
+                    <td>
+                        {% if unidad.modelo %}
+                            {{ unidad.modelo.nombre }}
+                        {% else %}
+                            Personalizada
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if unidad.modelo %}
+                            {{ unidad.modelo.talle }} / {{ unidad.modelo.color }}
+                        {% else %}
+                            —{% if unidad.notas_medidas %} / {{ unidad.notas_medidas|truncatechars:35 }}{% endif %}
+                        {% endif %}
+                    </td>
                     <td class="text-center">
                         {% if unidad.taller_confeccion_id == pago.taller_id %}
                             <span class="badge badge-confeccion">Confección</span>

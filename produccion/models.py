@@ -12,6 +12,27 @@ from simple_history.models import HistoricalRecords
 
 logger = logging.getLogger(__name__)
 
+def q_stock_disponible_local(prefix: str = '') -> Q:
+    """
+    Stock disponible (local) = vendible desde el local:
+    - estado STOCK
+    - unidad activa (no soft-deleted)
+    - NO en depósito
+    - NO asociada a pedido
+    - NO con DetallePedido activo (si el detalle está soft-deleted, vuelve a estar disponible)
+
+    `prefix` permite reutilizarlo en annotate() sobre relaciones (ej. 'unidades__').
+    """
+    p = prefix
+    base = Q(**{
+        f'{p}estado_produccion': 'STOCK',
+        f'{p}is_deleted': False,
+        f'{p}deposito__isnull': True,
+        f'{p}pedido__isnull': True,
+    })
+    libre = Q(**{f'{p}detallepedido__isnull': True}) | Q(**{f'{p}detallepedido__is_deleted': True})
+    return base & libre
+
 
 # ─── Manager que filtra soft-deleted ─────────────────────────
 class ActiveManager(models.Manager):

@@ -6,7 +6,13 @@
 <i class="fas fa-boxes-stacked mr-2"></i>
 <a href="{% url 'produccion:unidad_list' %}" class="hover:text-slate-700">Unidades</a> / {{ titulo }}
 {% if unidad %}
-<span class="ml-2 text-xs text-slate-400">{{ unidad.modelo.nombre }} · {{ unidad.modelo.talle }} · {{ unidad.modelo.color }}</span>
+<span class="ml-2 text-xs text-slate-400">
+    {% if unidad.modelo %}
+        {{ unidad.modelo.nombre }} · {{ unidad.modelo.talle }} · {{ unidad.modelo.color }}
+    {% else %}
+        Personalizada{% if unidad.notas_medidas %} · {{ unidad.notas_medidas|truncatechars:40 }}{% endif %}
+    {% endif %}
+</span>
 <span class="ml-2 px-2 py-0.5 rounded-full text-xs font-bold
     {% if unidad.estado_produccion == 'PENDIENTE' %}bg-slate-100 text-slate-700
     {% elif unidad.estado_produccion == 'CORTE' %}bg-amber-100 text-amber-700

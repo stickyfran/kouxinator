@@ -28,6 +28,7 @@
 <!-- Search -->
 <form method="get" class="mb-5">
     {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+    {% if request.GET.personalizada %}<input type="hidden" name="personalizada" value="{{ request.GET.personalizada }}">{% endif %}
     <div class="relative max-w-md">
         <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
         <input type="text" name="q" value="{{ q }}" placeholder="Buscar por modelo, color, notas..."
@@ -37,12 +38,12 @@
 
 <!-- Filtros -->
 <div class="mb-5 flex flex-wrap gap-2">
-    <a href="{% url 'produccion:unidad_list' %}{% if q %}?q={{ q }}{% endif %}"
+    <a href="{% url 'produccion:unidad_list' %}{% if q or request.GET.personalizada %}?{% if request.GET.personalizada %}personalizada={{ request.GET.personalizada }}{% endif %}{% if q %}{% if request.GET.personalizada %}&{% endif %}q={{ q }}{% endif %}{% endif %}"
        class="px-3 py-1.5 text-xs font-bold rounded-xl border transition {% if not estado_actual %}bg-indigo-600 text-white border-indigo-600{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
         Todos
     </a>
     {% for code, label in estados %}
-    <a href="{% url 'produccion:unidad_list' %}?estado={{ code }}{% if q %}&q={{ q }}{% endif %}"
+    <a href="{% url 'produccion:unidad_list' %}?estado={{ code }}{% if request.GET.personalizada %}&personalizada={{ request.GET.personalizada }}{% endif %}{% if q %}&q={{ q }}{% endif %}"
        class="px-3 py-1.5 text-xs font-bold rounded-xl border transition {% if estado_actual == code %}bg-indigo-600 text-white border-indigo-600{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
         {{ label }}
     </a>

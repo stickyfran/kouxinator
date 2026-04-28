@@ -153,15 +153,23 @@ def dashboard(request):
     )
     unidades_disponibles_cambio = []
     if tiene_cambio_enviar:
-        # Excluir unidades que ya tienen un DetallePedido activo (no soft-deleted)
-        unidades_con_pedido = DetallePedido.objects.filter(
-            is_deleted=False
-        ).values_list('unidad_fisica_id', flat=True)
-        unidades_disponibles_cambio = UnidadFisica.objects.filter(
-            estado_produccion__in=['STOCK', 'PERSONALIZADA']
-        ).exclude(
-            id__in=unidades_con_pedido
-        ).select_related('modelo').order_by('modelo__nombre')
+        # Cambio: solo stock local disponible (misma definición global) + personalizadas locales libres
+        from produccion.models import q_stock_disponible_local
+        q_personalizada_local = (
+            Q(
+                estado_produccion='PERSONALIZADA',
+                is_deleted=False,
+                deposito__isnull=True,
+                pedido__isnull=True,
+            )
+            & (Q(detallepedido__isnull=True) | Q(detallepedido__is_deleted=True))
+        )
+        unidades_disponibles_cambio = (
+            UnidadFisica.objects
+            .filter(q_stock_disponible_local() | q_personalizada_local)
+            .select_related('modelo')
+            .order_by('modelo__nombre')
+        )
     
     # Get procesando color (cached 5 min)
     procesando_color = cache.get('procesando_color')
@@ -655,15 +663,23 @@ def pedido_detail(request, pk):
     unidades_disponibles_cambio = []
     tiene_cambio_enviar = any(t['key'] == 'CAMBIO_ENVIAR' for t in transiciones_posibles)
     if tiene_cambio_enviar:
-        # Excluir unidades que ya tienen un DetallePedido activo (no soft-deleted)
-        unidades_con_pedido = DetallePedido.objects.filter(
-            is_deleted=False
-        ).values_list('unidad_fisica_id', flat=True)
-        unidades_disponibles_cambio = UnidadFisica.objects.filter(
-            estado_produccion__in=['STOCK', 'PERSONALIZADA']
-        ).exclude(
-            id__in=unidades_con_pedido
-        ).select_related('modelo').order_by('modelo__nombre')
+        # Cambio: solo stock local disponible (misma definición global) + personalizadas locales libres
+        from produccion.models import q_stock_disponible_local
+        q_personalizada_local = (
+            Q(
+                estado_produccion='PERSONALIZADA',
+                is_deleted=False,
+                deposito__isnull=True,
+                pedido__isnull=True,
+            )
+            & (Q(detallepedido__isnull=True) | Q(detallepedido__is_deleted=True))
+        )
+        unidades_disponibles_cambio = (
+            UnidadFisica.objects
+            .filter(q_stock_disponible_local() | q_personalizada_local)
+            .select_related('modelo')
+            .order_by('modelo__nombre')
+        )
 
     # Camperas cambiadas (detalles soft-deleted) para mostrar el historial de cambios
     items_cambiados = DetallePedido.all_objects.filter(
@@ -834,7 +850,8 @@ def venta_rapida(request, modelo_pk=None):
     stock_count = 0
     if modelo_pk:
         modelo = get_object_or_404(Modelo, pk=modelo_pk)
-        stock_count = modelo.unidades.filter(estado_produccion='STOCK').count()
+        from produccion.models import q_stock_disponible_local
+        stock_count = modelo.unidades.filter(q_stock_disponible_local()).count()
         # Block access if no stock at all
         if stock_count == 0 and request.method == 'GET':
             messages.error(request, f'No hay stock disponible de {modelo}.')
@@ -852,22 +869,10 @@ def venta_rapida(request, modelo_pk=None):
 
     # Modelos con stock disponible (para agregar items extra via JS)
     modelos_con_stock = list(
-        Modelo.objects.filter(
-            unidades__estado_produccion='STOCK',
-            unidades__is_deleted=False,
-        ).exclude(
-            unidades__detallepedido__isnull=False,
-            unidades__detallepedido__is_deleted=False,
-        ).distinct().annotate(
-            stock_disponible=Count(
-                'unidades', filter=Q(
-                    unidades__estado_produccion='STOCK',
-                    unidades__is_deleted=False,
-                ) & ~Q(
-                    unidades__detallepedido__isnull=False,
-                    unidades__detallepedido__is_deleted=False,
-                )
-            )
+        Modelo.objects.distinct().annotate(
+            stock_disponible=Count('unidades', filter=q_stock_disponible_local('unidades__'))
+        ).filter(
+            stock_disponible__gt=0
         ).order_by('nombre', 'talle', 'color').values(
             'pk', 'nombre', 'talle', 'color', 'precio_lista', 'stock_disponible'
         )

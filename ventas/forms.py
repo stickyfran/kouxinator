@@ -108,15 +108,24 @@ class DetallePedidoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Solo mostrar unidades en STOCK o PERSONALIZADA que NO tengan un DetallePedido activo
-        unidades_con_detalle = DetallePedido.objects.filter(
-            is_deleted=False
-        ).values_list('unidad_fisica_id', flat=True)
-        self.fields['unidad_fisica'].queryset = UnidadFisica.objects.filter(
-            estado_produccion__in=['STOCK', 'PERSONALIZADA']
-        ).exclude(
-            id__in=unidades_con_detalle
-        ).select_related('modelo')
+        # Solo mostrar unidades vendibles desde local:
+        # - STOCK disponible (local) según criterio único
+        # - o PERSONALIZADA (local) sin DetallePedido activo
+        from produccion.models import q_stock_disponible_local
+        q_personalizada_local = (
+            Q(
+                estado_produccion='PERSONALIZADA',
+                is_deleted=False,
+                deposito__isnull=True,
+                pedido__isnull=True,
+            )
+            & (Q(detallepedido__isnull=True) | Q(detallepedido__is_deleted=True))
+        )
+        self.fields['unidad_fisica'].queryset = (
+            UnidadFisica.objects
+            .filter(q_stock_disponible_local() | q_personalizada_local)
+            .select_related('modelo')
+        )
 
 
 class PagoPedidoForm(forms.ModelForm):
