@@ -19,9 +19,15 @@
             <button type="submit" class="flex items-center gap-2 bg-red-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-red-700 transition">
                 <i class="fas fa-trash"></i> Sí, eliminar
             </button>
+            {% if tipo == 'Modelo' and objeto.pk %}
+            <a href="{% url 'produccion:modelo_edit' objeto.pk %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+                Cancelar
+            </a>
+            {% else %}
             <a href="javascript:history.back()" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
                 Cancelar
             </a>
+            {% endif %}
         </form>
     </div>
 </div>

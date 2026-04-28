@@ -2548,6 +2548,54 @@ def modelo_create(request):
     return render(request, 'produccion/modelo_form.html', {'form': form, 'titulo': 'Nuevo Modelo'})
 
 
+def _consolidar_grupo_si_accesorio(request, canonical: Modelo, *, original_nombre: str, original_color: str):
+    """Si el modelo es Accesorios, deja un solo registro con talle UNI y fusiona el resto del grupo.
+
+    Reasigna unidades al modelo canónico y elimina físicamente los otros Modelo (evita choques
+    con unique nombre+talle+color al pasar a UNI).
+    """
+    if canonical.genero != 'A':
+        return canonical, 0
+
+    absorbed = 0
+    grupo = list(
+        Modelo.objects.filter(
+            Q(nombre=original_nombre, color=original_color) | Q(pk=canonical.pk)
+        ).distinct().order_by('pk')
+    )
+    otros = [m for m in grupo if m.pk != canonical.pk]
+
+    for otro in otros:
+        UnidadFisica.objects.filter(modelo=otro).update(modelo=canonical)
+        ModeloInsumo.objects.filter(modelo=otro).delete()
+        audit_eliminar(request, otro)
+        otro.delete(hard_delete=True)
+        absorbed += 1
+
+    canonical.refresh_from_db()
+
+    extras_uni = list(
+        Modelo.objects.filter(
+            nombre=canonical.nombre,
+            color=canonical.color,
+            talle=Modelo.TALLE_ACCESORIOS,
+        ).exclude(pk=canonical.pk)
+    )
+    for ex in extras_uni:
+        UnidadFisica.objects.filter(modelo=ex).update(modelo=canonical)
+        ModeloInsumo.objects.filter(modelo=ex).delete()
+        audit_eliminar(request, ex)
+        ex.delete(hard_delete=True)
+        absorbed += 1
+
+    if canonical.talle != Modelo.TALLE_ACCESORIOS:
+        canonical.talle = Modelo.TALLE_ACCESORIOS
+        canonical.save(update_fields=['talle'])
+
+    canonical.refresh_from_db()
+    return canonical, absorbed
+
+
 @login_required
 @permiso_required('modelos.editar')
 def modelo_edit(request, pk):
@@ -2613,6 +2661,7 @@ def modelo_edit(request, pk):
 
     if request.method == 'POST' and form.is_valid() and insumo_formset.is_valid():
         guardado_ok = False
+        n_absorbed = 0
         try:
             with transaction.atomic():
                 modelo = form.save()
@@ -2636,6 +2685,14 @@ def modelo_edit(request, pk):
                         continue
                     obj.modelo = modelo
                     obj.save()
+
+                if modelo.genero == 'A':
+                    modelo, n_absorbed = _consolidar_grupo_si_accesorio(
+                        request,
+                        modelo,
+                        original_nombre=original_nombre,
+                        original_color=original_color,
+                    )
 
                 # Propagar nombre, color, precio, género, imagen e imagen_producción a todos los modelos del mismo grupo
                 hermanos = Modelo.objects.filter(
@@ -2695,7 +2752,13 @@ def modelo_edit(request, pk):
                         f.fields['insumo'].choices = insumos_choices
 
         if guardado_ok:
-            messages.success(request, 'Modelo actualizado.')
+            msg = 'Modelo actualizado.'
+            if n_absorbed:
+                msg = (
+                    f'Modelo actualizado. Accesorio unificado en talle único: '
+                    f'se fusionaron o eliminaron {n_absorbed} registro(s) de talles extra.'
+                )
+            messages.success(request, msg)
             return redirect('produccion:modelo_list')
 
     # Calcular costos. Reutilizamos costo_insumos para no consultar 2 veces los
@@ -2719,11 +2782,14 @@ def modelo_edit(request, pk):
         else:
             costo_confeccion_calc = modelo.taller_confeccion.precio_estandar_confeccion or _D('0')
 
-    # Talles del grupo para mostrar como badges
-    grupo_talles = list(
-        Modelo.objects.filter(nombre=original_nombre, color=original_color)
-        .order_by('talle').values_list('talle', flat=True)
-    )
+    # Talles del grupo para mostrar como badges (accesorio = solo UNI en pantalla)
+    if modelo.genero == 'A':
+        grupo_talles = [Modelo.TALLE_ACCESORIOS]
+    else:
+        grupo_talles = list(
+            Modelo.objects.filter(nombre=original_nombre, color=original_color)
+            .order_by('talle').values_list('talle', flat=True)
+        )
 
     # Precios por canal de venta y método de pago
     canales_venta = CanalVenta.objects.prefetch_related('esquemas_precio__metodo_pago').all()
