@@ -2514,10 +2514,36 @@ def modelo_list(request):
         sin_modelo=Count('id', filter=DJQ(modelo__isnull=True)),
     )
 
+    # Lista corta para el pie de página (tipografía chica; no listar cientos)
+    personal_list_max = 10
+    personal_qs = (
+        UnidadFisica.objects.filter(personal_base)
+        .select_related('modelo')
+        .order_by('-pk')[:personal_list_max]
+    )
+    personalizadas_items = []
+    for u in personal_qs:
+        if u.modelo_id:
+            label = f'{u.modelo.nombre} {u.modelo.talle} {u.modelo.color}'.strip()
+        else:
+            nm = (u.notas_medidas or '').strip()
+            label = nm if nm else 'Sin modelo'
+        if len(label) > 52:
+            label = label[:49] + '…'
+        personalizadas_items.append({
+            'pk': u.pk,
+            'estado': u.get_estado_produccion_display(),
+            'label': label,
+        })
+    total_p = personal_agg.get('total') or 0
+    personalizadas_list_more = max(0, total_p - len(personalizadas_items))
+
     # Contar modelos por género (contar grupos, no registros individuales)
     return render(request, 'produccion/modelo_list.html', {
         'grupos': grupos_list,
         'personalizadas': personal_agg,
+        'personalizadas_items': personalizadas_items,
+        'personalizadas_list_more': personalizadas_list_more,
         'talles': talles_order,
         'q': q,
         'estado_filter': estado_filter,
