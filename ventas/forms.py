@@ -1,5 +1,6 @@
 from django import forms
 from django.forms import inlineformset_factory
+from django.db.models import Q
 from decimal import Decimal
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal, PagoPedido
 from produccion.models import UnidadFisica

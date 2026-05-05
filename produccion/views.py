@@ -3132,6 +3132,8 @@ def unidad_quick_stock_remove(request, pk):
 def modelo_quick_add(request, pk):
     """Crea una unidad PENDIENTE para el modelo dado."""
     if request.method == 'POST':
+        from .models import q_stock_disponible_local
+        from django.db.models import Count, Q
         modelo = get_object_or_404(Modelo, pk=pk)
         unidad = UnidadFisica.objects.create(modelo=modelo, estado_produccion='PENDIENTE')
         audit_crear(request, unidad)
@@ -3142,6 +3144,41 @@ def modelo_quick_add(request, pk):
             enlace='/produccion/modelos/',
             usuario=request.user,
         )
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            counts = (
+                Modelo.objects.filter(pk=modelo.pk)
+                .annotate(
+                    en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
+                    en_corte=Count(
+                        'unidades',
+                        filter=Q(
+                            unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'],
+                            unidades__is_deleted=False,
+                            unidades__pedido__isnull=True,
+                        ),
+                    ),
+                    en_confeccion=Count(
+                        'unidades',
+                        filter=Q(
+                            unidades__estado_produccion='CONFECCION',
+                            unidades__is_deleted=False,
+                            unidades__pedido__isnull=True,
+                        ),
+                    ),
+                )
+                .values('en_stock', 'en_corte', 'en_confeccion')
+                .first()
+            ) or {'en_stock': 0, 'en_corte': 0, 'en_confeccion': 0}
+            return JsonResponse(
+                {
+                    'ok': True,
+                    'modelo_pk': modelo.pk,
+                    'msg': f'{modelo.nombre} {modelo.color} {modelo.talle} agregada al corte.',
+                    'en_stock': counts['en_stock'],
+                    'en_corte': counts['en_corte'],
+                    'en_confeccion': counts['en_confeccion'],
+                }
+            )
     return redirect('produccion:modelo_list')
 
 

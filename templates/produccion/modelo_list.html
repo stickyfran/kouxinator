@@ -107,18 +107,19 @@
                             <div class="inline-flex flex-col items-center">
                                 {% if td.en_stock > 0 %}
                                 <a href="{% url 'ventas:venta_rapida_modelo' td.pk %}" class="inline-flex flex-col items-center group" title="Venta rápida">
-                                    <span class="text-lg font-bold tabular-nums text-emerald-600 group-hover:text-amber-500 transition">{{ td.en_stock }}</span>
+                                    <span class="text-lg font-bold tabular-nums text-emerald-600 group-hover:text-amber-500 transition"
+                                          data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
                                 </a>
                                 {% else %}
-                                <span class="text-lg font-bold tabular-nums text-slate-300">{{ td.en_stock }}</span>
+                                <span class="text-lg font-bold tabular-nums text-slate-300"
+                                      data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
                                 {% endif %}
-                                {% if td.en_corte > 0 %}
-                                    <span class="text-[10px] font-semibold text-amber-600 mt-0.5">{{ td.en_corte }} corte</span>
-                                {% endif %}
-                                {% if td.en_confeccion > 0 %}
-                                    <span class="text-[10px] font-semibold text-blue-600 mt-0.5">{{ td.en_confeccion }} conf.</span>
-                                {% endif %}
-                                <form method="post" action="{% url 'produccion:modelo_quick_add' td.pk %}" class="mt-1">
+                                <span class="text-[10px] font-semibold text-amber-600 mt-0.5 {% if not td.en_corte %}hidden{% endif %}"
+                                      data-count="corte" data-modelo-pk="{{ td.pk }}">{{ td.en_corte }} corte</span>
+                                <span class="text-[10px] font-semibold text-blue-600 mt-0.5 {% if not td.en_confeccion %}hidden{% endif %}"
+                                      data-count="confeccion" data-modelo-pk="{{ td.pk }}">{{ td.en_confeccion }} conf.</span>
+                                <form method="post" action="{% url 'produccion:modelo_quick_add' td.pk %}"
+                                      class="mt-1" data-preserve-scroll="1" data-quick-add="1" data-modelo-pk="{{ td.pk }}">
                                     {% csrf_token %}
                                     <button type="submit" title="Agregar unidad a corte" class="h-5 w-5 rounded-md bg-amber-100 text-amber-700 hover:bg-amber-600 hover:text-white text-xs font-bold leading-none transition flex items-center justify-center">
                                         <i class="fas fa-plus text-[9px]"></i>
@@ -129,7 +130,7 @@
                             <div class="inline-flex flex-col items-center">
                                 <span class="text-slate-300 text-lg">—</span>
                                 {% if not grupo.es_accesorio %}
-                                <form method="post" action="{% url 'produccion:modelo_quick_add_talle' %}" class="mt-1">
+                                <form method="post" action="{% url 'produccion:modelo_quick_add_talle' %}" class="mt-1" data-preserve-scroll="1">
                                     {% csrf_token %}
                                     <input type="hidden" name="nombre" value="{{ grupo.nombre }}">
                                     <input type="hidden" name="color" value="{{ row.color }}">
@@ -210,19 +211,69 @@
 <script>
 (function () {
     const SCROLL_KEY = 'modelo_list_scroll';
-    const main = document.querySelector('main');
     // Restore scroll position after a quick-add submit
     const saved = sessionStorage.getItem(SCROLL_KEY);
-    if (saved !== null && main) {
-        main.scrollTop = parseInt(saved, 10);
+    if (saved !== null) {
+        window.scrollTo(0, parseInt(saved, 10));
         sessionStorage.removeItem(SCROLL_KEY);
     }
-    // Save scroll position before any quick-add form submit
-    document.querySelectorAll(
-        'form[action*="quick-add"], form[action*="quick_add"]'
-    ).forEach(function (form) {
+
+    // Save scroll position before quick-add submits
+    document.querySelectorAll('form[data-preserve-scroll="1"]').forEach(function (form) {
         form.addEventListener('submit', function () {
-            if (main) sessionStorage.setItem(SCROLL_KEY, main.scrollTop);
+            sessionStorage.setItem(SCROLL_KEY, window.scrollY || 0);
+        });
+    });
+
+    // AJAX quick-add (más fluido: sin refresh)
+    document.querySelectorAll('form[data-quick-add="1"]').forEach(function (form) {
+        form.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
+            try {
+                const fd = new FormData(form);
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: fd,
+                });
+                const data = await res.json();
+                if (!data || !data.ok) throw new Error('bad response');
+                if (typeof showGlobalToast === 'function') showGlobalToast(data.msg || 'Unidad agregada.');
+
+                const pk = String(data.modelo_pk);
+                const stockEl = document.querySelector('[data-count="stock"][data-modelo-pk="' + pk + '"]');
+                const corteEl = document.querySelector('[data-count="corte"][data-modelo-pk="' + pk + '"]');
+                const confEl = document.querySelector('[data-count="confeccion"][data-modelo-pk="' + pk + '"]');
+
+                if (stockEl) stockEl.textContent = String(data.en_stock ?? 0);
+                if (corteEl) {
+                    const v = Number(data.en_corte ?? 0);
+                    corteEl.textContent = v + ' corte';
+                    corteEl.classList.toggle('hidden', v <= 0);
+                }
+                if (confEl) {
+                    const v = Number(data.en_confeccion ?? 0);
+                    confEl.textContent = v + ' conf.';
+                    confEl.classList.toggle('hidden', v <= 0);
+                }
+            } catch (e) {
+                // Fallback: si algo falla, usar submit normal (con scroll preservado)
+                form.removeAttribute('data-quick-add');
+                form.submit();
+                return;
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                }
+            }
         });
     });
 })();
