@@ -252,11 +252,12 @@
                     {% if td.existe %}
                     <div class="flex items-center gap-1.5 px-3 py-2 rounded-xl border {% if td.en_stock > 0 %}border-emerald-200 bg-emerald-50{% else %}border-slate-200 bg-slate-50{% endif %}">
                         <span class="text-xs font-bold text-slate-600 w-8 text-center">{{ td.talle }}</span>
-                        <span class="text-sm font-bold tabular-nums w-4 text-center {% if td.en_stock > 0 %}text-emerald-600{% else %}text-slate-400{% endif %}">{{ td.en_stock }}</span>
-                        {% if td.en_produccion > 0 %}
-                        <span class="text-[10px] font-semibold text-amber-500">(+{{ td.en_produccion }})</span>
-                        {% endif %}
-                        <form method="post" action="{% url 'produccion:unidad_quick_stock_remove' td.pk %}" class="inline quick-stock-form">
+                        <span class="text-sm font-bold tabular-nums w-4 text-center {% if td.en_stock > 0 %}text-emerald-600{% else %}text-slate-400{% endif %}"
+                              data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
+                        <span class="text-[10px] font-semibold text-amber-500 {% if not td.en_produccion %}hidden{% endif %}"
+                              data-count="prod" data-modelo-pk="{{ td.pk }}">(+{{ td.en_produccion }})</span>
+                        <form method="post" action="{% url 'produccion:unidad_quick_stock_remove' td.pk %}"
+                              class="inline quick-stock-form" data-quick-stock="1" data-action="remove" data-modelo-pk="{{ td.pk }}">
                             {% csrf_token %}
                             <button type="submit" title="Quitar 1 unidad de Stock Local"
                                 style="background-color:#dc2626;color:#fff;{% if td.en_stock == 0 %}opacity:0.3;pointer-events:none;{% endif %}"
@@ -266,7 +267,8 @@
                                 <i class="fas fa-minus text-[9px]"></i>
                             </button>
                         </form>
-                        <form method="post" action="{% url 'produccion:unidad_quick_stock_add' td.pk %}" class="inline quick-stock-form">
+                        <form method="post" action="{% url 'produccion:unidad_quick_stock_add' td.pk %}"
+                              class="inline quick-stock-form" data-quick-stock="1" data-action="add" data-modelo-pk="{{ td.pk }}">
                             {% csrf_token %}
                             <button type="submit" title="Agregar 1 unidad en Stock Local"
                                 style="background-color:#059669;color:#fff;"
@@ -345,17 +347,78 @@
         modeloHid.value = talleSel.value;
     });
 
-    // Scroll-restore after quick-stock POST redirect
+    // Scroll-restore after quick-stock submit
     const SCROLL_KEY = 'unidad_create_scroll';
-    const main = document.querySelector('main');
     const saved = sessionStorage.getItem(SCROLL_KEY);
-    if (saved !== null && main) {
-        main.scrollTop = parseInt(saved, 10);
+    if (saved !== null) {
+        window.scrollTo(0, parseInt(saved, 10));
         sessionStorage.removeItem(SCROLL_KEY);
     }
     document.querySelectorAll('.quick-stock-form').forEach(function (f) {
         f.addEventListener('submit', function () {
-            if (main) sessionStorage.setItem(SCROLL_KEY, main.scrollTop);
+            sessionStorage.setItem(SCROLL_KEY, window.scrollY || 0);
+        });
+    });
+
+    // AJAX quick stock add/remove (sin refresh) + toast
+    document.querySelectorAll('form[data-quick-stock="1"]').forEach(function (form) {
+        form.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
+            try {
+                const fd = new FormData(form);
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: fd,
+                });
+                const data = await res.json();
+                if (!data || !data.ok) throw new Error('bad response');
+                if (typeof showGlobalToast === 'function') showGlobalToast(data.msg || 'Actualizado.');
+
+                const pk = String(data.modelo_pk);
+                const stockEl = document.querySelector('[data-count="stock"][data-modelo-pk="' + pk + '"]');
+                const prodEl = document.querySelector('[data-count="prod"][data-modelo-pk="' + pk + '"]');
+                const stock = Number(data.en_stock ?? 0);
+                const prod = Number(data.en_produccion ?? 0);
+
+                if (stockEl) {
+                    stockEl.textContent = String(stock);
+                    stockEl.classList.toggle('text-emerald-600', stock > 0);
+                    stockEl.classList.toggle('text-slate-400', stock <= 0);
+                }
+                if (prodEl) {
+                    prodEl.textContent = '(+' + prod + ')';
+                    prodEl.classList.toggle('hidden', prod <= 0);
+                }
+                // Habilitar/deshabilitar el botón "-" según stock
+                const removeForm = document.querySelector('form[data-quick-stock="1"][data-action="remove"][data-modelo-pk="' + pk + '"]');
+                if (removeForm) {
+                    const rbtn = removeForm.querySelector('button[type="submit"]');
+                    if (rbtn) {
+                        if (stock <= 0) {
+                            rbtn.style.opacity = '0.3';
+                            rbtn.style.pointerEvents = 'none';
+                        } else {
+                            rbtn.style.opacity = '';
+                            rbtn.style.pointerEvents = '';
+                        }
+                    }
+                }
+            } catch (e) {
+                // Fallback a submit normal
+                form.submit();
+                return;
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                }
+            }
         });
     });
 })();

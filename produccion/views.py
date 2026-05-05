@@ -3098,6 +3098,8 @@ def unidad_create(request):
 def unidad_quick_stock_add(request, pk):
     """Crea inmediatamente una unidad en STOCK para el modelo dado y vuelve a unidad_create."""
     if request.method == 'POST':
+        from django.db.models import Count, Q
+        from .models import q_stock_disponible_local
         modelo = get_object_or_404(Modelo, pk=pk)
         unidad = UnidadFisica.objects.create(
             modelo=modelo,
@@ -3105,7 +3107,33 @@ def unidad_quick_stock_add(request, pk):
             fecha_stock=timezone.now(),
         )
         audit_crear(request, unidad)
-        messages.success(request, f'✓ {modelo.nombre} {modelo.talle} {modelo.color} — unidad en stock creada.')
+        msg = f'✓ {modelo.nombre} {modelo.color} {modelo.talle} — unidad en stock creada.'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            counts = (
+                Modelo.objects.filter(pk=modelo.pk)
+                .annotate(
+                    en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
+                    en_produccion=Count(
+                        'unidades',
+                        filter=Q(
+                            unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
+                            unidades__is_deleted=False,
+                        ),
+                    ),
+                )
+                .values('en_stock', 'en_produccion')
+                .first()
+            ) or {'en_stock': 0, 'en_produccion': 0}
+            return JsonResponse(
+                {
+                    'ok': True,
+                    'modelo_pk': modelo.pk,
+                    'msg': msg,
+                    'en_stock': counts['en_stock'],
+                    'en_produccion': counts['en_produccion'],
+                }
+            )
+        messages.success(request, msg)
     return redirect('produccion:unidad_create')
 
 
@@ -3114,6 +3142,8 @@ def unidad_quick_stock_add(request, pk):
 def unidad_quick_stock_remove(request, pk):
     """Soft-delete de la unidad en STOCK más reciente para el modelo dado."""
     if request.method == 'POST':
+        from django.db.models import Count, Q
+        from .models import q_stock_disponible_local
         modelo = get_object_or_404(Modelo, pk=pk)
         unidad = UnidadFisica.objects.filter(
             modelo=modelo, estado_produccion='STOCK'
@@ -3121,9 +3151,41 @@ def unidad_quick_stock_remove(request, pk):
         if unidad:
             audit_eliminar(request, unidad)
             unidad.soft_delete(user=request.user)
-            messages.success(request, f'✗ {modelo.nombre} {modelo.talle} {modelo.color} — unidad de stock eliminada.')
+            msg = f'✗ {modelo.nombre} {modelo.color} {modelo.talle} — unidad de stock eliminada.'
         else:
-            messages.warning(request, f'{modelo.nombre} {modelo.talle} {modelo.color} — no hay unidades en stock para eliminar.')
+            msg = f'{modelo.nombre} {modelo.color} {modelo.talle} — no hay unidades en stock para eliminar.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'ok': False, 'msg': msg}, status=400)
+            messages.warning(request, msg)
+            return redirect('produccion:unidad_create')
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            counts = (
+                Modelo.objects.filter(pk=modelo.pk)
+                .annotate(
+                    en_stock=Count('unidades', filter=q_stock_disponible_local('unidades__')),
+                    en_produccion=Count(
+                        'unidades',
+                        filter=Q(
+                            unidades__estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
+                            unidades__is_deleted=False,
+                        ),
+                    ),
+                )
+                .values('en_stock', 'en_produccion')
+                .first()
+            ) or {'en_stock': 0, 'en_produccion': 0}
+            return JsonResponse(
+                {
+                    'ok': True,
+                    'modelo_pk': modelo.pk,
+                    'msg': msg,
+                    'en_stock': counts['en_stock'],
+                    'en_produccion': counts['en_produccion'],
+                }
+            )
+
+        messages.success(request, msg)
     return redirect('produccion:unidad_create')
 
 
