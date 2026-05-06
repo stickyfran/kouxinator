@@ -66,6 +66,7 @@ VALID_TRANSITIONS = UnidadFisica.VALID_TRANSITIONS
 
 # ─── Proveedores ─────────────────────────────────────────────
 @login_required
+@permiso_required('insumos.ver')
 def proveedor_list(request):
     proveedores = Proveedor.objects.annotate(num_insumos=Count('insumos'))
     # Calcular saldo para cada proveedor (en su moneda de cuenta)
@@ -136,6 +137,7 @@ def proveedor_delete(request, pk):
 
 
 @login_required
+@permiso_required('insumos.ver')
 def proveedor_detail(request, pk):
     proveedor = get_object_or_404(Proveedor, pk=pk)
 
@@ -199,6 +201,7 @@ def proveedor_detail(request, pk):
 
 
 @login_required
+@permiso_required('ajustes.editar')
 def compra_proveedor_create(request, pk):
     proveedor = get_object_or_404(Proveedor, pk=pk)
 
@@ -355,6 +358,7 @@ def compra_proveedor_create(request, pk):
 
 
 @login_required
+@permiso_required('ajustes.editar')
 @require_POST
 def pago_proveedor_add(request, pk):
     proveedor = get_object_or_404(Proveedor, pk=pk)
@@ -373,6 +377,7 @@ def pago_proveedor_add(request, pk):
 
 
 @login_required
+@permiso_required('ajustes.editar')
 @require_POST
 def pago_proveedor_delete(request, pk):
     pago = get_object_or_404(PagoProveedor, pk=pk)
@@ -384,6 +389,7 @@ def pago_proveedor_delete(request, pk):
 
 
 @login_required
+@permiso_required('insumos.ver')
 def compra_proveedor_ver(request, pk):
     """Ver/imprimir remito de compra a proveedor."""
     compra = get_object_or_404(
@@ -786,6 +792,7 @@ def costos_masivos(request):
 
 # ─── Insumos ─────────────────────────────────────────────────
 @login_required
+@permiso_required('insumos.ver')
 def insumo_list(request):
     insumos = Insumo.objects.all()
     q = request.GET.get('q', '').strip()
@@ -802,6 +809,7 @@ def insumo_list(request):
 
 
 @login_required
+@permiso_required('insumos.crear')
 def insumo_create(request):
     form = InsumoForm(request.POST or None, request.FILES or None)
     if form.is_valid():
@@ -814,6 +822,7 @@ def insumo_create(request):
 
 
 @login_required
+@permiso_required('insumos.editar')
 def insumo_edit(request, pk):
     insumo = get_object_or_404(Insumo, pk=pk)
     antes = snapshot(insumo)
@@ -838,6 +847,7 @@ def insumo_edit(request, pk):
 
 
 @login_required
+@permiso_required('insumos.eliminar')
 def insumo_delete(request, pk):
     insumo = get_object_or_404(Insumo, pk=pk)
     if request.method == 'POST':
@@ -851,6 +861,7 @@ def insumo_delete(request, pk):
 
 
 @login_required
+@permiso_required('insumos.ver')
 def insumo_export(request):
     insumos = Insumo.objects.all()
     dolar = TipoCambio.dolar_actual()
@@ -867,6 +878,7 @@ def insumo_export(request):
 
 # ─── Stock de Insumos ─────────────────────────────────────────
 @login_required
+@permiso_required('insumos.ver')
 def insumo_stock(request):
     """Vista de stock actual de todos los insumos con alertas."""
     insumos = Insumo.objects.all()
@@ -925,6 +937,7 @@ def movimiento_insumo_crear(request):
 
 
 @login_required
+@permiso_required('insumos.ver')
 def movimiento_insumo_historial(request, pk):
     """Historial de movimientos de un insumo."""
     insumo = get_object_or_404(Insumo, pk=pk)
@@ -939,6 +952,7 @@ def movimiento_insumo_historial(request, pk):
 
 # ─── Tipo de Cambio / Indicadores Económicos ─────────────────
 @login_required
+@permiso_required('ajustes.ver')
 def tipo_cambio_list(request):
     registros = TipoCambio.objects.all()
     q = request.GET.get('q', '').strip()
@@ -996,6 +1010,7 @@ def tipo_cambio_delete(request, pk):
 
 # ─── Dashboard Producción ─────────────────────────────────────
 @login_required
+@permiso_required('pipeline.ver')
 def dashboard(request):
     total_unidades = UnidadFisica.objects.count()
     por_estado = dict(
@@ -1021,6 +1036,7 @@ def dashboard(request):
 
 # ─── Talleres ─────────────────────────────────────────────────
 @login_required
+@permiso_required('talleres.ver')
 def taller_list(request):
     # NOTE: el listado paginado de talleres con sus deudas/conteos vive en
     # `taller_config` (taller_config.html). Esta vista sólo necesita los filtros
@@ -1332,6 +1348,7 @@ def taller_list(request):
 
 
 @login_required
+@permiso_required('talleres.ver')
 def taller_config(request):
     """Página de configuración de talleres (CRUD table)."""
     talleres = Taller.objects.annotate(
@@ -1360,6 +1377,7 @@ def taller_config(request):
 
 
 @login_required
+@permiso_required('talleres.ver')
 def taller_detail(request, pk):
     """Vista detallada de taller: muestra unidades en proceso, pagos e historial."""
     taller = get_object_or_404(Taller, pk=pk)
@@ -2210,6 +2228,7 @@ def _imagen_corte_url_para_modelo(modelo):
 
 
 @login_required
+@permiso_required('pipeline.ver')
 def imprimir_corte(request, pk):
     """Genera una etiqueta imprimible para una unidad en corte."""
     unidad = get_object_or_404(
@@ -2234,6 +2253,7 @@ def imprimir_corte(request, pk):
 
 
 @login_required
+@permiso_required('pipeline.ver')
 def etiqueta_custom(request):
     """Crea una etiqueta imprimible con datos personalizados."""
     # Solo modelos únicos por nombre (un representante de cada nombre)
@@ -2323,6 +2343,7 @@ def taller_delete(request, pk):
 
 
 @login_required
+@permiso_required('talleres.ver')
 def taller_export(request):
     talleres = Taller.objects.annotate(
         num_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)), num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False))
@@ -2339,6 +2360,7 @@ def taller_export(request):
 
 # ─── Modelos ──────────────────────────────────────────────────
 @login_required
+@permiso_required('modelos.ver')
 def modelo_list(request):
     from django.db.models import Count
     from django.db.models import Q as DJQ
@@ -2924,6 +2946,7 @@ def modelo_edit(request, pk):
 
 
 @login_required
+@permiso_required('modelos.editar')
 def modelo_insumos_json(request, pk):
     """Retorna los insumos de un modelo como JSON para importar en otro."""
     modelo = get_object_or_404(Modelo, pk=pk)
@@ -2950,6 +2973,7 @@ def modelo_delete(request, pk):
 
 
 @login_required
+@permiso_required('modelos.ver')
 def modelo_export(request):
     from .models import q_stock_disponible_local
     modelos = Modelo.objects.annotate(
@@ -2969,6 +2993,7 @@ def modelo_export(request):
 
 # ─── Unidades Físicas ─────────────────────────────────────────
 @login_required
+@permiso_required('unidades.ver')
 def unidad_list(request):
     unidades = UnidadFisica.objects.select_related(
         'modelo', 'taller_corte', 'taller_confeccion'
@@ -3406,6 +3431,7 @@ def unidad_delete(request, pk):
 
 
 @login_required
+@permiso_required('unidades.ver')
 def unidad_export(request):
     unidades = UnidadFisica.objects.select_related('modelo', 'taller_corte', 'taller_confeccion')
     response = HttpResponse(content_type='text/csv')
@@ -3425,6 +3451,7 @@ def unidad_export(request):
 
 # ─── Pipeline visual (Kanban) ────────────────────────────────
 @login_required
+@permiso_required('pipeline.ver')
 def pipeline(request):
     """Vista kanban del flujo de producción."""
     talleres_corte = Taller.objects.filter(tipo__in=['CORTE', 'AMBOS'])
@@ -3871,6 +3898,7 @@ def enviar_a_confeccion(request):
 
 # ─── Papelera (elementos eliminados) ─────────────────────────
 @login_required
+@permiso_required('auditoria.ver')
 def papelera(request):
     talleres = Taller.all_objects.filter(is_deleted=True)
     modelos = Modelo.all_objects.filter(is_deleted=True)
@@ -3885,6 +3913,7 @@ def papelera(request):
 
 
 @login_required
+@permiso_required('auditoria.ver')
 def restore_item(request, modelo_nombre, pk):
     """Restaura un objeto soft-deleted."""
     model_map = {
@@ -3907,6 +3936,7 @@ def restore_item(request, modelo_nombre, pk):
 
 # ─── Historial de objeto (django-simple-history) ─────────────
 @login_required
+@permiso_required('auditoria.ver')
 def object_history(request, modelo_nombre, pk):
     """Muestra el historial de cambios de un objeto."""
     model_map = {
@@ -4222,6 +4252,7 @@ def transferir_del_deposito(request, pk):
 
 
 @login_required
+@permiso_required('ventas.ver_stock')
 def vender_desde_deposito(request, pk):
     """Saca una unidad del depósito y redirige a venta rápida para completar la venta."""
     from .models import DepositoMovimiento

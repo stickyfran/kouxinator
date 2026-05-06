@@ -229,6 +229,24 @@ class DetallePedido(SoftDeleteMixin):
         help_text="Estado de la unidad antes de ser vendida, para restaurar al quitar"
     )
 
+    # Costos manuales para ítems "libres / a producción" (sin unidad_fisica).
+    # Se usan en reportes cuando no hay UnidadFisica para derivar costos reales.
+    costo_insumos_manual = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0'),
+        verbose_name="Costo insumos (manual)",
+        help_text="Usar si el item no tiene unidad física asociada",
+    )
+    costo_corte_manual = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0'),
+        verbose_name="Costo corte (manual)",
+        help_text="Usar si el item no tiene unidad física asociada",
+    )
+    costo_confeccion_manual = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0'),
+        verbose_name="Costo confección (manual)",
+        help_text="Usar si el item no tiene unidad física asociada",
+    )
+
     history = HistoricalRecords()
 
     class Meta:

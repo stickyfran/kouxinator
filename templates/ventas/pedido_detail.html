@@ -267,6 +267,39 @@
                         </div>
                         {% endif %}
                     </div>
+                    {% if 'ventas.editar' in user_permisos %}
+                    <div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <div class="text-xs font-bold text-slate-700">Costos para reportes (manual)</div>
+                            <div class="text-[11px] text-slate-500 max-w-xl text-right leading-snug">
+                                Si cargás valores y la <span class="font-semibold text-slate-700">suma</span> de Insumos + Corte + Confección es <span class="font-semibold">&gt; 0</span>, esos montos <span class="font-semibold">reemplazan</span> el cálculo por unidad/modelo en reportes y drill-down mensual.
+                            </div>
+                        </div>
+                        <form method="post" action="{% url 'ventas:detalle_costos_update' d.pk %}" class="mt-2 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                            {% csrf_token %}
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Insumos</label>
+                                <input name="costo_insumos_manual" value="{{ d.costo_insumos_manual }}" inputmode="decimal"
+                                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Corte</label>
+                                <input name="costo_corte_manual" value="{{ d.costo_corte_manual }}" inputmode="decimal"
+                                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Confección</label>
+                                <input name="costo_confeccion_manual" value="{{ d.costo_confeccion_manual }}" inputmode="decimal"
+                                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-4 py-2.5 rounded-lg hover:bg-indigo-700 transition text-sm">
+                                    <i class="fas fa-save"></i> Guardar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    {% endif %}
                 </td>
                 <td class="px-6 py-4">
                     {% if d.unidad_fisica %}

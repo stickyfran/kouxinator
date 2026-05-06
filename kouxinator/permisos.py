@@ -14,6 +14,7 @@ PERMISOS_DISPONIBLES = OrderedDict([
         ('ventas.editar', 'Editar pedidos'),
         ('ventas.eliminar', 'Eliminar pedidos'),
         ('ventas.exportar', 'Exportar pedidos'),
+        ('ventas.ver_stock', 'Ver stock en depósitos / vidriera'),
     ]),
     ('Clientes', [
         ('clientes.ver', 'Ver clientes'),
@@ -56,6 +57,9 @@ PERMISOS_DISPONIBLES = OrderedDict([
         ('unidades.crear', 'Crear unidades'),
         ('unidades.editar', 'Editar unidades'),
         ('unidades.eliminar', 'Eliminar unidades'),
+    ]),
+    ('Producción — Depósitos', [
+        ('produccion.cambiar_deposito', 'Crear/editar/eliminar depósitos y transferir unidades'),
     ]),
     ('Producción — Pipeline', [
         ('pipeline.ver', 'Ver pipeline de producción'),
@@ -120,6 +124,8 @@ ROLES_PREDETERMINADOS = {
             'unidades.ver', 'unidades.crear', 'unidades.editar', 'unidades.eliminar',
             'pipeline.ver', 'pipeline.avanzar', 'pipeline.enviar_corte', 'pipeline.enviar_confeccion',
             'ajustes.ver', 'ajustes.editar',
+            'ventas.ver_stock',
+            'produccion.cambiar_deposito',
         ],
     },
     'Vendedor': {
@@ -133,6 +139,7 @@ ROLES_PREDETERMINADOS = {
             'estados.ver',
             'envios.ver', 'envios.gestionar',
             'unidades.ver',
+            'ventas.ver_stock',
             'fiscal.ver', 'fiscal.facturar',
             'reportes.ver', 'reportes.exportar',
         ],

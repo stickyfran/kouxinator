@@ -2,7 +2,8 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum, Avg, F, Q, DecimalField, Case, When, Value, BooleanField
 from django.db.models.functions import ExtractYear, ExtractMonth, Coalesce
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from collections import defaultdict, Counter
 import csv, json
@@ -10,6 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from produccion.models import Modelo, UnidadFisica, Taller, TipoCambio
 from ventas.models import Pedido, DetallePedido, CanalVenta, EstadoPedido, MovimientoEnvio
+from ventas.costos_reporte import triple_costos_detalle_reporte
 from kouxinator.roles import permiso_required
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -101,27 +103,26 @@ def _annual_series(year):
         else:
             ventas_minor_units[idx] += 1
 
-    # --- Costos reales (corte + confección) por mes del pedido ---
+    # --- Costos por mes del pedido (insumos + corte + confección) ---
+    dolar = TipoCambio.dolar_actual()
+    modelo_insumo_cache: dict = {}
     costos_total = _dec_zeros12()
     costos_qs = (
         DetallePedido.objects
         .filter(
             pedido__fecha_creacion__gte=start_local,
             pedido__fecha_creacion__lt=end_local,
-            unidad_fisica__isnull=False,
+            is_deleted=False,
         )
-        .select_related('pedido', 'unidad_fisica')
-        .only(
-            'pedido__fecha_creacion',
-            'unidad_fisica__costo_corte_real',
-            'unidad_fisica__costo_confeccion_real',
-        )
+        .select_related('pedido', 'unidad_fisica__modelo')
+        .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
     )
-    for d in costos_qs.iterator():
+    for d in costos_qs.iterator(chunk_size=500):
         idx = _local_month_idx(d.pedido.fecha_creacion)
         if idx is None:
             continue
-        costos_total[idx] += (d.unidad_fisica.costo_corte_real or Decimal('0')) + (d.unidad_fisica.costo_confeccion_real or Decimal('0'))
+        ins, cr, cf = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache)
+        costos_total[idx] += ins + cr + cf
 
     # Ganancias = ventas - costos (por mes)
     ganancias_total = [
@@ -272,6 +273,22 @@ def reports_dashboard(request):
                 ),
                 0, output_field=DecimalField()
             ),
+            costo_corte_vendido=Coalesce(
+                Sum(
+                    'unidades__costo_corte_real',
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
+                    output_field=DecimalField(),
+                ),
+                0, output_field=DecimalField(),
+            ),
+            costo_confeccion_vendido=Coalesce(
+                Sum(
+                    'unidades__costo_confeccion_real',
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
+                    output_field=DecimalField(),
+                ),
+                0, output_field=DecimalField(),
+            ),
         ).select_related('taller_corte', 'taller_confeccion').prefetch_related('modelo_insumos__insumo')
     )
     modelos_por_pk = {m.pk: m for m in modelos}
@@ -289,8 +306,7 @@ def reports_dashboard(request):
 
     # Calculate margin for each model (including insumos cost)
     modelo_stats = []
-    total_costos = Decimal('0')
-    
+
     for m in modelos:
         # Costo total: insumos + talleres (corte + confección)
         costo_insumos_total = _costo_insumos(m) * m.unidades_vendidas if m.unidades_vendidas > 0 else Decimal('0')
@@ -301,12 +317,40 @@ def reports_dashboard(request):
             'modelo': m,
             'ingreso': m.ingreso_total,
             'costo': costo_total,
+            'costo_insumos': costo_insumos_total,
+            'costo_corte': m.costo_corte_vendido,
+            'costo_confeccion': m.costo_confeccion_vendido,
             'ganancia': ganancia,
             'margen': round(margen, 1),
         })
-        # Acumular costos totales
-        total_costos += costo_total
-    
+
+    # KPI agregados: sumar por líneas vendidas (+ manuales sin unidad si aplica)
+    total_costos = Decimal('0')
+    total_costos_insumos = Decimal('0')
+    total_costos_corte = Decimal('0')
+    total_costos_confeccion = Decimal('0')
+    detalles_kpi = (
+        DetallePedido.objects
+        .filter(
+            is_deleted=False,
+        )
+        .filter(
+            Q(unidad_fisica__estado_produccion='VENDIDO', unidad_fisica__is_deleted=False)
+            | Q(costo_insumos_manual__gt=0)
+            | Q(costo_corte_manual__gt=0)
+            | Q(costo_confeccion_manual__gt=0)
+        )
+        .select_related('unidad_fisica__modelo')
+        .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
+    )
+    modelo_insumo_cache_kpi: dict = {}
+    for d in detalles_kpi:
+        ins, cr, cf = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache_kpi)
+        total_costos_insumos += ins
+        total_costos_corte += cr
+        total_costos_confeccion += cf
+        total_costos += ins + cr + cf
+
     modelo_stats.sort(key=lambda x: x['ganancia'], reverse=True)
 
     # ─── Sales by month (last 6 months) ───
@@ -384,6 +428,9 @@ def reports_dashboard(request):
         'total_vendidas': total_vendidas,
         'total_ingresos': total_ingresos,
         'total_costos': total_costos,
+        'total_costos_insumos': total_costos_insumos,
+        'total_costos_corte': total_costos_corte,
+        'total_costos_confeccion': total_costos_confeccion,
         'ganancia_total': ganancia_total,
         'valor_venta_stock': valor_venta_stock,
         'valor_costo_stock': valor_costo_stock,
@@ -394,6 +441,126 @@ def reports_dashboard(request):
         'annual_series_json': json.dumps(annual['series']),
         'annual_totals': annual['totals'],
     })
+
+
+@login_required
+@permiso_required('reportes.ver')
+def report_mes_detalle(request):
+    """Devuelve detalle de ventas y costos por mes (para drill-down en /reportes/)."""
+    now = timezone.now()
+    try:
+        year = int(request.GET.get('year', now.year))
+    except (TypeError, ValueError):
+        year = now.year
+    try:
+        month = int(request.GET.get('month', now.month))
+    except (TypeError, ValueError):
+        month = now.month
+    month = max(1, min(12, month))
+
+    tz = timezone.get_current_timezone()
+    start_local = datetime(year, month, 1, 0, 0, 0, tzinfo=tz)
+    if month == 12:
+        end_local = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=tz)
+    else:
+        end_local = datetime(year, month + 1, 1, 0, 0, 0, tzinfo=tz)
+
+    dolar = TipoCambio.dolar_actual()
+
+    pedidos = (
+        Pedido.objects
+        .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local, is_deleted=False)
+        .select_related('cliente', 'canal', 'metodo_pago')
+        .prefetch_related('items__unidad_fisica__modelo__modelo_insumos__insumo', 'items__unidad_fisica__modelo')
+        .only(
+            'id',
+            'fecha_creacion',
+            'monto_total',
+            'cliente__nombre',
+            'cliente__es_mayorista',
+            'canal__nombre',
+            'metodo_pago__nombre',
+        )
+        .order_by('fecha_creacion', 'id')
+    )
+
+    rows = []
+    totals = {
+        'ingresos': Decimal('0'),
+        'insumos': Decimal('0'),
+        'corte': Decimal('0'),
+        'confeccion': Decimal('0'),
+        'costos': Decimal('0'),
+        'ganancia': Decimal('0'),
+        'pedidos': 0,
+        'unidades': 0,
+    }
+
+    for p in pedidos:
+        ingreso = p.monto_total or Decimal('0')
+        costo_corte = Decimal('0')
+        costo_confeccion = Decimal('0')
+        costo_insumos = Decimal('0')
+        unidades = 0
+
+        modelo_insumo_cache = {}
+        for it in p.items.all():
+            if getattr(it, 'is_deleted', False):
+                continue
+            if getattr(it, 'unidad_fisica_id', None):
+                unidades += 1
+            ins_i, cr_i, cf_i = triple_costos_detalle_reporte(it, dolar, modelo_insumo_cache)
+            costo_insumos += ins_i
+            costo_corte += cr_i
+            costo_confeccion += cf_i
+
+        costo_total = costo_insumos + costo_corte + costo_confeccion
+        ganancia = ingreso - costo_total
+
+        totals['ingresos'] += ingreso
+        totals['insumos'] += costo_insumos
+        totals['corte'] += costo_corte
+        totals['confeccion'] += costo_confeccion
+        totals['costos'] += costo_total
+        totals['ganancia'] += ganancia
+        totals['pedidos'] += 1
+        totals['unidades'] += unidades
+
+        rows.append({
+            'pedido_id': p.id,
+            'fecha': p.fecha_creacion.astimezone(tz).strftime('%d/%m/%Y %H:%M') if p.fecha_creacion else '',
+            'cliente': (p.cliente.nombre if getattr(p, 'cliente_id', None) else ''),
+            'mayorista': bool(getattr(getattr(p, 'cliente', None), 'es_mayorista', False)),
+            'canal': (p.canal.nombre if getattr(p, 'canal_id', None) else ''),
+            'metodo_pago': (p.metodo_pago.nombre if getattr(p, 'metodo_pago_id', None) else ''),
+            'ingreso': float(ingreso),
+            'costo_insumos': float(costo_insumos),
+            'costo_corte': float(costo_corte),
+            'costo_confeccion': float(costo_confeccion),
+            'costo_total': float(costo_total),
+            'ganancia': float(ganancia),
+            'unidades': unidades,
+            'url': reverse('ventas:pedido_detail', kwargs={'pk': p.id}),
+        })
+
+    # Decimals -> floats for JSON
+    payload = {
+        'year': year,
+        'month': month,
+        'label': f'{MONTH_NAMES_FULL[month]} {year}',
+        'totals': {
+            'ingresos': float(totals['ingresos']),
+            'insumos': float(totals['insumos']),
+            'corte': float(totals['corte']),
+            'confeccion': float(totals['confeccion']),
+            'costos': float(totals['costos']),
+            'ganancia': float(totals['ganancia']),
+            'pedidos': totals['pedidos'],
+            'unidades': totals['unidades'],
+        },
+        'rows': rows,
+    }
+    return JsonResponse(payload)
 
 
 @login_required

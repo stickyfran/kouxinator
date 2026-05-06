@@ -172,7 +172,11 @@
                 <tr>
                     <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Mes</th>
                     <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Ventas Brutas</th>
-                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Ganancias Netas</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider hidden xl:table-cell">Insumos</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider hidden xl:table-cell">Corte</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider hidden xl:table-cell">Confección</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Total costos</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Ganancia</th>
                     <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Pedidos</th>
                     <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Camperas</th>
                     <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">Devoluciones</th>
@@ -190,7 +194,13 @@
                     <td class="px-4 py-4 text-sm text-right font-bold text-green-600">
                         ${{ mes.ventas_brutas|pesos }}
                     </td>
-                    <td class="px-4 py-4 text-sm text-right font-bold text-emerald-600">
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ mes.costo_insumos|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ mes.costo_corte|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ mes.costo_confeccion|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right font-bold text-red-600 tabular-nums">
+                        ${{ mes.costo_total|pesos }}
+                    </td>
+                    <td class="px-4 py-4 text-sm text-right font-bold tabular-nums {% if mes.ganancias_netas >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">
                         ${{ mes.ganancias_netas|pesos }}
                     </td>
                     <td class="px-4 py-4 text-sm text-center text-slate-600">
@@ -230,7 +240,11 @@
                 <tr class="font-bold">
                     <td class="px-4 py-4 text-sm text-slate-700">TOTALES</td>
                     <td class="px-4 py-4 text-sm text-right text-green-600">${{ totales.ventas_brutas|pesos }}</td>
-                    <td class="px-4 py-4 text-sm text-right text-emerald-600">${{ totales.ganancias_netas|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ totales.costo_insumos|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ totales.costo_corte|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-500 tabular-nums hidden xl:table-cell">${{ totales.costo_confeccion|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right text-red-600 tabular-nums">${{ totales.costo_total|pesos }}</td>
+                    <td class="px-4 py-4 text-sm text-right {% if totales.ganancias_netas >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums">${{ totales.ganancias_netas|pesos }}</td>
                     <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.cantidad_pedidos }}</td>
                     <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.cantidad_camperas }}</td>
                     <td class="px-4 py-4 text-sm text-center text-slate-700">{{ totales.devoluciones }}</td>
@@ -249,13 +263,13 @@
     {% endif %}
 </div>
 
-<!-- Nota sobre ganancias netas -->
+<!-- Nota sobre ganancias -->
 <div class="mt-4 bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
     <div class="flex items-start">
         <i class="fas fa-info-circle text-blue-400 mt-0.5 mr-3"></i>
         <div class="text-sm text-blue-700">
-            <p class="font-semibold mb-1">Nota sobre Ganancias Netas:</p>
-            <p>Las ganancias netas son un <strong>estimado</strong> calculado restando un 40% de costos de producción estimados del monto de ventas brutas. Para cálculos precisos, considere los costos reales de talleres e insumos.</p>
+            <p class="font-semibold mb-1">Nota sobre Ganancias:</p>
+            <p>La ganancia se calcula con costos <strong>reales</strong>: Insumos (por modelo) + Corte + Confección (por unidad). Si una unidad no tiene modelo, no suma insumos.</p>
         </div>
     </div>
 </div>

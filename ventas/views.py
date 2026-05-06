@@ -10,6 +10,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from django.core.files.base import ContentFile
+from django.views.decorators.http import require_POST
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from urllib.parse import urlparse
@@ -54,6 +55,7 @@ def _metodos_pago_cached():
 
 # ─── Dashboard Ventas ─────────────────────────────────────────
 @login_required
+@permiso_required('ventas.ver')
 def dashboard(request):
     # Auto-corregir pedidos "En Producción" con producción completa → "Listo para Entregar"
     # Cacheado 30s para no ejecutar en cada request
@@ -361,6 +363,7 @@ def dashboard(request):
 
 # ─── Clientes ─────────────────────────────────────────────────
 @login_required
+@permiso_required('clientes.ver')
 def cliente_list(request):
     clientes = Cliente.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     q = request.GET.get('q', '').strip()
@@ -411,6 +414,7 @@ def cliente_delete(request, pk):
 
 
 @login_required
+@permiso_required('clientes.ver')
 def cliente_export(request):
     clientes = Cliente.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     response = HttpResponse(content_type='text/csv')
@@ -425,6 +429,7 @@ def cliente_export(request):
 
 # ─── Canales de Venta ────────────────────────────────────────
 @login_required
+@permiso_required('canales.ver')
 def canal_list(request):
     canales = CanalVenta.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False))).prefetch_related('esquemas_precio__metodo_pago')
     return render(request, 'ventas/canal_list.html', {'canales': canales})
@@ -480,6 +485,7 @@ def canal_delete(request, pk):
 
 # ─── Métodos de Pago ─────────────────────────────────────────
 @login_required
+@permiso_required('canales.ver')
 def metodo_pago_list(request):
     metodos = MetodoPago.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
     return render(request, 'ventas/metodo_pago_list.html', {'metodos': metodos})
@@ -585,6 +591,7 @@ def estado_delete(request, pk):
 
 # ─── Pedidos ──────────────────────────────────────────────────
 @login_required
+@permiso_required('ventas.ver')
 def pedido_list(request):
     pedidos = Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related(
         'items__unidad_fisica__modelo', 'movimientos_envio__registrado_por', 'pagos',
@@ -709,6 +716,7 @@ def pedido_edit(request, pk):
 
 
 @login_required
+@permiso_required('ventas.ver')
 def pedido_detail(request, pk):
     pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo')
@@ -1212,13 +1220,59 @@ def detalle_delete(request, pk):
 
 
 @login_required
+@permiso_required('ventas.editar')
+@require_POST
+def detalle_costos_update(request, pk):
+    """Asigna costos manuales en la línea del pedido (reemplazan automáticos si la suma es > 0)."""
+    detalle = get_object_or_404(DetallePedido.all_objects.select_related('pedido', 'unidad_fisica'), pk=pk)
+    pedido_pk = detalle.pedido_id
+
+    if detalle.is_deleted:
+        messages.error(request, 'No se pueden editar costos de un item eliminado.')
+        return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+    def _parse_money(name: str) -> Decimal:
+        raw = (request.POST.get(name, '') or '').strip()
+        # tolerar "1.234,56" y "1234.56"
+        raw = raw.replace(' ', '')
+        if raw == '':
+            return Decimal('0')
+        if ',' in raw and '.' in raw:
+            raw = raw.replace('.', '').replace(',', '.')
+        else:
+            raw = raw.replace(',', '.')
+        return Decimal(raw)
+
+    try:
+        costo_insumos = _parse_money('costo_insumos_manual')
+        costo_corte = _parse_money('costo_corte_manual')
+        costo_confeccion = _parse_money('costo_confeccion_manual')
+    except (InvalidOperation, ValueError):
+        messages.error(request, 'Costos inválidos. Usá números (ej: 1500 o 1500,50).')
+        return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+    antes = snapshot(detalle)
+    detalle.costo_insumos_manual = costo_insumos
+    detalle.costo_corte_manual = costo_corte
+    detalle.costo_confeccion_manual = costo_confeccion
+    detalle.save(update_fields=['costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual'])
+    audit_editar(request, detalle, antes)
+    messages.success(request, 'Costos asignados al item.')
+    return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+
+@login_required
 @permiso_required('ventas.ver')
 def unidad_historial(request, pk):
     """Historial completo de una UnidadFisica: producción, pedidos, movimientos."""
-    unidad = get_object_or_404(
-        UnidadFisica.objects.select_related('modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido'),
-        pk=pk,
-    )
+    qs = UnidadFisica.all_objects.select_related('modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido')
+    unidad = qs.filter(pk=pk).first()
+    if unidad is None:
+        messages.error(
+            request,
+            f'No existe la unidad #{pk} (puede haber sido borrada por completo de la base).',
+        )
+        return redirect('ventas:dashboard')
     if request.method == 'POST' and request.POST.get('guardar_notas_produccion'):
         if not tiene_permiso(request.user, 'ventas.editar'):
             messages.error(request, 'No tenés permisos para editar notas de producción.')
@@ -1241,6 +1295,7 @@ def unidad_historial(request, pk):
 
 
 @login_required
+@permiso_required('ventas.exportar')
 def pedido_export(request):
     pedidos = Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').annotate(
         num_items=Count('items')
@@ -1261,6 +1316,7 @@ def pedido_export(request):
 
 # ─── Papelera ventas ──────────────────────────────────────────
 @login_required
+@permiso_required('auditoria.ver')
 def papelera(request):
     clientes = Cliente.all_objects.filter(is_deleted=True)
     canales = CanalVenta.all_objects.filter(is_deleted=True)
@@ -1275,6 +1331,7 @@ def papelera(request):
 
 
 @login_required
+@permiso_required('auditoria.ver')
 def restore_item(request, modelo_nombre, pk):
     model_map = {
         'cliente': Cliente,
@@ -1295,6 +1352,7 @@ def restore_item(request, modelo_nombre, pk):
 
 
 @login_required
+@permiso_required('auditoria.ver')
 def object_history(request, modelo_nombre, pk):
     model_map = {
         'cliente': Cliente,
@@ -2024,12 +2082,16 @@ def envio_avanzar(request, pk):
         for detalle in pedido.items.select_related('unidad_fisica').all():
             unidad = detalle.unidad_fisica
             if unidad and unidad.estado_produccion == 'VENDIDO':
+                antes_u = snapshot(unidad)
                 unidad.estado_produccion = 'STOCK'
                 unidad.fecha_vendido = None
                 unidad.save()
+                audit_editar(request, unidad, antes_u)
             # Soft-delete el detalle para liberar la unidad (previene IntegrityError futuro)
+            antes_d = snapshot(detalle)
             detalle.is_deleted = True
             detalle.save(update_fields=['is_deleted'])
+            audit_editar(request, detalle, antes_d)
 
     # Si llega a CAMBIO_ENVIAR → seleccionar unidad de reemplazo
     if nuevo_estado == 'CAMBIO_ENVIAR':
@@ -2040,11 +2102,15 @@ def envio_avanzar(request, pk):
             for detalle in pedido.items.select_related('unidad_fisica').all():
                 unidad = detalle.unidad_fisica
                 if unidad and unidad.estado_produccion == 'VENDIDO':
+                    antes_u = snapshot(unidad)
                     unidad.estado_produccion = 'STOCK'
                     unidad.fecha_vendido = None
                     unidad.save()
+                    audit_editar(request, unidad, antes_u)
+                antes_d = snapshot(detalle)
                 detalle.is_deleted = True
                 detalle.save(update_fields=['is_deleted'])
+                audit_editar(request, detalle, antes_d)
 
         unidad_cambio_id = request.POST.get('unidad_cambio', '').strip()
         if not unidad_cambio_id:
@@ -2078,10 +2144,16 @@ def envio_avanzar(request, pk):
         precio = unidad_cambio.modelo.precio_lista if unidad_cambio.modelo.precio_lista else Decimal('0')
         
         # Hard-deletar detalles activos (los originales ya están soft-deleted si correspondía)
-        DetallePedido.objects.filter(pedido=pedido, is_deleted=False).delete()
+        to_delete = list(DetallePedido.objects.filter(pedido=pedido, is_deleted=False))
+        if to_delete:
+            audit_bulk_eliminar(request, [(obj, snapshot(obj)) for obj in to_delete])
+            DetallePedido.objects.filter(pk__in=[d.pk for d in to_delete]).delete()
         
         # Hard-delete cualquier DetallePedido que tenga la nueva unidad (de otros pedidos)
-        DetallePedido.all_objects.filter(unidad_fisica=unidad_cambio).delete()
+        to_delete2 = list(DetallePedido.all_objects.filter(unidad_fisica=unidad_cambio))
+        if to_delete2:
+            audit_bulk_eliminar(request, [(obj, snapshot(obj)) for obj in to_delete2])
+            DetallePedido.all_objects.filter(pk__in=[d.pk for d in to_delete2]).delete()
         
         # Ahora crear el nuevo sin riesgo de IntegrityError
         try:
@@ -2095,9 +2167,11 @@ def envio_avanzar(request, pk):
             messages.error(request, f'Error al asignar unidad de cambio: {str(e)}')
             return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
         
+        antes_uc = snapshot(unidad_cambio)
         unidad_cambio.estado_produccion = 'VENDIDO'
         unidad_cambio.fecha_vendido = timezone.now()
         unidad_cambio.save()
+        audit_editar(request, unidad_cambio, antes_uc)
         pedido.calcular_total()
 
         # Agregar info de camperas cambiadas a las notas del movimiento
@@ -2213,6 +2287,7 @@ def envio_panel(request):
 
 # ─── Cliente Detail (Cuenta Corriente) ───────────────────────
 @login_required
+@permiso_required('clientes.ver')
 def cliente_detail(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
 
@@ -2521,10 +2596,14 @@ def remito_mayorista_anular(request, pk):
 
     with transaction.atomic():
         # 1) Eliminar PagoPedido asociados a este remito
-        PagoPedido.objects.filter(
+        pagos_qs = PagoPedido.objects.filter(
             pedido__cliente=cliente,
             notas__icontains=f'Remito #{remito.pk}',
-        ).delete()
+        )
+        pagos = list(pagos_qs)
+        if pagos:
+            audit_bulk_eliminar(request, [(p, snapshot(p)) for p in pagos])
+            pagos_qs.delete()
 
         # 2) Revertir cada unidad entregada
         for detalle_remito in remito.items.select_related(
@@ -2535,14 +2614,18 @@ def remito_mayorista_anular(request, pk):
             if not det.unidad_fisica_id:
                 continue
             u = det.unidad_fisica
+            antes_u = None
 
             # Restaurar estado a STOCK
             if u.estado_produccion == 'VENDIDO':
+                antes_u = snapshot(u)
                 u.estado_produccion = 'STOCK'
                 u.fecha_vendido = None
 
             # Volver al depósito del mayorista si corresponde
             if cliente.deposito_id and u.deposito_id != cliente.deposito_id:
+                if antes_u is None:
+                    antes_u = snapshot(u)
                 u.deposito = cliente.deposito
                 DepositoMovimiento.objects.create(
                     deposito=cliente.deposito,
@@ -2552,6 +2635,8 @@ def remito_mayorista_anular(request, pk):
                     notas=f'Revertido — Anulación Remito #{remito.pk}',
                 )
             u.save()
+            if antes_u is not None:
+                audit_editar(request, u, antes_u)
 
         # 3) Eliminar el remito (DetalleRemito se elimina por CASCADE)
         audit_eliminar(request, remito)
@@ -2562,6 +2647,7 @@ def remito_mayorista_anular(request, pk):
 
 
 @login_required
+@permiso_required('ventas.ver')
 def remito_mayorista_ver(request, pk):
     """Ver/imprimir remito mayorista en formato condensado."""
     remito = get_object_or_404(
@@ -2627,8 +2713,11 @@ def remito_mayorista_ver(request, pk):
 def reportes_mensuales(request):
     """Reportes mensuales de ventas, ganancias, producción y devoluciones/cambios."""
     from datetime import datetime
-    from django.db.models import Count, Sum, Q, F
+    from django.db.models import Count, Sum, Q
     from django.db.models.functions import TruncMonth
+    from decimal import Decimal
+    from produccion.models import TipoCambio
+    from ventas.costos_reporte import triple_costos_detalle_reporte
     
     # Filtros
     año_filter = request.GET.get('año', '')
@@ -2667,6 +2756,7 @@ def reportes_mensuales(request):
     # Calcular ganancias netas (ventas - costos de producción)
     # Costo estimado: sumar costos de talleres + insumos por unidad
     reporte_meses = []
+    dolar = TipoCambio.dolar_actual()
     for mes_data in pedidos_por_mes:
         mes_año = mes_data['mes_año']
         
@@ -2676,11 +2766,13 @@ def reportes_mensuales(request):
             fecha_creacion__month=mes_año.month
         )
         
-        # Cantidad total de camperas (unidades físicas vendidas)
-        cantidad_camperas = DetallePedido.objects.filter(
-            pedido__in=pedidos_mes,
-            unidad_fisica__isnull=False
-        ).count()
+        detalles_mes = (
+            DetallePedido.objects
+            .filter(pedido__in=pedidos_mes, is_deleted=False)
+            .select_related('unidad_fisica__modelo')
+            .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
+        )
+        cantidad_camperas = detalles_mes.filter(unidad_fisica__isnull=False).count()
         
         # Devoluciones y cambios
         movimientos_mes = MovimientoEnvio.objects.filter(
@@ -2713,10 +2805,18 @@ def reportes_mensuales(request):
             Q(pedido__cliente__es_mayorista=False) | Q(pedido__cliente__isnull=True)
         ).count()
         
-        # Costos estimados (simplificado - puede mejorarse con costos reales)
-        # Por ahora usamos un costo promedio estimado del 40% del precio de venta
-        costos_estimados = (mes_data['ventas_brutas'] or 0) * Decimal('0.40')
-        ganancias_netas = (mes_data['ventas_brutas'] or 0) - costos_estimados
+        costo_insumos = Decimal('0')
+        costo_corte = Decimal('0')
+        costo_confeccion = Decimal('0')
+        modelo_insumo_cache = {}
+        for d in detalles_mes.iterator(chunk_size=500):
+            ins_i, cr_i, cf_i = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache)
+            costo_insumos += ins_i
+            costo_corte += cr_i
+            costo_confeccion += cf_i
+
+        costos_totales = costo_insumos + costo_corte + costo_confeccion
+        ganancias_netas = (mes_data['ventas_brutas'] or Decimal('0')) - costos_totales
         
         reporte_meses.append({
             'mes_año': mes_año,
@@ -2728,6 +2828,10 @@ def reportes_mensuales(request):
             'cambios': cambios,
             'confeccionados_mayorista': confeccionados_mayorista,
             'confeccionados_minorista': confeccionados_minorista,
+            'costo_insumos': costo_insumos,
+            'costo_corte': costo_corte,
+            'costo_confeccion': costo_confeccion,
+            'costo_total': costos_totales,
         })
     
     # Totales generales
@@ -2740,6 +2844,10 @@ def reportes_mensuales(request):
         'cambios': sum(m['cambios'] for m in reporte_meses),
         'confeccionados_mayorista': sum(m['confeccionados_mayorista'] for m in reporte_meses),
         'confeccionados_minorista': sum(m['confeccionados_minorista'] for m in reporte_meses),
+        'costo_insumos': sum(m['costo_insumos'] for m in reporte_meses),
+        'costo_corte': sum(m['costo_corte'] for m in reporte_meses),
+        'costo_confeccion': sum(m['costo_confeccion'] for m in reporte_meses),
+        'costo_total': sum(m['costo_total'] for m in reporte_meses),
     }
     
     contexto = {

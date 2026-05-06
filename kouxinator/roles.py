@@ -53,6 +53,8 @@ def permiso_required(*permisos):
                 return view_func(request, *args, **kwargs)
             messages.error(request, 'No tenés permisos para acceder a esta sección.')
             return redirect('ventas:dashboard')
+        # Marker for audits/introspection (used by management commands)
+        wrapper._permiso_required = tuple(permisos)  # type: ignore[attr-defined]
         return wrapper
     return decorator
 
