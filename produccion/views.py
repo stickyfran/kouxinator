@@ -558,11 +558,14 @@ def edicion_masiva_precios(request):
 def edicion_masiva_woo_push(request):
     """Envío masivo de precio Tarjeta → WooCommerce (todos los modelos con WooCommerce Product ID)."""
     dry_run = (request.POST.get('dry_run') or '').strip() == '1'
-    qs = (
-        Modelo.objects.filter(is_deleted=False)
-        .exclude(woocommerce_product_id__isnull=True)
-        .exclude(woocommerce_product_id=0)
+    qs_all = Modelo.objects.filter(is_deleted=False)
+    missing_id_qs = qs_all.filter(Q(woocommerce_product_id__isnull=True) | Q(woocommerce_product_id=0))
+    missing_id_groups = list(
+        missing_id_qs.values('nombre', 'color').distinct().order_by('nombre', 'color')
     )
+    missing_id_labels = [f"{g['nombre']} — {g['color']}" for g in missing_id_groups]
+
+    qs = qs_all.exclude(woocommerce_product_id__isnull=True).exclude(woocommerce_product_id=0)
     try:
         res, items, skipped, conflicts = run_tarjeta_push_for_queryset(qs, dry_run=dry_run)
     except WooPushError as e:
@@ -574,6 +577,13 @@ def edicion_masiva_woo_push(request):
 
     if not items:
         messages.warning(request, 'No hay modelos con WooCommerce Product ID para sincronizar.')
+        if missing_id_labels:
+            preview = ', '.join(missing_id_labels[:15])
+            extra = '' if len(missing_id_labels) <= 15 else f' … (+{len(missing_id_labels) - 15} más)'
+            messages.info(
+                request,
+                f'No enviados por faltar Product ID ({len(missing_id_labels)}): {preview}{extra}',
+            )
         return redirect('produccion:edicion_masiva_precios')
 
     verb = 'Simulación' if dry_run else 'Sincronización'
@@ -581,8 +591,13 @@ def edicion_masiva_woo_push(request):
         request,
         f'{verb} WooCommerce OK. Actualizados={res.get("updated")} dry_run={res.get("dry_run")}',
     )
-    if skipped:
-        messages.info(request, f'Modelos sin Product ID WooCommerce (omitidos): {skipped}.')
+    if missing_id_labels:
+        preview = ', '.join(missing_id_labels[:15])
+        extra = '' if len(missing_id_labels) <= 15 else f' … (+{len(missing_id_labels) - 15} más)'
+        messages.warning(
+            request,
+            f'No enviados por faltar Product ID ({len(missing_id_labels)}): {preview}{extra}',
+        )
     if conflicts:
         messages.warning(
             request,
@@ -591,18 +606,30 @@ def edicion_masiva_woo_push(request):
         )
     if res.get('missing_variation'):
         mv = res['missing_variation']
-        messages.warning(
-            request,
-            f'Variaciones no encontradas: {len(mv) if isinstance(mv, (list, tuple, set)) else mv}',
-        )
+        if isinstance(mv, (list, tuple, set)):
+            mv_list = list(mv)
+            preview = ', '.join(str(x) for x in mv_list[:15])
+            extra = '' if len(mv_list) <= 15 else f' … (+{len(mv_list) - 15} más)'
+            messages.warning(request, f'Variaciones no encontradas ({len(mv_list)}): {preview}{extra}')
+        else:
+            messages.warning(request, f'Variaciones no encontradas: {mv}')
     if res.get('not_found'):
         nf = res['not_found']
-        messages.warning(
-            request,
-            f'Productos no encontrados: {len(nf) if isinstance(nf, (list, tuple, set)) else nf}',
-        )
+        if isinstance(nf, (list, tuple, set)):
+            nf_list = list(nf)
+            preview = ', '.join(str(x) for x in nf_list[:15])
+            extra = '' if len(nf_list) <= 15 else f' … (+{len(nf_list) - 15} más)'
+            messages.warning(request, f'Productos no encontrados ({len(nf_list)}): {preview}{extra}')
+        else:
+            messages.warning(request, f'Productos no encontrados: {nf}')
     if res.get('errors'):
-        messages.warning(request, f'Errores reportados por el plugin: {len(res["errors"])}')
+        errs = res["errors"]
+        if isinstance(errs, (list, tuple)):
+            preview = '; '.join(str(x) for x in list(errs)[:5])
+            extra = '' if len(errs) <= 5 else f' … (+{len(errs) - 5} más)'
+            messages.warning(request, f'Errores reportados por el plugin ({len(errs)}): {preview}{extra}')
+        else:
+            messages.warning(request, f'Errores reportados por el plugin: {errs}')
 
     return redirect('produccion:edicion_masiva_precios')
 
