@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Optional
+
+import requests
+
+
+@dataclass(frozen=True)
+class WooConfig:
+    base_url: str
+    consumer_key: Optional[str] = None
+    consumer_secret: Optional[str] = None
+    username: Optional[str] = None
+    app_password: Optional[str] = None
+    timeout_s: int = 20
+
+    @staticmethod
+    def from_env() -> "WooConfig":
+        base_url = (os.getenv("WOO_BASE_URL") or "").strip().rstrip("/")
+        return WooConfig(
+            base_url=base_url,
+            consumer_key=(os.getenv("WOO_CONSUMER_KEY") or "").strip() or None,
+            consumer_secret=(os.getenv("WOO_CONSUMER_SECRET") or "").strip() or None,
+            username=(os.getenv("WOO_USERNAME") or "").strip() or None,
+            app_password=(os.getenv("WOO_APP_PASSWORD") or "").strip() or None,
+            timeout_s=int(os.getenv("WOO_TIMEOUT_S") or "20"),
+        )
+
+
+class WooError(RuntimeError):
+    pass
+
+
+def _auth_kwargs(cfg: WooConfig) -> dict:
+    if cfg.username and cfg.app_password:
+        return {"auth": (cfg.username, cfg.app_password)}
+    return {}
+
+
+def _params_kwargs(cfg: WooConfig) -> dict:
+    if cfg.consumer_key and cfg.consumer_secret:
+        return {"params": {"consumer_key": cfg.consumer_key, "consumer_secret": cfg.consumer_secret}}
+    return {"params": {}}
+
+
+def _wc_url(cfg: WooConfig, path: str) -> str:
+    if not cfg.base_url:
+        raise WooError("Falta WOO_BASE_URL (ej: https://www.koux.com.ar)")
+    return f"{cfg.base_url}/wp-json/wc/v3{path}"
+
+
+def find_product_by_sku(cfg: WooConfig, sku: str) -> Optional[dict]:
+    """
+    Busca un producto simple por SKU.
+    Nota: Woo no devuelve variaciones en /products?sku= en todos los setups.
+    Para variaciones, lo más robusto es mapear al product_id/variation_id.
+    """
+    sku = (sku or "").strip()
+    if not sku:
+        return None
+    url = _wc_url(cfg, "/products")
+    params = dict(_params_kwargs(cfg)["params"])
+    params["sku"] = sku
+    resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    if resp.status_code != 200:
+        raise WooError(f"Error buscando SKU {sku}: HTTP {resp.status_code} {resp.text[:200]}")
+    data = resp.json()
+    if not data:
+        return None
+    return data[0]
+
+
+def update_product_regular_price(cfg: WooConfig, product_id: int, price: Decimal) -> dict:
+    url = _wc_url(cfg, f"/products/{int(product_id)}")
+    payload = {"regular_price": f"{Decimal(price):.2f}"}
+    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
+    if resp.status_code not in (200, 201):
+        raise WooError(f"Error actualizando producto #{product_id}: HTTP {resp.status_code} {resp.text[:200]}")
+    return resp.json()
+

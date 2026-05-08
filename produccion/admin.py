@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.contrib import messages
 from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo, PagoTaller
+from integrations.woocommerce_push import WooPushError, run_tarjeta_push_for_queryset
 
 
 @admin.register(Taller)
@@ -16,10 +18,56 @@ class ModeloInsumoInline(admin.TabularInline):
 
 @admin.register(Modelo)
 class ModeloAdmin(admin.ModelAdmin):
-    list_display = ['nombre', 'talle', 'color', 'genero', 'precio_lista']
+    list_display = ['nombre', 'talle', 'color', 'genero', 'precio_lista', 'woocommerce_product_id', 'woocommerce_sku']
     list_filter = ['nombre', 'talle', 'genero']
     search_fields = ['nombre', 'color']
     inlines = [ModeloInsumoInline]
+    actions = ['push_woocommerce_tarjeta_price', 'push_woocommerce_tarjeta_price_dry_run', 'push_woocommerce_tarjeta_price_all']
+
+    def _push_queryset(self, request, queryset, *, dry_run: bool = False):
+        try:
+            res, items, skipped, conflicts = run_tarjeta_push_for_queryset(queryset, dry_run=dry_run)
+        except WooPushError as e:
+            messages.error(request, f'Error push WooCommerce: {e}')
+            return
+        except Exception as e:
+            messages.error(request, f'Error push WooCommerce: {e}')
+            return
+
+        if not items:
+            messages.warning(request, 'No hay modelos con WooCommerce Product ID para pushear.')
+            return
+
+        messages.success(request, f'Push enviado. Updated={res.get("updated")} dry_run={res.get("dry_run")}')
+        if skipped:
+            messages.info(request, f'Omitidos sin Woo Product ID: {skipped}.')
+        if conflicts:
+            messages.warning(
+                request,
+                f'Advertencia: hay product_id con precios tarjeta distintos entre modelos ({len(conflicts)}). '
+                f'Se aplicó 1 precio por product_id.',
+            )
+        if res.get('missing_variation'):
+            missing = res["missing_variation"]
+            messages.warning(request, f'Variaciones no encontradas: {len(missing) if isinstance(missing, (list, tuple, set)) else missing}')
+        if res.get('not_found'):
+            nf = res["not_found"]
+            messages.warning(request, f'Productos no encontrados: {len(nf) if isinstance(nf, (list, tuple, set)) else nf}')
+        if res.get('errors'):
+            messages.warning(request, f'Errores: {len(res["errors"])}')
+
+    @admin.action(description='Push precio Tarjeta → WooCommerce (seleccionados)')
+    def push_woocommerce_tarjeta_price(self, request, queryset):
+        self._push_queryset(request, queryset, dry_run=False)
+
+    @admin.action(description='Dry-run: Push precio Tarjeta → WooCommerce (seleccionados)')
+    def push_woocommerce_tarjeta_price_dry_run(self, request, queryset):
+        self._push_queryset(request, queryset, dry_run=True)
+
+    @admin.action(description='Push precio Tarjeta → WooCommerce (todos con Woo ID)')
+    def push_woocommerce_tarjeta_price_all(self, request, queryset):
+        qs = Modelo.objects.filter(is_deleted=False).exclude(woocommerce_product_id__isnull=True).exclude(woocommerce_product_id=0)
+        self._push_queryset(request, qs, dry_run=False)
 
 
 @admin.register(Insumo)

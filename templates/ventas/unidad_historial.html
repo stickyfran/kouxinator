@@ -10,6 +10,12 @@
     <div class="sm:flex sm:items-start sm:justify-between">
         <div>
             <h1 class="text-3xl font-bold text-slate-800">Unidad #{{ unidad.pk }}</h1>
+            {% if unidad.is_deleted %}
+            <div class="mt-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+                <p class="font-bold"><i class="fas fa-archive mr-1.5"></i> Unidad eliminada (baja lógica)</p>
+                <p class="mt-1 text-orange-800/90">No aparece en el listado del depósito ni en vistas operativas de stock; el historial y los datos siguen disponibles acá para auditoría.</p>
+            </div>
+            {% endif %}
             <div class="mt-3 flex flex-wrap gap-2">
                 {% if unidad.modelo %}
                 <span class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">
@@ -29,6 +35,16 @@
                     {% else %}bg-slate-100 text-slate-600{% endif %}">
                     {{ unidad.get_estado_produccion_display }}
                 </span>
+                {% if unidad.estado_produccion == 'STOCK' and unidad.deposito %}
+                <a href="{% url 'produccion:deposito_detail' unidad.deposito.pk %}" class="inline-flex items-center rounded-full bg-amber-100 border border-amber-200 px-3 py-1 text-sm font-semibold text-amber-900 hover:bg-amber-200 transition" title="Depósito #{{ unidad.deposito.pk }}">
+                    <i class="fas fa-warehouse mr-1.5 text-xs text-amber-600"></i>{{ unidad.deposito.nombre }}
+                    <span class="ml-1.5 text-[10px] font-bold text-amber-700 tabular-nums">#{{ unidad.deposito.pk }}</span>
+                </a>
+                {% elif unidad.deposito and unidad.estado_produccion != 'STOCK' %}
+                <span class="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600" title="FK de depósito aún en registro; en este estado no debería contarse como stock en depósito">
+                    <i class="fas fa-warehouse mr-1 text-slate-400"></i> Depósito (dato residual): {{ unidad.deposito.nombre }} · #{{ unidad.deposito.pk }}
+                </span>
+                {% endif %}
                 <span class="inline-flex items-center text-sm text-slate-500">
                     <i class="fas fa-calendar mr-1.5 text-xs"></i> Creada: {{ unidad.fecha_creacion|date:"d/m/Y H:i" }}
                 </span>
@@ -111,12 +127,12 @@
                 <!-- Stock -->
                 <div class="flex items-start">
                     <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
-                        <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_stock %}bg-emerald-50 border-emerald-400{% else %}bg-slate-50 border-slate-200{% endif %}">
-                            <i class="fas fa-warehouse text-sm {% if unidad.fecha_stock %}text-emerald-600{% else %}text-slate-300{% endif %}"></i>
+                        <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}bg-emerald-50 border-emerald-400{% else %}bg-slate-50 border-slate-200{% endif %}">
+                            <i class="fas fa-warehouse text-sm {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}text-emerald-600{% else %}text-slate-300{% endif %}"></i>
                         </div>
-                        <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_stock %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Stock</span>
-                        {% if unidad.fecha_stock %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_stock|date:"d/m/Y H:i" }}</span>{% endif %}
-                        {% if unidad.deposito %}<span class="mt-0.5 text-[8px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">{{ unidad.deposito.nombre }}</span>{% endif %}
+                        <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Stock</span>
+                        {% if unidad.fecha_stock %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_stock|date:"d/m/Y H:i" }}</span>{% elif unidad.estado_produccion == 'STOCK' %}<span class="text-[9px] text-slate-400 italic">Sin fecha ingreso</span>{% endif %}
+                        {% if unidad.estado_produccion == 'STOCK' and unidad.deposito %}<span class="mt-0.5 text-[8px] font-bold text-amber-800 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5 max-w-[10rem] truncate" title="{{ unidad.deposito.nombre }}"><i class="fas fa-warehouse mr-0.5 text-[7px]"></i>{{ unidad.deposito.nombre }}</span>{% endif %}
                     </div>
                     <div class="flex items-center h-10"><div class="w-6 h-0.5 bg-slate-300"></div><i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i></div>
                 </div>

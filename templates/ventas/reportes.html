@@ -164,13 +164,17 @@
         </div>
     </div>
 
-    <!-- Categoría (agrupar) -->
+    <!-- Categoría: data-active / data-inactive para que Tailwind incluya utility classes en el build -->
     <div class="flex flex-wrap items-center gap-2 px-4 sm:px-6 pt-4">
         <span class="text-xs font-semibold text-slate-500 mr-1">Categoría:</span>
-        <button type="button" data-category="all" class="category-btn px-3 py-1 rounded-full text-xs font-bold border transition bg-slate-800 text-white border-slate-800">Todas</button>
-        <button type="button" data-category="ventas" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Ventas</button>
-        <button type="button" data-category="operaciones" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Operaciones</button>
-        <button type="button" data-category="logistica" class="category-btn px-3 py-1 rounded-full text-xs font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Logística</button>
+        <button type="button" data-category="all" data-active-classes="bg-slate-800 text-white border-slate-700 shadow-sm" data-inactive-classes="bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-slate-800 text-white border-slate-700 shadow-sm">Todas</button>
+        <button type="button" data-category="ventas" data-active-classes="bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200" data-inactive-classes="bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100 hover:border-indigo-300"
+            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100">Ventas</button>
+        <button type="button" data-category="operaciones" data-active-classes="bg-emerald-700 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-200" data-inactive-classes="bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300"
+            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100">Operaciones</button>
+        <button type="button" data-category="logistica" data-active-classes="bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-200" data-inactive-classes="bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100 hover:border-rose-300"
+            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100">Logística</button>
     </div>
 
     <!-- Filter badges por serie -->
@@ -346,23 +350,20 @@
     const rawSeries = {{ annual_series_json|safe }};
     const selectedYear = {{ selected_year|default:0 }};
 
-    // Paleta consistente con Tailwind — cada serie tiene un color distinto
+    // Colores (#hex) alineados con “Totales por serie” — índigo / sky / purple / emerald / rojo / amber / cyan / rose / pink
     const SERIES_DEF = [
-        // Ventas
-        { key: 'ventas_total_monto', label: 'Ventas Totales ($)',    category: 'ventas',      axis: 'y',  color: '#6366f1', kind: 'bar',  unit: '$'      },
-        { key: 'ventas_total_units', label: 'Ventas Totales (u.)',   category: 'ventas',      axis: 'y1', color: '#818cf8', kind: 'line', unit: 'u'      },
-        { key: 'ventas_minor_monto', label: 'Minorista ($)',         category: 'ventas',      axis: 'y',  color: '#0ea5e9', kind: 'bar',  unit: '$'      },
-        { key: 'ventas_minor_units', label: 'Minorista (u.)',        category: 'ventas',      axis: 'y1', color: '#7dd3fc', kind: 'line', unit: 'u'      },
-        { key: 'ventas_mayor_monto', label: 'Mayorista ($)',         category: 'ventas',      axis: 'y',  color: '#a855f7', kind: 'bar',  unit: '$'      },
-        { key: 'ventas_mayor_units', label: 'Mayorista (u.)',        category: 'ventas',      axis: 'y1', color: '#d8b4fe', kind: 'line', unit: 'u'      },
-        // Operaciones
-        { key: 'ganancias',          label: 'Ganancias ($)',         category: 'operaciones', axis: 'y',  color: '#10b981', kind: 'line', unit: '$'      },
-        { key: 'costes',             label: 'Costes ($)',            category: 'operaciones', axis: 'y',  color: '#ef4444', kind: 'line', unit: '$'      },
-        { key: 'cortes',             label: 'Cortes (u.)',           category: 'operaciones', axis: 'y1', color: '#f59e0b', kind: 'line', unit: 'u'      },
-        { key: 'confecciones',       label: 'Confecciones (u.)',     category: 'operaciones', axis: 'y1', color: '#06b6d4', kind: 'line', unit: 'u'      },
-        // Logística
-        { key: 'devoluciones',       label: 'Devoluciones (u.)',     category: 'logistica',   axis: 'y1', color: '#fb7185', kind: 'line', unit: 'u'      },
-        { key: 'cambios',            label: 'Cambios (u.)',          category: 'logistica',   axis: 'y1', color: '#ec4899', kind: 'line', unit: 'u'      },
+        { key: 'ventas_total_monto', label: 'Ventas Totales ($)', category: 'ventas', axis: 'y', color: '#4f46e5', kind: 'bar', unit: '$' },
+        { key: 'ventas_total_units', label: 'Ventas Totales (u.)', category: 'ventas', axis: 'y1', color: '#6366f1', kind: 'line', unit: 'u' },
+        { key: 'ventas_minor_monto', label: 'Minorista ($)', category: 'ventas', axis: 'y', color: '#0284c7', kind: 'bar', unit: '$' },
+        { key: 'ventas_minor_units', label: 'Minorista (u.)', category: 'ventas', axis: 'y1', color: '#0ea5e9', kind: 'line', unit: 'u' },
+        { key: 'ventas_mayor_monto', label: 'Mayorista ($)', category: 'ventas', axis: 'y', color: '#9333ea', kind: 'bar', unit: '$' },
+        { key: 'ventas_mayor_units', label: 'Mayorista (u.)', category: 'ventas', axis: 'y1', color: '#a855f7', kind: 'line', unit: 'u' },
+        { key: 'ganancias', label: 'Ganancias ($)', category: 'operaciones', axis: 'y', color: '#059669', kind: 'line', unit: '$' },
+        { key: 'costes', label: 'Costes ($)', category: 'operaciones', axis: 'y', color: '#dc2626', kind: 'line', unit: '$' },
+        { key: 'cortes', label: 'Cortes (u.)', category: 'operaciones', axis: 'y1', color: '#d97706', kind: 'line', unit: 'u' },
+        { key: 'confecciones', label: 'Confecciones (u.)', category: 'operaciones', axis: 'y1', color: '#0891b2', kind: 'line', unit: 'u' },
+        { key: 'devoluciones', label: 'Devoluciones (u.)', category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u' },
+        { key: 'cambios', label: 'Cambios (u.)', category: 'logistica', axis: 'y1', color: '#db2777', kind: 'line', unit: 'u' },
     ];
 
     // Series visibles por defecto: las $ de Ventas Totales + Ganancias + Costes
@@ -377,6 +378,10 @@
     function fmtUnits(v) {
         return Math.round(v).toLocaleString('es-AR') + ' u.';
     }
+
+    // Fast lookup: series key -> def (evita depender del índice)
+    const SERIES_BY_KEY = {};
+    SERIES_DEF.forEach(function (d) { SERIES_BY_KEY[d.key] = d; });
 
     // Build datasets once; we hide/show via dataset.hidden toggle.
     const datasets = SERIES_DEF.map(function (d) {
@@ -546,53 +551,122 @@
 
     // ── Filter badges ──
     const badgesContainer = document.getElementById('seriesBadges');
+    const BADGE_BASE =
+        'series-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
+
+    function hexToRgba(hex, alpha) {
+        if (!hex) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
+        var h = String(hex).replace('#', '').trim();
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        if (h.length !== 6) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
+        var r = parseInt(h.slice(0, 2), 16);
+        var g = parseInt(h.slice(2, 4), 16);
+        var b = parseInt(h.slice(4, 6), 16);
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + String(alpha || 1) + ')';
+    }
+
+    function updateBadgeStyle(btn, active, seriesDef) {
+        btn.className = BADGE_BASE;
+        if (!seriesDef || !seriesDef.color) {
+            // Fallback seguro: evita badges “en blanco” si faltara def
+            btn.style.backgroundColor = active ? '#0f172a' : '#ffffff';
+            btn.style.borderColor = active ? '#0f172a' : '#e2e8f0';
+            btn.style.color = active ? '#ffffff' : '#64748b';
+            btn.style.opacity = active ? '1' : '0.8';
+            btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.08)' : 'none';
+            btn.style.fontWeight = active ? '700' : '600';
+            return;
+        }
+        var c = seriesDef.color;
+        if (active) {
+            // Evitar `color-mix()` (no siempre soportado): usar RGBA derivado del hex.
+            btn.style.backgroundColor = hexToRgba(c, 0.18);
+            btn.style.borderColor = c;
+            btn.style.color = '#0f172a';
+            btn.style.opacity = '1';
+            btn.style.boxShadow = '0 1px 3px rgba(15,23,42,0.08)';
+            btn.style.fontWeight = '700';
+        } else {
+            btn.style.backgroundColor = '#ffffff';
+            btn.style.borderColor = '#e2e8f0';
+            btn.style.color = '#64748b';
+            btn.style.opacity = '0.8';
+            btn.style.boxShadow = 'none';
+            btn.style.fontWeight = '600';
+        }
+    }
+
     SERIES_DEF.forEach(function (d, i) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.key = d.key;
         btn.dataset.category = d.category;
-        btn.className = 'series-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border transition';
         btn.innerHTML =
-            '<span class="w-2.5 h-2.5 rounded-full" style="background:' + d.color + '"></span>' +
-            '<span>' + d.label + '</span>';
+            '<span class="w-2.5 h-2.5 shrink-0 rounded-full shadow-sm" style="background:' +
+            d.color +
+            ';box-shadow:inset 0 0 0 1px rgba(15,23,42,0.1)"></span>' +
+            '<span class="text-left leading-tight">' +
+            d.label +
+            '</span>';
         btn.addEventListener('click', function () {
             const ds = chart.data.datasets[i];
             ds.hidden = !ds.hidden;
-            updateBadgeStyle(btn, !ds.hidden);
+            updateBadgeStyle(btn, !ds.hidden, d);
             chart.update();
         });
         badgesContainer.appendChild(btn);
-        updateBadgeStyle(btn, !datasets[i].hidden);
+        updateBadgeStyle(btn, !datasets[i].hidden, d);
     });
 
-    function updateBadgeStyle(btn, active) {
-        if (active) {
-            btn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
-            btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200', 'opacity-60');
-        } else {
-            btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200', 'opacity-60');
-            btn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
-        }
+    function setCategoryButtonVisual(activeCat) {
+        document.querySelectorAll('.category-btn').forEach(function (b) {
+            var cat = b.dataset.category;
+            // No depender de Tailwind dentro de data-attributes: estilado inline robusto.
+            b.className = 'category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition';
+            b.style.boxShadow = 'none';
+            b.style.outline = 'none';
+
+            var isActive = (cat === activeCat);
+            var bg = '#ffffff';
+            var border = '#cbd5e1';
+            var text = '#475569';
+            var ring = null;
+
+            if (cat === 'all') {
+                if (isActive) { bg = '#1e293b'; border = '#1e293b'; text = '#ffffff'; }
+                else { bg = '#ffffff'; border = '#cbd5e1'; text = '#475569'; }
+            } else if (cat === 'ventas') {
+                if (isActive) { bg = '#4f46e5'; border = '#4f46e5'; text = '#ffffff'; ring = '0 0 0 3px rgba(79,70,229,0.22)'; }
+                else { bg = 'rgba(79,70,229,0.10)'; border = 'rgba(79,70,229,0.28)'; text = '#312e81'; }
+            } else if (cat === 'operaciones') {
+                if (isActive) { bg = '#047857'; border = '#047857'; text = '#ffffff'; ring = '0 0 0 3px rgba(4,120,87,0.22)'; }
+                else { bg = 'rgba(4,120,87,0.10)'; border = 'rgba(4,120,87,0.28)'; text = '#064e3b'; }
+            } else if (cat === 'logistica') {
+                if (isActive) { bg = '#e11d48'; border = '#e11d48'; text = '#ffffff'; ring = '0 0 0 3px rgba(225,29,72,0.22)'; }
+                else { bg = 'rgba(225,29,72,0.10)'; border = 'rgba(225,29,72,0.28)'; text = '#881337'; }
+            }
+
+            b.style.backgroundColor = bg;
+            b.style.borderColor = border;
+            b.style.color = text;
+            b.style.boxShadow = ring ? ring : 'none';
+        });
     }
+
+    setCategoryButtonVisual('all');
 
     // ── Category buttons ──
     document.querySelectorAll('.category-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const cat = btn.dataset.category;
-            // Update active style on category buttons
-            document.querySelectorAll('.category-btn').forEach(function (b) {
-                b.classList.remove('bg-slate-800', 'text-white', 'border-slate-800');
-                b.classList.add('border-slate-300', 'text-slate-600');
-            });
-            btn.classList.add('bg-slate-800', 'text-white', 'border-slate-800');
-            btn.classList.remove('border-slate-300', 'text-slate-600');
+            setCategoryButtonVisual(cat);
 
-            // Update datasets visibility
             chart.data.datasets.forEach(function (ds, idx) {
                 const badge = badgesContainer.querySelector('[data-key="' + ds._key + '"]');
-                const visible = (cat === 'all') ? DEFAULT_VISIBLE.has(ds._key) : (ds._category === cat);
+                const def = SERIES_BY_KEY[ds._key];
+                const visible = cat === 'all' ? DEFAULT_VISIBLE.has(ds._key) : ds._category === cat;
                 ds.hidden = !visible;
-                if (badge) updateBadgeStyle(badge, visible);
+                if (badge && def) updateBadgeStyle(badge, visible, def);
             });
             chart.update();
         });

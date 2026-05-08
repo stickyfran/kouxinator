@@ -48,6 +48,7 @@ urlpatterns = [
     # Detalles
     path('detalles/<int:pk>/eliminar/', views.detalle_delete, name='detalle_delete'),
     path('detalles/<int:pk>/costos/', views.detalle_costos_update, name='detalle_costos_update'),
+    path('detalles/<int:pk>/precio/', views.detalle_precio_update, name='detalle_precio_update'),
 
     # Historial de Unidad Física
     path('unidades/<int:pk>/historial/', views.unidad_historial, name='unidad_historial'),

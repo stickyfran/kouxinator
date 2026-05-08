@@ -602,6 +602,21 @@ class Modelo(SoftDeleteMixin):
     precio_lista = models.DecimalField(
         max_digits=10, decimal_places=2, verbose_name="Precio de lista"
     )
+    woocommerce_sku = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name="WooCommerce SKU",
+        help_text="SKU del producto/variación en WooCommerce para sincronizar precios",
+    )
+    woocommerce_product_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="WooCommerce Product ID",
+        help_text="ID del producto (padre) en WooCommerce donde vive la variación con este SKU.",
+    )
     imagen = models.ImageField(
         upload_to='modelos/', blank=True, null=True,
         verbose_name="Imagen del modelo",

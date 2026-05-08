@@ -1,3 +1,4 @@
+import os
 from django.shortcuts import render, get_object_or_404, redirect
 from django import forms
 from django.contrib import messages
@@ -23,11 +24,20 @@ from .models import (
     DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
-from ventas.models import CanalVenta, EsquemaPrecioCanal
+from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
 from kouxinator.roles import tiene_permiso
 from notificaciones.models import Notificacion
+
+from integrations.woocommerce_push import (
+    WooPushConfig,
+    WooPushError,
+    build_item,
+    push_prices,
+    run_tarjeta_push_for_queryset,
+    tarjeta_price_for_precio_lista,
+)
 from simple_history.utils import bulk_update_with_history
 
 
@@ -540,6 +550,61 @@ def edicion_masiva_precios(request):
         'categoria_choices': Modelo.CATEGORIA_PRECIO_CHOICES,
         'cat_rows': [{'letra': c.letra, 'precio': c.precio} for c in PrecioCategoria.objects.all().order_by('letra')],
     })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def edicion_masiva_woo_push(request):
+    """Envío masivo de precio Tarjeta → WooCommerce (todos los modelos con WooCommerce Product ID)."""
+    dry_run = (request.POST.get('dry_run') or '').strip() == '1'
+    qs = (
+        Modelo.objects.filter(is_deleted=False)
+        .exclude(woocommerce_product_id__isnull=True)
+        .exclude(woocommerce_product_id=0)
+    )
+    try:
+        res, items, skipped, conflicts = run_tarjeta_push_for_queryset(qs, dry_run=dry_run)
+    except WooPushError as e:
+        messages.error(request, f'WooCommerce: {e}')
+        return redirect('produccion:edicion_masiva_precios')
+    except Exception as e:
+        messages.error(request, f'WooCommerce: {e}')
+        return redirect('produccion:edicion_masiva_precios')
+
+    if not items:
+        messages.warning(request, 'No hay modelos con WooCommerce Product ID para sincronizar.')
+        return redirect('produccion:edicion_masiva_precios')
+
+    verb = 'Simulación' if dry_run else 'Sincronización'
+    messages.success(
+        request,
+        f'{verb} WooCommerce OK. Actualizados={res.get("updated")} dry_run={res.get("dry_run")}',
+    )
+    if skipped:
+        messages.info(request, f'Modelos sin Product ID WooCommerce (omitidos): {skipped}.')
+    if conflicts:
+        messages.warning(
+            request,
+            f'Hay product_id con precios tarjeta distintos entre modelos ({len(conflicts)}). '
+            'Se envió un solo precio por product_id.',
+        )
+    if res.get('missing_variation'):
+        mv = res['missing_variation']
+        messages.warning(
+            request,
+            f'Variaciones no encontradas: {len(mv) if isinstance(mv, (list, tuple, set)) else mv}',
+        )
+    if res.get('not_found'):
+        nf = res['not_found']
+        messages.warning(
+            request,
+            f'Productos no encontrados: {len(nf) if isinstance(nf, (list, tuple, set)) else nf}',
+        )
+    if res.get('errors'):
+        messages.warning(request, f'Errores reportados por el plugin: {len(res["errors"])}')
+
+    return redirect('produccion:edicion_masiva_precios')
 
 
 @login_required
@@ -2796,6 +2861,8 @@ def modelo_edit(request, pk):
                         'costo_corte': modelo.costo_corte,
                         'taller_confeccion': modelo.taller_confeccion,
                         'costo_confeccion': modelo.costo_confeccion,
+                            'woocommerce_product_id': modelo.woocommerce_product_id,
+                            'woocommerce_sku': modelo.woocommerce_sku,
                     }
                     if modelo.imagen:
                         update_fields['imagen'] = modelo.imagen
@@ -2959,6 +3026,45 @@ def modelo_insumos_json(request, pk):
 
 
 @login_required
+@permiso_required('modelos.editar')
+@require_POST
+def modelo_push_woocommerce(request, pk):
+    """
+    Push precio tarjeta de un modelo a WooCommerce vía plugin WP.
+    Si no hay SKU, el plugin aplica el precio a todas las variaciones del product_id.
+    """
+    modelo = get_object_or_404(Modelo, pk=pk)
+    if not modelo.woocommerce_product_id:
+        messages.error(request, 'Este modelo no tiene WooCommerce Product ID configurado.')
+        return redirect('produccion:modelo_edit', pk=pk)
+
+    try:
+        precio = tarjeta_price_for_precio_lista(modelo.precio_lista)
+    except WooPushError as e:
+        messages.error(request, str(e))
+        return redirect('produccion:modelo_edit', pk=pk)
+
+    dry_run = (request.POST.get('dry_run') or '').strip() == '1'
+    try:
+        cfg = WooPushConfig.from_env()
+        item = build_item(modelo.woocommerce_product_id, modelo.woocommerce_sku or None, precio)
+        res = push_prices(cfg, [item], dry_run=dry_run)
+        messages.success(request, f"WooCommerce: push OK. Updated={res.get('updated')} dry_run={res.get('dry_run')}")
+        if res.get('missing_variation'):
+            messages.warning(request, f"Variación no encontrada: {res.get('missing_variation')}")
+        if res.get('not_found'):
+            messages.warning(request, f"Producto no encontrado: {res.get('not_found')}")
+        if res.get('errors'):
+            messages.warning(request, f"Errores: {len(res.get('errors') or [])}")
+    except WooPushError as e:
+        messages.error(request, f'WooCommerce push error: {e}')
+    except Exception as e:
+        messages.error(request, f'Error inesperado en push: {e}')
+
+    return redirect('produccion:modelo_edit', pk=pk)
+
+
+@login_required
 @permiso_required('modelos.eliminar')
 def modelo_delete(request, pk):
     modelo = get_object_or_404(Modelo, pk=pk)
@@ -2996,7 +3102,7 @@ def modelo_export(request):
 @permiso_required('unidades.ver')
 def unidad_list(request):
     unidades = UnidadFisica.objects.select_related(
-        'modelo', 'taller_corte', 'taller_confeccion'
+        'modelo', 'taller_corte', 'taller_confeccion', 'deposito'
     )
     # Filtros
     estado = request.GET.get('estado')
@@ -3021,25 +3127,41 @@ def unidad_list(request):
                 sub |= Q(pk=int(tok))
             q_obj &= sub
         unidades = unidades.filter(q_obj)
-    # Excluir unidades en STOCK que ya están asignadas a un depósito
-    excluir_deposito = request.GET.get('excluir_deposito', '1')
-    if excluir_deposito != '0':
-        # Solo excluimos las de estado STOCK con depósito, el resto siempre se muestra
+    # Por defecto se listan todas las unidades (incluye STOCK en depósito).
+    # excluir_deposito=1: ocultar solo STOCK+depósito (vista tipo "stock disponible local").
+    solo_sin_deposito = request.GET.get('excluir_deposito') == '1'
+    if solo_sin_deposito:
         unidades = unidades.exclude(estado_produccion='STOCK', deposito__isnull=False)
 
-    # Más densidad para listados grandes
-    paginator = Paginator(unidades, 100)
+    # Listado amplio por página (búsqueda operational)
+    paginator = Paginator(unidades, 1000)
     page = paginator.get_page(request.GET.get('page'))
     qd = request.GET.copy()
-    if 'page' in qd:
-        qd.pop('page')
+    qd.pop('page', None)
     query_string = qd.urlencode()
+
+    qd_nav = request.GET.copy()
+    qd_nav.pop('page', None)
+    qd_nav.pop('estado', None)
+    query_string_sin_estado = qd_nav.urlencode()
+
+    qd_nav_no_ex = qd_nav.copy()
+    qd_nav_no_ex.pop('excluir_deposito', None)
+    query_string_deposito_ver_todas = qd_nav_no_ex.urlencode()
+    qd_solo_local = qd_nav_no_ex.copy()
+    qd_solo_local['excluir_deposito'] = '1'
+    query_string_deposito_solo_local = qd_solo_local.urlencode()
+
     return render(request, 'produccion/unidad_list.html', {
         'unidades': page,
         'estados': UnidadFisica.ESTADOS,
         'estado_actual': estado,
         'q': q,
         'query_string': query_string,
+        'query_string_sin_estado': query_string_sin_estado,
+        'query_string_deposito_ver_todas': query_string_deposito_ver_todas,
+        'query_string_deposito_solo_local': query_string_deposito_solo_local,
+        'solo_sin_deposito': solo_sin_deposito,
     })
 
 
@@ -3556,7 +3678,25 @@ def avanzar_estado(request, pk):
     # Auto: si la unidad llegó a STOCK y pertenece a un pedido, revisar si todos los items están listos
     if nuevo_estado == 'STOCK':
         try:
-            from ventas.models import EstadoPedido as _EP
+            from ventas.models import EstadoPedido as _EP, DetallePedido as _DP, Pedido as _Ped
+            from ventas.pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
+
+            p_sync = (
+                _Ped.objects.filter(pk=unidad.pedido_id).first()
+                if unidad.pedido_id
+                else None
+            )
+            if not p_sync:
+                dp0 = (
+                    _DP.objects.filter(unidad_fisica_id=unidad.pk, is_deleted=False)
+                    .select_related('pedido')
+                    .first()
+                )
+                if dp0:
+                    p_sync = dp0.pedido
+            if p_sync:
+                sincronizar_deposito_unidades_stock_pedido(p_sync, request.user)
+
             detalle = unidad.detallepedido
             pedido = detalle.pedido
             if pedido:
@@ -3607,6 +3747,9 @@ def avanzar_estado_bulk(request):
     taller_corte_obj = Taller.objects.filter(pk=taller_corte_id).first() if taller_corte_id else None
     taller_confeccion_obj = Taller.objects.filter(pk=taller_confeccion_id).first() if taller_confeccion_id else None
 
+    pedidos_a_sinc_deposito = set()
+    from ventas.models import DetallePedido as _DPSync
+
     for unidad in unidades:
         antes = snapshot(unidad)
         target = nuevo_estado or unidad.siguiente_estado
@@ -3633,6 +3776,27 @@ def avanzar_estado_bulk(request):
         unidad.save()
         audit_editar(request, unidad, antes)
         avanzadas += 1
+        if target == 'STOCK':
+            if unidad.pedido_id:
+                pedidos_a_sinc_deposito.add(unidad.pedido_id)
+            else:
+                _pid = _DPSync.objects.filter(
+                    unidad_fisica_id=unidad.pk, is_deleted=False
+                ).values_list('pedido_id', flat=True).first()
+                if _pid:
+                    pedidos_a_sinc_deposito.add(_pid)
+
+    if pedidos_a_sinc_deposito:
+        try:
+            from ventas.models import Pedido as _PedSync
+            from ventas.pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
+
+            for _pks in pedidos_a_sinc_deposito:
+                _pp = _PedSync.objects.filter(pk=_pks).first()
+                if _pp:
+                    sincronizar_deposito_unidades_stock_pedido(_pp, request.user)
+        except Exception:
+            pass
 
     # Auto: actualizar pedidos cuyos items todos llegaron a STOCK
     if nuevo_estado == 'STOCK' or (not nuevo_estado and avanzadas):
@@ -4058,8 +4222,11 @@ def deposito_detail(request, pk):
     from .models import Deposito, DepositoMovimiento
     deposito = get_object_or_404(Deposito.objects.prefetch_related('unidades'), pk=pk)
 
-    # Unidades en el depósito
+    # Unidades en el depósito (solo activas — las soft-deleted no se listan pero pueden verse en Historial)
     unidades = deposito.unidades.filter(is_deleted=False).select_related('modelo')
+    unidades_eliminadas_en_deposito = UnidadFisica.all_objects.filter(
+        deposito=deposito, is_deleted=True
+    ).count()
 
     # Cliente asignado (si es depósito de mayorista)
     cliente_asignado = deposito.clientes_asignados.filter(es_mayorista=True, is_deleted=False).first()
@@ -4077,6 +4244,7 @@ def deposito_detail(request, pk):
     return render(request, 'produccion/deposito_detail.html', {
         'deposito': deposito,
         'unidades': unidades,
+        'unidades_eliminadas_en_deposito': unidades_eliminadas_en_deposito,
         'cliente_asignado': cliente_asignado,
         'page_obj': page_obj,
         'movimientos': page_obj.object_list,

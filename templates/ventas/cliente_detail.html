@@ -253,16 +253,26 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                     <td class="px-4 py-3">
                         <div class="space-y-1">
                             {% for detalle in p.items.all %}
-                            <div class="text-xs">
+                            <div class="text-xs leading-snug">
                                 {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
-                                <span class="font-semibold text-slate-700">{{ detalle.unidad_fisica.modelo.nombre }}</span>
-                                <span class="text-slate-500">· {{ detalle.unidad_fisica.modelo.color }} · {{ detalle.unidad_fisica.modelo.talle }}</span>
+                                <span class="font-mono font-bold text-indigo-600 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
+                                <span class="mx-1 text-slate-300">·</span>
+                                <span class="font-semibold text-slate-800">{{ detalle.unidad_fisica.modelo.nombre }}</span>
+                                <span class="mx-1 text-slate-300">·</span>
+                                <span class="text-slate-600">{{ detalle.unidad_fisica.modelo.color }}</span>
+                                <span class="mx-1 text-slate-300">·</span>
+                                <span class="text-slate-600">{% if detalle.unidad_fisica.modelo.talle == 'UNI' %}Único{% else %}{{ detalle.unidad_fisica.modelo.talle }}{% endif %}</span>
                                 {% elif detalle.unidad_fisica %}
+                                <span class="font-mono font-bold text-indigo-600 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
+                                <span class="mx-1 text-slate-300">·</span>
                                 <span class="font-semibold text-purple-700">{{ detalle.descripcion|default:detalle.unidad_fisica.notas_medidas|default:"Personalizada" }}</span>
                                 {% else %}
+                                <span class="font-mono text-slate-400 tabular-nums">—</span>
+                                <span class="mx-1 text-slate-300">·</span>
                                 <span class="font-semibold text-slate-700">{{ detalle.descripcion|default:"Item" }}</span>
                                 {% endif %}
-                                <span class="text-emerald-600 font-semibold ml-1">${{ detalle.precio_final_cobrado|pesos }}</span>
+                                <span class="mx-1 text-slate-300">·</span>
+                                <span class="text-emerald-600 font-bold tabular-nums">${{ detalle.precio_final_cobrado|pesos }}</span>
                             </div>
                             {% empty %}
                             <span class="text-xs text-slate-400">Sin artículos</span>

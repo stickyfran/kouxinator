@@ -41,6 +41,7 @@ urlpatterns = [
     path('modelos/<int:pk>/quick-add/', views.modelo_quick_add, name='modelo_quick_add'),
     path('modelos/quick-add-talle/', views.modelo_quick_add_talle, name='modelo_quick_add_talle'),
     path('modelos/<int:pk>/insumos-json/', views.modelo_insumos_json, name='modelo_insumos_json'),
+    path('modelos/<int:pk>/woocommerce/push/', views.modelo_push_woocommerce, name='modelo_push_woocommerce'),
     path('modelos/exportar/', views.modelo_export, name='modelo_export'),
 
     # Insumos
@@ -101,6 +102,7 @@ urlpatterns = [
     path('ajustes/', views.ajustes, name='ajustes'),
     path('ajustes/costos-masivos/', views.costos_masivos, name='costos_masivos'),
     path('ajustes/edicion-masiva-precios/', views.edicion_masiva_precios, name='edicion_masiva_precios'),
+    path('ajustes/edicion-masiva-precios/woo-push/', views.edicion_masiva_woo_push, name='edicion_masiva_woo_push'),
     path('ajustes/edicion-masiva-precios/set-categoria/', views.set_categoria_precio, name='set_categoria_precio'),
     path('ajustes/categorias-precio/', views.categorias_precio, name='categorias_precio'),
 

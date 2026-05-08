@@ -17,8 +17,10 @@ from urllib.parse import urlparse
 import csv, json, io
 from PIL import Image
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
+from .pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
+from .pedido_produccion_cancel import cancelar_produccion_pedido
 from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, DetallePedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
-from produccion.models import UnidadFisica, Modelo, DepositoMovimiento
+from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, q_stock_disponible_local
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required, tiene_permiso
 
@@ -37,10 +39,14 @@ def _safe_redirect(next_url, fallback_url):
 
 
 def _ajax_or_redirect(request, msg, redirect_url):
-    """Return JSON for AJAX requests, or redirect with message."""
+    """Return JSON for AJAX requests, or redirect with message.
+    redirect_url: nombre de URL (str) o tupla (nombre, *args) como en _safe_redirect.
+    """
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return JsonResponse({'ok': True, 'msg': msg})
     messages.success(request, msg)
+    if isinstance(redirect_url, tuple):
+        return redirect(redirect_url[0], *redirect_url[1:])
     return redirect(redirect_url)
 
 
@@ -741,6 +747,7 @@ def pedido_detail(request, pk):
     edit_form = PedidoForm(instance=pedido)
     if request.method == 'POST' and 'edit_pedido' in request.POST:
         antes = snapshot(pedido)
+        estado_previo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
         edit_form = PedidoForm(request.POST, instance=pedido)
         if edit_form.is_valid():
             pedido = edit_form.save(commit=False)
@@ -748,6 +755,22 @@ def pedido_detail(request, pk):
                 sincronizar_estado_logistico(pedido, pedido.estado_envio)
             pedido.save()
             audit_editar(request, pedido, antes)
+            # Si el pedido pasa a Cancelado, cancelar producción no fabricada (PENDIENTE/CORTE/PERSONALIZADA)
+            estado_nuevo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+            if estado_previo_nombre != 'Cancelado' and estado_nuevo_nombre == 'Cancelado':
+                u_c, d_c = cancelar_produccion_pedido(pedido, request.user)
+                if u_c:
+                    pedido.calcular_total()
+                    messages.info(
+                        request,
+                        f'Cancelación: se dieron de baja {u_c} unidad(es) de producción no fabricadas (se preserva historial).',
+                    )
+            n_sync = sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+            if n_sync:
+                messages.info(
+                    request,
+                    f'Se alinearon {n_sync} unidad(es) en STOCK al depósito del mayorista o "Pedidos" según el pedido.',
+                )
             messages.success(request, 'Pedido actualizado.')
             return redirect('ventas:pedido_detail', pk=pedido.pk)
         messages.error(request, 'Revisá los datos del pedido.')
@@ -785,10 +808,12 @@ def pedido_detail(request, pk):
                     usuario=request.user,
                     notas=f'Reservado para Pedido #{pedido.pk}',
                 )
+            unidad.pedido = pedido
             unidad.save()
         else:
             # Venta directa: marcar como vendido
             unidad.estado_produccion = 'VENDIDO'
+            unidad.pedido = pedido
             if not unidad.fecha_vendido:
                 unidad.fecha_vendido = timezone.now()
             if unidad.deposito_id:
@@ -803,6 +828,12 @@ def pedido_detail(request, pk):
             unidad.save()
         # Recalcular total
         pedido.calcular_total()
+        n_sync = sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+        if n_sync:
+            messages.info(
+                request,
+                f'Se alinearon {n_sync} unidad(es) en STOCK de este pedido con el depósito correcto.',
+            )
         audit_crear(request, detalle)
         messages.success(request, 'Detalle agregado.')
         return redirect('ventas:pedido_detail', pk=pedido.pk)
@@ -873,6 +904,53 @@ def pedido_detail(request, pk):
         )
     )
 
+    stock_rows = (
+        UnidadFisica.objects.filter(q_stock_disponible_local())
+        .values(
+            'modelo_id',
+            'modelo__nombre',
+            'modelo__genero',
+            'modelo__talle',
+            'modelo__color',
+            'modelo__precio_lista',
+        )
+        .annotate(stock_disponible=Count('id'))
+    )
+    modelos_con_stock = [
+        {
+            'pk': r['modelo_id'],
+            'nombre': r['modelo__nombre'],
+            'genero': r['modelo__genero'],
+            'talle': r['modelo__talle'],
+            'color': r['modelo__color'],
+            'precio_lista': str(r['modelo__precio_lista']),
+            'stock_disponible': r['stock_disponible'],
+        }
+        for r in stock_rows
+    ]
+    modelos_con_stock.sort(
+        key=lambda x: (
+            x['nombre'],
+            Modelo.TALLES_STANDARD.index(x['talle']) if x['talle'] in Modelo.TALLES_STANDARD else 999,
+            x['color'],
+        )
+    )
+
+    # Historial del pedido (django-simple-history)
+    pedido_historial = pedido.history.all().order_by('-history_date')[:50]
+
+    # Historial de precios por ítems (solo modificaciones)
+    historial_precios = []
+    try:
+        HistDet = DetallePedido.history.model
+        historial_precios = list(
+            HistDet.objects.filter(pedido_id=pedido.pk, history_type='~')
+            .only('id', 'pedido_id', 'precio_final_cobrado', 'history_date', 'history_user', 'history_type')
+            .order_by('-history_date')[:80]
+        )
+    except Exception:
+        historial_precios = []
+
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
         'detalles': detalles,
@@ -889,14 +967,17 @@ def pedido_detail(request, pk):
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
         'comprobante_fiscal': comprobante_fiscal,
         'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
+        'modelos_con_stock_json': json.dumps(modelos_con_stock, cls=DjangoJSONEncoder),
         'metodos_pago_json': json.dumps([{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()], cls=DjangoJSONEncoder),
+        'pedido_historial': pedido_historial,
+        'historial_precios': historial_precios,
     })
 
 
 @login_required
 @permiso_required('ventas.editar')
 def agregar_item_pedido(request, pk):
-    """Agrega un item de producción o personalizado a un pedido existente."""
+    """Agrega un item de producción, desde stock local o personalizado a un pedido existente."""
     pedido = get_object_or_404(Pedido, pk=pk)
     
     # Detectar si viene del dashboard para redirigir correctamente
@@ -907,7 +988,7 @@ def agregar_item_pedido(request, pk):
             return redirect('ventas:dashboard')
         return redirect('ventas:pedido_detail', pk=pk)
 
-    tipo_item = request.POST.get('tipo_item', '').strip()  # 'producir' o 'libre'
+    tipo_item = request.POST.get('tipo_item', '').strip()  # 'producir', 'stock' o 'libre'
 
     if tipo_item == 'producir':
         # Item a producir (cascada modelo/talle/color)
@@ -990,6 +1071,108 @@ def agregar_item_pedido(request, pk):
 
         msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
         messages.success(request, f'Se agregaron {cantidad} unidad(es) de {modelo_final} a producir.{msg_extra}')
+
+    elif tipo_item == 'stock':
+        p_modelo_pk = request.POST.get('modelo_pk', '').strip()
+        p_precio = request.POST.get('precio', '0').strip()
+        p_cantidad = request.POST.get('cantidad', '1').strip()
+
+        if not p_modelo_pk:
+            messages.error(request, 'Seleccioná un modelo con stock disponible.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        try:
+            precio = Decimal(p_precio)
+            cantidad = int(p_cantidad)
+        except (ValueError, InvalidOperation):
+            messages.error(request, 'Precio o cantidad inválidos.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        if cantidad < 1:
+            messages.error(request, 'La cantidad debe ser al menos 1.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        try:
+            item_modelo = Modelo.objects.get(pk=int(p_modelo_pk))
+        except (Modelo.DoesNotExist, ValueError):
+            messages.error(request, 'El modelo seleccionado no existe.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        unidades_a_asignar = list(
+            item_modelo.unidades.filter(q_stock_disponible_local()).order_by('pk')[:cantidad]
+        )
+        if len(unidades_a_asignar) < cantidad:
+            messages.error(
+                request,
+                f'Stock insuficiente para {item_modelo}: hay {len(unidades_a_asignar)} disponible(s), pediste {cantidad}.',
+            )
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        with transaction.atomic():
+            for unidad in unidades_a_asignar:
+                DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
+
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    precio_final_cobrado=precio,
+                    estado_previo=unidad.estado_produccion,
+                )
+                if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
+                    deposito_mayorista = pedido.cliente.deposito
+                    if unidad.deposito_id != deposito_mayorista.pk:
+                        if unidad.deposito_id:
+                            DepositoMovimiento.objects.create(
+                                deposito=unidad.deposito,
+                                unidad_fisica=unidad,
+                                tipo_movimiento='SALIDA',
+                                usuario=request.user,
+                                notas=f'Transferido a depósito de {pedido.cliente.nombre}',
+                            )
+                        unidad.deposito = deposito_mayorista
+                        DepositoMovimiento.objects.create(
+                            deposito=deposito_mayorista,
+                            unidad_fisica=unidad,
+                            tipo_movimiento='ENTRADA',
+                            usuario=request.user,
+                            notas=f'Reservado para Pedido #{pedido.pk}',
+                        )
+                    unidad.pedido = pedido
+                    unidad.save()
+                else:
+                    unidad.estado_produccion = 'VENDIDO'
+                    unidad.pedido = pedido
+                    unidad.fecha_vendido = timezone.now()
+                    if unidad.deposito_id:
+                        DepositoMovimiento.objects.create(
+                            deposito=unidad.deposito,
+                            unidad_fisica=unidad,
+                            tipo_movimiento='SALIDA',
+                            usuario=request.user,
+                            notas='Venta directa desde depósito',
+                        )
+                        unidad.deposito = None
+                    unidad.save()
+                audit_crear(request, detalle)
+
+            pedido.calcular_total()
+            sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+
+        msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
+        messages.success(
+            request,
+            f'Se agregaron {cantidad} unidad(es) de {item_modelo} desde stock.{msg_extra}',
+        )
 
     elif tipo_item == 'libre':
         # Item personalizado libre
@@ -1190,8 +1373,13 @@ def pedido_delete(request, pk):
         unidades_to_update = []
         for detalle in detalles:
             if detalle.unidad_fisica:
-                detalle.unidad_fisica.estado_produccion = detalle.estado_previo or 'STOCK'
-                unidades_to_update.append(detalle.unidad_fisica)
+                u = detalle.unidad_fisica
+                # Si es unidad creada para producción de este pedido y NO está fabricada, cancelarla.
+                if (u.pedido_id == pedido.pk) and (u.estado_produccion not in ('CORTE_LISTO', 'CONFECCION', 'STOCK', 'VENDIDO')):
+                    u.soft_delete(user=request.user)
+                else:
+                    u.estado_produccion = detalle.estado_previo or 'STOCK'
+                    unidades_to_update.append(u)
             detalle.soft_delete(user=request.user)
         if unidades_to_update:
             UnidadFisica.objects.bulk_update(unidades_to_update, ['estado_produccion'])
@@ -1259,6 +1447,47 @@ def detalle_costos_update(request, pk):
     audit_editar(request, detalle, antes)
     messages.success(request, 'Costos asignados al item.')
     return redirect('ventas:pedido_detail', pk=pedido_pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+@require_POST
+def detalle_precio_update(request, pk):
+    """Actualiza el precio_final_cobrado de un ítem del pedido (historizable)."""
+    detalle = get_object_or_404(DetallePedido.all_objects.select_related('pedido'), pk=pk)
+    pedido = detalle.pedido
+    if detalle.is_deleted:
+        messages.error(request, 'No se puede editar el precio de un item eliminado.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    raw = (request.POST.get('precio_final_cobrado', '') or '').strip().replace(' ', '')
+    if raw == '':
+        messages.error(request, 'Ingresá un precio.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    # tolerar "1.234,56" y "1234.56"
+    try:
+        if ',' in raw and '.' in raw:
+            raw = raw.replace('.', '').replace(',', '.')
+        else:
+            raw = raw.replace(',', '.')
+        nuevo_precio = Decimal(raw)
+    except (InvalidOperation, ValueError):
+        messages.error(request, 'Precio inválido. Usá números (ej: 1500 o 1500,50).')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    if nuevo_precio < 0:
+        messages.error(request, 'El precio no puede ser negativo.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    antes = snapshot(detalle)
+    detalle.precio_final_cobrado = nuevo_precio
+    detalle.save(update_fields=['precio_final_cobrado'])
+    audit_editar(request, detalle, antes)
+    pedido.calcular_total()
+
+    messages.success(request, 'Precio actualizado.')
+    return redirect('ventas:pedido_detail', pk=pedido.pk)
 
 
 @login_required
@@ -1737,10 +1966,12 @@ def venta_rapida(request, modelo_pk=None):
                                 usuario=request.user,
                                 notas=f'Reservado para Pedido #{pedido.pk}',
                             )
+                        unidad.pedido = pedido
                         unidad.save()
                     else:
                         # Venta directa: marcar como vendido
                         unidad.estado_produccion = 'VENDIDO'
+                        unidad.pedido = pedido
                         unidad.fecha_vendido = timezone.now()
                         if unidad.deposito_id:
                             DepositoMovimiento.objects.create(
@@ -1809,6 +2040,7 @@ def venta_rapida(request, modelo_pk=None):
                     audit_crear(request, detalle)
 
             pedido.calcular_total()
+            sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
 
             # Guardar imágenes adjuntas (comprimidas a WebP)
             for f in request.FILES.getlist('imagenes'):

@@ -332,7 +332,19 @@
                     <span class="text-slate-300">—</span>
                     {% endif %}
                 </td>
-                <td class="px-6 py-4 text-sm text-right font-bold text-emerald-600">${{ d.precio_final_cobrado|pesos }}</td>
+                <td class="px-6 py-4 text-sm text-right">
+                    <div class="font-bold text-emerald-600 tabular-nums">${{ d.precio_final_cobrado|pesos }}</div>
+                    {% if 'ventas.editar' in user_permisos and not d.is_deleted %}
+                    <form method="post" action="{% url 'ventas:detalle_precio_update' d.pk %}" class="mt-2 flex items-center justify-end gap-2">
+                        {% csrf_token %}
+                        <input name="precio_final_cobrado" value="{{ d.precio_final_cobrado }}" data-pf inputmode="numeric"
+                               class="w-28 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-right focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                        <button type="submit" class="inline-flex items-center gap-1.5 bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700 transition text-xs">
+                            <i class="fas fa-save"></i> Precio
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
                 <td class="px-6 py-4 text-sm text-right">
                     <a href="{% url 'ventas:detalle_delete' d.pk %}" class="text-red-500 hover:text-red-700 font-semibold"><i class="fas fa-trash mr-1"></i>Quitar</a>
                 </td>
@@ -348,6 +360,77 @@
         <p class="text-sm text-slate-500">Este pedido aún no tiene items. Agregá unidades abajo.</p>
     </div>
     {% endif %}
+</div>
+
+<!-- Historial del Pedido -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+        <i class="fas fa-history text-slate-400"></i>
+        <h2 class="text-lg font-bold text-slate-800">Historial del pedido</h2>
+    </div>
+    <div class="p-6 space-y-6">
+        {% if pedido_historial %}
+        <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Cambios del pedido</div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3 text-left">Fecha</th>
+                            <th class="px-4 py-3 text-left">Usuario</th>
+                            <th class="px-4 py-3 text-left">Tipo</th>
+                            <th class="px-4 py-3 text-left">Estado</th>
+                            <th class="px-4 py-3 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for h in pedido_historial %}
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="px-4 py-3 text-slate-500 font-mono">{{ h.history_date|date:"d/m/Y H:i" }}</td>
+                            <td class="px-4 py-3 text-slate-700">{% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {% if h.history_type == '+' %}Creado{% elif h.history_type == '~' %}Editado{% else %}Eliminado{% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-slate-700">{{ h.estado_logistico.nombre|default:"—" }}</td>
+                            <td class="px-4 py-3 text-right font-bold text-slate-800 tabular-nums">${{ h.monto_total|pesos }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Cambios de precios (ítems)</div>
+            {% if historial_precios %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3 text-left">Fecha</th>
+                            <th class="px-4 py-3 text-left">Usuario</th>
+                            <th class="px-4 py-3 text-left">Item</th>
+                            <th class="px-4 py-3 text-right">Precio</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for hh in historial_precios %}
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="px-4 py-3 text-slate-500 font-mono">{{ hh.history_date|date:"d/m/Y H:i" }}</td>
+                            <td class="px-4 py-3 text-slate-700">{% if hh.history_user %}{{ hh.history_user.get_full_name|default:hh.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</td>
+                            <td class="px-4 py-3 text-slate-700 tabular-nums">#{{ hh.id }}</td>
+                            <td class="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums">${{ hh.precio_final_cobrado|pesos }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-sm text-slate-500">Sin cambios de precio registrados aún.</p>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 <!-- Imágenes del Pedido -->
@@ -929,11 +1012,14 @@
 
         <!-- Tabs -->
         <div class="flex border-b border-slate-200 bg-slate-50">
-            <button id="tab-producir-btn" onclick="showTab('producir')" class="flex-1 px-6 py-3 text-sm font-bold text-purple-600 border-b-2 border-purple-600 bg-white">
-                <i class="fas fa-industry mr-1.5"></i> A Producir
+            <button type="button" id="tab-producir-btn" onclick="showTab('producir')" class="flex-1 px-3 sm:px-5 py-3 text-xs sm:text-sm font-bold text-purple-600 border-b-2 border-purple-600 bg-white">
+                <i class="fas fa-industry mr-1"></i> A Producir
             </button>
-            <button id="tab-libre-btn" onclick="showTab('libre')" class="flex-1 px-6 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition">
-                <i class="fas fa-edit mr-1.5"></i> Pedido Libre
+            <button type="button" id="tab-stock-btn" onclick="showTab('stock')" class="flex-1 px-3 sm:px-5 py-3 text-xs sm:text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition">
+                <i class="fas fa-warehouse mr-1"></i> Desde stock
+            </button>
+            <button type="button" id="tab-libre-btn" onclick="showTab('libre')" class="flex-1 px-3 sm:px-5 py-3 text-xs sm:text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition">
+                <i class="fas fa-edit mr-1"></i> Pedido Libre
             </button>
         </div>
 
@@ -994,6 +1080,58 @@
                         </button>
                         <button type="submit" class="flex items-center gap-2 bg-purple-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-purple-700 transition shadow-sm">
                             <i class="fas fa-plus"></i> Agregar a Producir
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab: Desde stock (misma regla que venta rápida: stock local disponible) -->
+        <div id="tab-stock" class="hidden p-6">
+            <form id="form-stock" method="post" action="{% url 'ventas:agregar_item_pedido' pedido.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="tipo_item" value="stock">
+                <input type="hidden" id="stock-modelo-pk" name="modelo_pk" value="">
+
+                <div class="space-y-4">
+                    <p class="text-xs text-slate-500"><i class="fas fa-info-circle mr-1 text-emerald-600"></i>Solo unidades en <strong>stock local</strong> (sin depósito ni otro pedido). Mayorista: reserva en depósito del cliente.</p>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Modelo</label>
+                            <select id="stock-modelo-select" class="w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                                <option value="">Modelo...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Talle</label>
+                            <select id="stock-talle-select" class="w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" disabled>
+                                <option value="">Talle</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Color</label>
+                            <select id="stock-color-select" class="w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" disabled>
+                                <option value="">Color</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="stock-disponible-hint" class="text-xs text-emerald-700 font-semibold hidden"></p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cantidad</label>
+                            <input type="number" id="stock-cantidad-input" name="cantidad" value="1" min="1" step="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Precio</label>
+                            <input type="text" id="stock-precio-input" name="precio" value="" data-pf placeholder="0" inputmode="numeric" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 justify-end pt-2">
+                        <button type="button" onclick="closeAgregarItemModal()" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="flex items-center gap-2 bg-emerald-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm">
+                            <i class="fas fa-plus"></i> Agregar desde stock
                         </button>
                     </div>
                 </div>
@@ -1066,8 +1204,10 @@
 
     // ─── MODAL AGREGAR ITEM ─────────────────────────────────
     const todosModelos = {{ todos_modelos_json|safe }};
-    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+    const modelosStock = {{ modelos_con_stock_json|safe }};
+    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b', A: '#059669' };
     const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+    const ORDEN_TALLES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
     window.openAgregarItemModal = function() {
         document.getElementById('agregar-item-modal').classList.remove('hidden');
@@ -1081,30 +1221,232 @@
         document.getElementById('producir-ref-modelo-pk').value = '';
         document.getElementById('producir-talle-override').value = '';
         document.getElementById('producir-precio-input').value = '';
+        var fs = document.getElementById('form-stock');
+        if (fs) fs.reset();
+        var sk = document.getElementById('stock-modelo-pk');
+        if (sk) sk.value = '';
+        var spi = document.getElementById('stock-precio-input');
+        if (spi) spi.value = '';
+        var hint = document.getElementById('stock-disponible-hint');
+        if (hint) { hint.classList.add('hidden'); hint.textContent = ''; }
     };
+
+    function setTabBtnActive(btn, active, activeCls) {
+        var inactive = 'flex-1 px-3 sm:px-5 py-3 text-xs sm:text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition';
+        var act = 'flex-1 px-3 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-2 bg-white ' + activeCls;
+        btn.className = active ? act : inactive;
+    }
 
     window.showTab = function(tab) {
-        const tabProducir = document.getElementById('tab-producir');
-        const tabLibre = document.getElementById('tab-libre');
-        const btnProducir = document.getElementById('tab-producir-btn');
-        const btnLibre = document.getElementById('tab-libre-btn');
+        var tabProducir = document.getElementById('tab-producir');
+        var tabStock = document.getElementById('tab-stock');
+        var tabLibre = document.getElementById('tab-libre');
+        var btnProducir = document.getElementById('tab-producir-btn');
+        var btnStock = document.getElementById('tab-stock-btn');
+        var btnLibre = document.getElementById('tab-libre-btn');
 
-        if (tab === 'producir') {
-            tabProducir.classList.remove('hidden');
-            tabLibre.classList.add('hidden');
-            btnProducir.classList.add('text-purple-600', 'border-purple-600', 'bg-white');
-            btnProducir.classList.remove('text-slate-500', 'border-transparent');
-            btnLibre.classList.remove('text-purple-600', 'border-purple-600', 'bg-white');
-            btnLibre.classList.add('text-slate-500', 'border-transparent');
-        } else {
-            tabProducir.classList.add('hidden');
-            tabLibre.classList.remove('hidden');
-            btnLibre.classList.add('text-amber-600', 'border-amber-600', 'bg-white');
-            btnLibre.classList.remove('text-slate-500', 'border-transparent');
-            btnProducir.classList.remove('text-purple-600', 'border-purple-600', 'bg-white');
-            btnProducir.classList.add('text-slate-500', 'border-transparent');
-        }
+        tabProducir.classList.toggle('hidden', tab !== 'producir');
+        if (tabStock) tabStock.classList.toggle('hidden', tab !== 'stock');
+        tabLibre.classList.toggle('hidden', tab !== 'libre');
+
+        setTabBtnActive(btnProducir, tab === 'producir', 'text-purple-600 border-purple-600');
+        if (btnStock) setTabBtnActive(btnStock, tab === 'stock', 'text-emerald-600 border-emerald-600');
+        setTabBtnActive(btnLibre, tab === 'libre', 'text-amber-600 border-amber-600');
+
+        if (tab === 'stock') initStockCascada();
     };
+
+    // ─── CASCADA STOCK (venta rápida / stock local) ─────────
+    function clearStockPks() {
+        var pkInput = document.getElementById('stock-modelo-pk');
+        var precioInput = document.getElementById('stock-precio-input');
+        var hint = document.getElementById('stock-disponible-hint');
+        var cant = document.getElementById('stock-cantidad-input');
+        if (pkInput) pkInput.value = '';
+        if (precioInput) precioInput.value = '';
+        if (hint) { hint.classList.add('hidden'); hint.textContent = ''; }
+        if (cant) { cant.removeAttribute('max'); }
+    }
+
+    function initStockCascada() {
+        var modeloSelect = document.getElementById('stock-modelo-select');
+        var talleSelect = document.getElementById('stock-talle-select');
+        var colorSelect = document.getElementById('stock-color-select');
+        if (!modeloSelect) return;
+        if (!modelosStock.length) {
+            modeloSelect.innerHTML = '<option value="">Sin unidades en stock local</option>';
+            modeloSelect.disabled = true;
+            if (talleSelect) { talleSelect.innerHTML = '<option value="">—</option>'; talleSelect.disabled = true; }
+            if (colorSelect) { colorSelect.innerHTML = '<option value="">—</option>'; colorSelect.disabled = true; }
+            clearStockPks();
+            return;
+        }
+        modeloSelect.disabled = false;
+
+        var unicos = new Map();
+        modelosStock.forEach(function(m) {
+            var key = m.nombre + '|' + m.genero;
+            if (!unicos.has(key)) {
+                var stock = modelosStock.filter(function(x) { return x.nombre === m.nombre && x.genero === m.genero; })
+                    .reduce(function(sum, x) { return sum + x.stock_disponible; }, 0);
+                unicos.set(key, { nombre: m.nombre, genero: m.genero, stock: stock });
+            }
+        });
+
+        modeloSelect.innerHTML = '<option value="">Modelo...</option>';
+        unicos.forEach(function(data, key) {
+            var opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = data.nombre + ' (' + data.stock + ')';
+            opt.style.backgroundColor = GENERO_COLORS[data.genero] || GENERO_COLORS.U;
+            opt.style.color = '#fff';
+            modeloSelect.appendChild(opt);
+        });
+
+        modeloSelect.onchange = updateStockTalles;
+        talleSelect.onchange = updateStockColores;
+        colorSelect.onchange = selectStockColor;
+
+        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talleSelect.disabled = true;
+        talleSelect.classList.remove('hidden');
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colorSelect.disabled = true;
+        clearStockPks();
+    }
+
+    function updateStockTalles() {
+        var modeloSelect = document.getElementById('stock-modelo-select');
+        var talleSelect = document.getElementById('stock-talle-select');
+        var colorSelect = document.getElementById('stock-color-select');
+        var val = modeloSelect.value;
+        if (!val) {
+            talleSelect.innerHTML = '<option value="">Talle</option>';
+            talleSelect.disabled = true;
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearStockPks();
+            return;
+        }
+
+        var parts = val.split('|');
+        var nombre = parts[0];
+        var genero = parts[1];
+        var filtered = modelosStock.filter(function(m) { return m.nombre === nombre && m.genero === genero; });
+        var talles = [];
+        filtered.forEach(function(m) { if (talles.indexOf(m.talle) === -1) talles.push(m.talle); });
+        talles.sort(function(a, b) {
+            return ORDEN_TALLES.indexOf(a) - ORDEN_TALLES.indexOf(b);
+        });
+
+        if (genero === 'A' || (talles.length === 1 && talles[0] === 'UNI')) {
+            talleSelect.innerHTML = '<option value="UNI">Único</option>';
+            talleSelect.value = 'UNI';
+            talleSelect.disabled = true;
+            talleSelect.classList.add('hidden');
+            colorSelect.classList.remove('hidden');
+            clearStockPks();
+            updateStockColores();
+            return;
+        }
+
+        talleSelect.classList.remove('hidden');
+        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talles.forEach(function(t) {
+            var stock = filtered.filter(function(m) { return m.talle === t; }).reduce(function(s, m) { return s + m.stock_disponible; }, 0);
+            var opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t + ' (' + stock + ')';
+            talleSelect.appendChild(opt);
+        });
+        talleSelect.disabled = false;
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colorSelect.disabled = true;
+        clearStockPks();
+    }
+
+    function updateStockColores() {
+        var modeloSelect = document.getElementById('stock-modelo-select');
+        var talleSelect = document.getElementById('stock-talle-select');
+        var colorSelect = document.getElementById('stock-color-select');
+        var modeloVal = modeloSelect.value;
+        var talleVal = talleSelect.value;
+        if (!modeloVal || !talleVal) {
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
+            clearStockPks();
+            return;
+        }
+        var parts = modeloVal.split('|');
+        var nombre = parts[0];
+        var genero = parts[1];
+        var effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+        var filtered = modelosStock.filter(function(m) {
+            return m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle;
+        });
+        var colores = [];
+        filtered.forEach(function(m) { if (colores.indexOf(m.color) === -1) colores.push(m.color); });
+
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colores.forEach(function(c) {
+            var stock = filtered.filter(function(m) { return m.color === c; }).reduce(function(s, m) { return s + m.stock_disponible; }, 0);
+            var opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c + ' (' + stock + ')';
+            colorSelect.appendChild(opt);
+        });
+        colorSelect.disabled = false;
+        if (colores.length > 0) {
+            colorSelect.value = colores[0];
+            selectStockColor();
+        } else {
+            clearStockPks();
+        }
+    }
+
+    function selectStockColor() {
+        var modeloSelect = document.getElementById('stock-modelo-select');
+        var talleSelect = document.getElementById('stock-talle-select');
+        var colorSelect = document.getElementById('stock-color-select');
+        var pkInput = document.getElementById('stock-modelo-pk');
+        var precioInput = document.getElementById('stock-precio-input');
+        var hint = document.getElementById('stock-disponible-hint');
+        var cantInput = document.getElementById('stock-cantidad-input');
+
+        var modeloVal = modeloSelect.value;
+        var talleVal = talleSelect.value;
+        var colorVal = colorSelect.value;
+        if (!modeloVal || !talleVal || !colorVal) {
+            clearStockPks();
+            return;
+        }
+        var parts = modeloVal.split('|');
+        var nombre = parts[0];
+        var genero = parts[1];
+        var effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
+        var modelo = modelosStock.find(function(m) {
+            return m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle && m.color === colorVal;
+        });
+        if (!modelo) {
+            clearStockPks();
+            return;
+        }
+        pkInput.value = modelo.pk;
+        if (typeof PrecioFormatter !== 'undefined') {
+            PrecioFormatter.set(precioInput, modelo.precio_lista);
+        } else {
+            precioInput.value = modelo.precio_lista;
+        }
+        if (hint) {
+            hint.textContent = 'Disponible: ' + modelo.stock_disponible + ' unidad(es) para esta variante.';
+            hint.classList.remove('hidden');
+        }
+        if (cantInput) {
+            cantInput.setAttribute('max', String(modelo.stock_disponible));
+            var v = parseInt(cantInput.value, 10) || 1;
+            if (v > modelo.stock_disponible) cantInput.value = String(modelo.stock_disponible);
+        }
+    }
 
     // ─── CASCADA PRODUCIR ───────────────────────────────────
     function initProducirCascada() {
@@ -1266,6 +1608,24 @@
             alert('Por favor seleccioná modelo, talle y color.');
         }
     });
+
+    var formStock = document.getElementById('form-stock');
+    if (formStock) {
+        formStock.addEventListener('submit', function(e) {
+            var pkInput = document.getElementById('stock-modelo-pk');
+            if (!pkInput || !pkInput.value) {
+                e.preventDefault();
+                alert('Seleccioná modelo, talle y color con stock disponible.');
+                return;
+            }
+            var cantInput = document.getElementById('stock-cantidad-input');
+            var max = cantInput && cantInput.getAttribute('max');
+            if (max && cantInput.value && parseInt(cantInput.value, 10) > parseInt(max, 10)) {
+                e.preventDefault();
+                alert('La cantidad no puede superar el stock disponible (' + max + ').');
+            }
+        });
+    }
 })();
 </script>
 {% endblock %}

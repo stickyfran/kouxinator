@@ -18,6 +18,7 @@ class ModeloForm(forms.ModelForm):
             'nombre', 'color', 'genero', 'precio_lista', 'imagen', 'imagen_produccion',
             'taller_corte', 'costo_corte',
             'taller_confeccion', 'costo_confeccion',
+            'woocommerce_product_id', 'woocommerce_sku',
         ]
 
     def __init__(self, *args, **kwargs):

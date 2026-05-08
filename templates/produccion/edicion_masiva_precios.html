@@ -54,6 +54,36 @@
                 </div>
             </div>
 
+            <!-- WooCommerce: sincronización masiva de precios Tarjeta -->
+            <div class="rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-bold text-sky-900">WooCommerce</div>
+                        <div class="text-xs text-slate-600 mt-0.5">
+                            Envía el precio <span class="font-semibold">Tarjeta</span> (lista + esquema Web/Tarjeta) de todos los modelos que tengan
+                            <span class="font-semibold">Product ID</span>. Sin cambiar precios en KouXinator; solo empuja a la tienda.
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <form method="post" action="{% url 'produccion:edicion_masiva_woo_push' %}" class="inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="dry_run" value="1">
+                            <button type="submit"
+                                    class="inline-flex items-center gap-2 border border-sky-400 bg-white text-sky-800 font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-100 transition shadow-sm whitespace-nowrap">
+                                <i class="fas fa-vial"></i> Dry-run (simular)
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'produccion:edicion_masiva_woo_push' %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="inline-flex items-center gap-2 bg-sky-600 text-white font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-700 transition shadow-sm whitespace-nowrap">
+                                <i class="fas fa-cloud-upload-alt"></i> Sincronizar todo a Woo
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
         <div class="space-y-4" id="catalogo">
             <p class="text-sm text-slate-600">
                 No hay selección por checkbox: los precios se manejan únicamente por <span class="font-semibold">Categorías</span>.
