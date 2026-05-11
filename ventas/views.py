@@ -1710,18 +1710,40 @@ def venta_rapida(request, modelo_pk=None):
 
     if request.method == 'POST':
         canal_id = request.POST.get('canal')
-        estado_id = request.POST.get('estado_logistico')
         cliente_id = request.POST.get('cliente_id')
         nombre_comprador = request.POST.get('nombre_comprador', '').strip()
         nombre_cliente_rapido = request.POST.get('nombre_cliente_rapido', '').strip()
         # Método de pago / moneda: use first item's values as pedido-level defaults
         metodo_pago_id = request.POST.get('items[0][metodo_pago]', '') or request.POST.get('custom[0][metodo_pago]', '')
         moneda_pago = request.POST.get('items[0][moneda]', '') or request.POST.get('custom[0][moneda]', 'ARS') or 'ARS'
-        telefono = request.POST.get('telefono_envio', '').strip()
-        direccion = request.POST.get('direccion_envio', '').strip()
-        localidad = request.POST.get('localidad_envio', '').strip()
+        # El template venta_rapida.html usa nombres distintos en los bloques
+        # "Cliente" (telefono_cliente / direccion_cliente / localidad_cliente)
+        # y "Envío" (tel_envio / dir_envio / localidad_envio). Aceptamos ambos
+        # con prioridad al campo de envío (más específico cuando hay envío).
+        telefono = (
+            request.POST.get('telefono_envio', '').strip()
+            or request.POST.get('tel_envio', '').strip()
+            or request.POST.get('telefono_cliente', '').strip()
+        )
+        direccion = (
+            request.POST.get('direccion_envio', '').strip()
+            or request.POST.get('dir_envio', '').strip()
+            or request.POST.get('direccion_cliente', '').strip()
+        )
+        localidad = (
+            request.POST.get('localidad_envio', '').strip()
+            or request.POST.get('localidad_cliente', '').strip()
+        )
         notas = request.POST.get('notas', '').strip()
         requiere_envio = request.POST.get('requiere_envio') == 'on'
+        # Costo de envío inicial (opcional); si viene en el form, se guarda en el
+        # primer MovimientoEnvio ('ENVIAR'). El template lo usa para el total
+        # estimado, pero antes no lo persistíamos.
+        costo_envio_str = (request.POST.get('costo_envio') or '').strip().replace(' ', '').replace('.', '').replace(',', '.')
+        try:
+            costo_envio_inicial = Decimal(costo_envio_str) if costo_envio_str else Decimal('0')
+        except InvalidOperation:
+            costo_envio_inicial = Decimal('0')
 
         def _redirect_back():
             if modelo_pk:
@@ -1916,11 +1938,13 @@ def venta_rapida(request, modelo_pk=None):
             )
             audit_crear(request, pedido)
 
-            # Si requiere envío, crear primer movimiento (sin costo en etapa Enviar)
+            # Si requiere envío, crear primer movimiento; conserva el costo
+            # ingresado en el formulario (campo `costo_envio`) si vino con valor.
             if envio_requerido:
                 MovimientoEnvio.objects.create(
                     pedido=pedido,
                     estado='ENVIAR',
+                    costo=costo_envio_inicial,
                     registrado_por=request.user,
                 )
 
