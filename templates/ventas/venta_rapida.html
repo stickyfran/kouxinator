@@ -210,10 +210,10 @@
 </form>
 
 <!-- Confirm Button (Floating Fixed) -->
-<button type="submit" form="ventaRapidaForm"
+<button type="submit" form="ventaRapidaForm" id="btnConfirmarVentaRapida"
     style="position:fixed !important; bottom:24px !important; right:24px !important; z-index:9999 !important; width:auto; height:auto; background:linear-gradient(135deg,#10b981 0%,#059669 100%); display:flex; align-items:center; gap:10px; padding:14px 28px; color:#fff; font-weight:700; font-size:1rem; border-radius:12px; border:none; cursor:pointer; transition:all 0.2s; box-shadow:none; visibility:visible !important; opacity:1 !important; pointer-events:auto !important;"
-    onmouseover="this.style.background='linear-gradient(135deg,#059669 0%,#047857 100%)'; this.style.transform='scale(1.05)';"
-    onmouseout="this.style.background='linear-gradient(135deg,#10b981 0%,#059669 100%)'; this.style.transform='scale(1)';">
+    onmouseover="if (!this.disabled) { this.style.background='linear-gradient(135deg,#059669 0%,#047857 100%)'; this.style.transform='scale(1.05)'; }"
+    onmouseout="if (!this.disabled) { this.style.background='linear-gradient(135deg,#10b981 0%,#059669 100%)'; this.style.transform='scale(1)'; }">
     <i class="fas fa-check-circle"></i> Confirmar Venta
 </button>
 
@@ -975,6 +975,12 @@
 
     // ── VALIDACIÓN AL CONFIRMAR VENTA ──────────────────────
     document.getElementById('ventaRapidaForm').addEventListener('submit', function(e) {
+        // Evitar pedidos duplicados (doble clic, Enter+clic, etc.)
+        if (this.dataset.submitting === '1') {
+            e.preventDefault();
+            return;
+        }
+
         // Limpiar errores anteriores
         document.querySelectorAll('.row-error-msg').forEach(el => el.remove());
         document.querySelectorAll('.item-row[data-has-error]').forEach(el => {
@@ -1050,6 +1056,16 @@
             // Scrollar al primer error
             const firstError = document.querySelector('.row-error-msg');
             if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        this.dataset.submitting = '1';
+        var btn = document.getElementById('btnConfirmarVentaRapida');
+        if (btn) {
+            btn.disabled = true;
+            btn.style.opacity = '0.85';
+            btn.style.cursor = 'wait';
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando…';
         }
     });
 
