@@ -81,10 +81,12 @@
             {% endif %}
             {% endif %}
             {% endwith %}
+            {% if 'ventas.editar' in user_permisos %}
             <button onclick="document.getElementById('pedido-view').classList.add('hidden'); document.getElementById('pedido-edit').classList.remove('hidden');"
                     class="mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
                 <i class="fas fa-pen-to-square"></i> Editar pedido
             </button>
+            {% endif %}
             <a href="#pedido-cambio"
                class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-900 font-semibold">
                 <i class="fas fa-exchange-alt"></i> Cambio
@@ -101,6 +103,7 @@
     </div>
 
     <!-- Vista edición — mismo esquema que Venta Rápida (cliente, contacto, pago, notas, envío) -->
+    {% if 'ventas.editar' in user_permisos %}
     <div id="pedido-edit" class="space-y-4{% if not show_edit_panel %} hidden{% endif %}">
         <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
             <div>
@@ -222,6 +225,7 @@
             <i class="fas fa-save"></i> Guardar pedido
         </button>
     </div>
+    {% endif %}
 </div>
 
 <!-- Detalles del Pedido -->

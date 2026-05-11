@@ -746,12 +746,18 @@ def pedido_detail(request, pk):
     show_edit_panel = False
     edit_form = PedidoForm(instance=pedido)
     if request.method == 'POST' and 'edit_pedido' in request.POST:
+        if not tiene_permiso(request.user, 'ventas.editar'):
+            messages.error(request, 'No tenés permisos para editar pedidos.')
+            return redirect('ventas:pedido_detail', pk=pk)
         antes = snapshot(pedido)
         estado_previo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
         edit_form = PedidoForm(request.POST, instance=pedido)
         if edit_form.is_valid():
             pedido = edit_form.save(commit=False)
-            if pedido.estado_envio:
+            # Sin envío no debe quedar colgado el flujo fiscal de estado_envio
+            if not pedido.requiere_envio:
+                pedido.estado_envio = ''
+            elif pedido.estado_envio:
                 sincronizar_estado_logistico(pedido, pedido.estado_envio)
             pedido.save()
             audit_editar(request, pedido, antes)
