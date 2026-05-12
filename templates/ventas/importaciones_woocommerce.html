@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Pedidos WooCommerce — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fab fa-wordpress mr-2 text-purple-600"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> /
+<a href="{% url 'ventas:importaciones_hub' %}" class="hover:text-slate-700">Importar</a> / WooCommerce
+{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
+        <h1 class="text-lg font-bold text-slate-800">Pedidos WooCommerce recientes</h1>
+        <form method="get" class="flex items-center gap-2 text-sm">
+            <label class="text-slate-600">Estado</label>
+            <select name="status" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="this.form.submit()">
+                <option value="">Cualquiera</option>
+                <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>processing</option>
+                <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>completed</option>
+                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>pending</option>
+                <option value="on-hold" {% if status_filter == 'on-hold' %}selected{% endif %}>on-hold</option>
+            </select>
+        </form>
+    </div>
+
+    {% if orders %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Fecha</th>
+                    <th class="px-4 py-3 text-left">Cliente</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for o in orders %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-700">#{{ o.id }}</td>
+                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ o.date|truncatechars:22 }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ o.customer|default:"—" }}</td>
+                    <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status }}</span></td>
+                    <td class="px-4 py-3 text-right font-semibold">{{ o.currency }} {{ o.total }}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <form method="post" action="{% url 'ventas:woocommerce_order_prefill' o.id %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>{{ total }} pedido(s)</span>
+        <div class="flex gap-2">
+            {% if prev_page %}
+            <a href="?page={{ prev_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
+            {% endif %}
+            {% if next_page %}
+            <a href="?page={{ next_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-slate-500 text-sm">No hay pedidos en esta página.</div>
+    {% endif %}
+</div>
+
+<p class="text-xs text-slate-500">
+    <a href="{% url 'ventas:importaciones_hub' %}" class="text-indigo-600 hover:underline">← Importar</a>
+</p>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Importar ventas — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-cloud-download-alt mr-2"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Importar
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h1 class="text-xl font-bold text-slate-800 mb-2"><i class="fas fa-plug text-indigo-600 mr-2"></i>Importar pedidos externos</h1>
+        <p class="text-sm text-slate-600 mb-6">Listá pedidos recientes en WooCommerce o Mercado Libre y creá un <strong>Pedido</strong> en Kouxinator o cargá los datos en <strong>Venta rápida</strong>.</p>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+            <a href="{% url 'ventas:woocommerce_orders' %}"
+               class="block rounded-xl border border-slate-200 p-5 hover:border-purple-400 hover:bg-purple-50/50 transition {% if not woo_configured %}opacity-60 pointer-events-none{% endif %}">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-2xl"><i class="fab fa-wordpress text-purple-600"></i></span>
+                    <span class="font-bold text-slate-800">WooCommerce</span>
+                </div>
+                <p class="text-xs text-slate-600">GET <code class="bg-slate-100 px-1 rounded text-[10px]">/wc/v3/orders</code> con las mismas credenciales que el sync de precios.</p>
+                {% if not woo_configured %}
+                <p class="text-xs text-amber-700 mt-2 font-semibold">Configurá WOO_BASE_URL y claves en el entorno.</p>
+                {% endif %}
+            </a>
+
+            <a href="{% url 'ventas:mercadolibre_orders' %}"
+               class="block rounded-xl border border-slate-200 p-5 hover:border-yellow-400 hover:bg-yellow-50/50 transition {% if not ml_configured %}opacity-60{% endif %}">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-2xl text-yellow-500"><i class="fas fa-handshake"></i></span>
+                    <span class="font-bold text-slate-800">Mercado Libre</span>
+                </div>
+                <p class="text-xs text-slate-600">OAuth del vendedor y listado de órdenes. Mapeá publicaciones en Admin → Publicaciones ML.</p>
+                {% if not ml_configured %}
+                <p class="text-xs text-amber-700 mt-2 font-semibold">Conectá la cuenta (OAuth) o configurá ML_APP_ID / ML_CLIENT_SECRET / ML_REDIRECT_URI.</p>
+                {% endif %}
+            </a>
+        </div>
+    </div>
+
+    <p class="text-xs text-slate-500">
+        <a href="{% url 'ventas:dashboard' %}" class="text-indigo-600 hover:underline">← Volver al panel de ventas</a>
+    </p>
+</div>
+{% endblock %}

@@ -508,3 +508,62 @@ class DetalleRemito(models.Model):
 
     def __str__(self):
         return f"Remito #{self.remito_id} — {self.detalle_pedido}"
+
+
+class PedidoExternoVinculo(models.Model):
+    """Evita importar dos veces el mismo pedido WooCommerce / Mercado Libre."""
+    SOURCE_WOOCOMMERCE = 'woocommerce'
+    SOURCE_MERCADOLIBRE = 'mercadolibre'
+    SOURCE_CHOICES = [
+        (SOURCE_WOOCOMMERCE, 'WooCommerce'),
+        (SOURCE_MERCADOLIBRE, 'Mercado Libre'),
+    ]
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, verbose_name='Origen')
+    external_id = models.CharField(max_length=64, db_index=True, verbose_name='ID externo')
+    pedido = models.ForeignKey(
+        Pedido, on_delete=models.CASCADE, related_name='origenes_externos', verbose_name='Pedido'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Vínculo pedido externo'
+        verbose_name_plural = 'Vínculos pedidos externos'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['source', 'external_id'], name='uniq_pedido_externo_source_id'),
+        ]
+
+    def __str__(self):
+        return f'{self.get_source_display()} #{self.external_id} → Pedido #{self.pedido_id}'
+
+
+class ModeloMercadoLibre(models.Model):
+    """Mapea publicación ML (item_id) → Modelo de producción para importar ventas."""
+    modelo = models.ForeignKey(
+        'produccion.Modelo', on_delete=models.CASCADE, related_name='mercadolibre_links', verbose_name='Modelo'
+    )
+    ml_item_id = models.CharField(max_length=32, unique=True, verbose_name='ML item id', db_index=True)
+    notas = models.CharField(max_length=255, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Publicación Mercado Libre'
+        verbose_name_plural = 'Publicaciones Mercado Libre'
+
+    def __str__(self):
+        return f'{self.ml_item_id} → {self.modelo}'
+
+
+class MercadoLibreToken(models.Model):
+    """Tokens OAuth (tabla singleton: usar solo id=1 o get_or_create)."""
+    seller_id = models.CharField(max_length=32, blank=True, default='')
+    access_token = models.TextField(blank=True, default='')
+    refresh_token = models.TextField(blank=True, default='')
+    expires_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Token Mercado Libre'
+        verbose_name_plural = 'Tokens Mercado Libre'
+
+    def __str__(self):
+        return f'ML token seller={self.seller_id or "?"}'

@@ -1,0 +1,448 @@
+"""Importación de pedidos desde WooCommerce / Mercado Libre hacia Pedido local."""
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
+
+from auditoria.utils import audit_crear
+from produccion.models import Modelo, UnidadFisica, DepositoMovimiento, q_stock_disponible_local
+from ventas.models import (
+    Pedido,
+    DetallePedido,
+    CanalVenta,
+    EstadoPedido,
+    MetodoPago,
+    PedidoExternoVinculo,
+    MovimientoEnvio,
+    ModeloMercadoLibre,
+)
+from ventas.pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
+
+
+def _decimal(val: Any) -> Decimal:
+    if val is None or val == '':
+        return Decimal('0')
+    try:
+        return Decimal(str(val))
+    except (InvalidOperation, ValueError):
+        return Decimal('0')
+
+
+def woo_order_to_prefill(order: dict) -> dict:
+    """Serializa un pedido Woo (JSON API) para venta rápida (session / JSON)."""
+    billing = order.get('billing') or {}
+    shipping = order.get('shipping') or {}
+    first = (billing.get('first_name') or '').strip()
+    last = (billing.get('last_name') or '').strip()
+    nombre = (first + ' ' + last).strip() or (order.get('customer_note') or '').strip() or 'Cliente Woo'
+    phone = (billing.get('phone') or '').strip()
+    addr_parts = [
+        (shipping.get('address_1') or billing.get('address_1') or '').strip(),
+        (shipping.get('city') or billing.get('city') or '').strip(),
+        (shipping.get('postcode') or billing.get('postcode') or '').strip(),
+    ]
+    direccion = ', '.join(p for p in addr_parts if p)
+    localidad = (shipping.get('state') or billing.get('state') or '').strip()
+
+    items = []
+    for line in order.get('line_items') or []:
+        sku = (line.get('sku') or '').strip()
+        qty = int(line.get('quantity') or 1)
+        total_line = _decimal(line.get('total'))
+        try:
+            precio_unit = (total_line / qty) if qty else total_line
+        except Exception:
+            precio_unit = _decimal(line.get('price'))
+        product_id = line.get('product_id')
+        variation_id = line.get('variation_id')
+        modelo_pk = None
+        if sku:
+            m = Modelo.objects.filter(is_deleted=False, woocommerce_sku=sku).first()
+            if m:
+                modelo_pk = m.pk
+        if modelo_pk is None and product_id:
+            m = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id)).first()
+            if m:
+                modelo_pk = m.pk
+        items.append({
+            'modelo_pk': modelo_pk,
+            'sku': sku,
+            'product_id': product_id,
+            'variation_id': variation_id,
+            'cantidad': qty,
+            'precio': str(precio_unit.quantize(Decimal('0.01'))),
+        })
+
+    return {
+        'source': 'woocommerce',
+        'external_id': str(order.get('id', '')),
+        'nombre_cliente_rapido': nombre,
+        'telefono_cliente': phone,
+        'direccion_cliente': direccion,
+        'localidad_cliente': localidad,
+        'notas': f"Prefill WooCommerce pedido #{order.get('id')}",
+        'requiere_envio': bool(direccion),
+        'items': items,
+    }
+
+
+def _resolve_canal_web() -> CanalVenta:
+    for c in CanalVenta.objects.all():
+        if 'web' in c.nombre.lower() or 'woo' in c.nombre.lower():
+            return c
+    return CanalVenta.objects.order_by('pk').first()
+
+
+def import_woocommerce_order(
+    *,
+    request,
+    order: dict,
+    dry_run: bool = False,
+) -> tuple[Pedido | None, list[str]]:
+    """
+    Crea un Pedido local desde un JSON de pedido WooCommerce (REST v3).
+    Devuelve (pedido, warnings). Si ya estaba importado, devuelve (pedido_existente, ['ya importado']).
+    """
+    oid = str(order.get('id', ''))
+    if not oid:
+        raise ValueError('Pedido Woo sin id.')
+
+    existing = PedidoExternoVinculo.objects.filter(
+        source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE,
+        external_id=oid,
+    ).select_related('pedido').first()
+    if existing:
+        return existing.pedido, ['Este pedido WooCommerce ya fue importado.']
+
+    items_data: list[dict] = []
+    warnings: list[str] = []
+
+    for line in order.get('line_items') or []:
+        sku = (line.get('sku') or '').strip()
+        qty = int(line.get('quantity') or 1)
+        total_line = _decimal(line.get('total'))
+        try:
+            precio_unit = (total_line / qty) if qty else total_line
+        except Exception:
+            precio_unit = _decimal(line.get('price'))
+        product_id = line.get('product_id')
+
+        modelo = None
+        if sku:
+            modelo = Modelo.objects.filter(is_deleted=False, woocommerce_sku=sku).first()
+        if modelo is None and product_id:
+            modelo = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id)).first()
+        if modelo is None:
+            warnings.append(f'Sin modelo local para SKU={sku or "—"} product_id={product_id} (línea omitida).')
+            continue
+        items_data.append({
+            'modelo_pk': modelo.pk,
+            'precio': precio_unit,
+            'cantidad': qty,
+        })
+
+    if not items_data:
+        raise ValueError('No hay líneas importables: vinculá SKU o Woo Product ID en tus modelos.')
+
+    canal = _resolve_canal_web()
+    if not canal:
+        raise ValueError('No hay ningún canal de venta configurado.')
+
+    status_w = (order.get('status') or '').lower()
+    if status_w in ('completed', 'processing'):
+        estado, _ = EstadoPedido.objects.get_or_create(
+            nombre='Finalizado',
+            defaults={'color': '#22c55e', 'icono': 'fa-check-circle'},
+        )
+    else:
+        estado, _ = EstadoPedido.objects.get_or_create(
+            nombre='En Producción',
+            defaults={'color': '#6366f1', 'icono': 'fa-industry'},
+        )
+
+    billing = order.get('billing') or {}
+    shipping = order.get('shipping') or {}
+    first = (billing.get('first_name') or '').strip()
+    last = (billing.get('last_name') or '').strip()
+    nombre_comprador = (first + ' ' + last).strip() or 'Cliente Woo'
+    telefono = (billing.get('phone') or '').strip()
+    addr = (shipping.get('address_1') or billing.get('address_1') or '').strip()
+    city = (shipping.get('city') or billing.get('city') or '').strip()
+    direccion = ', '.join(x for x in [addr, city] if x)
+    localidad = (shipping.get('state') or billing.get('state') or '').strip()
+    requiere_envio = bool(direccion)
+
+    metodo_pago = MetodoPago.objects.filter(activo=True, nombre__icontains='tarjeta').first()
+    if not metodo_pago:
+        metodo_pago = MetodoPago.objects.filter(activo=True).first()
+
+    modelo_pks = [i['modelo_pk'] for i in items_data]
+    modelos_bulk = Modelo.objects.in_bulk(modelo_pks)
+    stock_disponible = dict(
+        UnidadFisica.objects.filter(q_stock_disponible_local())
+        .filter(modelo_id__in=modelo_pks)
+        .values('modelo_id')
+        .annotate(cnt=Count('id'))
+        .values_list('modelo_id', 'cnt')
+    )
+
+    for item in items_data:
+        available = stock_disponible.get(item['modelo_pk'], 0)
+        if available < item['cantidad']:
+            m = modelos_bulk[item['modelo_pk']]
+            raise ValueError(
+                f'Stock insuficiente para {m}: pedido Woo pide {item["cantidad"]}, hay {available} en depósito local.'
+            )
+
+    if dry_run:
+        return None, warnings
+
+    moneda = 'USD' if (order.get('currency') or '').upper() == 'USD' else 'ARS'
+
+    with transaction.atomic():
+        pedido = Pedido.objects.create(
+            canal=canal,
+            estado_logistico=estado,
+            cliente=None,
+            nombre_comprador=nombre_comprador,
+            metodo_pago=metodo_pago,
+            moneda_pago=moneda,
+            monto_sena=Decimal('0'),
+            telefono_envio=telefono,
+            direccion_envio=direccion,
+            localidad_envio=localidad,
+            notas=f'Importado WooCommerce #{oid}',
+            requiere_envio=requiere_envio,
+            estado_envio='ENVIAR' if requiere_envio else '',
+        )
+        audit_crear(request, pedido)
+
+        if requiere_envio:
+            MovimientoEnvio.objects.create(
+                pedido=pedido,
+                estado='ENVIAR',
+                registrado_por=request.user,
+            )
+
+        for item in items_data:
+            item_modelo = modelos_bulk[item['modelo_pk']]
+            for _ in range(item['cantidad']):
+                unidad = item_modelo.unidades.filter(q_stock_disponible_local()).first()
+                if not unidad:
+                    raise ValueError(f'Sin unidad disponible de {item_modelo} al confirmar import.')
+                DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    precio_final_cobrado=item['precio'],
+                    estado_previo=unidad.estado_produccion,
+                )
+                unidad.estado_produccion = 'VENDIDO'
+                unidad.pedido = pedido
+                unidad.fecha_vendido = timezone.now()
+                if unidad.deposito_id:
+                    DepositoMovimiento.objects.create(
+                        deposito=unidad.deposito,
+                        unidad_fisica=unidad,
+                        tipo_movimiento='SALIDA',
+                        usuario=request.user,
+                        notas='Import WooCommerce',
+                    )
+                    unidad.deposito = None
+                unidad.save()
+                audit_crear(request, detalle)
+
+        pedido.calcular_total()
+        sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+
+        PedidoExternoVinculo.objects.create(
+            source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE,
+            external_id=oid,
+            pedido=pedido,
+        )
+
+    return pedido, warnings
+
+
+def _resolve_canal_mercadolibre() -> CanalVenta:
+    for c in CanalVenta.objects.all():
+        n = c.nombre.lower()
+        if 'mercado' in n or n == 'ml' or 'meli' in n:
+            return c
+    return _resolve_canal_web()
+
+
+def mercadolibre_order_to_prefill(order: dict) -> dict:
+    """Serializa pedido ML para venta rápida."""
+    oid = str(order.get('id', ''))
+    buyer = order.get('buyer') or {}
+    nickname = (buyer.get('nickname') or '').strip() or 'Cliente ML'
+    ship = order.get('shipping') or {}
+    # Dirección suele requerir GET /shipments/{id} — dejamos lo mínimo
+    items_out = []
+    for row in order.get('order_items') or []:
+        it = row.get('item') or {}
+        item_id = str(it.get('id', '') or '')
+        qty = int(row.get('quantity') or 1)
+        unit = _decimal(row.get('unit_price'))
+        link = ModeloMercadoLibre.objects.filter(ml_item_id=item_id).select_related('modelo').first()
+        modelo_pk = link.modelo_id if link else None
+        items_out.append({
+            'modelo_pk': modelo_pk,
+            'ml_item_id': item_id,
+            'cantidad': qty,
+            'precio': str(unit.quantize(Decimal('0.01'))),
+        })
+    return {
+        'source': 'mercadolibre',
+        'external_id': oid,
+        'nombre_cliente_rapido': nickname,
+        'telefono_cliente': '',
+        'direccion_cliente': '',
+        'localidad_cliente': '',
+        'notas': f'Prefill Mercado Libre pedido {oid}',
+        'requiere_envio': False,
+        'items': items_out,
+    }
+
+
+def import_mercadolibre_order(
+    *,
+    request,
+    order: dict,
+    dry_run: bool = False,
+) -> tuple[Pedido | None, list[str]]:
+    oid = str(order.get('id', ''))
+    if not oid:
+        raise ValueError('Pedido ML sin id.')
+
+    existing = PedidoExternoVinculo.objects.filter(
+        source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+        external_id=oid,
+    ).select_related('pedido').first()
+    if existing:
+        return existing.pedido, ['Este pedido de Mercado Libre ya fue importado.']
+
+    items_data: list[dict] = []
+    warnings: list[str] = []
+
+    for row in order.get('order_items') or []:
+        it = row.get('item') or {}
+        item_id = str(it.get('id', '') or '')
+        qty = int(row.get('quantity') or 1)
+        unit = _decimal(row.get('unit_price'))
+        link = ModeloMercadoLibre.objects.filter(ml_item_id=item_id).select_related('modelo').first()
+        if not link:
+            warnings.append(f'Sin vínculo ModeloMercadoLibre para item_id={item_id}')
+            continue
+        items_data.append({
+            'modelo_pk': link.modelo_id,
+            'precio': unit,
+            'cantidad': qty,
+        })
+
+    if not items_data:
+        raise ValueError('No hay líneas importables: cargá vínculos en Publicaciones Mercado Libre.')
+
+    canal = _resolve_canal_mercadolibre()
+    if not canal:
+        raise ValueError('No hay ningún canal de venta configurado.')
+
+    status_ml = (order.get('status') or '').lower()
+    if status_ml in ('paid', 'confirmed'):
+        estado, _ = EstadoPedido.objects.get_or_create(
+            nombre='Finalizado',
+            defaults={'color': '#22c55e', 'icono': 'fa-check-circle'},
+        )
+    else:
+        estado, _ = EstadoPedido.objects.get_or_create(
+            nombre='En Producción',
+            defaults={'color': '#6366f1', 'icono': 'fa-industry'},
+        )
+
+    buyer = order.get('buyer') or {}
+    nombre_comprador = (buyer.get('nickname') or '').strip() or 'Cliente ML'
+
+    metodo_pago = MetodoPago.objects.filter(activo=True).first()
+
+    modelo_pks = [i['modelo_pk'] for i in items_data]
+    modelos_bulk = Modelo.objects.in_bulk(modelo_pks)
+    stock_disponible = dict(
+        UnidadFisica.objects.filter(q_stock_disponible_local())
+        .filter(modelo_id__in=modelo_pks)
+        .values('modelo_id')
+        .annotate(cnt=Count('id'))
+        .values_list('modelo_id', 'cnt')
+    )
+
+    for item in items_data:
+        available = stock_disponible.get(item['modelo_pk'], 0)
+        if available < item['cantidad']:
+            m = modelos_bulk[item['modelo_pk']]
+            raise ValueError(
+                f'Stock insuficiente para {m}: ML pide {item["cantidad"]}, hay {available}.'
+            )
+
+    if dry_run:
+        return None, warnings
+
+    with transaction.atomic():
+        pedido = Pedido.objects.create(
+            canal=canal,
+            estado_logistico=estado,
+            cliente=None,
+            nombre_comprador=nombre_comprador,
+            metodo_pago=metodo_pago,
+            moneda_pago='ARS',
+            monto_sena=Decimal('0'),
+            telefono_envio='',
+            direccion_envio='',
+            localidad_envio='',
+            notas=f'Importado Mercado Libre #{oid}',
+            requiere_envio=False,
+            estado_envio='',
+        )
+        audit_crear(request, pedido)
+
+        for item in items_data:
+            item_modelo = modelos_bulk[item['modelo_pk']]
+            for _ in range(item['cantidad']):
+                unidad = item_modelo.unidades.filter(q_stock_disponible_local()).first()
+                if not unidad:
+                    raise ValueError(f'Sin unidad disponible de {item_modelo}.')
+                DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    precio_final_cobrado=item['precio'],
+                    estado_previo=unidad.estado_produccion,
+                )
+                unidad.estado_produccion = 'VENDIDO'
+                unidad.pedido = pedido
+                unidad.fecha_vendido = timezone.now()
+                if unidad.deposito_id:
+                    DepositoMovimiento.objects.create(
+                        deposito=unidad.deposito,
+                        unidad_fisica=unidad,
+                        tipo_movimiento='SALIDA',
+                        usuario=request.user,
+                        notas='Import Mercado Libre',
+                    )
+                    unidad.deposito = None
+                unidad.save()
+                audit_crear(request, detalle)
+
+        pedido.calcular_total()
+        sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+
+        PedidoExternoVinculo.objects.create(
+            source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+            external_id=oid,
+            pedido=pedido,
+        )
+
+    return pedido, warnings

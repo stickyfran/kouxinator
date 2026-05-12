@@ -81,3 +81,55 @@ def update_product_regular_price(cfg: WooConfig, product_id: int, price: Decimal
         raise WooError(f"Error actualizando producto #{product_id}: HTTP {resp.status_code} {resp.text[:200]}")
     return resp.json()
 
+
+def list_orders(
+    cfg: WooConfig,
+    *,
+    page: int = 1,
+    per_page: int = 20,
+    status: Optional[str] = None,
+    after: Optional[str] = None,
+    before: Optional[str] = None,
+    orderby: str = 'date',
+    order: str = 'desc',
+) -> tuple[list[dict], dict]:
+    """
+    Lista pedidos WooCommerce REST v3.
+    Returns (orders_list, headers_dict) — headers incluyen X-WP-Total y X-WP-TotalPages si existen.
+
+    status: any, pending, processing, on-hold, completed, cancelled, refunded, failed, trash
+    after/before: ISO8601 (ej. 2026-05-01T00:00:00)
+    """
+    url = _wc_url(cfg, '/orders')
+    params = dict(_params_kwargs(cfg)['params'])
+    params['page'] = max(1, int(page))
+    params['per_page'] = min(100, max(1, int(per_page)))
+    params['orderby'] = orderby
+    params['order'] = order
+    if status:
+        params['status'] = status
+    if after:
+        params['after'] = after
+    if before:
+        params['before'] = before
+    resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    if resp.status_code != 200:
+        raise WooError(f"Error listando pedidos WooCommerce: HTTP {resp.status_code} {resp.text[:300]}")
+    data = resp.json()
+    if not isinstance(data, list):
+        raise WooError('Respuesta de pedidos WooCommerce inválida.')
+    hdr = {
+        'X-WP-Total': resp.headers.get('X-WP-Total'),
+        'X-WP-TotalPages': resp.headers.get('X-WP-TotalPages'),
+    }
+    return data, hdr
+
+
+def get_order(cfg: WooConfig, order_id: int) -> dict:
+    """Detalle de un pedido por ID."""
+    url = _wc_url(cfg, f'/orders/{int(order_id)}')
+    resp = requests.get(url, params=_params_kwargs(cfg)['params'], timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    if resp.status_code != 200:
+        raise WooError(f"Error obteniendo pedido #{order_id}: HTTP {resp.status_code} {resp.text[:200]}")
+    return resp.json()
+

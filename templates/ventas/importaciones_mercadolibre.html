@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Pedidos Mercado Libre — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-handshake mr-2 text-yellow-500"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> /
+<a href="{% url 'ventas:importaciones_hub' %}" class="hover:text-slate-700">Importar</a> / Mercado Libre
+{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
+        <h1 class="text-lg font-bold text-slate-800">Pedidos Mercado Libre</h1>
+        <a href="{% url 'ventas:mercadolibre_oauth_start' %}" class="text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5">
+            <i class="fas fa-link mr-1"></i>Conectar / renovar OAuth
+        </a>
+    </div>
+
+    {% if orders %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for o in orders %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-700">#{{ o.id }}</td>
+                    <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status|default:"—" }}</span></td>
+                    <td class="px-4 py-3 text-right font-semibold">{{ o.total|default:"—" }}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <form method="post" action="{% url 'ventas:mercadolibre_order_prefill' o.id %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>{{ total }} orden(es) en resultados</span>
+        <div class="flex gap-2">
+            {% if prev_offset is not None %}
+            <a href="?offset={{ prev_offset }}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
+            {% endif %}
+            {% if next_offset is not None %}
+            <a href="?offset={{ next_offset }}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-slate-500 text-sm">No hay órdenes en esta página.</div>
+    {% endif %}
+</div>
+
+<p class="text-xs text-slate-600 mb-4">Para importar ítems necesitás mapear cada <code class="bg-slate-100 px-1 rounded text-[10px]">item_id</code> de ML con un modelo en el admin (<strong>Publicaciones Mercado Libre</strong>).</p>
+
+<p class="text-xs text-slate-500">
+    <a href="{% url 'ventas:importaciones_hub' %}" class="text-indigo-600 hover:underline">← Importar</a>
+</p>
+{% endblock %}

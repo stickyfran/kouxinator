@@ -1,5 +1,19 @@
 from django.contrib import admin
-from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal, PagoPedido, RemitoMayorista, DetalleRemito
+from .models import (
+    CanalVenta,
+    EstadoPedido,
+    Pedido,
+    DetallePedido,
+    Cliente,
+    MetodoPago,
+    EsquemaPrecioCanal,
+    PagoPedido,
+    RemitoMayorista,
+    DetalleRemito,
+    PedidoExternoVinculo,
+    ModeloMercadoLibre,
+    MercadoLibreToken,
+)
 
 
 @admin.register(Cliente)
@@ -58,3 +72,23 @@ class RemitoMayoristaAdmin(admin.ModelAdmin):
     list_display = ['pk', 'cliente', 'fecha', 'monto_pago', 'metodo_pago']
     list_filter = ['cliente']
     inlines = [DetalleRemitoInline]
+
+
+@admin.register(PedidoExternoVinculo)
+class PedidoExternoVinculoAdmin(admin.ModelAdmin):
+    list_display = ['source', 'external_id', 'pedido', 'created_at']
+    list_filter = ['source']
+    search_fields = ['external_id', 'pedido__pk']
+
+
+@admin.register(ModeloMercadoLibre)
+class ModeloMercadoLibreAdmin(admin.ModelAdmin):
+    list_display = ['ml_item_id', 'modelo', 'notas']
+    search_fields = ['ml_item_id', 'modelo__nombre']
+    autocomplete_fields = ['modelo']
+
+
+@admin.register(MercadoLibreToken)
+class MercadoLibreTokenAdmin(admin.ModelAdmin):
+    list_display = ['pk', 'seller_id', 'expires_at', 'updated_at']
+    readonly_fields = ['updated_at']

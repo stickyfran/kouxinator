@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, import_views
 
 app_name = 'ventas'
 
@@ -60,6 +60,30 @@ urlpatterns = [
     # Venta Rápida
     path('venta-rapida/', views.venta_rapida, name='venta_rapida'),
     path('venta-rapida/<int:modelo_pk>/', views.venta_rapida, name='venta_rapida_modelo'),
+
+    # Importaciones (WooCommerce / Mercado Libre)
+    # NOTA: solo se exponen flujos de prefill (cargar datos en Venta rápida).
+    # No hay creación automática de Pedido — el usuario decide manualmente
+    # stock vs. "A producir" como en cualquier otra venta.
+    path('importaciones/', import_views.importaciones_hub, name='importaciones_hub'),
+    path('importaciones/woocommerce/', import_views.woocommerce_orders_list, name='woocommerce_orders'),
+    path(
+        'importaciones/woocommerce/<int:order_id>/prefill/',
+        import_views.woocommerce_order_prefill,
+        name='woocommerce_order_prefill',
+    ),
+    path('importaciones/mercadolibre/oauth/', import_views.mercadolibre_oauth_start, name='mercadolibre_oauth_start'),
+    path(
+        'importaciones/mercadolibre/callback/',
+        import_views.mercadolibre_oauth_callback,
+        name='mercadolibre_oauth_callback',
+    ),
+    path(
+        'importaciones/mercadolibre/<int:order_id>/prefill/',
+        import_views.mercadolibre_order_prefill,
+        name='mercadolibre_order_prefill',
+    ),
+    path('importaciones/mercadolibre/', import_views.mercadolibre_orders_list, name='mercadolibre_orders'),
 
     # Pedidos en Producción
     path('pedidos-produccion/', views.pedidos_produccion, name='pedidos_produccion'),

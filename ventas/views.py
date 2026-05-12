@@ -1714,6 +1714,62 @@ def venta_rapida(request, modelo_pk=None):
 
     metodos_pago = [{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()]
 
+    prefill_fields = {}
+    prefill_canal_pk = None
+    has_venta_prefill = False
+    prefill_source_label = ''
+    prefill_external_id = ''
+    prefill_reference_items: list[dict] = []
+
+    if request.method == 'GET':
+        if modelo_pk:
+            request.session.pop('venta_rapida_prefill', None)
+        else:
+            raw = request.session.pop('venta_rapida_prefill', None)
+            if raw:
+                from ventas.external_import_services import _resolve_canal_mercadolibre, _resolve_canal_web
+
+                src = (raw.get('source') or '').strip()
+                cw = _resolve_canal_mercadolibre() if src == 'mercadolibre' else _resolve_canal_web()
+                prefill_canal_pk = cw.pk if cw else None
+                prefill_source_label = 'Mercado Libre' if src == 'mercadolibre' else 'WooCommerce'
+                prefill_external_id = str(raw.get('external_id') or '')
+                prefill_fields = {
+                    'nombre_cliente_rapido': raw.get('nombre_cliente_rapido') or '',
+                    'telefono_cliente': raw.get('telefono_cliente') or '',
+                    'direccion_cliente': raw.get('direccion_cliente') or '',
+                    'localidad_cliente': raw.get('localidad_cliente') or '',
+                    'notas': raw.get('notas') or '',
+                    'requiere_envio': bool(raw.get('requiere_envio')),
+                }
+                for it in raw.get('items') or []:
+                    modelo_ref = None
+                    mpk = it.get('modelo_pk')
+                    if mpk:
+                        modelo_ref = Modelo.objects.filter(pk=int(mpk), is_deleted=False).first()
+                    sku = (it.get('sku') or '').strip() if src == 'woocommerce' else ''
+                    ml_id = (it.get('ml_item_id') or '').strip() if src == 'mercadolibre' else ''
+                    if modelo_ref:
+                        label = f'{modelo_ref.nombre} · {modelo_ref.talle} · {modelo_ref.color}'
+                    elif sku:
+                        label = f'SKU {sku} (sin modelo vinculado)'
+                    elif ml_id:
+                        label = f'ML {ml_id} (sin mapeo)'
+                    else:
+                        label = '—'
+                    prefill_reference_items.append({
+                        'label': label,
+                        'cantidad': int(it.get('cantidad') or 1),
+                        'precio': str(it.get('precio') or '0'),
+                        'matched': bool(modelo_ref),
+                    })
+                has_venta_prefill = True
+                if not prefill_reference_items:
+                    messages.warning(
+                        request,
+                        f'Importación {prefill_source_label} #{prefill_external_id} sin líneas de producto.',
+                    )
+
     if request.method == 'POST':
         canal_id = request.POST.get('canal')
         cliente_id = request.POST.get('cliente_id')
@@ -2112,6 +2168,12 @@ def venta_rapida(request, modelo_pk=None):
         'metodos_pago_json': json.dumps(metodos_pago, cls=DjangoJSONEncoder),
         'metodos_pago': _metodos_pago_cached(),
         'costo_envio_predeterminado': 0,  # Costo de envío por defecto
+        'prefill_fields': prefill_fields,
+        'prefill_canal_pk': prefill_canal_pk,
+        'has_venta_prefill': has_venta_prefill,
+        'prefill_source_label': prefill_source_label,
+        'prefill_external_id': prefill_external_id,
+        'prefill_reference_items': prefill_reference_items,
     })
 
 
