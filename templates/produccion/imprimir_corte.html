@@ -109,11 +109,32 @@
         font-size: 12pt;
         font-weight: 900;
     }
+    /* Misma tipografía que Modelo: notas grandes y legibles al imprimir */
     .data-val.nota-val {
-        font-size: 8pt;
-        font-weight: 600;
-        color: #555;
-        font-style: italic;
+        font-size: 12pt;
+        font-weight: 900;
+        color: #111;
+        font-style: normal;
+    }
+    .data-row.row-id-asignado {
+        display: flex;
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: flex-start;
+        gap: 4mm;
+        flex-wrap: nowrap;
+    }
+    .data-row.row-id-asignado .data-inline-pair {
+        display: flex;
+        align-items: baseline;
+        gap: 1.5mm;
+        min-width: 0;
+    }
+    .data-row.row-id-asignado .data-inline-pair .data-lbl {
+        min-width: auto;
+    }
+    .data-row.row-id-asignado .id-val {
+        white-space: nowrap;
     }
 
     /* ── Print bar ── */
@@ -178,9 +199,23 @@ window.addEventListener('afterprint', function () {
 
     <!-- Mitad derecha: datos del corte -->
     <div class="col-data">
-        <div class="data-row">
-            <span class="data-lbl">ID</span>
-            <span class="data-val id-val">#{{ unidad.pk }}</span>
+        <div class="data-row row-id-asignado">
+            <div class="data-inline-pair">
+                <span class="data-lbl">ID</span>
+                <span class="data-val id-val">#{{ unidad.pk }}</span>
+            </div>
+            <div class="data-inline-pair">
+                <span class="data-lbl">Asignado</span>
+                <span class="data-val">
+                    {% if unidad.fecha_corte %}
+                        {{ unidad.fecha_corte|date:"D d-m" }}
+                    {% elif unidad.fecha_creacion %}
+                        {{ unidad.fecha_creacion|date:"D d-m" }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </span>
+            </div>
         </div>
         <div class="data-row">
             <span class="data-lbl">Modelo</span>
@@ -198,18 +233,6 @@ window.addEventListener('afterprint', function () {
             <span class="data-lbl">Color</span>
             <span class="data-val">
                 {% if unidad.modelo %}{{ unidad.modelo.color }}{% else %}—{% endif %}
-            </span>
-        </div>
-        <div class="data-row">
-            <span class="data-lbl">Asignado</span>
-            <span class="data-val">
-                {% if unidad.fecha_corte %}
-                    {{ unidad.fecha_corte|date:"D d-m" }}
-                {% elif unidad.fecha_creacion %}
-                    {{ unidad.fecha_creacion|date:"D d-m" }}
-                {% else %}
-                    —
-                {% endif %}
             </span>
         </div>
         <div class="data-row">
