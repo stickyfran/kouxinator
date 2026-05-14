@@ -942,8 +942,79 @@ def pedido_detail(request, pk):
         )
     )
 
-    # Historial del pedido (django-simple-history)
-    pedido_historial = pedido.history.all().order_by('-history_date')[:50]
+    # Historial del pedido con diffs (cambios anteriores → nuevos por campo)
+    # Mostramos los últimos 50 registros para no inflar la página.
+    PEDIDO_FIELD_LABELS = {
+        'canal': 'Canal',
+        'canal_id': 'Canal',
+        'estado_logistico': 'Estado',
+        'estado_logistico_id': 'Estado',
+        'cliente': 'Mayorista',
+        'cliente_id': 'Mayorista',
+        'nombre_comprador': 'Cliente / Minorista',
+        'metodo_pago': 'Método de pago',
+        'metodo_pago_id': 'Método de pago',
+        'moneda_pago': 'Moneda',
+        'monto_sena': 'Seña',
+        'monto_total': 'Monto total',
+        'telefono_envio': 'Teléfono',
+        'direccion_envio': 'Dirección',
+        'localidad_envio': 'Localidad',
+        'requiere_envio': 'Requiere envío',
+        'notas': 'Notas',
+        'estado_envio': 'Estado de envío',
+    }
+    # Mapas para resolver IDs de FK a nombres (incluyen soft-deleted cuando aplica).
+    _canal_qs = getattr(CanalVenta, 'all_objects', CanalVenta.objects).all()
+    _cliente_qs = getattr(Cliente, 'all_objects', Cliente.objects).all()
+    _mp_qs = getattr(MetodoPago, 'all_objects', MetodoPago.objects).all()
+    _est_qs = getattr(EstadoPedido, 'all_objects', EstadoPedido.objects).all()
+    _FK_LOOKUPS = {
+        'canal_id': {c.pk: str(c) for c in _canal_qs},
+        'cliente_id': {c.pk: str(c) for c in _cliente_qs},
+        'metodo_pago_id': {m.pk: str(m) for m in _mp_qs},
+        'estado_logistico_id': {e.pk: str(e) for e in _est_qs},
+    }
+
+    def _humanize_value(field, value):
+        if value is None or value == '':
+            return '—'
+        if field in _FK_LOOKUPS:
+            return _FK_LOOKUPS[field].get(value, f'#{value}')
+        if isinstance(value, bool):
+            return 'Sí' if value else 'No'
+        return str(value)
+
+    pedido_records = list(pedido.history.all().order_by('history_date')[:80])
+    pedido_historial_diff = []
+    for i, record in enumerate(pedido_records):
+        prev = pedido_records[i - 1] if i > 0 else None
+        changes = []
+        if prev is not None:
+            try:
+                delta = record.diff_against(prev)
+                for ch in delta.changes:
+                    fld = ch.field
+                    # Saltar campos internos / muy ruidosos
+                    if fld in {'fecha_creacion', 'last_modified', 'is_deleted', 'deleted_at', 'deleted_by'}:
+                        continue
+                    changes.append({
+                        'field': fld,
+                        'label': PEDIDO_FIELD_LABELS.get(fld, fld.replace('_id', '').replace('_', ' ').capitalize()),
+                        'old_display': _humanize_value(fld, ch.old),
+                        'new_display': _humanize_value(fld, ch.new),
+                    })
+            except Exception:
+                changes = []
+        pedido_historial_diff.append({
+            'history_id': record.history_id,
+            'history_date': record.history_date,
+            'history_user': record.history_user,
+            'history_type': record.history_type,
+            'changes': changes,
+        })
+    # Más recientes primero
+    pedido_historial_diff.reverse()
 
     # Historial de precios por ítems (solo modificaciones)
     historial_precios = []
@@ -975,7 +1046,7 @@ def pedido_detail(request, pk):
         'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
         'modelos_con_stock_json': json.dumps(modelos_con_stock, cls=DjangoJSONEncoder),
         'metodos_pago_json': json.dumps([{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()], cls=DjangoJSONEncoder),
-        'pedido_historial': pedido_historial,
+        'pedido_historial_diff': pedido_historial_diff,
         'historial_precios': historial_precios,
     })
 

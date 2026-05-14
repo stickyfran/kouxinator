@@ -9,6 +9,17 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="{% url 'pwa_manifest' %}">
+    {# Aplicar tema dark/light antes del paint para evitar flash #}
+    <script>
+    (function(){
+        try{
+            var stored = localStorage.getItem('koux-theme');
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var useDark = stored ? (stored === 'dark') : prefersDark;
+            if (useDark) document.documentElement.classList.add('dark');
+        } catch(e) {}
+    })();
+    </script>
     {% if app_favicon_url %}
     <link rel="icon" type="image/png" sizes="512x512" href="{{ app_favicon_url }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ app_favicon_url }}">
@@ -34,6 +45,159 @@
         /* Sidebar fijo w-64: desplazar y reducir ancho para evitar overflow */
         #app-main { margin-left: 16rem; width: calc(100% - 16rem); max-width: 100%; } /* w-64 */
       }
+
+      /* ─────────────── Dark Mode ─────────────── */
+      /* Estrategia: cuando html.dark esté activo, sobreescribimos las clases
+         utilitarias de Tailwind más usadas. El sidebar ya es oscuro y se
+         conserva (con un tono levemente más profundo para diferenciarse). */
+      html.dark { color-scheme: dark; }
+      html.dark body { background-color: #0f172a; color: #e2e8f0; }
+
+      /* Superficies blancas/claras → oscuras */
+      html.dark .bg-white { background-color: #1e293b !important; }
+      html.dark .bg-slate-50 { background-color: #0f172a !important; }
+      html.dark .bg-slate-100 { background-color: #1e293b !important; }
+      html.dark .bg-slate-200 { background-color: #334155 !important; }
+      html.dark .bg-slate-50\/40,
+      html.dark .bg-slate-50\/60,
+      html.dark .bg-slate-50\/80 { background-color: rgba(15,23,42,0.5) !important; }
+      html.dark .bg-slate-100\/40,
+      html.dark .bg-slate-100\/60 { background-color: rgba(30,41,59,0.6) !important; }
+
+      /* Sidebar (ya oscuro): un toque más profundo */
+      html.dark aside#sidebar { background-color: #020617 !important; }
+
+      /* Header sticky */
+      html.dark header.bg-white { background-color: #1e293b !important; }
+
+      /* Bordes y separadores */
+      html.dark .border-slate-100 { border-color: #1e293b !important; }
+      html.dark .border-slate-200 { border-color: #334155 !important; }
+      html.dark .border-slate-300 { border-color: #475569 !important; }
+      html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1e293b !important; }
+      html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+
+      /* Texto neutro: invertir la escala */
+      html.dark .text-slate-900 { color: #f8fafc !important; }
+      html.dark .text-slate-800 { color: #f1f5f9 !important; }
+      html.dark .text-slate-700 { color: #e2e8f0 !important; }
+      html.dark .text-slate-600 { color: #cbd5e1 !important; }
+      html.dark .text-slate-500 { color: #94a3b8 !important; }
+      html.dark .text-slate-400 { color: #94a3b8 !important; }
+      html.dark .text-slate-300 { color: #cbd5e1 !important; }
+
+      /* Hover variantes neutras */
+      html.dark .hover\:bg-slate-50:hover { background-color: rgba(30,41,59,0.7) !important; }
+      html.dark .hover\:bg-slate-100:hover { background-color: #334155 !important; }
+      html.dark .hover\:bg-slate-200:hover { background-color: #475569 !important; }
+      html.dark .hover\:text-slate-700:hover { color: #e2e8f0 !important; }
+      html.dark .hover\:text-slate-800:hover { color: #f1f5f9 !important; }
+      html.dark .hover\:text-slate-600:hover { color: #cbd5e1 !important; }
+
+      /* Tinted backgrounds (50) → semi-transparente del mismo color */
+      html.dark .bg-indigo-50  { background-color: rgba(99,102,241,0.15) !important; }
+      html.dark .bg-emerald-50 { background-color: rgba(16,185,129,0.15) !important; }
+      html.dark .bg-amber-50   { background-color: rgba(245,158,11,0.15) !important; }
+      html.dark .bg-red-50     { background-color: rgba(239,68,68,0.15) !important; }
+      html.dark .bg-orange-50  { background-color: rgba(249,115,22,0.15) !important; }
+      html.dark .bg-purple-50  { background-color: rgba(168,85,247,0.15) !important; }
+      html.dark .bg-blue-50    { background-color: rgba(59,130,246,0.15) !important; }
+      html.dark .bg-green-50   { background-color: rgba(34,197,94,0.15) !important; }
+      html.dark .bg-teal-50    { background-color: rgba(20,184,166,0.15) !important; }
+      html.dark .bg-rose-50    { background-color: rgba(244,63,94,0.15) !important; }
+      html.dark .bg-yellow-50  { background-color: rgba(234,179,8,0.15) !important; }
+      html.dark .bg-pink-50    { background-color: rgba(236,72,153,0.15) !important; }
+      html.dark .bg-cyan-50    { background-color: rgba(6,182,212,0.15) !important; }
+      html.dark .bg-sky-50     { background-color: rgba(14,165,233,0.15) !important; }
+      html.dark .bg-lime-50    { background-color: rgba(132,204,22,0.15) !important; }
+      html.dark .bg-violet-50  { background-color: rgba(139,92,246,0.15) !important; }
+      html.dark .bg-fuchsia-50 { background-color: rgba(217,70,239,0.15) !important; }
+
+      /* Tinted backgrounds (100) → un poco más cargados */
+      html.dark .bg-indigo-100  { background-color: rgba(99,102,241,0.22) !important; }
+      html.dark .bg-emerald-100 { background-color: rgba(16,185,129,0.22) !important; }
+      html.dark .bg-amber-100   { background-color: rgba(245,158,11,0.22) !important; }
+      html.dark .bg-red-100     { background-color: rgba(239,68,68,0.22) !important; }
+      html.dark .bg-orange-100  { background-color: rgba(249,115,22,0.22) !important; }
+      html.dark .bg-purple-100  { background-color: rgba(168,85,247,0.22) !important; }
+      html.dark .bg-blue-100    { background-color: rgba(59,130,246,0.22) !important; }
+      html.dark .bg-green-100   { background-color: rgba(34,197,94,0.22) !important; }
+      html.dark .bg-teal-100    { background-color: rgba(20,184,166,0.22) !important; }
+      html.dark .bg-rose-100    { background-color: rgba(244,63,94,0.22) !important; }
+      html.dark .bg-yellow-100  { background-color: rgba(234,179,8,0.22) !important; }
+      html.dark .bg-pink-100    { background-color: rgba(236,72,153,0.22) !important; }
+      html.dark .bg-cyan-100    { background-color: rgba(6,182,212,0.22) !important; }
+      html.dark .bg-sky-100     { background-color: rgba(14,165,233,0.22) !important; }
+      html.dark .bg-violet-100  { background-color: rgba(139,92,246,0.22) !important; }
+
+      /* Texto coloreado (600/700/800) → tono claro 300 para legibilidad */
+      html.dark .text-indigo-600,  html.dark .text-indigo-700,  html.dark .text-indigo-800  { color: #a5b4fc !important; }
+      html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800 { color: #6ee7b7 !important; }
+      html.dark .text-amber-600,   html.dark .text-amber-700,   html.dark .text-amber-800   { color: #fcd34d !important; }
+      html.dark .text-red-600,     html.dark .text-red-700,     html.dark .text-red-800     { color: #fca5a5 !important; }
+      html.dark .text-orange-600,  html.dark .text-orange-700,  html.dark .text-orange-800  { color: #fdba74 !important; }
+      html.dark .text-purple-600,  html.dark .text-purple-700,  html.dark .text-purple-800  { color: #d8b4fe !important; }
+      html.dark .text-blue-600,    html.dark .text-blue-700,    html.dark .text-blue-800    { color: #93c5fd !important; }
+      html.dark .text-green-600,   html.dark .text-green-700,   html.dark .text-green-800   { color: #86efac !important; }
+      html.dark .text-teal-600,    html.dark .text-teal-700,    html.dark .text-teal-800    { color: #5eead4 !important; }
+      html.dark .text-rose-600,    html.dark .text-rose-700,    html.dark .text-rose-800    { color: #fda4af !important; }
+      html.dark .text-yellow-600,  html.dark .text-yellow-700,  html.dark .text-yellow-800  { color: #fde047 !important; }
+      html.dark .text-pink-600,    html.dark .text-pink-700,    html.dark .text-pink-800    { color: #f9a8d4 !important; }
+      html.dark .text-cyan-600,    html.dark .text-cyan-700,    html.dark .text-cyan-800    { color: #67e8f9 !important; }
+      html.dark .text-sky-600,     html.dark .text-sky-700,     html.dark .text-sky-800     { color: #7dd3fc !important; }
+      html.dark .text-violet-600,  html.dark .text-violet-700,  html.dark .text-violet-800  { color: #c4b5fd !important; }
+
+      /* Bordes coloreados claros (100/200) → tono semitransparente */
+      html.dark .border-indigo-100  { border-color: rgba(99,102,241,0.30) !important; }
+      html.dark .border-emerald-100 { border-color: rgba(16,185,129,0.30) !important; }
+      html.dark .border-amber-100   { border-color: rgba(245,158,11,0.30) !important; }
+      html.dark .border-red-100     { border-color: rgba(239,68,68,0.30) !important; }
+      html.dark .border-orange-100  { border-color: rgba(249,115,22,0.30) !important; }
+      html.dark .border-purple-100  { border-color: rgba(168,85,247,0.30) !important; }
+      html.dark .border-blue-100    { border-color: rgba(59,130,246,0.30) !important; }
+      html.dark .border-green-100   { border-color: rgba(34,197,94,0.30) !important; }
+      html.dark .border-teal-100    { border-color: rgba(20,184,166,0.30) !important; }
+      html.dark .border-indigo-200  { border-color: rgba(99,102,241,0.40) !important; }
+      html.dark .border-emerald-200 { border-color: rgba(16,185,129,0.40) !important; }
+      html.dark .border-amber-200   { border-color: rgba(245,158,11,0.40) !important; }
+      html.dark .border-red-200     { border-color: rgba(239,68,68,0.40) !important; }
+      html.dark .border-orange-200  { border-color: rgba(249,115,22,0.40) !important; }
+      html.dark .border-purple-200  { border-color: rgba(168,85,247,0.40) !important; }
+      html.dark .border-blue-200    { border-color: rgba(59,130,246,0.40) !important; }
+      html.dark .border-green-200   { border-color: rgba(34,197,94,0.40) !important; }
+      html.dark .border-teal-200    { border-color: rgba(20,184,166,0.40) !important; }
+      html.dark .border-rose-200    { border-color: rgba(244,63,94,0.40) !important; }
+
+      /* Inputs / textarea / select */
+      html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+      html.dark textarea,
+      html.dark select {
+        background-color: #0f172a;
+        color: #e2e8f0;
+        border-color: #334155;
+      }
+      html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b; }
+      html.dark input:focus, html.dark textarea:focus, html.dark select:focus {
+        border-color: #6366f1 !important;
+      }
+      html.dark input[type="checkbox"], html.dark input[type="radio"] { accent-color: #6366f1; }
+      html.dark input[type="file"] { color: #cbd5e1; }
+
+      /* Overlays / modals */
+      html.dark .bg-black\/40 { background-color: rgba(0,0,0,0.70) !important; }
+      html.dark .bg-black\/50 { background-color: rgba(0,0,0,0.75) !important; }
+      html.dark .bg-black\/60 { background-color: rgba(0,0,0,0.80) !important; }
+
+      /* Tablas / hover de filas */
+      html.dark .hover\:bg-slate-50\/60:hover { background-color: rgba(30,41,59,0.7) !important; }
+      html.dark .hover\:bg-slate-50\/80:hover { background-color: rgba(30,41,59,0.85) !important; }
+
+      /* Imágenes y avatares: bajamos un toque el brillo para confort visual */
+      html.dark img:not(.no-dim) { filter: brightness(.92) contrast(1.02); }
+
+      /* Botón toggle de tema */
+      #themeToggleBtn .fa-sun { color: #fbbf24; }
+      #themeToggleBtn .fa-moon { color: #cbd5e1; }
     </style>
     <script>
     /* ── PrecioFormatter: formatea inputs monetarios con separador de miles ── */
@@ -256,6 +420,11 @@
                         {% endif %}
                     </button>
 
+                    <!-- Modo oscuro / claro -->
+                    <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="relative flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cambiar tema" aria-label="Cambiar tema claro/oscuro">
+                        <i class="fas fa-moon" id="themeToggleIcon"></i>
+                    </button>
+
                     <!-- Logout -->
                     <a href="{% url 'logout' %}" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
                         <i class="fas fa-right-from-bracket"></i>
@@ -466,6 +635,37 @@
     <script>
         function toggleSidebar(){const s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');s.classList.toggle('-translate-x-full');o.classList.toggle('hidden')}
         function toggleNotificationBellSidebar(){const panel=document.getElementById('notificationsPanelSidebar');if(panel)panel.classList.toggle('hidden')}
+
+        /* ── Tema claro/oscuro ── */
+        function updateThemeIcon(){
+            var icon = document.getElementById('themeToggleIcon');
+            var btn = document.getElementById('themeToggleBtn');
+            if (!icon || !btn) return;
+            var isDark = document.documentElement.classList.contains('dark');
+            icon.classList.toggle('fa-sun', isDark);
+            icon.classList.toggle('fa-moon', !isDark);
+            btn.title = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+            btn.setAttribute('aria-label', btn.title);
+        }
+        function toggleTheme(){
+            var isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('koux-theme', isDark ? 'dark' : 'light'); } catch(e) {}
+            updateThemeIcon();
+            try {
+                var meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#4f46e5');
+            } catch(e) {}
+        }
+        updateThemeIcon();
+        /* Si el SO cambia el tema y el usuario no eligió manualmente, seguirlo */
+        try {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e){
+                if (!localStorage.getItem('koux-theme')) {
+                    document.documentElement.classList.toggle('dark', e.matches);
+                    updateThemeIcon();
+                }
+            });
+        } catch(e) {}
         document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.color=t});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.color=''})});
         if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
 

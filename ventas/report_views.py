@@ -419,6 +419,12 @@ def reports_dashboard(request):
             valor_venta_stock += m.precio_lista * qty
             valor_costo_stock += (_costo_insumos(m) + m.costo_talleres) * qty
 
+    initial_currency = 'usd' if str(request.GET.get('cur', '')).lower() == 'usd' else 'ars'
+    try:
+        tc_f = float(dolar)
+    except (TypeError, ValueError):
+        tc_f = 1.0
+
     return render(request, 'ventas/reportes.html', {
         'modelo_stats': modelo_stats,
         'ventas_mensuales': ventas_mensuales,
@@ -440,6 +446,9 @@ def reports_dashboard(request):
         'annual_labels_json': json.dumps(annual['labels']),
         'annual_series_json': json.dumps(annual['series']),
         'annual_totals': annual['totals'],
+        'tipo_cambio_ars_por_usd': tc_f,
+        'reportes_initial_currency': initial_currency,
+        'reportes_money_init': {'tc': tc_f, 'cur': initial_currency},
     })
 
 

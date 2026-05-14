@@ -54,6 +54,16 @@ def pesos(value):
 
 
 @register.filter
+def money_js_num(value):
+    """Número en string parseable por JS (punto decimal) para toggles ARS/USD en reportes."""
+    try:
+        d = Decimal(str(value))
+        return format(d, 'f')
+    except (ValueError, TypeError, InvalidOperation):
+        return '0'
+
+
+@register.filter
 def split_first_arrow(label):
     """
     Split a label like 'Punto miles, sin decimales  →  1.000'

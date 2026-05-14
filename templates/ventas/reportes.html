@@ -11,6 +11,11 @@
         <p class="mt-1 text-sm text-slate-500">Análisis de rentabilidad, ventas y producción</p>
     </div>
     <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-sm" title="Tipo de cambio referencia: ${{ tipo_cambio_ars_por_usd|floatformat:2 }} ARS = US$ 1">
+            <span class="text-[10px] font-bold text-slate-400 px-1.5 hidden sm:inline">Moneda</span>
+            <button type="button" id="reportesCurArs" data-cur="ars" class="reportes-cur-btn px-2.5 py-1.5 rounded-full text-xs font-bold border-2 transition">$</button>
+            <button type="button" id="reportesCurUsd" data-cur="usd" class="reportes-cur-btn px-2.5 py-1.5 rounded-full text-xs font-bold border-2 transition">USD</button>
+        </div>
         <a href="{% url 'report_comparacion' %}" class="inline-flex items-center gap-2 bg-indigo-600 text-white font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-indigo-700 transition text-xs sm:text-sm">
             <i class="fas fa-scale-balanced"></i><span class="hidden sm:inline">Comparar Años</span><span class="sm:hidden">Comparar</span>
         </a>
@@ -32,7 +37,7 @@
             </div>
             <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Ingresos Totales</p>
-                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate">${{ total_ingresos|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate"><span class="reportes-money" data-ars="{{ total_ingresos|money_js_num }}">{{ total_ingresos|pesos }}</span></p>
             </div>
         </div>
     </div>
@@ -43,9 +48,9 @@
             </div>
             <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Costos Totales</p>
-                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate">${{ total_costos|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold text-slate-800 tabular-nums truncate"><span class="reportes-money" data-ars="{{ total_costos|money_js_num }}">{{ total_costos|pesos }}</span></p>
                 <p class="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                    Insumos ${{ total_costos_insumos|pesos }} · Corte ${{ total_costos_corte|pesos }} · Confección ${{ total_costos_confeccion|pesos }}
+                    Insumos <span class="reportes-money" data-ars="{{ total_costos_insumos|money_js_num }}">{{ total_costos_insumos|pesos }}</span> · Corte <span class="reportes-money" data-ars="{{ total_costos_corte|money_js_num }}">{{ total_costos_corte|pesos }}</span> · Confección <span class="reportes-money" data-ars="{{ total_costos_confeccion|money_js_num }}">{{ total_costos_confeccion|pesos }}</span>
                 </p>
             </div>
         </div>
@@ -57,7 +62,7 @@
             </div>
             <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium">Ganancia</p>
-                <p class="text-base sm:text-xl font-bold tabular-nums truncate {% if ganancia_total >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">${{ ganancia_total|pesos }}</p>
+                <p class="text-base sm:text-xl font-bold tabular-nums truncate {% if ganancia_total >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}"><span class="reportes-money" data-ars="{{ ganancia_total|money_js_num }}">{{ ganancia_total|pesos }}</span></p>
             </div>
         </div>
     </div>
@@ -83,7 +88,7 @@
             </div>
             <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">Valor de Venta del Stock</p>
-                <p class="text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums truncate">${{ valor_venta_stock|pesos }}</p>
+                <p class="text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums truncate"><span class="reportes-money" data-ars="{{ valor_venta_stock|money_js_num }}">{{ valor_venta_stock|pesos }}</span></p>
                 <p class="text-xs text-slate-400 mt-0.5">{{ total_stock }} unidades × precio lista</p>
             </div>
         </div>
@@ -95,7 +100,7 @@
             </div>
             <div class="min-w-0">
                 <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">Valor de Costo del Stock</p>
-                <p class="text-xl sm:text-2xl font-bold text-sky-700 tabular-nums truncate">${{ valor_costo_stock|pesos }}</p>
+                <p class="text-xl sm:text-2xl font-bold text-sky-700 tabular-nums truncate"><span class="reportes-money" data-ars="{{ valor_costo_stock|money_js_num }}">{{ valor_costo_stock|pesos }}</span></p>
                 <p class="text-xs text-slate-400 mt-0.5">Insumos + talleres por unidad en stock</p>
             </div>
         </div>
@@ -113,6 +118,7 @@
             <p class="text-xs text-slate-500 mt-1">Ventas, operaciones y logística — Enero a Diciembre</p>
         </div>
         <form method="get" id="yearForm" class="flex items-center gap-2">
+            <input type="hidden" name="cur" id="yearFormCur" value="{{ reportes_initial_currency }}">
             <label for="yearSelect" class="text-xs font-semibold text-slate-500">Año</label>
             <select id="yearSelect" name="year" onchange="document.getElementById('yearForm').submit()"
                 class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
@@ -128,23 +134,23 @@
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-4 sm:p-6 bg-slate-50/40 border-b border-slate-200">
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-indigo-600">Ventas totales</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_total_monto|pesos }}</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_total_monto|money_js_num }}">{{ annual_totals.ventas_total_monto|pesos }}</span></p>
             <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_total_units }} unidades</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-sky-600">Minorista</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_minor_monto|pesos }}</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_minor_monto|money_js_num }}">{{ annual_totals.ventas_minor_monto|pesos }}</span></p>
             <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_minor_units }} unidades</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-purple-600">Mayorista</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">${{ annual_totals.ventas_mayor_monto|pesos }}</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_mayor_monto|money_js_num }}">{{ annual_totals.ventas_mayor_monto|pesos }}</span></p>
             <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_mayor_units }} unidades</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-emerald-600">Ganancias</p>
-            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums">${{ annual_totals.ganancias|pesos }}</p>
-            <p class="text-[11px] text-slate-500 tabular-nums">Costes ${{ annual_totals.costes|pesos }}</p>
+            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ganancias|money_js_num }}">{{ annual_totals.ganancias|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 tabular-nums">Costes <span class="reportes-money" data-ars="{{ annual_totals.costes|money_js_num }}">{{ annual_totals.costes|pesos }}</span></p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-amber-600">Cortes</p>
@@ -187,7 +193,7 @@
         <div class="relative w-full" style="min-height: 320px;">
             <canvas id="annualChart"></canvas>
         </div>
-        <p class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
+        <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
     </div>
 </section>
 
@@ -258,13 +264,13 @@
                         {{ s.modelo.nombre }}
                         <span class="text-xs text-slate-400 ml-1">{{ s.modelo.talle }} · {{ s.modelo.color }}</span>
                     </td>
-                    <td class="px-4 sm:px-6 py-3 text-right text-emerald-600 font-bold tabular-nums">${{ s.ingreso|pesos }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell">${{ s.costo_insumos|pesos }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell">${{ s.costo_corte|pesos }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell">${{ s.costo_confeccion|pesos }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden sm:table-cell">${{ s.costo|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-emerald-600 font-bold tabular-nums"><span class="reportes-money" data-ars="{{ s.ingreso|money_js_num }}">{{ s.ingreso|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_insumos|money_js_num }}">{{ s.costo_insumos|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_corte|money_js_num }}">{{ s.costo_corte|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_confeccion|money_js_num }}">{{ s.costo_confeccion|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden sm:table-cell"><span class="reportes-money" data-ars="{{ s.costo|money_js_num }}">{{ s.costo|pesos }}</span></td>
                     <td class="px-4 sm:px-6 py-3 text-right font-bold tabular-nums {% if s.ganancia >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">
-                        ${{ s.ganancia|pesos }}
+                        <span class="reportes-money" data-ars="{{ s.ganancia|money_js_num }}">{{ s.ganancia|pesos }}</span>
                     </td>
                     <td class="px-4 sm:px-6 py-3 text-right">
                         <span class="px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap
@@ -296,7 +302,7 @@
             <span class="text-sm text-slate-600 font-medium truncate">{{ cs.nombre }}</span>
             <div class="flex items-center gap-3 flex-shrink-0">
                 <span class="text-xs text-slate-400 tabular-nums">{{ cs.num_pedidos }} pedidos</span>
-                <span class="text-sm font-bold text-emerald-600 tabular-nums">${{ cs.total_ventas|pesos }}</span>
+                <span class="text-sm font-bold text-emerald-600 tabular-nums"><span class="reportes-money" data-ars="{{ cs.total_ventas|money_js_num }}">{{ cs.total_ventas|pesos }}</span></span>
             </div>
         </div>
         {% endfor %}
@@ -328,9 +334,9 @@
                 <tr class="hover:bg-slate-50 transition">
                     <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800">{{ t.nombre }}</td>
                     <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_cortes }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell">${{ t.costo_cortes_total|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell"><span class="reportes-money" data-ars="{{ t.costo_cortes_total|money_js_num }}">{{ t.costo_cortes_total|pesos }}</span></td>
                     <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600">{{ t.total_confecciones }}</td>
-                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell">${{ t.costo_confecciones_total|pesos }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 hidden sm:table-cell"><span class="reportes-money" data-ars="{{ t.costo_confecciones_total|money_js_num }}">{{ t.costo_confecciones_total|pesos }}</span></td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -343,6 +349,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ reportes_money_init|json_script:"reportes-money-init" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script>
 (function () {
@@ -350,7 +357,78 @@
     const rawSeries = {{ annual_series_json|safe }};
     const selectedYear = {{ selected_year|default:0 }};
 
-    // Colores (#hex) alineados con “Totales por serie” — índigo / sky / purple / emerald / rojo / amber / cyan / rose / pink
+    var REPORTES_TC = 1;
+    var currencyMode = 'ars';
+    (function loadMoneyInit() {
+        var el = document.getElementById('reportes-money-init');
+        if (!el) return;
+        try {
+            var mi = JSON.parse(el.textContent);
+            REPORTES_TC = Number(mi.tc) || 1;
+            if (mi.cur === 'usd') currencyMode = 'usd';
+        } catch (e) {}
+    })();
+
+    /** Montos en ARS (API / data-ars) → texto según moneda activa */
+    function fmtFromArs(ars) {
+        var n = Number(ars);
+        if (!isFinite(n)) n = 0;
+        if (currencyMode === 'usd') {
+            var u = REPORTES_TC > 0 ? n / REPORTES_TC : 0;
+            return 'US$' + u.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        return '$' + Math.round(n).toLocaleString('es-AR');
+    }
+
+    /** Valor ya en la unidad del eje Y del chart (ARS o USD según modo) */
+    function fmtMoneyChartVal(v) {
+        var n = Number(v);
+        if (!isFinite(n)) n = 0;
+        if (currencyMode === 'usd') {
+            return 'US$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+        }
+        return '$' + Math.round(n).toLocaleString('es-AR');
+    }
+
+    function applyReportesMoneyDom() {
+        document.querySelectorAll('.reportes-money').forEach(function (el) {
+            var raw = String(el.getAttribute('data-ars') || '0').replace(',', '.');
+            var ars = parseFloat(raw);
+            if (!isFinite(ars)) ars = 0;
+            el.textContent = fmtFromArs(ars);
+        });
+    }
+
+    function updateCurBadgeStyles() {
+        var bArs = document.getElementById('reportesCurArs');
+        var bUsd = document.getElementById('reportesCurUsd');
+        var yf = document.getElementById('yearFormCur');
+        if (yf) yf.value = currencyMode;
+        function styleBtn(btn, active) {
+            if (!btn) return;
+            btn.style.backgroundColor = active ? '#0f172a' : '#ffffff';
+            btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
+            btn.style.color = active ? '#ffffff' : '#64748b';
+            btn.style.fontWeight = active ? '800' : '600';
+            btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.12)' : 'none';
+        }
+        styleBtn(bArs, currencyMode === 'ars');
+        styleBtn(bUsd, currencyMode === 'usd');
+    }
+
+    function setCurrencyMode(mode) {
+        currencyMode = (mode === 'usd') ? 'usd' : 'ars';
+        updateCurBadgeStyles();
+        applyReportesMoneyDom();
+        syncChartToCurrency();
+        var note = document.getElementById('chartMoneyAxisNote');
+        if (note) {
+            note.textContent = currencyMode === 'usd'
+                ? 'Eje izquierdo en dólares (US$). Tipo de cambio referencia ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD. Eje derecho en unidades.'
+                : 'Eje izquierdo en pesos ($). Eje derecho en unidades.';
+        }
+    }
+
     const SERIES_DEF = [
         { key: 'ventas_total_monto', label: 'Ventas Totales ($)', category: 'ventas', axis: 'y', color: '#4f46e5', kind: 'bar', unit: '$' },
         { key: 'ventas_total_units', label: 'Ventas Totales (u.)', category: 'ventas', axis: 'y1', color: '#6366f1', kind: 'line', unit: 'u' },
@@ -372,9 +450,6 @@
         'ganancias', 'costes',
     ]);
 
-    function fmtMoney(v) {
-        return '$' + Math.round(v).toLocaleString('es-AR');
-    }
     function fmtUnits(v) {
         return Math.round(v).toLocaleString('es-AR') + ' u.';
     }
@@ -385,13 +460,14 @@
 
     // Build datasets once; we hide/show via dataset.hidden toggle.
     const datasets = SERIES_DEF.map(function (d) {
-        const values = rawSeries[d.key] || [];
+        const values = (rawSeries[d.key] || []).slice();
         const base = {
             _key: d.key,
             _category: d.category,
             _unit: d.unit,
             label: d.label,
-            data: values,
+            data: values.slice(),
+            _dataArs: d.unit === '$' ? values.slice() : null,
             backgroundColor: d.kind === 'bar' ? d.color + 'CC' : d.color + '33',
             borderColor: d.color,
             borderWidth: 2,
@@ -414,6 +490,25 @@
         });
     });
 
+    function syncChartToCurrency() {
+        chart.data.datasets.forEach(function (ds) {
+            if (ds._unit === '$' && ds._dataArs) {
+                if (currencyMode === 'usd') {
+                    ds.data = ds._dataArs.map(function (v) {
+                        return REPORTES_TC > 0 ? v / REPORTES_TC : 0;
+                    });
+                } else {
+                    ds.data = ds._dataArs.slice();
+                }
+            }
+        });
+        chart.options.scales.y.title.text = currencyMode === 'usd' ? 'Dólares (US$)' : 'Pesos ($)';
+        chart.options.scales.y.ticks.callback = function (v) {
+            return fmtMoneyChartVal(v);
+        };
+        chart.update();
+    }
+
     const ctx = document.getElementById('annualChart').getContext('2d');
     const chart = new Chart(ctx, {
         data: { labels: labels, datasets: datasets },
@@ -428,7 +523,11 @@
                         label: function (ctx) {
                             const ds = ctx.dataset;
                             const v = ctx.raw || 0;
-                            return ds.label + ': ' + (ds._unit === '$' ? fmtMoney(v) : fmtUnits(v));
+                            if (ds._unit !== '$') return ds.label + ': ' + fmtUnits(v);
+                            if (currencyMode === 'usd') {
+                                return ds.label.replace('($)', '(US$)') + ': ' + fmtMoneyChartVal(v);
+                            }
+                            return ds.label + ': ' + fmtFromArs(v);
                         }
                     }
                 },
@@ -437,9 +536,9 @@
                 y: {
                     beginAtZero: true,
                     position: 'left',
-                    title: { display: true, text: 'Pesos ($)', color: '#475569', font: { size: 11, weight: '600' } },
+                    title: { display: true, text: currencyMode === 'usd' ? 'Dólares (US$)' : 'Pesos ($)', color: '#475569', font: { size: 11, weight: '600' } },
                     ticks: {
-                        callback: function (v) { return '$' + Number(v).toLocaleString('es-AR'); },
+                        callback: function (v) { return fmtMoneyChartVal(v); },
                         color: '#64748b',
                     },
                     grid: { color: 'rgba(148,163,184,0.15)' },
@@ -458,6 +557,13 @@
             },
         },
     });
+
+    document.getElementById('reportesCurArs') && document.getElementById('reportesCurArs').addEventListener('click', function () { setCurrencyMode('ars'); });
+    document.getElementById('reportesCurUsd') && document.getElementById('reportesCurUsd').addEventListener('click', function () { setCurrencyMode('usd'); });
+
+    updateCurBadgeStyles();
+    applyReportesMoneyDom();
+    syncChartToCurrency();
 
     // ── Month drill-down ──
     const detailSection = document.getElementById('monthDetailSection');
@@ -499,12 +605,12 @@
                     (r.cliente ? (r.cliente + (r.mayorista ? ' <span class="ml-1 text-[10px] font-bold text-purple-600">(mayor)</span>' : '')) : '<span class="text-slate-400">—</span>') +
                 '</td>' +
                 '<td class="px-4 py-3 text-slate-500 hidden md:table-cell">' + (r.canal || '—') + '</td>' +
-                '<td class="px-4 py-3 text-right font-bold text-emerald-600 tabular-nums">' + fmtMoney(r.ingreso || 0) + '</td>' +
-                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtMoney(r.costo_insumos || 0) + '</td>' +
-                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtMoney(r.costo_corte || 0) + '</td>' +
-                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtMoney(r.costo_confeccion || 0) + '</td>' +
-                '<td class="px-4 py-3 text-right font-bold text-red-600 tabular-nums">' + fmtMoney(r.costo_total || 0) + '</td>' +
-                '<td class="px-4 py-3 text-right font-bold tabular-nums ' + ((r.ganancia || 0) >= 0 ? 'text-emerald-600' : 'text-red-600') + '">' + fmtMoney(r.ganancia || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold text-emerald-600 tabular-nums">' + fmtFromArs(r.ingreso || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_insumos || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_corte || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_confeccion || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold text-red-600 tabular-nums">' + fmtFromArs(r.costo_total || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold tabular-nums ' + ((r.ganancia || 0) >= 0 ? 'text-emerald-600' : 'text-red-600') + '">' + fmtFromArs(r.ganancia || 0) + '</td>' +
                 '<td class="px-4 py-3 text-center text-slate-600 tabular-nums hidden lg:table-cell">' + (r.unidades || 0) + '</td>';
             detailTbody.appendChild(tr);
         });
@@ -519,7 +625,7 @@
         showDetailSection();
 
         try {
-            const url = "{% url 'report_mes_detalle' %}" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(month);
+            const url = "{% url 'report_mes_detalle' %}" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(month) + "&cur=" + encodeURIComponent(currencyMode);
             const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
@@ -529,9 +635,9 @@
                 (data.label || '') + ' · ' +
                 (t.pedidos || 0) + ' pedidos · ' +
                 (t.unidades || 0) + ' unidades · ' +
-                'Ingresos ' + fmtMoney(t.ingresos || 0) + ' · ' +
-                'Costos ' + fmtMoney(t.costos || 0) + ' (Insumos ' + fmtMoney(t.insumos || 0) + ' · Corte ' + fmtMoney(t.corte || 0) + ' · Confección ' + fmtMoney(t.confeccion || 0) + ') · ' +
-                'Ganancia ' + fmtMoney(t.ganancia || 0);
+                'Ingresos ' + fmtFromArs(t.ingresos || 0) + ' · ' +
+                'Costos ' + fmtFromArs(t.costos || 0) + ' (Insumos ' + fmtFromArs(t.insumos || 0) + ' · Corte ' + fmtFromArs(t.corte || 0) + ' · Confección ' + fmtFromArs(t.confeccion || 0) + ') · ' +
+                'Ganancia ' + fmtFromArs(t.ganancia || 0);
 
             renderRows(data.rows || []);
         } catch (e) {

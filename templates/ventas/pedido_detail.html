@@ -36,10 +36,9 @@
     }
 }
 </style>
-<!-- Header del Pedido -->
+<!-- Header del Pedido (resumen siempre visible) -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
-    <!-- Vista normal (read-only) -->
-    <div id="pedido-view" class="sm:flex sm:items-start sm:justify-between{% if show_edit_panel %} hidden{% endif %}">
+    <div class="sm:flex sm:items-start sm:justify-between">
         <div>
             <h1 class="text-3xl font-bold text-slate-800">Pedido #{{ pedido.pk }}</h1>
             <div class="mt-3 flex flex-wrap gap-2">
@@ -58,9 +57,6 @@
                     <i class="fas fa-calendar mr-1.5 text-xs"></i> {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}
                 </span>
             </div>
-            {% if pedido.notas %}
-            <p class="mt-3 text-sm text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100"><i class="fas fa-sticky-note mr-1 text-slate-400"></i> {{ pedido.notas }}</p>
-            {% endif %}
         </div>
         <div class="mt-4 sm:mt-0 text-right">
             <div class="text-sm text-slate-500 font-medium">Monto Total</div>
@@ -81,14 +77,8 @@
             {% endif %}
             {% endif %}
             {% endwith %}
-            {% if 'ventas.editar' in user_permisos %}
-            <button onclick="document.getElementById('pedido-view').classList.add('hidden'); document.getElementById('pedido-edit').classList.remove('hidden');"
-                    class="mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
-                <i class="fas fa-pen-to-square"></i> Editar pedido
-            </button>
-            {% endif %}
             <a href="#pedido-cambio"
-               class="mt-2 ml-3 inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-900 font-semibold">
+               class="mt-2 inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-900 font-semibold">
                 <i class="fas fa-exchange-alt"></i> Cambio
             </a>
             <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank"
@@ -102,18 +92,14 @@
         </div>
     </div>
 
-    <!-- Vista edición — mismo esquema que Venta Rápida (cliente, contacto, pago, notas, envío) -->
+    <!-- Datos del pedido editables (siempre visibles, sin botón de "Editar") -->
     {% if 'ventas.editar' in user_permisos %}
-    <div id="pedido-edit" class="space-y-4{% if not show_edit_panel %} hidden{% endif %}">
-        <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
+    <div id="pedido-edit" class="space-y-4 mt-6 pt-6 border-t border-slate-200">
+        <div class="flex items-center gap-3 flex-wrap mb-1">
             <div>
-                <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-pen-to-square text-indigo-500 mr-2"></i>Editar pedido #{{ pedido.pk }}</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Misma información que al cargar la venta rápida. Los ítems se gestionan abajo en la tabla.</p>
+                <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-user-pen text-indigo-500 mr-2"></i>Datos del cliente y pedido</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Editá los datos del cliente, pago, notas y envío. Los cambios quedan registrados en el historial al pie.</p>
             </div>
-            <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
-                    class="text-sm text-slate-500 hover:text-slate-700 font-semibold shrink-0">
-                <i class="fas fa-times mr-1"></i> Cancelar
-            </button>
         </div>
 
         <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" class="space-y-4 pb-24">
@@ -213,10 +199,6 @@
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
                     <i class="fas fa-check"></i> Guardar cambios
-                </button>
-                <button type="button" onclick="document.getElementById('pedido-edit').classList.add('hidden'); document.getElementById('pedido-view').classList.remove('hidden');"
-                        class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
-                    Cancelar
                 </button>
             </div>
         </form>
@@ -366,78 +348,7 @@
     {% endif %}
 </div>
 
-<!-- Historial del Pedido -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
-        <i class="fas fa-history text-slate-400"></i>
-        <h2 class="text-lg font-bold text-slate-800">Historial del pedido</h2>
-    </div>
-    <div class="p-6 space-y-6">
-        {% if pedido_historial %}
-        <div>
-            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Cambios del pedido</div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
-                        <tr>
-                            <th class="px-4 py-3 text-left">Fecha</th>
-                            <th class="px-4 py-3 text-left">Usuario</th>
-                            <th class="px-4 py-3 text-left">Tipo</th>
-                            <th class="px-4 py-3 text-left">Estado</th>
-                            <th class="px-4 py-3 text-right">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        {% for h in pedido_historial %}
-                        <tr class="hover:bg-slate-50/60 transition">
-                            <td class="px-4 py-3 text-slate-500 font-mono">{{ h.history_date|date:"d/m/Y H:i" }}</td>
-                            <td class="px-4 py-3 text-slate-700">{% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</td>
-                            <td class="px-4 py-3 text-slate-600">
-                                {% if h.history_type == '+' %}Creado{% elif h.history_type == '~' %}Editado{% else %}Eliminado{% endif %}
-                            </td>
-                            <td class="px-4 py-3 text-slate-700">{{ h.estado_logistico.nombre|default:"—" }}</td>
-                            <td class="px-4 py-3 text-right font-bold text-slate-800 tabular-nums">${{ h.monto_total|pesos }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        {% endif %}
-
-        <div>
-            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Cambios de precios (ítems)</div>
-            {% if historial_precios %}
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
-                        <tr>
-                            <th class="px-4 py-3 text-left">Fecha</th>
-                            <th class="px-4 py-3 text-left">Usuario</th>
-                            <th class="px-4 py-3 text-left">Item</th>
-                            <th class="px-4 py-3 text-right">Precio</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        {% for hh in historial_precios %}
-                        <tr class="hover:bg-slate-50/60 transition">
-                            <td class="px-4 py-3 text-slate-500 font-mono">{{ hh.history_date|date:"d/m/Y H:i" }}</td>
-                            <td class="px-4 py-3 text-slate-700">{% if hh.history_user %}{{ hh.history_user.get_full_name|default:hh.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</td>
-                            <td class="px-4 py-3 text-slate-700 tabular-nums">#{{ hh.id }}</td>
-                            <td class="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums">${{ hh.precio_final_cobrado|pesos }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="text-sm text-slate-500">Sin cambios de precio registrados aún.</p>
-            {% endif %}
-        </div>
-    </div>
-</div>
-
-<!-- Imágenes del Pedido -->
+<!-- Pagos del Pedido -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
         <i class="fas fa-money-bill-wave text-indigo-400"></i>
@@ -963,6 +874,93 @@
         </a>
     </div>
     {% endif %}
+</div>
+
+<!-- Historial del Pedido (cambios con valores anteriores) -->
+<div id="historial-pedido" class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+        <i class="fas fa-history text-slate-400"></i>
+        <h2 class="text-lg font-bold text-slate-800">Historial del pedido</h2>
+        <span class="ml-1 text-xs text-slate-400">— quedan registrados todos los cambios con el valor anterior</span>
+    </div>
+    <div class="p-6 space-y-8">
+        <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Cambios en los datos del pedido</div>
+            {% if pedido_historial_diff %}
+            <ol class="space-y-3">
+                {% for h in pedido_historial_diff %}
+                <li class="border border-slate-200 rounded-xl bg-slate-50/40">
+                    <div class="px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white rounded-t-xl">
+                        <span class="text-xs font-mono text-slate-500">{{ h.history_date|date:"d/m/Y H:i" }}</span>
+                        <span class="text-xs text-slate-400">·</span>
+                        <span class="text-xs text-slate-700 font-semibold">
+                            {% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic font-normal">Sistema</span>{% endif %}
+                        </span>
+                        <span class="text-xs text-slate-400">·</span>
+                        {% if h.history_type == '+' %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"><i class="fas fa-plus text-[9px]"></i> Creado</span>
+                        {% elif h.history_type == '~' %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full"><i class="fas fa-pen text-[9px]"></i> Editado</span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-trash text-[9px]"></i> Eliminado</span>
+                        {% endif %}
+                    </div>
+                    <div class="px-4 py-3">
+                        {% if h.changes %}
+                        <ul class="space-y-1.5 text-sm">
+                            {% for c in h.changes %}
+                            <li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span class="text-xs font-bold text-slate-600 min-w-[8rem]">{{ c.label }}:</span>
+                                <span class="line-through text-rose-600 break-words">{{ c.old_display }}</span>
+                                <i class="fas fa-arrow-right text-[10px] text-slate-400"></i>
+                                <span class="font-semibold text-emerald-700 break-words">{{ c.new_display }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% elif h.history_type == '+' %}
+                        <p class="text-xs text-slate-500 italic">Pedido creado.</p>
+                        {% else %}
+                        <p class="text-xs text-slate-500 italic">Sin cambios detectables en campos visibles.</p>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="text-sm text-slate-500">Sin movimientos registrados aún.</p>
+            {% endif %}
+        </div>
+
+        <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Cambios de precios (ítems)</div>
+            {% if historial_precios %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3 text-left">Fecha</th>
+                            <th class="px-4 py-3 text-left">Usuario</th>
+                            <th class="px-4 py-3 text-left">Item</th>
+                            <th class="px-4 py-3 text-right">Precio</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for hh in historial_precios %}
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="px-4 py-3 text-slate-500 font-mono">{{ hh.history_date|date:"d/m/Y H:i" }}</td>
+                            <td class="px-4 py-3 text-slate-700">{% if hh.history_user %}{{ hh.history_user.get_full_name|default:hh.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</td>
+                            <td class="px-4 py-3 text-slate-700 tabular-nums">#{{ hh.id }}</td>
+                            <td class="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums">${{ hh.precio_final_cobrado|pesos }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-sm text-slate-500">Sin cambios de precio registrados aún.</p>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 <!-- Modal de confirmación de eliminación -->
