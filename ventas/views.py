@@ -1256,6 +1256,7 @@ def agregar_item_pedido(request, pk):
         desc = request.POST.get('descripcion', '').strip()
         p_precio = request.POST.get('precio', '0').strip()
         p_cantidad = request.POST.get('cantidad', '1').strip()
+        p_notas = request.POST.get('notas', '').strip()
 
         if not desc:
             messages.error(request, 'Ingresá una descripción para el item.')
@@ -1279,6 +1280,7 @@ def agregar_item_pedido(request, pk):
                     modelo=None,
                     es_personalizada=True,
                     notas_medidas=desc,
+                    notas_produccion=p_notas,
                     estado_produccion='PENDIENTE',
                     pedido=pedido,
                 )
@@ -1940,6 +1942,7 @@ def venta_rapida(request, modelo_pk=None):
             c_cantidad = request.POST.get(f'custom[{j}][cantidad]', '1')
             c_metodo = request.POST.get(f'custom[{j}][metodo_pago]', '')
             c_moneda = request.POST.get(f'custom[{j}][moneda]', 'ARS')
+            c_notas = request.POST.get(f'custom[{j}][notas]', '').strip()
             if desc and c_precio:
                 try:
                     custom_items.append({
@@ -1948,6 +1951,7 @@ def venta_rapida(request, modelo_pk=None):
                         'cantidad': int(c_cantidad),
                         'metodo_pago': c_metodo,
                         'moneda': c_moneda,
+                        'notas': c_notas,
                     })
                 except (ValueError, InvalidOperation):
                     pass
@@ -2149,6 +2153,7 @@ def venta_rapida(request, modelo_pk=None):
                         modelo=None,
                         es_personalizada=True,
                         notas_medidas=citem['descripcion'],
+                        notas_produccion=citem.get('notas', ''),
                         estado_produccion='PENDIENTE',
                         pedido=pedido,
                     )
