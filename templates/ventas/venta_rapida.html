@@ -242,20 +242,34 @@
         </div>
         {% endwith %}
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Imágenes adjuntas -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-            <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-images mr-2"></i>Imágenes <span class="text-xs font-normal text-slate-400">(opcional)</span></h2>
-            <input type="file" name="imagenes" id="imagenesInput" multiple accept="image/*"
-                class="block w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
-            <div id="imagenesPreview" class="mt-3 flex flex-wrap gap-2"></div>
-        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+            <!-- Imágenes (mismo esquema que detalle de pedido) -->
+            <div class="flex flex-col h-full min-h-[260px] lg:min-h-[280px] rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+                <div class="shrink-0 px-5 py-3 border-b border-slate-200 flex items-center gap-2 bg-white">
+                    <i class="fas fa-images text-teal-400"></i>
+                    <h2 class="text-lg font-bold text-slate-800">Imágenes</h2>
+                    <span id="vrImagenesCount" class="text-xs text-slate-400 ml-1">(0)</span>
+                </div>
+                <div class="flex flex-col flex-1 min-h-0 p-5">
+                    <div id="vrImagenesEmptyState" class="flex-1 min-h-[6rem] rounded-lg border border-dashed border-slate-200 bg-slate-50/80 flex items-center justify-center mb-4">
+                        <p class="text-sm text-slate-400">Sin imágenes aún</p>
+                    </div>
+                    <div id="imagenesPreview" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 flex-1 content-start"></div>
+                    <div class="mt-auto shrink-0 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-3">
+                        <input type="file" name="imagenes" id="imagenesInput" multiple accept="image/*"
+                            class="flex-1 min-w-0 text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 transition cursor-pointer">
+                    </div>
+                </div>
+            </div>
 
-        <!-- Notas -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-            <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-sticky-note mr-2"></i>Notas</h2>
-            <textarea name="notas" placeholder="Notas internas..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none h-48">{{ prefill_fields.notas|default:'' }}</textarea>
-        </div>
+            <!-- Notas (mismo esquema que detalle de pedido) -->
+            <div class="flex flex-col h-full min-h-[260px] lg:min-h-[280px] rounded-xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+                <h3 class="text-lg font-bold text-slate-800 mb-3 shrink-0"><i class="fas fa-sticky-note mr-2 text-amber-500"></i>Notas</h3>
+                <div class="flex-1 flex flex-col min-h-0">
+                    <textarea name="notas" rows="8" placeholder="Notas internas…"
+                        class="w-full flex-1 min-h-[12rem] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none resize-y">{{ prefill_fields.notas|default:'' }}</textarea>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1029,19 +1043,32 @@
         recalcTotal();
     }
 
-    // ── PREVIEW IMÁGENES ────────────────────────────────────
+    // ── PREVIEW IMÁGENES (misma grilla visual que pedido) ───
     document.getElementById('imagenesInput').addEventListener('change', function() {
         const preview = document.getElementById('imagenesPreview');
+        const emptyEl = document.getElementById('vrImagenesEmptyState');
+        const countEl = document.getElementById('vrImagenesCount');
         preview.innerHTML = '';
-        Array.from(this.files).forEach(file => {
-            if (!file.type.startsWith('image/')) return;
+        const files = Array.from(this.files).filter(f => f.type.startsWith('image/'));
+        if (countEl) countEl.textContent = '(' + files.length + ')';
+        if (files.length === 0) {
+            preview.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.remove('hidden');
+            return;
+        }
+        preview.classList.remove('hidden');
+        if (emptyEl) emptyEl.classList.add('hidden');
+        files.forEach(file => {
             const reader = new FileReader();
             reader.onload = function(e) {
+                const wrap = document.createElement('div');
+                wrap.className = 'relative rounded-xl overflow-hidden border border-slate-200';
                 const img = document.createElement('img');
                 img.src = e.target.result;
-                img.className = 'h-16 w-16 object-cover rounded-lg border border-slate-200';
-                img.title = file.name;
-                preview.appendChild(img);
+                img.alt = file.name;
+                img.className = 'w-full h-28 object-cover';
+                wrap.appendChild(img);
+                preview.appendChild(wrap);
             };
             reader.readAsDataURL(file);
         });
