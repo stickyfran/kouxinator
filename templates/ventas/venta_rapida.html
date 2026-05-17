@@ -103,8 +103,8 @@
                     <input type="hidden" name="items[0][modelo_pk]" class="item-modelo-pk-input" value="{{ modelo.pk }}">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-bold text-slate-700 text-xs">{{ modelo.nombre }}</span>
-                        <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}</span>
                         <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{{ modelo.color }}</span>
+                        <span class="text-xs px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded font-semibold">{% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}</span>
                         <input type="number" name="items[0][cantidad]" value="1" min="1" step="1" class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
                         <input type="text" inputmode="numeric" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf class="w-20 border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-right item-precio">
                         <select name="items[0][metodo_pago]" class="item-metodo border border-slate-300 rounded px-1.5 py-1 text-xs">
@@ -119,17 +119,17 @@
                     </div>
                 </div>
                 {% else %}
-                <!-- Item con selects cascada: Modelo → Talle → Color -->
+                <!-- Item con selects cascada: Modelo → Color → Talle -->
                 <div class="item-row bg-slate-50 rounded-lg p-3 border border-slate-200" data-index="0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <select id="modeloSelect0" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateTalles(0)">
+                        <select id="modeloSelect0" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateColores(0)">
                             <option value="">Modelo...</option>
                         </select>
-                        <select id="talleSelect0" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="updateColores(0)" disabled>
-                            <option value="">Talle</option>
-                        </select>
-                        <select id="colorSelect0" class="item-color-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-24" onchange="selectColor(0)" disabled>
+                        <select id="colorSelect0" class="item-color-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-24" onchange="updateTalles(0)" disabled>
                             <option value="">Color</option>
+                        </select>
+                        <select id="talleSelect0" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="selectTalle(0)" disabled>
+                            <option value="">Talle</option>
                         </select>
                         <input type="hidden" name="items[0][modelo_pk]" class="item-modelo-pk-input" value="">
                         <input type="number" name="items[0][cantidad]" value="1" min="1" step="1" class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
@@ -148,15 +148,15 @@
                 {% endif %}
             </div>
 
-            <!-- Total estimado + Seña -->
-            <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-end gap-4 flex-wrap">
+            <!-- Seña (izquierda) + Total estimado (derecha) -->
+            <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-between gap-4 flex-wrap">
                 <div id="senaContainer" class="flex items-center gap-2" style="display:none;">
                     <label class="text-sm font-semibold text-purple-600"><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</label>
                     <span class="text-sm font-bold text-slate-500">$</span>
                     <input type="text" inputmode="numeric" name="monto_sena" id="montoSena" value="" data-pf placeholder="0"
                         class="w-28 border border-purple-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 ml-auto">
                     <span class="text-sm font-semibold text-slate-500">Total estimado:</span>
                     <span id="totalEstimado" class="text-xl font-bold text-emerald-600">{% if modelo %}${{ modelo.precio_lista|unlocalize }}{% else %}$0{% endif %}</span>
                 </div>
@@ -351,38 +351,79 @@
         });
     }
 
-    // ── Modelo change → Talles ──────────────────────────────
-    window.updateTalles = function(index) {
+    // ── Modelo change → Colores ─────────────────────────────
+    window.updateColores = function(index) {
         const modeloSelect = document.getElementById(`modeloSelect${index}`);
-        const talleSelect = document.getElementById(`talleSelect${index}`);
         const colorSelect = document.getElementById(`colorSelect${index}`);
+        const talleSelect = document.getElementById(`talleSelect${index}`);
 
         const val = modeloSelect.value;
         if (!val) {
-            talleSelect.innerHTML = '<option value="">Talle</option>';
-            talleSelect.disabled = true;
             colorSelect.innerHTML = '<option value="">Color</option>';
             colorSelect.disabled = true;
+            talleSelect.innerHTML = '<option value="">Talle</option>';
+            talleSelect.disabled = true;
             clearModeloPk(index);
             return;
         }
 
         const [nombre, genero] = val.split('|');
         const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero);
+        const colores = [...new Set(filtered.map(m => m.color))];
+
+        colorSelect.innerHTML = '<option value="">Color</option>';
+        colores.forEach(c => {
+            const stock = filtered.filter(m => m.color === c).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = `${c} (${stock})`;
+            colorSelect.appendChild(opt);
+        });
+        colorSelect.disabled = false;
+
+        // Reset talle hasta que se elija color
+        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talleSelect.disabled = true;
+        talleSelect.classList.remove('hidden');
+        clearModeloPk(index);
+
+        // Primer color con stock al elegir modelo (el talle no se autoselecciona)
+        if (colores.length > 0) {
+            colorSelect.value = colores[0];
+            updateTalles(index);
+        }
+    };
+
+    // ── Color change → Talles ───────────────────────────────
+    window.updateTalles = function(index) {
+        const modeloSelect = document.getElementById(`modeloSelect${index}`);
+        const colorSelect = document.getElementById(`colorSelect${index}`);
+        const talleSelect = document.getElementById(`talleSelect${index}`);
+
+        const modeloVal = modeloSelect.value;
+        const colorVal = colorSelect.value;
+
+        if (!modeloVal || !colorVal) {
+            talleSelect.innerHTML = '<option value="">Talle</option>';
+            talleSelect.disabled = true;
+            clearModeloPk(index);
+            return;
+        }
+
+        const [nombre, genero] = modeloVal.split('|');
+        const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero && m.color === colorVal);
         const talles = [...new Set(filtered.map(m => m.talle))].sort((a, b) => {
-            const orden = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+            const orden = ['UNI', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
             return orden.indexOf(a) - orden.indexOf(b);
         });
 
-        // Accesorios: talle único (UNI) → no pedir talle
+        // Accesorios o modelo de talle único → forzar UNI sin pedirlo
         if (genero === 'A' || (talles.length === 1 && talles[0] === 'UNI')) {
             talleSelect.innerHTML = '<option value="UNI">Único</option>';
             talleSelect.value = 'UNI';
             talleSelect.disabled = true;
             talleSelect.classList.add('hidden');
-            colorSelect.classList.remove('hidden');
-            clearModeloPk(index);
-            updateColores(index);
+            selectTalle(index);
             return;
         }
 
@@ -397,68 +438,26 @@
         });
 
         talleSelect.disabled = false;
-        colorSelect.innerHTML = '<option value="">Color</option>';
-        colorSelect.disabled = true;
+
+        // No autoseleccionar talle: el usuario elige explícitamente (salvo UNI oculto arriba).
         clearModeloPk(index);
     };
 
-    // ── Talle change → Colores ──────────────────────────────
-    window.updateColores = function(index) {
+    // ── Talle change → Set PK + Precio ──────────────────────
+    window.selectTalle = function(index) {
         const modeloSelect = document.getElementById(`modeloSelect${index}`);
-        const talleSelect = document.getElementById(`talleSelect${index}`);
         const colorSelect = document.getElementById(`colorSelect${index}`);
-
-        const modeloVal = modeloSelect.value;
-        const talleVal = talleSelect.value;
-
-        if (!modeloVal || !talleVal) {
-            colorSelect.innerHTML = '<option value="">Color</option>';
-            colorSelect.disabled = true;
-            clearModeloPk(index);
-            return;
-        }
-
-        const [nombre, genero] = modeloVal.split('|');
-        // Si es accesorio y el talle está oculto, forzar UNI
-        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
-        const filtered = modelosStock.filter(m => m.nombre === nombre && m.genero === genero && m.talle === effectiveTalle);
-        const colores = [...new Set(filtered.map(m => m.color))];
-
-        colorSelect.innerHTML = '<option value="">Color</option>';
-        colores.forEach(c => {
-            const stock = filtered.filter(m => m.color === c).reduce((sum, m) => sum + m.stock_disponible, 0);
-            const opt = document.createElement('option');
-            opt.value = c;
-            opt.textContent = `${c} (${stock})`;
-            colorSelect.appendChild(opt);
-        });
-
-        colorSelect.disabled = false;
-
-        // Seleccionar el primer color por defecto y activar el precio
-        if (colores.length > 0) {
-            colorSelect.value = colores[0];
-            selectColor(index);
-        } else {
-            clearModeloPk(index);
-        }
-    };
-
-    // ── Color change → Set PK + Precio ──────────────────────
-    window.selectColor = function(index) {
-        const modeloSelect = document.getElementById(`modeloSelect${index}`);
         const talleSelect = document.getElementById(`talleSelect${index}`);
-        const colorSelect = document.getElementById(`colorSelect${index}`);
         const row = modeloSelect.closest('.item-row');
         const pkInput = row.querySelector('.item-modelo-pk-input');
         const precioInput = row.querySelector('.item-precio');
         const metodoSel = row.querySelector('.item-metodo');
 
         const modeloVal = modeloSelect.value;
-        const talleVal = talleSelect.value;
         const colorVal = colorSelect.value;
+        const talleVal = talleSelect.value;
 
-        if (!modeloVal || !talleVal || !colorVal) {
+        if (!modeloVal || !colorVal || !talleVal) {
             pkInput.value = '';
             precioInput.value = '';
             return;
@@ -475,6 +474,9 @@
             recalcTotal();
         }
     };
+
+    // Compatibilidad con código antiguo: redirigir selectColor → selectTalle
+    window.selectColor = function(index) { return window.selectTalle(index); };
 
     function clearModeloPk(index) {
         const row = document.querySelector(`.item-row[data-index="${index}"]`);
@@ -678,14 +680,14 @@
         const html = `
             <div class="item-row bg-slate-50 rounded-lg p-3 border border-slate-200" data-index="${idx}">
                 <div class="flex items-center gap-2 flex-wrap">
-                    <select id="modeloSelect${idx}" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateTalles(${idx})">
+                    <select id="modeloSelect${idx}" class="item-modelo-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex-1 min-w-40" onchange="updateColores(${idx})">
                         <option value="">Modelo...</option>
                     </select>
-                    <select id="talleSelect${idx}" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="updateColores(${idx})" disabled>
-                        <option value="">Talle</option>
-                    </select>
-                    <select id="colorSelect${idx}" class="item-color-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-24" onchange="selectColor(${idx})" disabled>
+                    <select id="colorSelect${idx}" class="item-color-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-24" onchange="updateTalles(${idx})" disabled>
                         <option value="">Color</option>
+                    </select>
+                    <select id="talleSelect${idx}" class="item-talle-select border border-slate-300 rounded px-2 py-1 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none w-20" onchange="selectTalle(${idx})" disabled>
+                        <option value="">Talle</option>
                     </select>
                     <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="">
                     <input type="number" name="items[${idx}][cantidad]" value="1" min="1" step="1" class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
@@ -776,27 +778,45 @@
             <div class="flex items-center gap-2 mb-2">
                 <span class="text-[10px] font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full uppercase"><i class="fas fa-industry mr-1"></i>A producir</span>
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-                <select id="producirModeloSelect${pidx}" class="producir-modelo-select flex-1 min-w-40 border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" onchange="updateProducirTalles(${pidx})">
-                    <option value="">Modelo...</option>
-                </select>
-                <select id="producirTalleSelect${pidx}" class="producir-talle-select border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none w-20" onchange="updateProducirColores(${pidx})" disabled>
-                    <option value="">Talle</option>
-                </select>
-                <select id="producirColorSelect${pidx}" class="producir-color-select border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none w-24" onchange="selectProducirColor(${pidx})" disabled>
-                    <option value="">Color</option>
-                </select>
+            <div class="flex flex-wrap items-end gap-x-2 gap-y-1 w-full">
+                <div class="flex-1 min-w-[10rem]">
+                    <label class="block text-[10px] font-bold text-purple-700 uppercase tracking-wide mb-0.5">Modelo</label>
+                    <select id="producirModeloSelect${pidx}" class="producir-modelo-select w-full border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" onchange="updateProducirColores(${pidx})">
+                        <option value="">Modelo...</option>
+                    </select>
+                </div>
+                <div class="w-[7rem] sm:w-28 shrink-0">
+                    <label class="block text-[10px] font-bold text-purple-700 uppercase tracking-wide mb-0.5">Color</label>
+                    <select id="producirColorSelect${pidx}" class="producir-color-select w-full border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" onchange="updateProducirTalles(${pidx})" disabled title="Color">
+                        <option value="">Color</option>
+                    </select>
+                </div>
+                <div class="w-[6.5rem] sm:w-24 shrink-0">
+                    <label class="block text-[10px] font-bold text-purple-700 uppercase tracking-wide mb-0.5">Talle</label>
+                    <select id="producirTalleSelect${pidx}" class="producir-talle-select w-full border border-purple-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none disabled:opacity-60" onchange="selectProducirTalle(${pidx})" disabled title="Talle">
+                        <option value="">Talle</option>
+                    </select>
+                </div>
                 <input type="hidden" name="producir[${pidx}][modelo_pk]" class="producir-modelo-pk-input" value="">
                 <input type="hidden" name="producir[${pidx}][ref_modelo_pk]" class="producir-ref-modelo-pk-input" value="">
                 <input type="hidden" name="producir[${pidx}][talle_override]" class="producir-talle-override-input" value="">
-                <input type="number" name="producir[${pidx}][cantidad]" value="1" min="1" step="1"
-                    class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
-                <input type="text" inputmode="numeric" name="producir[${pidx}][precio]" value="" data-pf placeholder="0"
-                    class="w-20 border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-right item-precio">
-                <select name="producir[${pidx}][metodo_pago]" class="item-metodo border border-slate-300 rounded px-1.5 py-1 text-xs">
-                    ${metodoOpts}
-                </select>
-                <button type="button" class="btn-remove-item text-red-400 hover:text-red-600 text-sm transition" title="Quitar"><i class="fas fa-times"></i></button>
+                <div class="w-14 shrink-0 ml-auto sm:ml-0">
+                    <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wide mb-0.5">Cant.</label>
+                    <input type="number" name="producir[${pidx}][cantidad]" value="1" min="1" step="1"
+                        class="w-full border border-slate-300 rounded px-1 py-1 text-xs text-center item-cantidad">
+                </div>
+                <div class="w-24 shrink-0">
+                    <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wide mb-0.5">Precio</label>
+                    <input type="text" inputmode="numeric" name="producir[${pidx}][precio]" value="" data-pf placeholder="0"
+                        class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-right item-precio">
+                </div>
+                <div class="min-w-[7rem] flex-1 sm:flex-none sm:w-36">
+                    <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wide mb-0.5">Pago</label>
+                    <select name="producir[${pidx}][metodo_pago]" class="item-metodo w-full border border-slate-300 rounded px-1.5 py-1 text-xs">
+                        ${metodoOpts}
+                    </select>
+                </div>
+                <button type="button" class="btn-remove-item self-end mb-0.5 text-red-400 hover:text-red-600 text-sm transition shrink-0" title="Quitar"><i class="fas fa-times"></i></button>
             </div>
             <div class="mt-2">
                 <input type="text" name="producir[${pidx}][notas]" placeholder="Notas de producción (opcional)..."
@@ -861,76 +881,25 @@
         enablePartialSearch(select);
     }
 
-    // ── Producir Modelo change → Talles ──────────────────────
-    window.updateProducirTalles = function(pidx) {
+    // ── Producir Modelo change → Colores ─────────────────────
+    window.updateProducirColores = function(pidx) {
         const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
-        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
         const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
 
         const val = modeloSelect.value;
         if (!val) {
+            colorSelect.innerHTML = '<option value="">Color</option>';
+            colorSelect.disabled = true;
             talleSelect.innerHTML = '<option value="">Talle</option>';
             talleSelect.disabled = true;
-            colorSelect.innerHTML = '<option value="">Color</option>';
-            colorSelect.disabled = true;
             clearProducirModeloPk(pidx);
             return;
         }
 
-        const [_, genero] = val.split('|');
-
-        // Accesorios: talle único (UNI) → no pedir talle
-        if (genero === 'A') {
-            talleSelect.innerHTML = '<option value="UNI">Único</option>';
-            talleSelect.value = 'UNI';
-            talleSelect.disabled = true;
-            talleSelect.classList.add('hidden');
-            colorSelect.classList.remove('hidden');
-            clearProducirModeloPk(pidx);
-            updateProducirColores(pidx);
-            return;
-        }
-
-        // Siempre mostrar los 8 talles completos (no limitar a los existentes en BD)
-        const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-
-        talleSelect.innerHTML = '<option value="" disabled selected>— Talle —</option>';
-        TALLES_PRODUCIR.forEach(t => {
-            const opt = document.createElement('option');
-            opt.value = t;
-            opt.textContent = t;
-            talleSelect.appendChild(opt);
-        });
-
-        talleSelect.disabled = false;
-        talleSelect.classList.remove('hidden');
-        colorSelect.innerHTML = '<option value="">Color</option>';
-        colorSelect.disabled = true;
-        clearProducirModeloPk(pidx);
-    };
-
-    // ── Producir Talle change → Colores ──────────────────────
-    window.updateProducirColores = function(pidx) {
-        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
-        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
-        const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
-
-        const modeloVal = modeloSelect.value;
-        const talleVal = talleSelect.value;
-
-        const genero = modeloVal ? modeloVal.split('|')[1] : '';
-        const effectiveTalle = (genero === 'A') ? 'UNI' : talleVal;
-
-        if (!modeloVal || !effectiveTalle) {
-            colorSelect.innerHTML = '<option value="">Color</option>';
-            colorSelect.disabled = true;
-            clearProducirModeloPk(pidx);
-            return;
-        }
-
-        const [nombre, genero2] = modeloVal.split('|');
+        const [nombre, genero] = val.split('|');
         // Colores de cualquier talle del modelo (para soportar talles no existentes en BD)
-        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero2);
+        const filtered = todosModelos.filter(m => m.nombre === nombre && m.genero === genero);
         const colores = [...new Set(filtered.map(m => m.color))];
 
         colorSelect.innerHTML = '<option value="">Color</option>';
@@ -940,33 +909,78 @@
             opt.textContent = c;
             colorSelect.appendChild(opt);
         });
-
         colorSelect.disabled = false;
 
-        // Auto-select primer color
+        // Reset talle hasta tener color (igual que fila stock: pre-seleccionar primer color)
+        talleSelect.innerHTML = '<option value="">Talle</option>';
+        talleSelect.disabled = true;
+        talleSelect.classList.remove('hidden');
+        clearProducirModeloPk(pidx);
+
         if (colores.length > 0) {
             colorSelect.value = colores[0];
-            selectProducirColor(pidx);
-        } else {
-            clearProducirModeloPk(pidx);
+            updateProducirTalles(pidx);
         }
     };
 
-    // ── Producir Color change → Set PK + Precio ──────────────
-    window.selectProducirColor = function(pidx) {
+    // ── Producir Color change → Talles ───────────────────────
+    window.updateProducirTalles = function(pidx) {
         const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
-        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
         const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
+
+        const modeloVal = modeloSelect.value;
+        const colorVal = colorSelect.value;
+
+        if (!modeloVal || !colorVal) {
+            talleSelect.innerHTML = '<option value="">Talle</option>';
+            talleSelect.disabled = true;
+            clearProducirModeloPk(pidx);
+            return;
+        }
+
+        const [_, genero] = modeloVal.split('|');
+
+        // Accesorios: talle único (UNI) → no pedir talle
+        if (genero === 'A') {
+            talleSelect.innerHTML = '<option value="UNI">Único</option>';
+            talleSelect.value = 'UNI';
+            talleSelect.disabled = true;
+            talleSelect.classList.add('hidden');
+            selectProducirTalle(pidx);
+            return;
+        }
+
+        // Siempre mostrar los 8 talles completos (no limitar a los existentes en BD)
+        const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+
+        talleSelect.classList.remove('hidden');
+        talleSelect.innerHTML = '<option value="" disabled selected>— Talle —</option>';
+        TALLES_PRODUCIR.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            talleSelect.appendChild(opt);
+        });
+        talleSelect.disabled = false;
+        clearProducirModeloPk(pidx);
+    };
+
+    // ── Producir Talle change → Set PK + Precio ──────────────
+    window.selectProducirTalle = function(pidx) {
+        const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);
+        const colorSelect = document.getElementById(`producirColorSelect${pidx}`);
+        const talleSelect = document.getElementById(`producirTalleSelect${pidx}`);
         const row = modeloSelect.closest('.item-row');
         const pkInput = row.querySelector('.producir-modelo-pk-input');
         const precioInput = row.querySelector('.item-precio');
         const metodoSel = row.querySelector('.item-metodo');
 
         const modeloVal = modeloSelect.value;
-        const talleVal = talleSelect.value;
         const colorVal = colorSelect.value;
+        const talleVal = talleSelect.value;
 
-        if (!modeloVal || !talleVal || !colorVal) {
+        if (!modeloVal || !colorVal || !talleVal) {
             pkInput.value = '';
             precioInput.value = '';
             return;
@@ -998,6 +1012,9 @@
             }
         }
     };
+
+    // Compatibilidad con código antiguo
+    window.selectProducirColor = function(pidx) { return window.selectProducirTalle(pidx); };
 
     function clearProducirModeloPk(pidx) {
         const modeloSelect = document.getElementById(`producirModeloSelect${pidx}`);

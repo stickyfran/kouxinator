@@ -91,134 +91,23 @@
             </button>
         </div>
     </div>
-
-    <!-- Datos del pedido editables (siempre visibles, sin botón de "Editar") -->
-    {% if 'ventas.editar' in user_permisos %}
-    <div id="pedido-edit" class="space-y-4 mt-6 pt-6 border-t border-slate-200">
-        <div class="flex items-center gap-3 flex-wrap mb-1">
-            <div>
-                <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-user-pen text-indigo-500 mr-2"></i>Datos del cliente y pedido</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Editá los datos del cliente, pago, notas y envío. Los cambios quedan registrados en el historial al pie.</p>
-            </div>
-        </div>
-
-        <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" class="space-y-4 pb-24">
-            {% csrf_token %}
-            <input type="hidden" name="edit_pedido" value="1">
-            {% if edit_form.non_field_errors %}
-            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                {% for err in edit_form.non_field_errors %}{{ err }}{% endfor %}
-            </div>
-            {% endif %}
-
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <!-- Cliente + estado -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <div class="flex items-center gap-2 mb-4 flex-wrap">
-                        <h3 class="text-lg font-bold text-slate-800"><i class="fas fa-user mr-2 text-indigo-500"></i>Cliente</h3>
-                        <div class="min-w-[10rem] flex-1 max-w-xs">
-                            <label for="{{ edit_form.canal.id_for_label }}" class="sr-only">{{ edit_form.canal.label }}</label>
-                            {{ edit_form.canal }}
-                            {% for error in edit_form.canal.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        <div>
-                            <label for="{{ edit_form.estado_logistico.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.estado_logistico.label }}</label>
-                            {{ edit_form.estado_logistico }}
-                            {% for error in edit_form.estado_logistico.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.cliente.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label>
-                            {{ edit_form.cliente }}
-                            {% for error in edit_form.cliente.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.nombre_comprador.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.nombre_comprador.label }}</label>
-                            {{ edit_form.nombre_comprador }}
-                            {% for error in edit_form.nombre_comprador.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.telefono_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.telefono_envio.label }}</label>
-                            {{ edit_form.telefono_envio }}
-                            {% for error in edit_form.telefono_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.direccion_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.direccion_envio.label }}</label>
-                            {{ edit_form.direccion_envio }}
-                            {% for error in edit_form.direccion_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.localidad_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.localidad_envio.label }}</label>
-                            {{ edit_form.localidad_envio }}
-                            {% for error in edit_form.localidad_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pago del pedido -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <h3 class="text-lg font-bold text-slate-800 mb-4"><i class="fas fa-hand-holding-usd mr-2 text-purple-500"></i>Pago del pedido</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label for="{{ edit_form.metodo_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.metodo_pago.label }}</label>
-                            {{ edit_form.metodo_pago }}
-                            {% for error in edit_form.metodo_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.moneda_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.moneda_pago.label }}</label>
-                            {{ edit_form.moneda_pago }}
-                            {% for error in edit_form.moneda_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                        <div>
-                            <label for="{{ edit_form.monto_sena.id_for_label }}" class="block text-xs font-semibold text-purple-700 mb-1"><i class="fas fa-coins mr-1"></i>{{ edit_form.monto_sena.label }}</label>
-                            {{ edit_form.monto_sena }}
-                            {% for error in edit_form.monto_sena.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Notas -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <h3 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-sticky-note mr-2 text-amber-500"></i>Notas</h3>
-                    {{ edit_form.notas }}
-                    {% for error in edit_form.notas.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                </div>
-            </div>
-
-            <!-- Envío -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                <div class="flex items-center gap-2 mb-1">
-                    {{ edit_form.requiere_envio }}
-                    <label for="{{ edit_form.requiere_envio.id_for_label }}" class="text-lg font-bold text-slate-800 cursor-pointer"><i class="fas fa-truck mr-2 text-slate-600"></i>{{ edit_form.requiere_envio.label }}</label>
-                </div>
-                {% for error in edit_form.requiere_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
-                <p id="pedido-edit-envio-hint" class="text-xs text-slate-500 mt-2{% if not edit_form.requiere_envio.value %} hidden{% endif %}">Usá teléfono, dirección y localidad de la columna Cliente para el envío.</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
-                    <i class="fas fa-check"></i> Guardar cambios
-                </button>
-            </div>
-        </form>
-
-        <button type="submit" form="pedidoEditForm">
-            <i class="fas fa-save"></i> Guardar pedido
-        </button>
-    </div>
-    {% endif %}
 </div>
 
-<!-- Detalles del Pedido -->
+<!-- Detalles del Pedido — alineado con la estética de Venta rápida -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-            <i class="fas fa-box text-slate-400"></i>
-            <h2 class="text-lg font-bold text-slate-800">Items del pedido</h2>
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-3 flex-wrap">
+        <div class="flex-1 min-w-0">
+            <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-box text-slate-400 mr-2"></i>Items del pedido</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Sumá unidades desde stock, generá producción nueva o cargá un pedido libre.</p>
         </div>
-        <button onclick="openAgregarItemModal()" class="flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer transition">
-            <i class="fas fa-plus"></i> Agregar Item
+        <button type="button" onclick="openAgregarItemModal('stock')" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition whitespace-nowrap">
+            <i class="fas fa-plus mr-1"></i>Otro modelo
+        </button>
+        <button type="button" onclick="openAgregarItemModal('libre')" class="text-xs font-bold text-amber-600 hover:text-amber-800 transition whitespace-nowrap">
+            <i class="fas fa-plus mr-1"></i>Pedido libre
+        </button>
+        <button type="button" onclick="openAgregarItemModal('producir')" class="text-xs font-bold text-purple-600 hover:text-purple-800 transition whitespace-nowrap">
+            <i class="fas fa-plus mr-1"></i>A producir
         </button>
     </div>
 
@@ -347,6 +236,125 @@
     </div>
     {% endif %}
 </div>
+
+{% if 'ventas.editar' in user_permisos %}
+<!-- Datos del pedido editables (después de ítems; siempre visibles) -->
+<div id="pedido-edit-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <div id="pedido-edit" class="space-y-4">
+        <div class="flex items-center gap-3 flex-wrap mb-1">
+            <div>
+                <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-user-pen text-indigo-500 mr-2"></i>Datos del cliente y pedido</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Editá los datos del cliente, pago, notas y envío. Los cambios quedan registrados en el historial al pie.</p>
+            </div>
+        </div>
+
+        <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" class="space-y-4 pb-24">
+            {% csrf_token %}
+            <input type="hidden" name="edit_pedido" value="1">
+            {% if edit_form.non_field_errors %}
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {% for err in edit_form.non_field_errors %}{{ err }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- Cliente + estado -->
+                <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                    <div class="flex items-center gap-2 mb-4 flex-wrap">
+                        <h3 class="text-lg font-bold text-slate-800"><i class="fas fa-user mr-2 text-indigo-500"></i>Cliente</h3>
+                        <div class="min-w-[10rem] flex-1 max-w-xs">
+                            <label for="{{ edit_form.canal.id_for_label }}" class="sr-only">{{ edit_form.canal.label }}</label>
+                            {{ edit_form.canal }}
+                            {% for error in edit_form.canal.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="{{ edit_form.estado_logistico.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.estado_logistico.label }}</label>
+                            {{ edit_form.estado_logistico }}
+                            {% for error in edit_form.estado_logistico.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.cliente.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label>
+                            {{ edit_form.cliente }}
+                            {% for error in edit_form.cliente.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.nombre_comprador.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.nombre_comprador.label }}</label>
+                            {{ edit_form.nombre_comprador }}
+                            {% for error in edit_form.nombre_comprador.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.telefono_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.telefono_envio.label }}</label>
+                            {{ edit_form.telefono_envio }}
+                            {% for error in edit_form.telefono_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.direccion_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.direccion_envio.label }}</label>
+                            {{ edit_form.direccion_envio }}
+                            {% for error in edit_form.direccion_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.localidad_envio.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.localidad_envio.label }}</label>
+                            {{ edit_form.localidad_envio }}
+                            {% for error in edit_form.localidad_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pago del pedido -->
+                <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4"><i class="fas fa-hand-holding-usd mr-2 text-purple-500"></i>Pago del pedido</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="{{ edit_form.metodo_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.metodo_pago.label }}</label>
+                            {{ edit_form.metodo_pago }}
+                            {% for error in edit_form.metodo_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.moneda_pago.id_for_label }}" class="block text-xs font-semibold text-slate-600 mb-1">{{ edit_form.moneda_pago.label }}</label>
+                            {{ edit_form.moneda_pago }}
+                            {% for error in edit_form.moneda_pago.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div>
+                            <label for="{{ edit_form.monto_sena.id_for_label }}" class="block text-xs font-semibold text-purple-700 mb-1"><i class="fas fa-coins mr-1"></i>{{ edit_form.monto_sena.label }}</label>
+                            {{ edit_form.monto_sena }}
+                            {% for error in edit_form.monto_sena.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas -->
+                <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                    <h3 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-sticky-note mr-2 text-amber-500"></i>Notas</h3>
+                    {{ edit_form.notas }}
+                    {% for error in edit_form.notas.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <!-- Envío -->
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                <div class="flex items-center gap-2 mb-1">
+                    {{ edit_form.requiere_envio }}
+                    <label for="{{ edit_form.requiere_envio.id_for_label }}" class="text-lg font-bold text-slate-800 cursor-pointer"><i class="fas fa-truck mr-2 text-slate-600"></i>{{ edit_form.requiere_envio.label }}</label>
+                </div>
+                {% for error in edit_form.requiere_envio.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                <p id="pedido-edit-envio-hint" class="text-xs text-slate-500 mt-2{% if not edit_form.requiere_envio.value %} hidden{% endif %}">Usá teléfono, dirección y localidad de la columna Cliente para el envío.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar cambios
+                </button>
+            </div>
+        </form>
+
+        <button type="submit" form="pedidoEditForm">
+            <i class="fas fa-save"></i> Guardar pedido
+        </button>
+    </div>
+</div>
+{% endif %}
 
 <!-- Pagos del Pedido -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
@@ -666,6 +674,88 @@
                         <i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i>
                     </div>
                     {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Seguimiento Correo Argentino (consulta manual a pedido) -->
+        {% if movimientos_con_seguimiento %}
+        <div class="border-t border-slate-200 pt-5 mb-5">
+            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <i class="fas fa-mail-bulk text-amber-500"></i> Seguimiento Correo Argentino
+                <span class="text-[10px] font-normal text-slate-400">(consulta manual)</span>
+            </h3>
+            <div class="space-y-3">
+                {% for m in movimientos_con_seguimiento %}
+                <div class="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+                    <div class="flex items-start justify-between gap-3 flex-wrap">
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">{{ m.get_estado_display }} · {{ m.fecha|date:"d/m/y H:i" }}</div>
+                            <div class="mt-1 flex items-center gap-2 flex-wrap">
+                                <span class="font-mono text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-2.5 py-1 select-all break-all">{{ m.numero_seguimiento }}</span>
+                                <form method="post" action="{% url 'ventas:movimiento_correo_refresh' m.pk %}" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-envio">
+                                    <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg px-3 py-1.5 transition">
+                                        <i class="fas fa-sync-alt"></i> Refrescar estado
+                                    </button>
+                                </form>
+                            </div>
+                            {% if m.correo_consultado_en %}
+                            <p class="mt-1.5 text-[11px] text-slate-500">
+                                Última consulta: <span class="font-semibold text-slate-700">{{ m.correo_consultado_en|date:"d/m/Y H:i" }}</span>
+                            </p>
+                            {% else %}
+                            <p class="mt-1.5 text-[11px] text-slate-400 italic">Aún no se consultó el estado en Correo Argentino.</p>
+                            {% endif %}
+                        </div>
+                        {% if m.correo_estado %}
+                        <div class="text-right">
+                            <div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Último estado</div>
+                            <div class="text-sm font-bold text-emerald-700 max-w-[16rem]">{{ m.correo_estado }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if m.correo_error %}
+                    <div class="mt-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                        <i class="fas fa-exclamation-triangle mr-1"></i> {{ m.correo_error }}
+                    </div>
+                    {% endif %}
+
+                    {% if m.correo_eventos_json %}
+                    <details class="mt-3">
+                        <summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800">
+                            <i class="fas fa-list-ul mr-1"></i> Ver eventos ({{ m.correo_eventos_json|length }})
+                        </summary>
+                        <div class="mt-2 overflow-hidden rounded-lg border border-slate-200">
+                            <table class="w-full text-xs">
+                                <thead class="bg-slate-100 text-[10px] uppercase text-slate-500">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left">Fecha</th>
+                                        <th class="px-3 py-2 text-left">Estado</th>
+                                        <th class="px-3 py-2 text-left">Sucursal / Ubicación</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    {% for ev in m.correo_eventos_json %}
+                                    <tr>
+                                        <td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">{{ ev.fecha|default:"—" }}</td>
+                                        <td class="px-3 py-1.5 text-slate-800 font-semibold">{{ ev.estado|default:"—" }}</td>
+                                        <td class="px-3 py-1.5 text-slate-500">{{ ev.sucursal|default:"—" }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                    {% endif %}
+
+                    <p class="mt-2 text-[10px] text-slate-400 italic">
+                        El estado del pedido sigue siendo manual: esta consulta sólo informa lo que reporta Correo Argentino.
+                    </p>
                 </div>
                 {% endfor %}
             </div>
@@ -1217,9 +1307,13 @@
     const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
     const ORDEN_TALLES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
-    window.openAgregarItemModal = function() {
+    window.openAgregarItemModal = function(initialTab) {
         document.getElementById('agregar-item-modal').classList.remove('hidden');
         initProducirCascada();
+        var tab = initialTab || 'producir';
+        if (typeof showTab === 'function') {
+            try { showTab(tab); } catch (e) { /* noop */ }
+        }
     };
 
     window.closeAgregarItemModal = function() {

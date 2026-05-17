@@ -449,6 +449,30 @@ class MovimientoEnvio(models.Model):
         null=True, blank=True
     )
 
+    # ── Tracking Correo Argentino (consulta manual a pedido) ──
+    # NOTA: estos campos sólo cachean la última consulta al servicio externo.
+    # NO actualizan automáticamente `pedido.estado_envio` — el control sigue
+    # siendo manual a través de envio_avanzar.
+    correo_estado = models.CharField(
+        max_length=120, blank=True, default='',
+        verbose_name="Estado en Correo Argentino",
+        help_text="Última descripción reportada por la API de Correo Argentino"
+    )
+    correo_eventos_json = models.JSONField(
+        blank=True, null=True,
+        verbose_name="Eventos de seguimiento (Correo Argentino)",
+        help_text="Lista de eventos crudos {fecha, estado, sucursal} cacheados"
+    )
+    correo_consultado_en = models.DateTimeField(
+        blank=True, null=True,
+        verbose_name="Última consulta a Correo Argentino"
+    )
+    correo_error = models.CharField(
+        max_length=255, blank=True, default='',
+        verbose_name="Error de la última consulta",
+        help_text="Mensaje del error si la última consulta falló"
+    )
+
     class Meta:
         verbose_name = 'Movimiento de Envío'
         verbose_name_plural = 'Movimientos de Envío'

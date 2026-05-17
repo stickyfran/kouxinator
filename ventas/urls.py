@@ -97,6 +97,11 @@ urlpatterns = [
     path('envios/', views.envio_panel, name='envio_panel'),
     path('envios/costos/', views.costos_envio, name='costos_envio'),
     path('pedidos/<int:pk>/envio/avanzar/', views.envio_avanzar, name='envio_avanzar'),
+    path(
+        'envios/movimientos/<int:mov_pk>/correo-refresh/',
+        views.movimiento_correo_refresh,
+        name='movimiento_correo_refresh',
+    ),
 
     # Reportes
     path('reportes/', views.reportes_mensuales, name='reportes_mensuales'),

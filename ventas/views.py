@@ -5,7 +5,7 @@ from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as 
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
@@ -846,6 +846,7 @@ def pedido_detail(request, pk):
 
     # Flujo de envío
     movimientos = pedido.movimientos_envio.all()
+    movimientos_con_seguimiento = [m for m in movimientos if m.numero_seguimiento]
     transiciones_posibles = []
     if pedido.estado_envio:
         estado_logistico_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
@@ -1040,6 +1041,7 @@ def pedido_detail(request, pk):
         'show_edit_panel': show_edit_panel,
         'detalle_form': detalle_form,
         'movimientos': movimientos,
+        'movimientos_con_seguimiento': movimientos_con_seguimiento,
         'transiciones_posibles': transiciones_posibles,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
         'comprobante_fiscal': comprobante_fiscal,
@@ -2653,6 +2655,64 @@ def envio_avanzar(request, pk):
 
     messages.success(request, msg)
     return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
+
+
+# ─── Refresh manual del tracking de Correo Argentino ─────────
+@login_required
+@permiso_required('envios.gestionar')
+def movimiento_correo_refresh(request, mov_pk):
+    """
+    Consulta a pedido el estado del envío en Correo Argentino para un
+    `MovimientoEnvio` con número de seguimiento. NO toca `pedido.estado_envio`
+    ni dispara workers — es 100% manual.
+    """
+    if request.method != 'POST':
+        return HttpResponseBadRequest('Método no permitido')
+
+    movimiento = get_object_or_404(
+        MovimientoEnvio.objects.select_related('pedido'), pk=mov_pk
+    )
+    pedido_pk = movimiento.pedido_id
+
+    if not movimiento.numero_seguimiento:
+        messages.error(request, 'Este movimiento no tiene número de seguimiento.')
+        return _safe_redirect(
+            request.POST.get('next', ''),
+            ('ventas:pedido_detail', pedido_pk),
+        )
+
+    from .correo_argentino_service import consultar_estado
+
+    resultado = consultar_estado(movimiento.numero_seguimiento)
+
+    movimiento.correo_estado = (resultado.get('estado') or '')[:120]
+    movimiento.correo_eventos_json = resultado.get('eventos') or []
+    movimiento.correo_consultado_en = resultado.get('consultado_en')
+    movimiento.correo_error = (resultado.get('error') or '')[:255]
+    movimiento.save(update_fields=[
+        'correo_estado',
+        'correo_eventos_json',
+        'correo_consultado_en',
+        'correo_error',
+    ])
+
+    if movimiento.correo_error:
+        messages.warning(
+            request,
+            f'No se pudo obtener el estado de Correo Argentino: {movimiento.correo_error}',
+        )
+    elif movimiento.correo_estado:
+        messages.success(
+            request,
+            f'Estado actualizado: {movimiento.correo_estado}',
+        )
+    else:
+        messages.info(request, 'Consulta realizada (sin eventos nuevos).')
+
+    return _safe_redirect(
+        request.POST.get('next', ''),
+        ('ventas:pedido_detail', pedido_pk),
+    )
 
 
 # ─── Panel de Envíos ─────────────────────────────────────────
