@@ -115,7 +115,7 @@
                 <i class="fas fa-chart-column text-indigo-500"></i>
                 Reporte anual {{ selected_year }}
             </h2>
-            <p class="text-xs text-slate-500 mt-1">Ventas, operaciones y logística — Enero a Diciembre</p>
+            <p class="text-xs text-slate-500 mt-1">Ventas, operaciones y logística — <strong class="text-slate-600">una semana por punto</strong> (bloques de 7 días desde el 1 ene)</p>
         </div>
         <form method="get" id="yearForm" class="flex items-center gap-2">
             <input type="hidden" name="cur" id="yearFormCur" value="{{ reportes_initial_currency }}">
@@ -160,6 +160,11 @@
             <p class="text-[10px] uppercase font-bold text-cyan-600">Confecciones</p>
             <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.confecciones }}</p>
         </div>
+        <div class="bg-white rounded-xl border border-amber-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-amber-700">Stock local</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.unidades_stock_local }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">unid. a cierre dic.</p>
+        </div>
         <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
             <p class="text-[10px] uppercase font-bold text-rose-600">Devoluciones</p>
             <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.devoluciones }}</p>
@@ -190,7 +195,7 @@
 
     <!-- Chart canvas -->
     <div class="p-4 sm:p-6">
-        <div class="relative w-full" style="min-height: 320px;">
+        <div class="relative w-full" style="min-height: 380px;">
             <canvas id="annualChart"></canvas>
         </div>
         <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
@@ -351,11 +356,44 @@
 {% block extra_js %}
 {{ reportes_money_init|json_script:"reportes-money-init" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script>
 (function () {
-    const labels = {{ annual_labels_json|safe }};
-    const rawSeries = {{ annual_series_json|safe }};
+    const labels = {{ chart_labels_short_json|safe }};
+    const chartLabelsIso = {{ chart_labels_iso_json|safe }};
+    const rawSeries = {{ chart_series_json|safe }};
     const selectedYear = {{ selected_year|default:0 }};
+    const MESES_DETALLE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+    if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+        Chart.register(ChartDataLabels);
+    }
+
+    function mesTituloCapitalizado(monthNum) {
+        var m = MESES_DETALLE[monthNum - 1] || '';
+        if (!m.length) return '';
+        return m.charAt(0).toUpperCase() + m.slice(1);
+    }
+
+    /** Etiquetas numéricas en curvas de unidades: extremos, máx./mín. locales y saltos día a día */
+    function unitLineLabelDisplay(context) {
+        var ds = context.dataset;
+        if (ds._unit !== 'u') return false;
+        if (ds.hidden) return false;
+        var data = ds.data;
+        var i = context.dataIndex;
+        var n = data.length;
+        if (!n) return false;
+        var v = Number(data[i]);
+        if (!isFinite(v)) return false;
+        var prev = i > 0 ? Number(data[i - 1]) : null;
+        var next = i < n - 1 ? Number(data[i + 1]) : null;
+        if (i === 0 || i === n - 1) return true;
+        if (prev !== null && v !== prev) return true;
+        if (prev !== null && next !== null && v > prev && v > next) return true;
+        if (prev !== null && next !== null && v < prev && v < next) return true;
+        return false;
+    }
 
     var REPORTES_TC = 1;
     var currencyMode = 'ars';
@@ -423,9 +461,11 @@
         syncChartToCurrency();
         var note = document.getElementById('chartMoneyAxisNote');
         if (note) {
-            note.textContent = currencyMode === 'usd'
-                ? 'Eje izquierdo en dólares (US$). Tipo de cambio referencia ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD. Eje derecho en unidades.'
-                : 'Eje izquierdo en pesos ($). Eje derecho en unidades.';
+            note.textContent =
+                (currencyMode === 'usd'
+                    ? 'Eje izquierdo en dólares (US$). TC ref. ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD.'
+                    : 'Eje izquierdo en pesos ($).') +
+                ' Franjas alternadas por mes con marca de agua diagonal. Líneas discontinuas finas = cambio de semana entre puntos; líneas continuas gruesas = 1 de cada mes. Curvas en u.: etiquetas en picos, valles y saltos.';
         }
     }
 
@@ -438,6 +478,7 @@
         { key: 'ventas_mayor_units', label: 'Mayorista (u.)', category: 'ventas', axis: 'y1', color: '#a855f7', kind: 'line', unit: 'u' },
         { key: 'ganancias', label: 'Ganancias ($)', category: 'operaciones', axis: 'y', color: '#059669', kind: 'line', unit: '$' },
         { key: 'costes', label: 'Costes ($)', category: 'operaciones', axis: 'y', color: '#dc2626', kind: 'line', unit: '$' },
+        { key: 'unidades_stock_local', label: 'Unidades en stock local (u.)', category: 'operaciones', axis: 'y1', color: '#b45309', kind: 'line', unit: 'u' },
         { key: 'cortes', label: 'Cortes (u.)', category: 'operaciones', axis: 'y1', color: '#d97706', kind: 'line', unit: 'u' },
         { key: 'confecciones', label: 'Confecciones (u.)', category: 'operaciones', axis: 'y1', color: '#0891b2', kind: 'line', unit: 'u' },
         { key: 'devoluciones', label: 'Devoluciones (u.)', category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u' },
@@ -448,6 +489,7 @@
     const DEFAULT_VISIBLE = new Set([
         'ventas_total_monto', 'ventas_minor_monto', 'ventas_mayor_monto',
         'ganancias', 'costes',
+        'unidades_stock_local',
     ]);
 
     function fmtUnits(v) {
@@ -471,21 +513,53 @@
             backgroundColor: d.kind === 'bar' ? d.color + 'CC' : d.color + '33',
             borderColor: d.color,
             borderWidth: 2,
-            pointRadius: 2,
+            pointRadius: d.unit === 'u' ? 0 : 2,
             pointHoverRadius: 5,
+            pointHitRadius: d.unit === 'u' ? 10 : 6,
             yAxisID: d.axis,
             hidden: !DEFAULT_VISIBLE.has(d.key),
         };
+        const dlUnits =
+            d.unit === 'u'
+                ? {
+                      datalabels: {
+                          display: unitLineLabelDisplay,
+                          align: function (ctx) {
+                              var ds = ctx.dataset;
+                              var i = ctx.dataIndex;
+                              var v = Number(ds.data[i]);
+                              var prev = i > 0 ? Number(ds.data[i - 1]) : null;
+                              var next = i < ds.data.length - 1 ? Number(ds.data[i + 1]) : null;
+                              if (prev !== null && next !== null && v < prev && v < next) return 'bottom';
+                              return 'top';
+                          },
+                          offset: 4,
+                          clip: false,
+                          padding: { top: 2, right: 4, bottom: 2, left: 4 },
+                          backgroundColor: 'rgba(255,255,255,0.92)',
+                          borderRadius: 4,
+                          borderWidth: 1,
+                          borderColor: function (ctx) {
+                              return ctx.dataset.borderColor || '#cbd5e1';
+                          },
+                          color: '#0f172a',
+                          font: { size: 9, weight: '700' },
+                          formatter: function (value) {
+                              return Math.round(Number(value)).toLocaleString('es-AR');
+                          },
+                      },
+                  }
+                : {};
         if (d.kind === 'bar') {
-            return Object.assign(base, {
+            return Object.assign(base, dlUnits, {
                 type: 'bar',
-                borderRadius: 6,
+                borderRadius: 4,
                 borderWidth: 1,
             });
         }
-        return Object.assign(base, {
+        return Object.assign(base, dlUnits, {
             type: 'line',
-            tension: 0.3,
+            tension: d.unit === 'u' ? 0.15 : 0.3,
             fill: false,
         });
     });
@@ -509,17 +583,171 @@
         chart.update();
     }
 
+    /** Días en el año civil local (365 o 366). */
+    function reportesNdaysInYear(y) {
+        return Math.round((new Date(y + 1, 0, 1).getTime() - new Date(y, 0, 1).getTime()) / 86400000);
+    }
+
+    /** Índice 0 = 1 ene, 1 = 2 ene, … (local). */
+    function reportesDayIndexJan1(y, month, day) {
+        return Math.round((new Date(y, month - 1, day).getTime() - new Date(y, 0, 1).getTime()) / 86400000);
+    }
+
+    /** Posición X del *inicio* del día `bd` dentro del eje por semanas (coherente con el backend). */
+    function reportesXForDayIndex(ch, bd, ndays) {
+        var xs = ch.scales.x;
+        var n = (ch.data.labels && ch.data.labels.length) || 0;
+        if (!xs || n < 1 || !isFinite(ndays) || ndays < 1) return null;
+        bd = Math.max(0, Math.min(ndays - 1, bd));
+        var w = Math.floor(bd / 7);
+        if (w >= n) w = n - 1;
+        var dayStart = w * 7;
+        var dayEnd = Math.min(dayStart + 6, ndays - 1);
+        var span = dayEnd - dayStart + 1;
+        var off = bd - dayStart;
+        function bucketLeft(i) {
+            if (i <= 0) return ch.chartArea.left;
+            return (xs.getPixelForTick(i - 1) + xs.getPixelForTick(i)) / 2;
+        }
+        function bucketRight(i) {
+            if (i >= n - 1) return ch.chartArea.right;
+            return (xs.getPixelForTick(i) + xs.getPixelForTick(i + 1)) / 2;
+        }
+        var left = bucketLeft(w);
+        var right = bucketRight(w);
+        return left + (span > 0 ? (off / span) * (right - left) : 0);
+    }
+
+    var MESES_CORTO_GRAF = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+    var reportesVerticalGuidesPlugin = {
+        id: 'reportesVerticalGuides',
+        beforeDatasetsDraw: function (ch) {
+            var year = selectedYear;
+            var ndays = reportesNdaysInYear(year);
+            var top = ch.chartArea.top;
+            var bottom = ch.chartArea.bottom;
+            var left0 = ch.chartArea.left;
+            var right0 = ch.chartArea.right;
+            var ctx = ch.ctx;
+            var fills = ['rgba(237, 242, 248, 0.88)', 'rgba(252, 251, 249, 0.92)'];
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(left0, top, right0 - left0, bottom - top);
+            ctx.clip();
+
+            for (var mi = 0; mi < 12; mi++) {
+                var dStart = reportesDayIndexJan1(year, mi + 1, 1);
+                var x0 = mi === 0 ? left0 : reportesXForDayIndex(ch, dStart, ndays);
+                var x1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
+                if (x0 === null || x1 === null) continue;
+                if (x1 < x0) {
+                    var swap = x0;
+                    x0 = x1;
+                    x1 = swap;
+                }
+                ctx.fillStyle = fills[mi % 2];
+                ctx.fillRect(x0, top, Math.max(1, x1 - x0), bottom - top);
+
+                var bandW = x1 - x0;
+                if (bandW > 32) {
+                    var cx = (x0 + x1) / 2;
+                    var cy = (top + bottom) / 2;
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(-Math.PI / 4);
+                    var fs = Math.min(44, Math.max(20, bandW * 0.22));
+                    ctx.font = 'italic 600 ' + fs + 'px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+                    ctx.fillStyle = 'rgba(51, 65, 85, 0.085)';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(MESES_CORTO_GRAF[mi], 0, 0);
+                    ctx.restore();
+                }
+            }
+            ctx.restore();
+        },
+        afterDraw: function (ch) {
+            var xScale = ch.scales.x;
+            if (!xScale) return;
+            var top = ch.chartArea.top;
+            var bottom = ch.chartArea.bottom;
+            var ctx = ch.ctx;
+            var n = (ch.data.labels && ch.data.labels.length) || 0;
+            var ndays = reportesNdaysInYear(selectedYear);
+            if (n < 1) return;
+
+            function midBoundary(i0, i1) {
+                var x0 = xScale.getPixelForTick(i0);
+                var x1 = xScale.getPixelForTick(i1);
+                if (!isFinite(x0) || !isFinite(x1)) return null;
+                return (x0 + x1) / 2;
+            }
+
+            // Semanas: líneas finas discontinuas entre buckets
+            ctx.save();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+            ctx.setLineDash([3, 5]);
+            for (var i = 1; i < n; i++) {
+                var xs = midBoundary(i - 1, i);
+                if (xs === null) continue;
+                ctx.beginPath();
+                ctx.moveTo(xs, top);
+                ctx.lineTo(xs, bottom);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Día 1 de cada mes: líneas continuas más gruesas (posición real en el tiempo dentro del bucket)
+            ctx.save();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.72)';
+            ctx.setLineDash([]);
+            for (var m = 1; m <= 12; m++) {
+                var di = reportesDayIndexJan1(selectedYear, m, 1);
+                var xv = reportesXForDayIndex(ch, di, ndays);
+                if (xv === null || !isFinite(xv)) continue;
+                ctx.beginPath();
+                ctx.moveTo(xv, top);
+                ctx.lineTo(xv, bottom);
+                ctx.stroke();
+            }
+            ctx.restore();
+        },
+    };
+
     const ctx = document.getElementById('annualChart').getContext('2d');
     const chart = new Chart(ctx, {
         data: { labels: labels, datasets: datasets },
+        plugins: [reportesVerticalGuidesPlugin],
         options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { intersect: false, mode: 'index' },
+            datasets: {
+                bar: { maxBarThickness: 12, categoryPercentage: 0.85, barPercentage: 0.9 },
+            },
             plugins: {
+                datalabels: { display: false },
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
+                        title: function (items) {
+                            if (!items || !items.length) return '';
+                            var i = items[0].dataIndex;
+                            var iso = chartLabelsIso[i];
+                            var rangeLbl = labels[i] || '';
+                            if (!iso) return rangeLbl || '';
+                            var p = iso.split('-');
+                            if (p.length < 3) return rangeLbl || iso;
+                            var da = parseInt(p[2], 10);
+                            var mo = parseInt(p[1], 10);
+                            var y = p[0];
+                            var inicio = da + ' ' + mesTituloCapitalizado(mo) + ' ' + y;
+                            return rangeLbl ? rangeLbl + ' (desde ' + inicio + ')' : inicio;
+                        },
                         label: function (ctx) {
                             const ds = ctx.dataset;
                             const v = ctx.raw || 0;
@@ -528,8 +756,8 @@
                                 return ds.label.replace('($)', '(US$)') + ': ' + fmtMoneyChartVal(v);
                             }
                             return ds.label + ': ' + fmtFromArs(v);
-                        }
-                    }
+                        },
+                    },
                 },
             },
             scales: {
@@ -553,7 +781,15 @@
                     },
                     grid: { display: false },
                 },
-                x: { grid: { display: false }, ticks: { color: '#64748b' } },
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        color: '#64748b',
+                        maxRotation: 45,
+                        autoSkip: true,
+                        maxTicksLimit: 26,
+                    },
+                },
             },
         },
     });
@@ -616,16 +852,15 @@
         });
     }
 
-    async function loadMonthDetail(monthIdx) {
-        const month = monthIdx + 1;
-        detailTitle.textContent = 'Detalle del mes — ' + (labels[monthIdx] || '') + ' ' + selectedYear;
+    async function loadMonthDetail(monthNumber) {
+        detailTitle.textContent = 'Detalle del mes — ' + mesTituloCapitalizado(monthNumber) + ' ' + selectedYear;
         setError('');
         setLoading(true);
         renderRows([]);
         showDetailSection();
 
         try {
-            const url = "{% url 'report_mes_detalle' %}" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(month) + "&cur=" + encodeURIComponent(currencyMode);
+            const url = "{% url 'report_mes_detalle' %}" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(monthNumber) + "&cur=" + encodeURIComponent(currencyMode);
             const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
@@ -647,12 +882,16 @@
         }
     }
 
-    // Click sobre el chart: abre detalle del mes clickeado
+    // Click sobre el chart: detalle del mes del día clickeado
     chart.canvas.addEventListener('click', function (evt) {
         const points = chart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
         if (!points || !points.length) return;
         const idx = points[0].index;
-        if (typeof idx === 'number') loadMonthDetail(idx);
+        const iso = chartLabelsIso[idx];
+        if (!iso || typeof idx !== 'number') return;
+        const monthNum = parseInt(iso.slice(5, 7), 10);
+        if (!monthNum) return;
+        loadMonthDetail(monthNum);
     });
 
     // ── Filter badges ──
