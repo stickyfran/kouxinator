@@ -28,10 +28,33 @@
             font-size: 0.875rem !important;
         }
     }
+
+    /* Errores de validación: la fila debe verse clara (Tailwind ring a veces no alcanza) */
+    #itemsContainer .item-row.stock-row-highlight {
+        border: 2px solid #dc2626 !important;
+        background-color: #fef2f2 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+    }
+    #itemsContainer .item-row[data-has-error="1"] {
+        border: 2px solid #dc2626 !important;
+        background-color: #fff1f2 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+    }
 </style>
 
 <form method="post" id="ventaRapidaForm" class="space-y-4" enctype="multipart/form-data">
     {% csrf_token %}
+
+    <div id="ventaRapidaBanner" class="hidden sticky top-2 z-[10001] -mx-1 px-1 mb-2" role="alert">
+        <div class="rounded-xl border border-red-300 bg-red-50 px-4 py-3 shadow-lg text-red-950 text-sm">
+            <div class="font-bold flex items-center gap-2 text-red-900">
+                <i class="fas fa-exclamation-triangle text-red-600"></i>
+                Revisá la venta antes de confirmar
+            </div>
+            <ul id="ventaRapidaBannerList" class="mt-2 list-disc pl-5 space-y-1 text-red-900/95"></ul>
+            <p class="mt-2 text-xs text-red-800/90">Las filas <strong class="text-red-900">resaltadas en rojo</strong> abajo son las que hay que corregir (o unificá líneas repetidas del mismo producto).</p>
+        </div>
+    </div>
 
     {% if has_venta_prefill %}
     <!-- Referencia: pedido externo (solo lectura) -->
@@ -164,51 +187,62 @@
         </div>
     </div>
 
-    <!-- Datos del cliente, imágenes y notas (3 columnas) -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- Cliente -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-            <div class="flex items-center gap-2 mb-4">
-                <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-user mr-2"></i>Cliente</h2>
-                <div class="w-40">
-                    <select id="canal" name="canal" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+    <!-- Cliente + imágenes + notas -->
+    <div class="space-y-4">
+        {% with modo=canal_modo_inicial %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-indigo-50 text-indigo-600" title="Cliente">
+                    <i class="fas fa-user text-[0.95rem]" aria-hidden="true"></i>
+                </div>
+                <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
+                <div class="min-w-[9.5rem] shrink-0 basis-[9.5rem]">
+                    <select id="id_canal" name="canal" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
                         {% for canal in canales %}
                         <option value="{{ canal.pk }}" {% if prefill_canal_pk %}{% if canal.pk == prefill_canal_pk %}selected{% endif %}{% else %}{% if canal.pk == canal_local_pk %}selected{% endif %}{% endif %}>{{ canal.nombre }}</option>
                         {% endfor %}
                     </select>
                 </div>
-            </div>
-            <div class="space-y-2">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mayorista:</label>
-                    <select id="clienteSelect" name="cliente_id" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                        <option value="">Sin cliente</option>
+                <div id="bloque-uruguay-venta" class="shrink-0 {% if modo != 'uruguay' %}hidden{% endif %}">
+                    <span class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold leading-none text-slate-800">Uruguay</span>
+                </div>
+                <div id="bloque-select-mayorista-venta" class="min-w-[8rem] max-w-[13rem] shrink-0 basis-[10rem] {% if modo != 'mayorista' %}hidden{% endif %}">
+                    <select id="id_cliente" name="cliente_id" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        <option value="">— Elegir mayorista —</option>
                         {% for cliente in clientes %}
                         <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Minorista (rápido):</label>
-                    <input type="text" name="nombre_cliente_rapido" value="{{ prefill_fields.nombre_cliente_rapido|default:'' }}" placeholder="Nombre del cliente final..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <div id="bloque-contacto-venta" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
+                    <div class="min-w-[6.5rem] flex-1 basis-0 max-w-[11rem]">
+                        <input type="text" name="nombre_comprador" id="id_nombre_comprador" value="{% firstof prefill_fields.nombre_comprador prefill_fields.nombre_cliente_rapido '' %}" placeholder="Nombre comprador…" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div class="min-w-[6rem] flex-1 basis-0 max-w-[9rem]">
+                        <input type="tel" id="id_telefono_cliente" name="telefono_cliente" value="{{ prefill_fields.telefono_cliente|default:'' }}" placeholder="Teléfono…" autocomplete="tel" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div class="min-w-[7rem] flex-[1.35] basis-0 max-w-[18rem]">
+                        <input type="text" id="id_direccion_cliente" name="direccion_cliente" value="{{ prefill_fields.direccion_cliente|default:'' }}" placeholder="Dirección…" autocomplete="street-address" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div class="min-w-[6.5rem] flex-1 basis-0 max-w-[11rem]">
+                        <input type="text" id="id_localidad_cliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default:'' }}" placeholder="Localidad…" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
                 </div>
-                <div class="space-y-2">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono:</label>
-                        <input type="tel" id="telefonoCliente" name="telefono_cliente" value="{{ prefill_fields.telefono_cliente|default:'' }}" placeholder="Teléfono..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                <div class="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-slate-200 sm:ml-auto sm:border-l sm:pl-3">
+                    <label class="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-semibold leading-none text-slate-700">
+                        <input type="checkbox" id="requiereEnvio" name="requiere_envio" class="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600" {% if prefill_fields.requiere_envio %}checked{% endif %}>
+                        <i class="fas fa-truck text-slate-500"></i><span>Requiere envío</span>
+                    </label>
+                    <div class="w-[7.25rem] shrink-0">
+                        <input type="text" inputmode="numeric" id="costoEnvioInput" name="costo_envio" value="" data-pf placeholder="Costo envío" class="w-full rounded-lg border border-slate-300 bg-white h-9 px-2.5 text-right text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Dirección:</label>
-                        <input type="text" id="direccionCliente" name="direccion_cliente" value="{{ prefill_fields.direccion_cliente|default:'' }}" placeholder="Dirección..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Localidad/Partido:</label>
-                        <input type="text" id="localidadCliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default:'' }}" placeholder="Localidad..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                    </div>
+                </div>
                 </div>
             </div>
         </div>
+        {% endwith %}
 
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Imágenes adjuntas -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
             <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-images mr-2"></i>Imágenes <span class="text-xs font-normal text-slate-400">(opcional)</span></h2>
@@ -222,31 +256,6 @@
             <h2 class="text-lg font-bold text-slate-800 mb-3"><i class="fas fa-sticky-note mr-2"></i>Notas</h2>
             <textarea name="notas" placeholder="Notas internas..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none h-48">{{ prefill_fields.notas|default:'' }}</textarea>
         </div>
-    </div>
-
-    <!-- Datos de envío -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-        <div class="flex items-center gap-2 mb-3">
-            <input type="checkbox" id="requiereEnvio" name="requiere_envio" class="cursor-pointer" {% if prefill_fields.requiere_envio %}checked{% endif %}>
-            <label for="requiereEnvio" class="text-lg font-bold text-slate-800 cursor-pointer"><i class="fas fa-truck mr-2"></i>Requiere envío</label>
-        </div>
-        <div id="envioContainer" style="display:none;" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono:</label>
-                <input type="tel" id="telefonoEnvio" name="tel_envio" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Dirección:</label>
-                <input type="text" id="direccionEnvio" name="dir_envio" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Localidad/Partido:</label>
-                <input type="text" name="localidad_envio" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Costo de envío:</label>
-                <input type="text" inputmode="numeric" id="costoEnvioInput" name="costo_envio" value="" data-pf placeholder="Valor predeterminado: ${{ costo_envio_predeterminado }}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none placeholder:text-slate-400">
-            </div>
         </div>
     </div>
 
@@ -268,6 +277,8 @@
     const todosModelos = {{ todos_modelos_json|safe }};
     const esquemasPrecios = {{ esquemas_precios_json|safe }};
     const metodosPago = {{ metodos_pago_json|safe }};
+    const CLIENTE_URUGUAY_PK = '{{ cliente_uruguay_pk|default_if_none:"" }}';
+    let PREV_MODO_CLIENTE_VENTA = '{{ canal_modo_inicial }}';
     let itemIndex = 1;
     let customIndex = 0;
     let producirIndex = 0;
@@ -291,6 +302,7 @@
             if (metodoSel) metodoSel.addEventListener('change', updatePricesByCanal);
         });
         toggleSenaVisibility();
+        aplicarModoClienteVenta(false);
     });
 
     // ── SELECTOR CASCADA: Modelo → Talle → Color ────────────
@@ -488,9 +500,64 @@
         recalcTotal();
     }
 
+    function modoClientePorCanalNombre(texto) {
+        const n = (texto || '').toLowerCase();
+        if (n.includes('uruguay')) return 'uruguay';
+        if (n.includes('mayorista')) return 'mayorista';
+        return 'otro';
+    }
+    function opcionCanalTexto(sel) {
+        if (!sel || sel.selectedIndex < 0) return '';
+        const opt = sel.options[sel.selectedIndex];
+        return opt ? String(opt.textContent || '').trim() : '';
+    }
+    function aplicarContactoDesdeClienteVenta(pk) {
+        const clienteSel = document.getElementById('id_cliente');
+        const telefonoCliente = document.getElementById('id_telefono_cliente');
+        const direccionCliente = document.getElementById('id_direccion_cliente');
+        if (!clienteSel || !telefonoCliente || !direccionCliente) return;
+        const pkStr = String(pk || '');
+        if (!pkStr) {
+            telefonoCliente.value = '';
+            direccionCliente.value = '';
+            return;
+        }
+        clienteSel.value = pkStr;
+        const opt = clienteSel.selectedOptions[0];
+        if (opt && clienteSel.value === pkStr) {
+            telefonoCliente.value = opt.dataset.telefono || '';
+            direccionCliente.value = opt.dataset.direccion || '';
+        }
+    }
+    function aplicarModoClienteVenta(fromUserChange) {
+        const cSel = document.getElementById('id_canal');
+        const bloqueUy = document.getElementById('bloque-uruguay-venta');
+        const bloqueSel = document.getElementById('bloque-select-mayorista-venta');
+        const clienteSel = document.getElementById('id_cliente');
+        if (!cSel || !bloqueUy || !bloqueSel || !clienteSel) return;
+        const modo = modoClientePorCanalNombre(opcionCanalTexto(cSel));
+        const prev = PREV_MODO_CLIENTE_VENTA;
+        bloqueUy.classList.toggle('hidden', modo !== 'uruguay');
+        bloqueSel.classList.toggle('hidden', modo !== 'mayorista');
+        if (modo === 'uruguay' && CLIENTE_URUGUAY_PK) {
+            clienteSel.value = String(CLIENTE_URUGUAY_PK);
+            if (fromUserChange) aplicarContactoDesdeClienteVenta(String(CLIENTE_URUGUAY_PK));
+        } else if (modo === 'mayorista') {
+            if (fromUserChange && prev === 'uruguay') {
+                clienteSel.selectedIndex = 0;
+                aplicarContactoDesdeClienteVenta('');
+            }
+        } else if (modo === 'otro') {
+            clienteSel.selectedIndex = 0;
+            if (fromUserChange) aplicarContactoDesdeClienteVenta('');
+        }
+        PREV_MODO_CLIENTE_VENTA = modo;
+    }
+
     // ── PRECIO HELPERS ──────────────────────────────────────
     function getPrecio(precioLista, metodoId) {
-        const canalId = String(document.getElementById('canal').value);
+        const canalEl = document.getElementById('id_canal');
+        const canalId = canalEl ? String(canalEl.value) : '';
         const metodoKey = String(metodoId || '');
         const canalEsquemas = esquemasPrecios[canalId] || {};
         const porcentaje = canalEsquemas[metodoKey] || 0;
@@ -523,7 +590,13 @@
         recalcTotal();
     }
 
-    document.getElementById('canal').addEventListener('change', updatePricesByCanal);
+    const canalSelectEl = document.getElementById('id_canal');
+    if (canalSelectEl) {
+        canalSelectEl.addEventListener('change', function() {
+            aplicarModoClienteVenta(true);
+            updatePricesByCanal();
+        });
+    }
 
     // ── RECALC TOTAL ────────────────────────────────────────
     function recalcTotal() {
@@ -534,7 +607,11 @@
             if (!isNaN(precio) && !isNaN(cantidad)) total += precio * cantidad;
         });
 
-        const costoEnvio = PrecioFormatter.parse(document.querySelector('input[name="costo_envio"]')?.value || '0');
+        const reqEnvChk = document.getElementById('requiereEnvio');
+        let costoEnvio = 0;
+        if (reqEnvChk && reqEnvChk.checked) {
+            costoEnvio = PrecioFormatter.parse(document.querySelector('input[name="costo_envio"]')?.value || '0');
+        }
         if (!isNaN(costoEnvio)) total += costoEnvio;
 
         const sena = PrecioFormatter.parse(document.getElementById('montoSena')?.value || '0');
@@ -556,118 +633,31 @@
     // Seña input → recalc total
     document.getElementById('montoSena').addEventListener('input', recalcTotal);
 
-    // ── CLIENTE/ENVÍO SINCRONIZACIÓN BIDIRECCIONAL ────────────────────────
-    const clienteSelect = document.getElementById('clienteSelect');
-    const telefonoCliente = document.getElementById('telefonoCliente');
-    const direccionCliente = document.getElementById('direccionCliente');
-    const localidadCliente = document.getElementById('localidadCliente');
-    const telefonoEnvio = document.getElementById('telefonoEnvio');
-    const direccionEnvio = document.getElementById('direccionEnvio');
-    const localidadEnvio = document.querySelector('input[name="localidad_envio"]');
+    // ── CLIENTE (autofill mayorista) ─────────────────────────
+    const clienteSelect = document.getElementById('id_cliente');
+    const telefonoCliente = document.getElementById('id_telefono_cliente');
+    const direccionCliente = document.getElementById('id_direccion_cliente');
+
+    if (clienteSelect && telefonoCliente && direccionCliente) {
+        clienteSelect.addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            if (this.value && opt) {
+                telefonoCliente.value = opt.dataset.telefono || '';
+                direccionCliente.value = opt.dataset.direccion || '';
+            } else {
+                telefonoCliente.value = '';
+                direccionCliente.value = '';
+            }
+        });
+    }
+
     const costoEnvioInput = document.getElementById('costoEnvioInput');
-    const costoEnvioPredeterminado = {{ costo_envio_predeterminado|default:0 }};
-
-    // Auto-fill from mayorista selection
-    clienteSelect.addEventListener('change', function() {
-        const opt = this.selectedOptions[0];
-        if (this.value) {
-            telefonoCliente.value = opt.dataset.telefono || '';
-            direccionCliente.value = opt.dataset.direccion || '';
-        } else {
-            telefonoCliente.value = '';
-            direccionCliente.value = '';
-        }
-        syncClienteToEnvio();
-    });
-
-    // Bidirectional sync: client → envío
-    function syncClienteToEnvio() {
-        if (document.getElementById('requiereEnvio').checked) {
-            telefonoEnvio.value = telefonoCliente.value;
-            direccionEnvio.value = direccionCliente.value;
-            localidadEnvio.value = localidadCliente.value;
-        }
-    }
-
-    // Bidirectional sync: envío → client
-    function syncEnvioToCliente() {
-        telefonoCliente.value = telefonoEnvio.value;
-        direccionCliente.value = direccionEnvio.value;
-        localidadCliente.value = localidadEnvio.value;
-    }
-
-    // Cliente fields change → sync to envío if checked
-    telefonoCliente.addEventListener('input', function() {
-        if (document.getElementById('requiereEnvio').checked) {
-            telefonoEnvio.value = this.value;
-        }
-    });
-    direccionCliente.addEventListener('input', function() {
-        if (document.getElementById('requiereEnvio').checked) {
-            direccionEnvio.value = this.value;
-        }
-    });
-    localidadCliente.addEventListener('input', function() {
-        if (document.getElementById('requiereEnvio').checked) {
-            localidadEnvio.value = this.value;
-        }
-    });
-
-    // Envío fields change → sync to cliente
-    telefonoEnvio.addEventListener('input', function() {
-        telefonoCliente.value = this.value;
-    });
-    direccionEnvio.addEventListener('input', function() {
-        direccionCliente.value = this.value;
-    });
-    localidadEnvio.addEventListener('input', function() {
-        localidadCliente.value = this.value;
-    });
-
-    // ── ENVÍO TOGGLE ────────────────────────────────────────
-    document.getElementById('requiereEnvio').addEventListener('change', function() {
-        document.getElementById('envioContainer').style.display = this.checked ? '' : 'none';
-        if (this.checked) {
-            // Copy cliente data to envio when checkbox is marked
-            syncClienteToEnvio();
-        }
-    });
-
-    // Mostrar bloque envío si el template marcó el checkbox (prefill importación)
-    (function initEnvioDesdePrefill() {
-        const reqEnv = document.getElementById('requiereEnvio');
-        const envCont = document.getElementById('envioContainer');
-        if (!reqEnv || !reqEnv.checked || !envCont) return;
-        envCont.style.display = '';
-        const tc = document.getElementById('telefonoCliente');
-        const dc = document.getElementById('direccionCliente');
-        const lc = document.getElementById('localidadCliente');
-        const te = document.getElementById('telefonoEnvio');
-        const de = document.getElementById('direccionEnvio');
-        const le = document.querySelector('#envioContainer input[name="localidad_envio"]');
-        if (te && tc) te.value = tc.value;
-        if (de && dc) de.value = dc.value;
-        if (le && lc) le.value = lc.value;
-    })();
-
-    // ── COSTO ENVÍO ──────────────────────────────────────────
+    const requiereEnvioChk = document.getElementById('requiereEnvio');
     if (costoEnvioInput) {
-        // Cuando el input esté vacío, mostrar placeholder
-        costoEnvioInput.addEventListener('focus', function() {
-            // Si está vacío, mostrar el valor predeterminado
-            if (this.value === '') {
-                this.classList.add('placeholder-shown');
-            }
-        });
-        
-        costoEnvioInput.addEventListener('blur', function() {
-            // Si se deja vacío y pierde focus, volver al placeholder
-            if (this.value === '') {
-                this.classList.remove('placeholder-shown');
-            }
-        });
-
         costoEnvioInput.addEventListener('input', recalcTotal);
+    }
+    if (requiereEnvioChk) {
+        requiereEnvioChk.addEventListener('change', recalcTotal);
     }
 
     // ── AGREGAR ITEM (Otro modelo) ──────────────────────────
@@ -814,6 +804,13 @@
                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wide mb-0.5">Pago</label>
                     <select name="producir[${pidx}][metodo_pago]" class="item-metodo w-full border border-slate-300 rounded px-1.5 py-1 text-xs">
                         ${metodoOpts}
+                    </select>
+                </div>
+                <div class="w-[4.25rem] shrink-0">
+                    <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wide mb-0.5">Moneda</label>
+                    <select name="producir[${pidx}][moneda]" class="item-moneda w-full border border-slate-300 rounded px-1 py-1 text-xs">
+                        <option value="ARS" selected>ARS</option>
+                        <option value="USD">USD</option>
                     </select>
                 </div>
                 <button type="button" class="btn-remove-item self-end mb-0.5 text-red-400 hover:text-red-600 text-sm transition shrink-0" title="Quitar"><i class="fas fa-times"></i></button>
@@ -1050,8 +1047,68 @@
         });
     });
 
-    // ── INICIAR PRECIOS POR CANAL ───────────────────────────
-    updatePricesByCanal();
+    function hideVentaRapidaBanner() {
+        const b = document.getElementById('ventaRapidaBanner');
+        if (b) b.classList.add('hidden');
+        const ul = document.getElementById('ventaRapidaBannerList');
+        if (ul) ul.innerHTML = '';
+    }
+
+    function clearStockRowHighlight() {
+        document.querySelectorAll('.item-row.stock-row-highlight').forEach(el => {
+            el.classList.remove('stock-row-highlight');
+        });
+    }
+
+    /** Varias líneas con el mismo modelo_pk suman cantidad vs stock disponible */
+    function validateAggregatedStock() {
+        const rowsAll = [...document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)')];
+        const agg = new Map();
+        rowsAll.forEach(row => {
+            const pkIn = row.querySelector('.item-modelo-pk-input');
+            if (!pkIn || !String(pkIn.value || '').trim()) return;
+            const pk = String(pkIn.value).trim();
+            const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+            if (!Number.isFinite(qty) || qty < 1) return;
+            if (!agg.has(pk)) agg.set(pk, { total: 0, rows: [] });
+            const entry = agg.get(pk);
+            entry.total += qty;
+            entry.rows.push(row);
+        });
+
+        const bullets = [];
+        agg.forEach((data, pk) => {
+            const m = modelosStock.find(x => String(x.pk) === pk);
+            const avail = m ? Number(m.stock_disponible) : 0;
+            if (data.total > avail) {
+                const label = m ? `${m.nombre} · ${m.talle} · ${m.color}` : `Producto #${pk}`;
+                const nums = [...new Set(data.rows.map(r => rowsAll.indexOf(r) + 1))].sort((a, b) => a - b).join(', ');
+                bullets.push({
+                    text: `Ítem(s) ${nums}: ${label} — en total pedís ${data.total} y hay ${avail} en stock. Unificá en una línea o reducí cantidades.`,
+                    rows: data.rows,
+                });
+            }
+        });
+        return bullets;
+    }
+
+    function showVentaRapidaBanner(bullets) {
+        const wrap = document.getElementById('ventaRapidaBanner');
+        const ul = document.getElementById('ventaRapidaBannerList');
+        if (!wrap || !ul) return;
+        ul.innerHTML = '';
+        bullets.forEach(b => {
+            const li = document.createElement('li');
+            li.textContent = typeof b === 'string' ? b : b.text;
+            ul.appendChild(li);
+            if (b.rows && b.rows.length) {
+                b.rows.forEach(r => {
+                    r.classList.add('stock-row-highlight');
+                });
+            }
+        });
+        wrap.classList.remove('hidden');
+    }
 
     // ── VALIDACIÓN AL CONFIRMAR VENTA ──────────────────────
     document.getElementById('ventaRapidaForm').addEventListener('submit', function(e) {
@@ -1061,14 +1118,28 @@
             return;
         }
 
+        hideVentaRapidaBanner();
+        clearStockRowHighlight();
+
+        const canalSubmit = document.getElementById('id_canal');
+        const clienteSubmit = document.getElementById('id_cliente');
+        if (canalSubmit && clienteSubmit) {
+            const modo = modoClientePorCanalNombre(opcionCanalTexto(canalSubmit));
+            if (modo === 'uruguay' && CLIENTE_URUGUAY_PK) {
+                clienteSubmit.value = String(CLIENTE_URUGUAY_PK);
+            } else if (modo === 'otro') {
+                clienteSubmit.selectedIndex = 0;
+            }
+        }
+
         // Limpiar errores anteriores
         document.querySelectorAll('.row-error-msg').forEach(el => el.remove());
         document.querySelectorAll('.item-row[data-has-error]').forEach(el => {
-            el.style.borderColor = '';
             el.removeAttribute('data-has-error');
         });
 
         let hasErrors = false;
+        let incompleteRows = false;
 
         document.querySelectorAll('.item-row').forEach(row => {
             // ── Rows de stock (Otro modelo) ──
@@ -1089,7 +1160,7 @@
 
                 if (errMsg) {
                     hasErrors = true;
-                    row.style.borderColor = '#ef4444';
+                    incompleteRows = true;
                     row.setAttribute('data-has-error', '1');
                     const msg = document.createElement('p');
                     msg.className = 'row-error-msg text-xs font-bold text-red-600 mt-2';
@@ -1121,7 +1192,7 @@
 
                 if (errMsg) {
                     hasErrors = true;
-                    row.style.borderColor = '#ef4444';
+                    incompleteRows = true;
                     row.setAttribute('data-has-error', '1');
                     const msg = document.createElement('p');
                     msg.className = 'row-error-msg text-xs font-bold text-red-600 mt-2';
@@ -1131,11 +1202,28 @@
             }
         });
 
+        const stockBullets = validateAggregatedStock();
+        if (stockBullets.length) hasErrors = true;
+
+        const bannerBullets = [...stockBullets];
+        if (incompleteRows) {
+            bannerBullets.unshift({
+                text: 'Hay líneas sin modelo, color o talle completos. Revisá los mensajes en rojo dentro de cada fila.',
+            });
+        }
+
+        if (bannerBullets.length) {
+            showVentaRapidaBanner(bannerBullets);
+        }
+
         if (hasErrors) {
             e.preventDefault();
-            // Scrollar al primer error
-            const firstError = document.querySelector('.row-error-msg');
-            if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const bannerEl = document.getElementById('ventaRapidaBanner');
+            if (bannerEl && !bannerEl.classList.contains('hidden')) {
+                bannerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                document.querySelector('.item-row[data-has-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
             return;
         }
 
@@ -1151,11 +1239,18 @@
 
     // Limpiar error de un row cuando el usuario cambia los selects
     document.getElementById('itemsContainer').addEventListener('change', function(e) {
+        hideVentaRapidaBanner();
+        clearStockRowHighlight();
         const row = e.target.closest('.item-row[data-has-error]');
         if (!row) return;
         row.querySelectorAll('.row-error-msg').forEach(el => el.remove());
-        row.style.borderColor = '';
         row.removeAttribute('data-has-error');
+    });
+
+    document.getElementById('itemsContainer').addEventListener('input', function(e) {
+        if (!e.target.matches('.item-cantidad, .item-precio')) return;
+        hideVentaRapidaBanner();
+        clearStockRowHighlight();
     });
 })();
 </script>

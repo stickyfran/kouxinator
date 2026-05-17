@@ -56,13 +56,21 @@ def _fecha_corta(dt) -> str:
 
 def _build_ventas_90d() -> list[list[str]]:
     """Ventas de los últimos 90 días."""
+    from django.db.models import Prefetch
     from ventas.models import Pedido, DetallePedido
+    from ventas.report_views import _metodo_pago_display_pedido
 
     hace_90 = timezone.now() - timedelta(days=90)
     pedidos = (
         Pedido.objects
         .filter(fecha_creacion__gte=hace_90)
         .select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago')
+        .prefetch_related(
+            Prefetch(
+                'items',
+                queryset=DetallePedido.objects.filter(is_deleted=False).select_related('metodo_pago'),
+            ),
+        )
         .annotate(n_items=Count('items', filter=Q(items__is_deleted=False)))
         .order_by('-fecha_creacion')
     )
@@ -73,6 +81,16 @@ def _build_ventas_90d() -> list[list[str]]:
     ]]
     for p in pedidos:
         n_items = p.n_items
+        monedas = set()
+        for it in p.items.all():
+            if not it.is_deleted:
+                monedas.add(it.moneda_pago or 'ARS')
+        if len(monedas) == 1:
+            moneda_col = list(monedas)[0]
+        elif len(monedas) > 1:
+            moneda_col = 'mixto'
+        else:
+            moneda_col = p.moneda_pago or ''
         rows.append([
             str(p.pk),
             _fecha(p.fecha_creacion),
@@ -80,8 +98,8 @@ def _build_ventas_90d() -> list[list[str]]:
             str(p.estado_logistico) if p.estado_logistico else '',
             str(p.cliente) if p.cliente else '',
             p.nombre_comprador,
-            str(p.metodo_pago) if p.metodo_pago else '',
-            p.moneda_pago,
+            _metodo_pago_display_pedido(p),
+            moneda_col,
             _dec(p.monto_total),
             str(n_items),
             p.notas[:200] if p.notas else '',

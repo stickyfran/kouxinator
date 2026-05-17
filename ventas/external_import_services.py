@@ -240,6 +240,8 @@ def import_woocommerce_order(
                     unidad_fisica=unidad,
                     precio_final_cobrado=item['precio'],
                     estado_previo=unidad.estado_produccion,
+                    metodo_pago=metodo_pago,
+                    moneda_pago=moneda,
                 )
                 unidad.estado_produccion = 'VENDIDO'
                 unidad.pedido = pedido
@@ -420,6 +422,8 @@ def import_mercadolibre_order(
                     unidad_fisica=unidad,
                     precio_final_cobrado=item['precio'],
                     estado_previo=unidad.estado_produccion,
+                    metodo_pago=metodo_pago,
+                    moneda_pago='ARS',
                 )
                 unidad.estado_produccion = 'VENDIDO'
                 unidad.pedido = pedido

@@ -223,6 +223,14 @@ class DetallePedido(SoftDeleteMixin):
         max_digits=10, decimal_places=2, verbose_name="Precio final cobrado",
         help_text="Precio personalizado si se negoció"
     )
+    metodo_pago = models.ForeignKey(
+        MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name="Método de pago",
+    )
+    moneda_pago = models.CharField(
+        max_length=3, choices=Pedido.MONEDA_CHOICES, default='ARS', blank=True,
+        verbose_name="Moneda del ítem",
+    )
     estado_previo = models.CharField(
         max_length=20, blank=True, default='STOCK',
         verbose_name="Estado previo de la unidad",

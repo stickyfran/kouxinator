@@ -17,9 +17,10 @@ from urllib.parse import urlparse
 import csv, json, io
 from PIL import Image
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
+from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
 from .pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
 from .pedido_produccion_cancel import cancelar_produccion_pedido
-from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, DetallePedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
+from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
 from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, q_stock_disponible_local
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required, tiene_permiso
@@ -57,6 +58,164 @@ def _metodos_pago_cached():
         result = list(MetodoPago.objects.filter(activo=True))
         cache.set('metodos_pago_activos', result, 600)
     return result
+
+
+def _resolve_metodo_moneda_from_post(metodo_raw, moneda_raw):
+    """Parse método (FK) y moneda ARS/USD desde POST de formularios."""
+    metodo = None
+    tid = (metodo_raw or '').strip()
+    if tid:
+        try:
+            pk = int(tid)
+            metodo = MetodoPago.objects.filter(pk=pk, activo=True).first()
+            if metodo is None:
+                metodo = MetodoPago.objects.filter(pk=pk).first()
+        except ValueError:
+            pass
+    moneda = (moneda_raw or 'ARS').strip().upper()
+    if moneda not in ('ARS', 'USD'):
+        moneda = 'ARS'
+    return metodo, moneda
+
+
+def _remito_cobro_desde_detalles(pedido, detalles):
+    """Texto de método y si el total va en USD según ítems (fallback pedido legacy)."""
+    nombres_metodo = []
+    seen = set()
+    for d in detalles:
+        if getattr(d, 'metodo_pago_id', None):
+            nm = d.metodo_pago.nombre
+            if nm not in seen:
+                seen.add(nm)
+                nombres_metodo.append(nm)
+    if nombres_metodo:
+        metodo_display = nombres_metodo[0] if len(nombres_metodo) == 1 else 'Varios: ' + ', '.join(nombres_metodo)
+    elif getattr(pedido, 'metodo_pago_id', None):
+        metodo_display = pedido.metodo_pago.nombre
+    else:
+        metodo_display = ''
+
+    monedas = {(getattr(d, 'moneda_pago', None) or 'ARS') for d in detalles}
+    if not detalles:
+        monedas = {(pedido.moneda_pago or 'ARS')}
+    total_usd_suffix = monedas == {'USD'}
+    moneda_mixed = len(monedas) > 1
+
+    return {
+        'metodo_display': metodo_display,
+        'total_usd_suffix': total_usd_suffix,
+        'moneda_mixed': moneda_mixed,
+    }
+
+
+def _parse_post_money_decimal(raw, *, allow_empty: bool = False) -> Decimal:
+    raw = (raw or '').strip().replace(' ', '')
+    if raw == '':
+        if allow_empty:
+            return Decimal('0')
+        raise InvalidOperation('empty')
+    if ',' in raw and '.' in raw:
+        raw = raw.replace('.', '').replace(',', '.')
+    else:
+        raw = raw.replace(',', '.')
+    return Decimal(raw)
+
+
+def _prepare_pedido_detalle_updates_from_post(request, pedido):
+    """Valida POST detalle_<pk>_* sin escribir la BD. Devuelve (updates, errores)."""
+    errors = []
+    updates = []
+    for detalle in pedido.items.filter(is_deleted=False):
+        pfx = f'detalle_{detalle.pk}_'
+        precio_key = f'{pfx}precio_final_cobrado'
+        cost_any = any(
+            f'{pfx}{name}' in request.POST
+            for name in ('costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual')
+        )
+        if precio_key not in request.POST and not cost_any:
+            continue
+
+        if precio_key in request.POST:
+            try:
+                nuevo_precio = _parse_post_money_decimal(request.POST.get(precio_key))
+            except (InvalidOperation, ValueError):
+                errors.append(
+                    f'Precio inválido en la línea #{detalle.pk}. Usá números (ej: 1500 o 1500,50).'
+                )
+                continue
+            if nuevo_precio < 0:
+                errors.append(f'El precio no puede ser negativo (línea #{detalle.pk}).')
+                continue
+        else:
+            nuevo_precio = detalle.precio_final_cobrado
+
+        try:
+            costo_insumos = (
+                _parse_post_money_decimal(request.POST.get(f'{pfx}costo_insumos_manual'), allow_empty=True)
+                if f'{pfx}costo_insumos_manual' in request.POST
+                else detalle.costo_insumos_manual
+            )
+            costo_corte = (
+                _parse_post_money_decimal(request.POST.get(f'{pfx}costo_corte_manual'), allow_empty=True)
+                if f'{pfx}costo_corte_manual' in request.POST
+                else detalle.costo_corte_manual
+            )
+            costo_confeccion = (
+                _parse_post_money_decimal(request.POST.get(f'{pfx}costo_confeccion_manual'), allow_empty=True)
+                if f'{pfx}costo_confeccion_manual' in request.POST
+                else detalle.costo_confeccion_manual
+            )
+        except (InvalidOperation, ValueError):
+            errors.append(f'Costos inválidos en la línea #{detalle.pk}.')
+            continue
+
+        mp, mon = _resolve_metodo_moneda_from_post(
+            request.POST.get(f'{pfx}metodo_pago') if f'{pfx}metodo_pago' in request.POST else str(detalle.metodo_pago_id or ''),
+            (
+                request.POST.get(f'{pfx}moneda_pago')
+                if f'{pfx}moneda_pago' in request.POST
+                else (detalle.moneda_pago or 'ARS')
+            ),
+        )
+
+        updates.append({
+            'detalle_id': detalle.pk,
+            'precio': nuevo_precio,
+            'costo_insumos': costo_insumos,
+            'costo_corte': costo_corte,
+            'costo_confeccion': costo_confeccion,
+            'metodo': mp,
+            'moneda': mon,
+        })
+    return updates, errors
+
+
+def _flush_pedido_detalle_updates(request, pedido, updates):
+    """Persiste líneas preparadas y recalcula total."""
+    if not updates:
+        pedido.calcular_total()
+        return
+    ids = [u['detalle_id'] for u in updates]
+    detalle_by_id = {
+        d.pk: d for d in pedido.items.filter(pk__in=ids, is_deleted=False)
+    }
+    for u in updates:
+        detalle = detalle_by_id.get(u['detalle_id'])
+        if not detalle:
+            continue
+        antes = snapshot(detalle)
+        detalle.precio_final_cobrado = u['precio']
+        detalle.metodo_pago = u['metodo']
+        detalle.moneda_pago = u['moneda']
+        detalle.costo_insumos_manual = u['costo_insumos']
+        detalle.costo_corte_manual = u['costo_corte']
+        detalle.costo_confeccion_manual = u['costo_confeccion']
+        detalle.save(update_fields=[
+            'precio_final_cobrado', 'metodo_pago_id', 'moneda_pago',
+            'costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual',
+        ])
+        audit_editar(request, detalle, antes)
+    pedido.calcular_total()
 
 
 # ─── Dashboard Ventas ─────────────────────────────────────────
@@ -707,7 +866,14 @@ def pedido_list(request):
 def pedido_create(request):
     form = PedidoForm(request.POST or None)
     if form.is_valid():
-        pedido = form.save()
+        pedido = form.save(commit=False)
+        if not pedido.estado_logistico_id:
+            estado_ini, _ = EstadoPedido.objects.get_or_create(
+                nombre='Finalizado',
+                defaults={'color': '#374151', 'icono': 'fa-flag-checkered'},
+            )
+            pedido.estado_logistico = estado_ini
+        pedido.save()
         audit_crear(request, pedido)
         messages.success(request, f'Pedido #{pedido.pk} creado. Ahora agregá los detalles.')
         return redirect('ventas:pedido_detail', pk=pedido.pk)
@@ -725,7 +891,7 @@ def pedido_edit(request, pk):
 @permiso_required('ventas.ver')
 def pedido_detail(request, pk):
     pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos'), pk=pk)
-    detalles = pedido.items.select_related('unidad_fisica__modelo')
+    detalles = pedido.items.select_related('unidad_fisica__modelo', 'metodo_pago')
 
     # Auto-corregir: si todos los items están en STOCK/VENDIDO y el estado es "En Producción"
     nombre_estado = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
@@ -752,14 +918,17 @@ def pedido_detail(request, pk):
         antes = snapshot(pedido)
         estado_previo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
         edit_form = PedidoForm(request.POST, instance=pedido)
-        if edit_form.is_valid():
-            pedido = edit_form.save(commit=False)
-            # Sin envío no debe quedar colgado el flujo fiscal de estado_envio
-            if not pedido.requiere_envio:
-                pedido.estado_envio = ''
-            elif pedido.estado_envio:
-                sincronizar_estado_logistico(pedido, pedido.estado_envio)
-            pedido.save()
+        updates, line_errors = _prepare_pedido_detalle_updates_from_post(request, pedido)
+        if edit_form.is_valid() and not line_errors:
+            with transaction.atomic():
+                pedido = edit_form.save(commit=False)
+                # Sin envío no debe quedar colgado el flujo fiscal de estado_envio
+                if not pedido.requiere_envio:
+                    pedido.estado_envio = ''
+                elif pedido.estado_envio:
+                    sincronizar_estado_logistico(pedido, pedido.estado_envio)
+                pedido.save()
+                _flush_pedido_detalle_updates(request, pedido, updates)
             audit_editar(request, pedido, antes)
             # Si el pedido pasa a Cancelado, cancelar producción no fabricada (PENDIENTE/CORTE/PERSONALIZADA)
             estado_nuevo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
@@ -779,70 +948,14 @@ def pedido_detail(request, pk):
                 )
             messages.success(request, 'Pedido actualizado.')
             return redirect('ventas:pedido_detail', pk=pedido.pk)
-        messages.error(request, 'Revisá los datos del pedido.')
+        if line_errors:
+            for msg in line_errors[:5]:
+                messages.error(request, msg)
+            if len(line_errors) > 5:
+                messages.error(request, f'…y {len(line_errors) - 5} error(es) más en líneas del pedido.')
+        if not edit_form.is_valid():
+            messages.error(request, 'Revisá los datos del pedido.')
         show_edit_panel = True
-
-    # Form para agregar detalle — solo mostrar unidades en STOCK o PERSONALIZADA
-    detalle_form = DetallePedidoForm(request.POST or None if request.method == 'POST' and 'edit_pedido' not in request.POST else None)
-    if request.method == 'POST' and 'edit_pedido' not in request.POST and detalle_form.is_valid():
-        detalle = detalle_form.save(commit=False)
-        detalle.pedido = pedido
-        # Guardar estado previo antes de marcar como vendida
-        detalle.estado_previo = detalle.unidad_fisica.estado_produccion
-        # Hard-delete cualquier DetallePedido anterior para esta unidad
-        # (soft-delete no funciona con UNIQUE constraint en SQLite; el historial se preserva en simple_history)
-        DetallePedido.all_objects.filter(unidad_fisica=detalle.unidad_fisica).delete()
-        detalle.save()
-        unidad = detalle.unidad_fisica
-        # Para clientes mayoristas: reservar en su depósito; no marcar VENDIDO aún
-        if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
-            deposito_mayorista = pedido.cliente.deposito
-            if unidad.deposito_id != deposito_mayorista.pk:
-                if unidad.deposito_id:
-                    DepositoMovimiento.objects.create(
-                        deposito=unidad.deposito,
-                        unidad_fisica=unidad,
-                        tipo_movimiento='SALIDA',
-                        usuario=request.user,
-                        notas=f'Transferido a depósito de {pedido.cliente.nombre}',
-                    )
-                unidad.deposito = deposito_mayorista
-                DepositoMovimiento.objects.create(
-                    deposito=deposito_mayorista,
-                    unidad_fisica=unidad,
-                    tipo_movimiento='ENTRADA',
-                    usuario=request.user,
-                    notas=f'Reservado para Pedido #{pedido.pk}',
-                )
-            unidad.pedido = pedido
-            unidad.save()
-        else:
-            # Venta directa: marcar como vendido
-            unidad.estado_produccion = 'VENDIDO'
-            unidad.pedido = pedido
-            if not unidad.fecha_vendido:
-                unidad.fecha_vendido = timezone.now()
-            if unidad.deposito_id:
-                DepositoMovimiento.objects.create(
-                    deposito=unidad.deposito,
-                    unidad_fisica=unidad,
-                    tipo_movimiento='SALIDA',
-                    usuario=request.user,
-                    notas='Venta directa desde depósito',
-                )
-                unidad.deposito = None
-            unidad.save()
-        # Recalcular total
-        pedido.calcular_total()
-        n_sync = sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
-        if n_sync:
-            messages.info(
-                request,
-                f'Se alinearon {n_sync} unidad(es) en STOCK de este pedido con el depósito correcto.',
-            )
-        audit_crear(request, detalle)
-        messages.success(request, 'Detalle agregado.')
-        return redirect('ventas:pedido_detail', pk=pedido.pk)
 
     # Flujo de envío
     movimientos = pedido.movimientos_envio.all()
@@ -1029,6 +1142,13 @@ def pedido_detail(request, pk):
     except Exception:
         historial_precios = []
 
+    cm_rows = Cliente.objects.filter(es_mayorista=True, is_deleted=False).values('pk', 'telefono', 'direccion')
+    clientes_contacto_json = json.dumps(
+        {str(r['pk']): {'telefono': r['telefono'] or '', 'direccion': r['direccion'] or ''} for r in cm_rows},
+        cls=DjangoJSONEncoder,
+    )
+    cu = cliente_mayorista_uruguay()
+
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
         'detalles': detalles,
@@ -1039,7 +1159,6 @@ def pedido_detail(request, pk):
         'monto_restante': pedido.monto_total - (pedido.monto_sena or Decimal('0')),
         'edit_form': edit_form,
         'show_edit_panel': show_edit_panel,
-        'detalle_form': detalle_form,
         'movimientos': movimientos,
         'movimientos_con_seguimiento': movimientos_con_seguimiento,
         'transiciones_posibles': transiciones_posibles,
@@ -1050,6 +1169,9 @@ def pedido_detail(request, pk):
         'metodos_pago_json': json.dumps([{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()], cls=DjangoJSONEncoder),
         'pedido_historial_diff': pedido_historial_diff,
         'historial_precios': historial_precios,
+        'clientes_contacto_json': clientes_contacto_json,
+        'pedido_canal_modo_cliente': canal_modo_cliente(pedido.canal.nombre) if pedido.canal_id else 'otro',
+        'cliente_uruguay_pk': cu.pk if cu else None,
     })
 
 
@@ -1124,6 +1246,11 @@ def agregar_item_pedido(request, pk):
                     return redirect('ventas:dashboard')
                 return redirect('ventas:pedido_detail', pk=pk)
 
+        mp_line, mon_line = _resolve_metodo_moneda_from_post(
+            request.POST.get('metodo_pago'),
+            request.POST.get('moneda_pago'),
+        )
+
         # Crear unidades a producir
         with transaction.atomic():
             for _ in range(cantidad):
@@ -1138,6 +1265,8 @@ def agregar_item_pedido(request, pk):
                     unidad_fisica=unidad,
                     precio_final_cobrado=precio,
                     estado_previo='PENDIENTE',
+                    metodo_pago=mp_line,
+                    moneda_pago=mon_line,
                 )
                 audit_crear(request, unidad)
                 audit_crear(request, detalle)
@@ -1197,6 +1326,11 @@ def agregar_item_pedido(request, pk):
                 return redirect('ventas:dashboard')
             return redirect('ventas:pedido_detail', pk=pk)
 
+        mp_line, mon_line = _resolve_metodo_moneda_from_post(
+            request.POST.get('metodo_pago'),
+            request.POST.get('moneda_pago'),
+        )
+
         with transaction.atomic():
             for unidad in unidades_a_asignar:
                 DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
@@ -1206,6 +1340,8 @@ def agregar_item_pedido(request, pk):
                     unidad_fisica=unidad,
                     precio_final_cobrado=precio,
                     estado_previo=unidad.estado_produccion,
+                    metodo_pago=mp_line,
+                    moneda_pago=mon_line,
                 )
                 if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
                     deposito_mayorista = pedido.cliente.deposito
@@ -1275,6 +1411,11 @@ def agregar_item_pedido(request, pk):
                 return redirect('ventas:dashboard')
             return redirect('ventas:pedido_detail', pk=pk)
 
+        mp_line, mon_line = _resolve_metodo_moneda_from_post(
+            request.POST.get('metodo_pago'),
+            request.POST.get('moneda_pago'),
+        )
+
         # Crear unidades personalizadas
         with transaction.atomic():
             for _ in range(cantidad):
@@ -1292,6 +1433,8 @@ def agregar_item_pedido(request, pk):
                     descripcion=desc,
                     precio_final_cobrado=precio,
                     estado_previo='PENDIENTE',
+                    metodo_pago=mp_line,
+                    moneda_pago=mon_line,
                 )
                 audit_crear(request, unidad)
                 audit_crear(request, detalle)
@@ -1318,7 +1461,8 @@ def agregar_item_pedido(request, pk):
 def pedido_remito(request, pk):
     from produccion.models import ConfiguracionSistema
     pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente', 'metodo_pago').prefetch_related('pagos'), pk=pk)
-    detalles = pedido.items.select_related('unidad_fisica__modelo')
+    detalles = pedido.items.select_related('unidad_fisica__modelo', 'metodo_pago')
+    remito_cobro = _remito_cobro_desde_detalles(pedido, detalles)
     config = ConfiguracionSistema.get_solo()
     # Último número de seguimiento (si hay envío)
     ultimo_seguimiento = ''
@@ -1345,8 +1489,8 @@ def pedido_remito(request, pk):
         f"Fecha: {pedido.fecha_creacion.strftime('%d/%m/%Y')}",
         f"Cliente: {cliente_nombre or 'N/A'}",
     ]
-    if pedido.metodo_pago:
-        qr_lines.append(f"Pago: {pedido.metodo_pago.nombre}")
+    if remito_cobro['metodo_display']:
+        qr_lines.append(f"Pago: {remito_cobro['metodo_display']}")
     if pedido.monto_sena:
         qr_lines.append(f"Seña: ${pedido.monto_sena}")
     qr_lines.append(f"Total: ${pedido.monto_total}")
@@ -1368,6 +1512,7 @@ def pedido_remito(request, pk):
         'qr_data': qr_data,
         'items_texto': items_texto,
         'saldo_pendiente': pedido.saldo_pendiente,
+        'remito_cobro': remito_cobro,
     })
 
 
@@ -1562,8 +1707,13 @@ def detalle_precio_update(request, pk):
         return redirect('ventas:pedido_detail', pk=pedido.pk)
 
     antes = snapshot(detalle)
+    raw_metodo = (request.POST.get('metodo_pago') or '').strip()
+    raw_moneda = (request.POST.get('moneda_pago') or '').strip()
+    mp, mon = _resolve_metodo_moneda_from_post(raw_metodo, raw_moneda or 'ARS')
     detalle.precio_final_cobrado = nuevo_precio
-    detalle.save(update_fields=['precio_final_cobrado'])
+    detalle.metodo_pago = mp
+    detalle.moneda_pago = mon
+    detalle.save(update_fields=['precio_final_cobrado', 'metodo_pago_id', 'moneda_pago'])
     audit_editar(request, detalle, antes)
     pedido.calcular_total()
 
@@ -1730,7 +1880,9 @@ def venta_rapida(request, modelo_pk=None):
     # Sólo necesitamos los campos usados en el <select>; evita traer notas, email,
     # historial, etc. que no se renderizan.
     clientes = list(
-        Cliente.objects.only('pk', 'nombre', 'telefono', 'direccion').order_by('nombre')
+        Cliente.objects.filter(es_mayorista=True, is_deleted=False)
+        .only('pk', 'nombre', 'telefono', 'direccion')
+        .order_by('nombre')
     )
 
     # Detect "Local" canal for default selection (Python filter, no extra query)
@@ -1850,26 +2002,15 @@ def venta_rapida(request, modelo_pk=None):
         cliente_id = request.POST.get('cliente_id')
         nombre_comprador = request.POST.get('nombre_comprador', '').strip()
         nombre_cliente_rapido = request.POST.get('nombre_cliente_rapido', '').strip()
-        # Método de pago / moneda: use first item's values as pedido-level defaults
-        metodo_pago_id = request.POST.get('items[0][metodo_pago]', '') or request.POST.get('custom[0][metodo_pago]', '')
-        moneda_pago = request.POST.get('items[0][moneda]', '') or request.POST.get('custom[0][moneda]', 'ARS') or 'ARS'
-        # El template venta_rapida.html usa nombres distintos en los bloques
-        # "Cliente" (telefono_cliente / direccion_cliente / localidad_cliente)
-        # y "Envío" (tel_envio / dir_envio / localidad_envio). Aceptamos ambos
-        # con prioridad al campo de envío (más específico cuando hay envío).
-        telefono = (
-            request.POST.get('telefono_envio', '').strip()
-            or request.POST.get('tel_envio', '').strip()
-            or request.POST.get('telefono_cliente', '').strip()
-        )
-        direccion = (
-            request.POST.get('direccion_envio', '').strip()
-            or request.POST.get('dir_envio', '').strip()
-            or request.POST.get('direccion_cliente', '').strip()
-        )
-        localidad = (
-            request.POST.get('localidad_envio', '').strip()
-            or request.POST.get('localidad_cliente', '').strip()
+        # Método de pago / moneda a nivel pedido: primera línea del POST (compat. reportes/remito)
+        metodo_pago, moneda_pago = _resolve_metodo_moneda_from_post(
+            request.POST.get('items[0][metodo_pago]', '')
+            or request.POST.get('custom[0][metodo_pago]', '')
+            or request.POST.get('producir[0][metodo_pago]', ''),
+            request.POST.get('items[0][moneda]', '')
+            or request.POST.get('custom[0][moneda]', '')
+            or request.POST.get('producir[0][moneda]', '')
+            or 'ARS',
         )
         notas = request.POST.get('notas', '').strip()
         requiere_envio = request.POST.get('requiere_envio') == 'on'
@@ -1893,6 +2034,27 @@ def venta_rapida(request, modelo_pk=None):
 
         canal = get_object_or_404(CanalVenta, pk=canal_id)
 
+        modo_canal = canal_modo_cliente(canal.nombre)
+
+        telefono_cli = request.POST.get('telefono_cliente', '').strip()
+        direccion_cli = request.POST.get('direccion_cliente', '').strip()
+        localidad_cli = request.POST.get('localidad_cliente', '').strip()
+        # Envío (tel_envio / dir_envio / localidad_envio) tiene prioridad sobre el bloque cliente.
+        telefono = (
+            request.POST.get('telefono_envio', '').strip()
+            or request.POST.get('tel_envio', '').strip()
+            or telefono_cli
+        )
+        direccion = (
+            request.POST.get('direccion_envio', '').strip()
+            or request.POST.get('dir_envio', '').strip()
+            or direccion_cli
+        )
+        localidad = (
+            request.POST.get('localidad_envio', '').strip()
+            or localidad_cli
+        )
+
         # Estado logístico
         estado = None
         if requiere_envio:
@@ -1905,15 +2067,17 @@ def venta_rapida(request, modelo_pk=None):
             messages.error(request, 'No hay estados de pedido configurados. Creá uno primero.')
             return _redirect_back()
 
-        # Resolver cliente — only link existing, never create
+        # Resolver cliente según canal (Uruguay → cliente fijo; Mayorista → POST; otro → sin FK)
         cliente = None
-        if cliente_id:
+        if modo_canal == 'uruguay':
+            cliente = cliente_mayorista_uruguay()
+        elif modo_canal == 'mayorista' and cliente_id:
             try:
-                cliente = Cliente.objects.get(pk=cliente_id)
+                cliente = Cliente.objects.get(pk=cliente_id, es_mayorista=True, is_deleted=False)
             except Cliente.DoesNotExist:
                 pass
-        
-        # Si no hay cliente mayorista pero hay nombre rápido, usa ese nombre
+
+        # Si no hay nombre comprador pero hay nombre rápido (compat.), usa ese nombre
         if not nombre_comprador and nombre_cliente_rapido:
             nombre_comprador = nombre_cliente_rapido
 
@@ -1924,12 +2088,16 @@ def venta_rapida(request, modelo_pk=None):
             item_modelo_pk = request.POST.get(f'items[{i}][modelo_pk]')
             item_precio = request.POST.get(f'items[{i}][precio]', '0')
             item_cantidad = request.POST.get(f'items[{i}][cantidad]', '1')
+            item_metodo = request.POST.get(f'items[{i}][metodo_pago]', '')
+            item_moneda = request.POST.get(f'items[{i}][moneda]', 'ARS')
             if item_modelo_pk and item_precio:
                 try:
                     items_data.append({
                         'modelo_pk': int(item_modelo_pk),
                         'precio': Decimal(item_precio),
                         'cantidad': int(item_cantidad),
+                        'metodo_pago': item_metodo,
+                        'moneda': item_moneda,
                     })
                 except (ValueError, InvalidOperation):
                     pass
@@ -1969,6 +2137,8 @@ def venta_rapida(request, modelo_pk=None):
             p_precio = request.POST.get(f'producir[{k}][precio]', '0')
             p_cantidad = request.POST.get(f'producir[{k}][cantidad]', '1')
             p_notas = request.POST.get(f'producir[{k}][notas]', '').strip()
+            p_metodo = request.POST.get(f'producir[{k}][metodo_pago]', '')
+            p_moneda = request.POST.get(f'producir[{k}][moneda]', 'ARS')
             if (p_modelo_pk or p_ref_modelo_pk) and p_precio:
                 try:
                     producir_items.append({
@@ -1978,6 +2148,8 @@ def venta_rapida(request, modelo_pk=None):
                         'precio': Decimal(p_precio),
                         'cantidad': int(p_cantidad),
                         'notas': p_notas,
+                        'metodo_pago': p_metodo,
+                        'moneda': p_moneda,
                     })
                 except (ValueError, InvalidOperation):
                     pass
@@ -2011,22 +2183,35 @@ def venta_rapida(request, modelo_pk=None):
             .values_list('modelo_id', 'cnt')
         )
 
-        # Pre-validate stock availability before creating anything
-        stock_errors = []
+        # Pre-validate stock availability before creating anything (sumar cantidades
+        # por modelo_pk: varias líneas con el mismo SKU compiten por el mismo stock)
+        qty_pedida_por_modelo = {}
         for item in items_data:
-            item_modelo = modelos_bulk.get(item['modelo_pk'])
+            pk = item['modelo_pk']
+            qty_pedida_por_modelo[pk] = qty_pedida_por_modelo.get(pk, 0) + item['cantidad']
+
+        stock_errors = []
+        for modelo_pk, need_qty in qty_pedida_por_modelo.items():
+            item_modelo = modelos_bulk.get(modelo_pk)
             if not item_modelo:
-                stock_errors.append(f'Modelo #{item["modelo_pk"]} no existe')
+                stock_errors.append(f'Modelo #{modelo_pk} no existe.')
                 continue
-            available = stock_disponible.get(item['modelo_pk'], 0)
-            if available < item['cantidad']:
+            available = stock_disponible.get(modelo_pk, 0)
+            if available < need_qty:
                 stock_errors.append(
-                    f'{item_modelo.nombre} {item_modelo.talle} {item_modelo.color}: '
-                    f'pediste {item["cantidad"]}, hay {available} en stock'
+                    f'{item_modelo.nombre} · {item_modelo.talle} · {item_modelo.color}: '
+                    f'en total pedís {need_qty} unidad(es) y hay {available} en stock '
+                    f'(varias líneas con el mismo modelo suman cantidad).'
                 )
 
         if stock_errors:
-            messages.error(request, 'Stock insuficiente: ' + '; '.join(stock_errors))
+            messages.error(
+                request,
+                'No se puede confirmar la venta por falta de stock. '
+                + 'Revisá los ítems marcados y las cantidades; '
+                + 'Detalle: '
+                + ' · '.join(stock_errors),
+            )
             return _redirect_back()
 
         # Validate producir models exist
@@ -2040,14 +2225,6 @@ def venta_rapida(request, modelo_pk=None):
             if not item['modelo_pk'] and not item['ref_modelo_pk']:
                 messages.error(request, 'Seleccioná un modelo para el item a producir.')
                 return _redirect_back()
-
-        # Resolver método de pago
-        metodo_pago = None
-        if metodo_pago_id:
-            try:
-                metodo_pago = MetodoPago.objects.get(pk=metodo_pago_id)
-            except (MetodoPago.DoesNotExist, ValueError):
-                pass
 
         # Determinar si requiere envío
         envio_requerido = requiere_envio
@@ -2103,11 +2280,14 @@ def venta_rapida(request, modelo_pk=None):
                     # (soft-delete no funciona con UNIQUE constraint en SQLite; el historial se preserva en simple_history)
                     DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
                     
+                    mp_item, mon_item = _resolve_metodo_moneda_from_post(item['metodo_pago'], item['moneda'])
                     detalle = DetallePedido.objects.create(
                         pedido=pedido,
                         unidad_fisica=unidad,
                         precio_final_cobrado=item['precio'],
                         estado_previo=unidad.estado_produccion,
+                        metodo_pago=mp_item,
+                        moneda_pago=mon_item,
                     )
                     # Para clientes mayoristas: reservar en su depósito; no marcar VENDIDO aún
                     if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
@@ -2150,6 +2330,7 @@ def venta_rapida(request, modelo_pk=None):
 
             # Crear items personalizados (unidad física personalizada a producir)
             for citem in custom_items:
+                mp_c, mon_c = _resolve_metodo_moneda_from_post(citem['metodo_pago'], citem['moneda'])
                 for _ in range(citem['cantidad']):
                     unidad = UnidadFisica.objects.create(
                         modelo=None,
@@ -2165,12 +2346,15 @@ def venta_rapida(request, modelo_pk=None):
                         descripcion=citem['descripcion'],
                         precio_final_cobrado=citem['precio'],
                         estado_previo='PENDIENTE',
+                        metodo_pago=mp_c,
+                        moneda_pago=mon_c,
                     )
                     audit_crear(request, unidad)
                     audit_crear(request, detalle)
 
             # Crear items a producir (nuevas UnidadFisica en PENDIENTE)
             for pitem in producir_items:
+                mp_p, mon_p = _resolve_metodo_moneda_from_post(pitem['metodo_pago'], pitem['moneda'])
                 if pitem['modelo_pk']:
                     p_modelo = modelos_bulk[pitem['modelo_pk']]
                 else:
@@ -2199,6 +2383,8 @@ def venta_rapida(request, modelo_pk=None):
                         unidad_fisica=unidad,
                         precio_final_cobrado=pitem['precio'],
                         estado_previo='PENDIENTE',
+                        metodo_pago=mp_p,
+                        moneda_pago=mon_p,
                     )
                     audit_crear(request, unidad)
                     audit_crear(request, detalle)
@@ -2232,6 +2418,13 @@ def venta_rapida(request, modelo_pk=None):
         return redirect('ventas:dashboard')
 
     # ── GET ──
+    canal_sel_pk = prefill_canal_pk or (canal_local.pk if canal_local else None)
+    canal_inicial_nombre = ''
+    if canal_sel_pk is not None:
+        canal_inicial_nombre = next((c.nombre for c in canales if c.pk == canal_sel_pk), '')
+
+    cu_vr = cliente_mayorista_uruguay()
+
     return render(request, 'ventas/venta_rapida.html', {
         'modelo': modelo,
         'stock_count': stock_count,
@@ -2252,6 +2445,8 @@ def venta_rapida(request, modelo_pk=None):
         'prefill_source_label': prefill_source_label,
         'prefill_external_id': prefill_external_id,
         'prefill_reference_items': prefill_reference_items,
+        'canal_modo_inicial': canal_modo_cliente(canal_inicial_nombre),
+        'cliente_uruguay_pk': cu_vr.pk if cu_vr else '',
     })
 
 
@@ -2564,6 +2759,8 @@ def envio_avanzar(request, pk):
                 unidad_fisica=unidad_cambio,
                 precio_final_cobrado=precio,
                 estado_previo=unidad_cambio.estado_produccion,
+                metodo_pago_id=pedido.metodo_pago_id,
+                moneda_pago=pedido.moneda_pago or 'ARS',
             )
         except Exception as e:
             messages.error(request, f'Error al asignar unidad de cambio: {str(e)}')

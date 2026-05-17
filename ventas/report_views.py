@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum, Avg, F, Q, DecimalField, Case, When, Value, BooleanField
+from django.db.models import Count, Sum, Avg, F, Q, DecimalField, Case, When, Value, BooleanField, Prefetch
 from django.db.models.functions import ExtractYear, ExtractMonth, Coalesce
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
@@ -18,6 +18,27 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 MONTH_NAMES = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 MONTH_NAMES_FULL = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+
+def _metodo_pago_display_pedido(pedido):
+    """Prioriza método cobro por ítem; fallback al pedido legacy."""
+    nombres = []
+    seen = set()
+    for it in pedido.items.all():
+        if getattr(it, 'is_deleted', False):
+            continue
+        if getattr(it, 'metodo_pago_id', None):
+            nm = it.metodo_pago.nombre
+            if nm not in seen:
+                seen.add(nm)
+                nombres.append(nm)
+    if len(nombres) == 1:
+        return nombres[0]
+    if len(nombres) > 1:
+        return 'Varios'
+    if getattr(pedido, 'metodo_pago_id', None):
+        return pedido.metodo_pago.nombre
+    return ''
 
 
 def _zeros12():
@@ -480,15 +501,13 @@ def report_mes_detalle(request):
         Pedido.objects
         .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local, is_deleted=False)
         .select_related('cliente', 'canal', 'metodo_pago')
-        .prefetch_related('items__unidad_fisica__modelo__modelo_insumos__insumo', 'items__unidad_fisica__modelo')
-        .only(
-            'id',
-            'fecha_creacion',
-            'monto_total',
-            'cliente__nombre',
-            'cliente__es_mayorista',
-            'canal__nombre',
-            'metodo_pago__nombre',
+        .prefetch_related(
+            Prefetch(
+                'items',
+                queryset=DetallePedido.objects.filter(is_deleted=False).select_related(
+                    'metodo_pago', 'unidad_fisica__modelo',
+                ).prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo'),
+            ),
         )
         .order_by('fecha_creacion', 'id')
     )
@@ -541,7 +560,7 @@ def report_mes_detalle(request):
             'cliente': (p.cliente.nombre if getattr(p, 'cliente_id', None) else ''),
             'mayorista': bool(getattr(getattr(p, 'cliente', None), 'es_mayorista', False)),
             'canal': (p.canal.nombre if getattr(p, 'canal_id', None) else ''),
-            'metodo_pago': (p.metodo_pago.nombre if getattr(p, 'metodo_pago_id', None) else ''),
+            'metodo_pago': _metodo_pago_display_pedido(p),
             'ingreso': float(ingreso),
             'costo_insumos': float(costo_insumos),
             'costo_corte': float(costo_corte),

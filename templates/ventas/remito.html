@@ -250,8 +250,8 @@ window.addEventListener('afterprint', function () {
                     <div class="sec-title">Pedido</div>
                     <div style="display:flex; gap:4mm; flex-wrap:wrap;">
                         <div class="irow"><span class="ilbl">Canal:</span><span class="ival">{{ pedido.canal.nombre }}</span></div>
-                        {% if pedido.metodo_pago %}
-                        <div class="irow"><span class="ilbl">Pago:</span><span class="ival">{{ pedido.metodo_pago.nombre }}</span></div>
+                        {% if remito_cobro.metodo_display %}
+                        <div class="irow"><span class="ilbl">Pago:</span><span class="ival">{{ remito_cobro.metodo_display }}</span></div>
                         {% endif %}
                     </div>
                 </div>
@@ -295,7 +295,7 @@ window.addEventListener('afterprint', function () {
                     <span class="sena-val">Resta abonar: ${{ saldo_pendiente|pesos }}</span>
                     {% endif %}
                     {% endif %}
-                    <span class="total-lbl">Total{% if pedido.moneda_pago == 'USD' %} USD{% endif %}:</span>
+                    <span class="total-lbl">Total{% if remito_cobro.total_usd_suffix %} USD{% elif remito_cobro.moneda_mixed %} (mixto){% endif %}:</span>
                     <span class="total-val">${{ pedido.monto_total|pesos }}</span>
                 </div>
             </div>
@@ -366,7 +366,7 @@ function buildZpl() {
     {% endif %}
 
     // Pago
-    lines.push('^FO16,110^A0N,12,12^FDPago: {% if pedido.metodo_pago %}{{ pedido.metodo_pago.nombre|escapejs }}{% else %}N/A{% endif %}^FS');
+    lines.push('^FO16,110^A0N,12,12^FDPago: {% if remito_cobro.metodo_display %}{{ remito_cobro.metodo_display|escapejs }}{% else %}N/A{% endif %}^FS');
 
     // Items header
     lines.push('^FO16,130^GB780,1,1^FS');
@@ -398,7 +398,7 @@ function buildZpl() {
     // Total section (prominent)
     lines.push('^FO16,' + itemY + '^GB780,2,2^FS');
     itemY += 10;
-    lines.push('^FO16,' + itemY + '^A0N,14,14^FDTOTAL{% if pedido.moneda_pago == "USD" %} USD{% endif %}:^FS');
+    lines.push('^FO16,' + itemY + '^A0N,14,14^FDTOTAL{% if remito_cobro.total_usd_suffix %} USD{% elif remito_cobro.moneda_mixed %} MIXTO{% endif %}:^FS');
     lines.push('^FO480,' + itemY + '^A0N,28,28^FD${{ pedido.monto_total|pesos }}^FS');
     
     {% if pedido.monto_sena %}

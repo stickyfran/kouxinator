@@ -3,6 +3,7 @@ from django.forms import inlineformset_factory
 from django.db.models import Q
 from decimal import Decimal
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, MetodoPago, EsquemaPrecioCanal, PagoPedido
+from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
 from produccion.models import UnidadFisica
 
 
@@ -48,8 +49,10 @@ class EstadoPedidoForm(forms.ModelForm):
         }
 
 
+
 _INP = 'w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition'
-_SEL = _INP + ' bg-white'
+_ROW_CTRL = 'w-full border border-slate-300 rounded-lg h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition'
+_ROW_SEL = _ROW_CTRL + ' bg-white'
 
 
 class PedidoForm(forms.ModelForm):
@@ -65,41 +68,53 @@ class PedidoForm(forms.ModelForm):
     class Meta:
         model = Pedido
         fields = [
-            'canal', 'estado_logistico', 'cliente', 'nombre_comprador',
-            'metodo_pago', 'moneda_pago', 'monto_sena',
+            'canal', 'cliente', 'nombre_comprador',
+            'monto_sena',
             'telefono_envio', 'direccion_envio', 'localidad_envio',
             'requiere_envio', 'notas',
         ]
         labels = {
-            'nombre_comprador': 'Minorista (rápido)',
+            'nombre_comprador': 'Nombre comprador',
             'telefono_envio': 'Teléfono',
             'direccion_envio': 'Dirección',
             'localidad_envio': 'Localidad / Partido',
         }
         widgets = {
             'notas': forms.Textarea(attrs={'rows': 8, 'placeholder': 'Notas internas…', 'class': _INP + ' resize-none h-48'}),
-            'direccion_envio': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Dirección de contacto o de envío…', 'class': _INP + ' resize-y'}),
-            'nombre_comprador': forms.TextInput(attrs={'placeholder': 'Nombre del cliente final…', 'class': _INP}),
-            'telefono_envio': forms.TextInput(attrs={'placeholder': 'Teléfono…', 'type': 'tel', 'class': _INP}),
-            'localidad_envio': forms.TextInput(attrs={'placeholder': 'Localidad…', 'class': _INP}),
-            'canal': forms.Select(attrs={'class': _SEL}),
-            'estado_logistico': forms.Select(attrs={'class': _SEL}),
-            'cliente': forms.Select(attrs={'class': _SEL}),
-            'metodo_pago': forms.Select(attrs={'class': _SEL}),
-            'moneda_pago': forms.Select(attrs={'class': _SEL}),
-            'requiere_envio': forms.CheckboxInput(attrs={'class': 'h-4 w-4 rounded border-slate-300 text-indigo-600 cursor-pointer'}),
+            'direccion_envio': forms.TextInput(attrs={'placeholder': 'Dirección…', 'class': _ROW_CTRL, 'id': 'id_direccion_cliente'}),
+            'nombre_comprador': forms.TextInput(attrs={'placeholder': 'Nombre comprador…', 'class': _ROW_CTRL, 'id': 'id_nombre_comprador'}),
+            'telefono_envio': forms.TextInput(attrs={'placeholder': 'Teléfono…', 'type': 'tel', 'class': _ROW_CTRL, 'id': 'id_telefono_cliente'}),
+            'localidad_envio': forms.TextInput(attrs={'placeholder': 'Localidad…', 'class': _ROW_CTRL, 'id': 'id_localidad_cliente'}),
+            'canal': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_canal'}),
+            'cliente': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_cliente'}),
+            'requiere_envio': forms.CheckboxInput(attrs={'class': 'h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 cursor-pointer'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['metodo_pago'].queryset = MetodoPago.objects.filter(activo=True)
-        self.fields['metodo_pago'].required = False
         self.fields['cliente'].required = False
-        self.fields['metodo_pago'].empty_label = '— Sin método —'
+        self.fields['cliente'].empty_label = '— Mayorista —'
+        self.fields['cliente'].queryset = Cliente.objects.filter(
+            es_mayorista=True, is_deleted=False,
+        ).order_by('nombre')
 
     def clean_monto_sena(self):
         val = self.cleaned_data.get('monto_sena')
         return val if val is not None else Decimal('0')
+
+    def clean(self):
+        cleaned = super().clean()
+        canal = cleaned.get('canal')
+        if not canal:
+            return cleaned
+        modo = canal_modo_cliente(canal.nombre)
+        if modo == 'otro':
+            cleaned['cliente'] = None
+        elif modo == 'uruguay':
+            ur = cliente_mayorista_uruguay()
+            if ur:
+                cleaned['cliente'] = ur
+        return cleaned
 
 
 class DetallePedidoForm(forms.ModelForm):
