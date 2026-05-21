@@ -5,28 +5,149 @@
 {% block breadcrumb %}<i class="fas fa-chart-pie mr-2"></i> Análisis / Reportes{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-4 mb-6 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-slate-800">Reportes</h1>
-        <p class="mt-1 text-sm text-slate-500">Análisis de rentabilidad, ventas y producción</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-sm" title="Tipo de cambio referencia: ${{ tipo_cambio_ars_por_usd|floatformat:2 }} ARS = US$ 1">
-            <span class="text-[10px] font-bold text-slate-400 px-1.5 hidden sm:inline">Moneda</span>
-            <button type="button" id="reportesCurArs" data-cur="ars" class="reportes-cur-btn px-2.5 py-1.5 rounded-full text-xs font-bold border-2 transition">$</button>
-            <button type="button" id="reportesCurUsd" data-cur="usd" class="reportes-cur-btn px-2.5 py-1.5 rounded-full text-xs font-bold border-2 transition">USD</button>
+
+<!-- ───────────── Reporte Anual Interactivo ───────────── -->
+<section class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
+    <header class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:p-6 border-b border-slate-200">
+        <div class="min-w-0 flex-1">
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-chart-column text-indigo-500"></i>
+                Reporte anual {{ selected_year }}
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5 leading-tight">Ventas, operaciones y logística — <strong class="text-slate-600">una semana por punto</strong> (bloques de 7 días desde el 1 ene)</p>
         </div>
-        <a href="{% url 'report_comparacion' %}" class="inline-flex items-center gap-2 bg-indigo-600 text-white font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-indigo-700 transition text-xs sm:text-sm">
-            <i class="fas fa-scale-balanced"></i><span class="hidden sm:inline">Comparar Años</span><span class="sm:hidden">Comparar</span>
-        </a>
-        <a href="{% url 'report_export' %}" class="inline-flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-slate-50 transition text-xs sm:text-sm">
-            <i class="fas fa-file-csv"></i> CSV
-        </a>
-        <a href="{% url 'report_export_excel' %}" class="inline-flex items-center gap-2 border border-emerald-300 text-emerald-700 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl hover:bg-emerald-50 transition text-xs sm:text-sm">
-            <i class="fas fa-file-excel"></i> Excel
-        </a>
+        <div class="flex items-center gap-2 shrink-0">
+            <a href="{% url 'report_comparacion' %}" class="inline-flex items-center gap-1.5 bg-indigo-600 text-white font-bold px-2.5 py-1.5 rounded-xl hover:bg-indigo-700 transition text-xs">
+                <i class="fas fa-scale-balanced text-[11px]"></i><span class="hidden xl:inline">Comparar Años</span><span class="xl:hidden">Años</span>
+            </a>
+            <a href="{% url 'report_export' %}" class="inline-flex items-center gap-1.5 border border-slate-300 text-slate-600 font-semibold px-2.5 py-1.5 rounded-xl hover:bg-slate-50 transition text-xs">
+                <i class="fas fa-file-csv text-[11px]"></i> CSV
+            </a>
+            <a href="{% url 'report_export_excel' %}" class="inline-flex items-center gap-1.5 border border-emerald-300 text-emerald-700 font-semibold px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 transition text-xs">
+                <i class="fas fa-file-excel text-[11px]"></i> Excel
+            </a>
+            <span class="w-px h-5 bg-slate-200 hidden sm:block"></span>
+            <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-sm" title="Tipo de cambio referencia: ${{ tipo_cambio_ars_por_usd|floatformat:2 }} ARS = US$ 1">
+                <button type="button" id="reportesCurArs" data-cur="ars" class="reportes-cur-btn px-2 py-1 rounded-full text-xs font-bold border-2 transition">$</button>
+                <button type="button" id="reportesCurUsd" data-cur="usd" class="reportes-cur-btn px-2 py-1 rounded-full text-xs font-bold border-2 transition">USD</button>
+            </div>
+            <form method="get" id="yearForm" class="flex items-center gap-1.5">
+                <input type="hidden" name="cur" id="yearFormCur" value="{{ reportes_initial_currency }}">
+                <select id="yearSelect" name="year" onchange="document.getElementById('yearForm').submit()"
+                    class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    {% for y in available_years %}
+                    <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+                <noscript><button type="submit" class="bg-indigo-600 text-white font-semibold px-3 py-1.5 rounded-xl text-xs">Ver</button></noscript>
+            </form>
+        </div>
+    </header>
+
+    <!-- ── 3 Categorías: Badges Grandes ── -->
+    <div id="catBadges" class="grid grid-cols-3 gap-3 sm:gap-4 px-4 sm:px-6 pt-5">
+        <button type="button" id="catBadgeProduccion" data-cat="produccion"
+            class="cat-badge flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl"
+                style="background:rgba(245,158,11,0.12);color:#d97706;">
+                <i class="fas fa-industry"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700">Producción</p>
+                <p class="text-[10px] sm:text-xs text-slate-500 tabular-nums truncate">
+                    <span class="cat-stat" id="catStatCortes">{{ annual_totals.cortes }}</span> cortes ·
+                    <span class="cat-stat" id="catStatConfecciones">{{ annual_totals.confecciones }}</span> conf.</p>
+            </div>
+        </button>
+        <button type="button" id="catBadgeLogistica" data-cat="logistica"
+            class="cat-badge flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl"
+                style="background:rgba(79,70,229,0.12);color:#4f46e5;">
+                <i class="fas fa-truck-fast"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700">Logística</p>
+                <p class="text-[10px] sm:text-xs text-slate-500 tabular-nums truncate">
+                    <span class="cat-stat" id="catStatVentasU">{{ annual_totals.ventas_total_units }}</span> u. vendidas ·
+                    <span class="cat-stat" id="catStatStock">{{ annual_totals.unidades_stock_local }}</span> stock</p>
+            </div>
+        </button>
+        <button type="button" id="catBadgeFinanciero" data-cat="financiero"
+            class="cat-badge flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl"
+                style="background:rgba(5,150,105,0.12);color:#059669;">
+                <i class="fas fa-dollar-sign"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700">Financiero</p>
+                <p class="text-[10px] sm:text-xs text-slate-500 tabular-nums truncate">
+                    <span class="reportes-money cat-stat" data-ars="{{ annual_totals.ventas_total_monto|money_js_num }}" id="catStatVentasMonto">{{ annual_totals.ventas_total_monto|pesos }}</span> ·
+                    <span class="reportes-money cat-stat" data-ars="{{ annual_totals.ganancias|money_js_num }}" id="catStatGanancias">{{ annual_totals.ganancias|pesos }}</span></p>
+            </div>
+        </button>
     </div>
-</div>
+
+    <!-- Sub-series toggles for active category -->
+    <div id="subSeriesRow" class="flex flex-wrap items-center gap-2 px-4 sm:px-6 py-4 border-b border-slate-200 min-h-[52px]">
+        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide mr-1">Métricas:</span>
+        <div id="subSeriesBadges" class="flex flex-wrap gap-2">
+            <!-- rendered by JS -->
+        </div>
+    </div>
+
+    <!-- Chart canvas -->
+    <div class="p-4 sm:p-6">
+        <div class="relative w-full" style="min-height: 380px;">
+            <canvas id="annualChart"></canvas>
+        </div>
+        <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
+    </div>
+
+    <!-- Totales por serie -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-4 sm:p-6 bg-slate-50/40 border-t border-slate-200">
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-indigo-600">Ventas totales</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_total_monto|money_js_num }}">{{ annual_totals.ventas_total_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_total_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-sky-600">Minorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_minor_monto|money_js_num }}">{{ annual_totals.ventas_minor_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_minor_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-purple-600">Mayorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_mayor_monto|money_js_num }}">{{ annual_totals.ventas_mayor_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_mayor_units }} unidades</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-emerald-600">Ganancias</p>
+            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ganancias|money_js_num }}">{{ annual_totals.ganancias|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 tabular-nums">Costes <span class="reportes-money" data-ars="{{ annual_totals.costes|money_js_num }}">{{ annual_totals.costes|pesos }}</span></p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-amber-600">Cortes</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cortes }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-cyan-600">Confecciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.confecciones }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-amber-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-amber-700">Stock local</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.unidades_stock_local }}</p>
+            <p class="text-[11px] text-slate-500 tabular-nums">unid. a cierre dic.</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-rose-600">Devoluciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.devoluciones }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <p class="text-[10px] uppercase font-bold text-pink-600">Cambios</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cambios }}</p>
+        </div>
+    </div>
+</section>
 
 <!-- KPI cards -->
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-6 sm:mb-8">
@@ -106,101 +227,6 @@
         </div>
     </div>
 </div>
-
-<!-- ───────────── Reporte Anual Interactivo ───────────── -->
-<section class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
-    <header class="flex flex-col gap-4 p-4 sm:p-6 border-b border-slate-200 md:flex-row md:items-center md:justify-between">
-        <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                <i class="fas fa-chart-column text-indigo-500"></i>
-                Reporte anual {{ selected_year }}
-            </h2>
-            <p class="text-xs text-slate-500 mt-1">Ventas, operaciones y logística — <strong class="text-slate-600">una semana por punto</strong> (bloques de 7 días desde el 1 ene)</p>
-        </div>
-        <form method="get" id="yearForm" class="flex items-center gap-2">
-            <input type="hidden" name="cur" id="yearFormCur" value="{{ reportes_initial_currency }}">
-            <label for="yearSelect" class="text-xs font-semibold text-slate-500">Año</label>
-            <select id="yearSelect" name="year" onchange="document.getElementById('yearForm').submit()"
-                class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
-                {% for y in available_years %}
-                <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
-                {% endfor %}
-            </select>
-            <noscript><button type="submit" class="bg-indigo-600 text-white font-semibold px-3 py-2 rounded-xl text-sm">Ver</button></noscript>
-        </form>
-    </header>
-
-    <!-- Totales por serie -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-4 sm:p-6 bg-slate-50/40 border-b border-slate-200">
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-indigo-600">Ventas totales</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_total_monto|money_js_num }}">{{ annual_totals.ventas_total_monto|pesos }}</span></p>
-            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_total_units }} unidades</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-sky-600">Minorista</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_minor_monto|money_js_num }}">{{ annual_totals.ventas_minor_monto|pesos }}</span></p>
-            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_minor_units }} unidades</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-purple-600">Mayorista</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ventas_mayor_monto|money_js_num }}">{{ annual_totals.ventas_mayor_monto|pesos }}</span></p>
-            <p class="text-[11px] text-slate-500 tabular-nums">{{ annual_totals.ventas_mayor_units }} unidades</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-emerald-600">Ganancias</p>
-            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums"><span class="reportes-money" data-ars="{{ annual_totals.ganancias|money_js_num }}">{{ annual_totals.ganancias|pesos }}</span></p>
-            <p class="text-[11px] text-slate-500 tabular-nums">Costes <span class="reportes-money" data-ars="{{ annual_totals.costes|money_js_num }}">{{ annual_totals.costes|pesos }}</span></p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-amber-600">Cortes</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cortes }}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-cyan-600">Confecciones</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.confecciones }}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-amber-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-amber-700">Stock local</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.unidades_stock_local }}</p>
-            <p class="text-[11px] text-slate-500 tabular-nums">unid. a cierre dic.</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-rose-600">Devoluciones</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.devoluciones }}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
-            <p class="text-[10px] uppercase font-bold text-pink-600">Cambios</p>
-            <p class="text-sm sm:text-base font-bold text-slate-800 tabular-nums">{{ annual_totals.cambios }}</p>
-        </div>
-    </div>
-
-    <!-- Categoría: data-active / data-inactive para que Tailwind incluya utility classes en el build -->
-    <div class="flex flex-wrap items-center gap-2 px-4 sm:px-6 pt-4">
-        <span class="text-xs font-semibold text-slate-500 mr-1">Categoría:</span>
-        <button type="button" data-category="all" data-active-classes="bg-slate-800 text-white border-slate-700 shadow-sm" data-inactive-classes="bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
-            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-slate-800 text-white border-slate-700 shadow-sm">Todas</button>
-        <button type="button" data-category="ventas" data-active-classes="bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200" data-inactive-classes="bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100 hover:border-indigo-300"
-            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100">Ventas</button>
-        <button type="button" data-category="operaciones" data-active-classes="bg-emerald-700 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-200" data-inactive-classes="bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300"
-            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100">Operaciones</button>
-        <button type="button" data-category="logistica" data-active-classes="bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-200" data-inactive-classes="bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100 hover:border-rose-300"
-            class="category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100">Logística</button>
-    </div>
-
-    <!-- Filter badges por serie -->
-    <div id="seriesBadges" class="flex flex-wrap gap-2 px-4 sm:px-6 py-4 border-b border-slate-200">
-        <!-- rendered by JS -->
-    </div>
-
-    <!-- Chart canvas -->
-    <div class="p-4 sm:p-6">
-        <div class="relative w-full" style="min-height: 380px;">
-            <canvas id="annualChart"></canvas>
-        </div>
-        <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
-    </div>
-</section>
 
 <!-- Detalle de operaciones del mes (drill-down) -->
 <section id="monthDetailSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden hidden">
@@ -469,28 +495,46 @@
         }
     }
 
+    const CATEGORIES = {
+        produccion: {
+            label: 'Producción', icon: 'fa-industry',
+            color: '#d97706', bgRgba: 'rgba(245,158,11,0.12)',
+        },
+        logistica: {
+            label: 'Logística', icon: 'fa-truck-fast',
+            color: '#4f46e5', bgRgba: 'rgba(79,70,229,0.12)',
+        },
+        financiero: {
+            label: 'Financiero', icon: 'fa-dollar-sign',
+            color: '#059669', bgRgba: 'rgba(5,150,105,0.12)',
+        },
+    };
+
     const SERIES_DEF = [
-        { key: 'ventas_total_monto', label: 'Ventas Totales ($)', category: 'ventas', axis: 'y', color: '#4f46e5', kind: 'bar', unit: '$' },
-        { key: 'ventas_total_units', label: 'Ventas Totales (u.)', category: 'ventas', axis: 'y1', color: '#6366f1', kind: 'line', unit: 'u' },
-        { key: 'ventas_minor_monto', label: 'Minorista ($)', category: 'ventas', axis: 'y', color: '#0284c7', kind: 'bar', unit: '$' },
-        { key: 'ventas_minor_units', label: 'Minorista (u.)', category: 'ventas', axis: 'y1', color: '#0ea5e9', kind: 'line', unit: 'u' },
-        { key: 'ventas_mayor_monto', label: 'Mayorista ($)', category: 'ventas', axis: 'y', color: '#9333ea', kind: 'bar', unit: '$' },
-        { key: 'ventas_mayor_units', label: 'Mayorista (u.)', category: 'ventas', axis: 'y1', color: '#a855f7', kind: 'line', unit: 'u' },
-        { key: 'ganancias', label: 'Ganancias ($)', category: 'operaciones', axis: 'y', color: '#059669', kind: 'line', unit: '$' },
-        { key: 'costes', label: 'Costes ($)', category: 'operaciones', axis: 'y', color: '#dc2626', kind: 'line', unit: '$' },
-        { key: 'unidades_stock_local', label: 'Unidades en stock local (u.)', category: 'operaciones', axis: 'y1', color: '#b45309', kind: 'line', unit: 'u' },
-        { key: 'cortes', label: 'Cortes (u.)', category: 'operaciones', axis: 'y1', color: '#d97706', kind: 'line', unit: 'u' },
-        { key: 'confecciones', label: 'Confecciones (u.)', category: 'operaciones', axis: 'y1', color: '#0891b2', kind: 'line', unit: 'u' },
-        { key: 'devoluciones', label: 'Devoluciones (u.)', category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u' },
-        { key: 'cambios', label: 'Cambios (u.)', category: 'logistica', axis: 'y1', color: '#db2777', kind: 'line', unit: 'u' },
+        // ── Producción ──
+        { key: 'cortes',        label: 'Cortes (u.)',       category: 'produccion', axis: 'y1', color: '#d97706', kind: 'line',  unit: 'u', parent: null },
+        { key: 'confecciones',  label: 'Confecciones (u.)',  category: 'produccion', axis: 'y1', color: '#0891b2', kind: 'line',  unit: 'u', parent: null },
+        // ── Logística ──
+        { key: 'ventas_total_units',  label: 'Ventas Totales (u.)', category: 'logistica', axis: 'y1', color: '#4f46e5', kind: 'bar',  unit: 'u', parent: null },
+        { key: 'ventas_minor_units',  label: '↳ Minorista (u.)',    category: 'logistica', axis: 'y1', color: '#0284c7', kind: 'line', unit: 'u', parent: 'ventas_total_units' },
+        { key: 'ventas_mayor_units',  label: '↳ Mayorista (u.)',    category: 'logistica', axis: 'y1', color: '#9333ea', kind: 'line', unit: 'u', parent: 'ventas_total_units' },
+        { key: 'cambios',             label: 'Cambios (u.)',        category: 'logistica', axis: 'y1', color: '#db2777', kind: 'line', unit: 'u', parent: null },
+        { key: 'devoluciones',        label: 'Devoluciones (u.)',   category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u', parent: null },
+        { key: 'unidades_stock_local',label: 'Stock local (u.)',    category: 'logistica', axis: 'y1', color: '#b45309', kind: 'line', unit: 'u', parent: null },
+        // ── Financiero ──
+        { key: 'ventas_total_monto',  label: 'Ventas Totales ($)',  category: 'financiero', axis: 'y', color: '#4f46e5', kind: 'bar',  unit: '$', parent: null },
+        { key: 'ventas_minor_monto',  label: '↳ Minorista ($)',     category: 'financiero', axis: 'y', color: '#0284c7', kind: 'bar',  unit: '$', parent: 'ventas_total_monto' },
+        { key: 'ventas_mayor_monto',  label: '↳ Mayorista ($)',     category: 'financiero', axis: 'y', color: '#9333ea', kind: 'bar',  unit: '$', parent: 'ventas_total_monto' },
+        { key: 'costes',              label: 'Costes ($)',          category: 'financiero', axis: 'y', color: '#dc2626', kind: 'line', unit: '$', parent: null },
+        { key: 'ganancias',           label: 'Ganancias ($)',       category: 'financiero', axis: 'y', color: '#059669', kind: 'line', unit: '$', parent: null },
     ];
 
-    // Series visibles por defecto: las $ de Ventas Totales + Ganancias + Costes
-    const DEFAULT_VISIBLE = new Set([
-        'ventas_total_monto', 'ventas_minor_monto', 'ventas_mayor_monto',
-        'ganancias', 'costes',
-        'unidades_stock_local',
-    ]);
+    // Por defecto: solo las series "padre" (no las hijas) visibles
+    const DEFAULT_VISIBLE = new Set(
+        SERIES_DEF.filter(function(d){ return d.parent === null; }).map(function(d){ return d.key; })
+    );
+    // Categoría activa al iniciar
+    var activeCategory = 'financiero';
 
     function fmtUnits(v) {
         return Math.round(v).toLocaleString('es-AR') + ' u.';
@@ -894,10 +938,9 @@
         loadMonthDetail(monthNum);
     });
 
-    // ── Filter badges ──
-    const badgesContainer = document.getElementById('seriesBadges');
-    const BADGE_BASE =
-        'series-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
+    // ── Sub-series badges ──
+    const subSeriesContainer = document.getElementById('subSeriesBadges');
+    const SUB_BADGE_BASE = 'sub-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
 
     function hexToRgba(hex, alpha) {
         if (!hex) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
@@ -910,13 +953,13 @@
         return 'rgba(' + r + ',' + g + ',' + b + ',' + String(alpha || 1) + ')';
     }
 
-    function updateBadgeStyle(btn, active, seriesDef) {
-        btn.className = BADGE_BASE;
+    function updateSubBadgeStyle(btn, active, seriesDef) {
+        btn.className = SUB_BADGE_BASE;
+        var isDark = document.documentElement.classList.contains('dark');
         if (!seriesDef || !seriesDef.color) {
-            // Fallback seguro: evita badges “en blanco” si faltara def
-            btn.style.backgroundColor = active ? '#0f172a' : '#ffffff';
-            btn.style.borderColor = active ? '#0f172a' : '#e2e8f0';
-            btn.style.color = active ? '#ffffff' : '#64748b';
+            btn.style.backgroundColor = active ? '#0f172a' : (isDark ? '#121a30' : '#ffffff');
+            btn.style.borderColor = active ? '#0f172a' : (isDark ? '#2c365a' : '#e2e8f0');
+            btn.style.color = active ? '#ffffff' : (isDark ? '#a8b1cc' : '#64748b');
             btn.style.opacity = active ? '1' : '0.8';
             btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.08)' : 'none';
             btn.style.fontWeight = active ? '700' : '600';
@@ -924,7 +967,6 @@
         }
         var c = seriesDef.color;
         if (active) {
-            // Evitar `color-mix()` (no siempre soportado): usar RGBA derivado del hex.
             btn.style.backgroundColor = hexToRgba(c, 0.18);
             btn.style.borderColor = c;
             btn.style.color = '#0f172a';
@@ -932,90 +974,142 @@
             btn.style.boxShadow = '0 1px 3px rgba(15,23,42,0.08)';
             btn.style.fontWeight = '700';
         } else {
-            btn.style.backgroundColor = '#ffffff';
-            btn.style.borderColor = '#e2e8f0';
-            btn.style.color = '#64748b';
+            btn.style.backgroundColor = isDark ? '#121a30' : '#ffffff';
+            btn.style.borderColor = isDark ? '#2c365a' : '#e2e8f0';
+            btn.style.color = isDark ? '#a8b1cc' : '#64748b';
             btn.style.opacity = '0.8';
             btn.style.boxShadow = 'none';
             btn.style.fontWeight = '600';
         }
     }
 
-    SERIES_DEF.forEach(function (d, i) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.dataset.key = d.key;
-        btn.dataset.category = d.category;
-        btn.innerHTML =
-            '<span class="w-2.5 h-2.5 shrink-0 rounded-full shadow-sm" style="background:' +
-            d.color +
-            ';box-shadow:inset 0 0 0 1px rgba(15,23,42,0.1)"></span>' +
-            '<span class="text-left leading-tight">' +
-            d.label +
-            '</span>';
-        btn.addEventListener('click', function () {
-            const ds = chart.data.datasets[i];
-            ds.hidden = !ds.hidden;
-            updateBadgeStyle(btn, !ds.hidden, d);
-            chart.update();
-        });
-        badgesContainer.appendChild(btn);
-        updateBadgeStyle(btn, !datasets[i].hidden, d);
-    });
-
-    function setCategoryButtonVisual(activeCat) {
-        document.querySelectorAll('.category-btn').forEach(function (b) {
-            var cat = b.dataset.category;
-            // No depender de Tailwind dentro de data-attributes: estilado inline robusto.
-            b.className = 'category-btn px-3 py-1.5 rounded-full text-xs font-bold border-2 transition';
-            b.style.boxShadow = 'none';
-            b.style.outline = 'none';
-
-            var isActive = (cat === activeCat);
-            var bg = '#ffffff';
-            var border = '#cbd5e1';
-            var text = '#475569';
-            var ring = null;
-
-            if (cat === 'all') {
-                if (isActive) { bg = '#1e293b'; border = '#1e293b'; text = '#ffffff'; }
-                else { bg = '#ffffff'; border = '#cbd5e1'; text = '#475569'; }
-            } else if (cat === 'ventas') {
-                if (isActive) { bg = '#4f46e5'; border = '#4f46e5'; text = '#ffffff'; ring = '0 0 0 3px rgba(79,70,229,0.22)'; }
-                else { bg = 'rgba(79,70,229,0.10)'; border = 'rgba(79,70,229,0.28)'; text = '#312e81'; }
-            } else if (cat === 'operaciones') {
-                if (isActive) { bg = '#047857'; border = '#047857'; text = '#ffffff'; ring = '0 0 0 3px rgba(4,120,87,0.22)'; }
-                else { bg = 'rgba(4,120,87,0.10)'; border = 'rgba(4,120,87,0.28)'; text = '#064e3b'; }
-            } else if (cat === 'logistica') {
-                if (isActive) { bg = '#e11d48'; border = '#e11d48'; text = '#ffffff'; ring = '0 0 0 3px rgba(225,29,72,0.22)'; }
-                else { bg = 'rgba(225,29,72,0.10)'; border = 'rgba(225,29,72,0.28)'; text = '#881337'; }
+    function renderSubSeriesBadges(category) {
+        subSeriesContainer.innerHTML = '';
+        var seriesForCat = SERIES_DEF.filter(function(d){ return d.category === category; });
+        seriesForCat.forEach(function (d) {
+            var dsIdx = -1;
+            for (var j = 0; j < datasets.length; j++) {
+                if (datasets[j]._key === d.key) { dsIdx = j; break; }
             }
-
-            b.style.backgroundColor = bg;
-            b.style.borderColor = border;
-            b.style.color = text;
-            b.style.boxShadow = ring ? ring : 'none';
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.key = d.key;
+            btn.innerHTML =
+                '<span class="w-2.5 h-2.5 shrink-0 rounded-full shadow-sm" style="background:' +
+                d.color +
+                ';box-shadow:inset 0 0 0 1px rgba(15,23,42,0.1)"></span>' +
+                '<span class="text-left leading-tight">' +
+                d.label +
+                '</span>';
+            btn.addEventListener('click', function () {
+                var ds = chart.data.datasets[dsIdx];
+                ds.hidden = !ds.hidden;
+                updateSubBadgeStyle(btn, !ds.hidden, d);
+                // Si desmarcás un padre, ocultá sus hijos también
+                if (!ds.hidden && d.parent === null) {
+                    // Al activar padre, no activamos hijos automáticamente — el usuario decide
+                }
+                if (ds.hidden && d.parent === null) {
+                    // Al ocultar padre, ocultar hijos también
+                    chart.data.datasets.forEach(function (cds, ci) {
+                        var cdef = SERIES_BY_KEY[cds._key];
+                        if (cdef && cdef.parent === d.key && !cds.hidden) {
+                            cds.hidden = true;
+                            var cb = subSeriesContainer.querySelector('[data-key="' + cds._key + '"]');
+                            if (cb) updateSubBadgeStyle(cb, false, cdef);
+                        }
+                    });
+                }
+                chart.update();
+            });
+            subSeriesContainer.appendChild(btn);
+            updateSubBadgeStyle(btn, !datasets[dsIdx].hidden, d);
         });
     }
 
-    setCategoryButtonVisual('all');
+    // ── 3 Large Category Badges ──
+    function setCategoryBadgeVisual(cat) {
+        document.querySelectorAll('.cat-badge').forEach(function (b) {
+            var c = b.dataset.cat;
+            var info = CATEGORIES[c];
+            var isActive = (c === cat);
+            b.className = 'cat-badge flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 rounded-2xl border-2 transition-all text-left group';
+            b.style.boxShadow = 'none';
+            b.style.outline = 'none';
 
-    // ── Category buttons ──
-    document.querySelectorAll('.category-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const cat = btn.dataset.category;
-            setCategoryButtonVisual(cat);
-
-            chart.data.datasets.forEach(function (ds, idx) {
-                const badge = badgesContainer.querySelector('[data-key="' + ds._key + '"]');
-                const def = SERIES_BY_KEY[ds._key];
-                const visible = cat === 'all' ? DEFAULT_VISIBLE.has(ds._key) : ds._category === cat;
-                ds.hidden = !visible;
-                if (badge && def) updateBadgeStyle(badge, visible, def);
-            });
-            chart.update();
+            if (isActive) {
+                b.style.backgroundColor = info.color;
+                b.style.borderColor = info.color;
+                b.style.color = '#ffffff';
+                b.style.boxShadow = '0 4px 14px ' + hexToRgba(info.color, 0.35);
+                b.style.fontWeight = '700';
+                // Icono blanco
+                var icon = b.querySelector('span:first-child');
+                if (icon) { icon.style.background = 'rgba(255,255,255,0.22)'; icon.style.color = '#ffffff'; }
+                // Texto
+                b.querySelectorAll('p').forEach(function(p){
+                    if (p.classList.contains('cat-stat') || p.closest('.cat-stat')) return;
+                    p.style.color = 'rgba(255,255,255,0.9)';
+                });
+                b.querySelectorAll('.cat-stat').forEach(function(s){ s.style.color = '#ffffff'; });
+                b.querySelectorAll('.reportes-money').forEach(function(s){ s.style.color = '#ffffff'; });
+            } else {
+                var isDark = document.documentElement.classList.contains('dark');
+                b.style.backgroundColor = isDark ? '#121a30' : '#ffffff';
+                b.style.borderColor = isDark ? '#2c365a' : '#e2e8f0';
+                b.style.color = isDark ? '#e7eaf5' : '#334155';
+                b.style.fontWeight = '600';
+                b.style.boxShadow = isDark ? '0 4px 14px -2px rgba(0,0,0,0.55)' : '0 1px 2px rgba(0,0,0,0.04)';
+                var icon2 = b.querySelector('span:first-child');
+                if (icon2) { icon2.style.background = info.bgRgba; icon2.style.color = info.color; }
+                var pText = isDark ? '#a8b1cc' : '#334155';
+                b.querySelectorAll('p').forEach(function(p){
+                    if (p.classList.contains('cat-stat') || p.closest('.cat-stat')) return;
+                    p.style.color = pText;
+                });
+                var statColor = isDark ? '#a8b1cc' : '#475569';
+                b.querySelectorAll('.cat-stat').forEach(function(s){ s.style.color = statColor; });
+                b.querySelectorAll('.reportes-money').forEach(function(s){ s.style.color = statColor; });
+            }
         });
+    }
+
+    function activateCategory(cat) {
+        activeCategory = cat;
+        setCategoryBadgeVisual(cat);
+
+        // Show only series from active category (parents visible, children hidden by default)
+        chart.data.datasets.forEach(function (ds) {
+            var def = SERIES_BY_KEY[ds._key];
+            if (!def) return;
+            if (def.category === cat) {
+                ds.hidden = (def.parent !== null); // solo los padres visibles al cambiar de categoría
+            } else {
+                ds.hidden = true;
+            }
+        });
+        chart.update();
+        renderSubSeriesBadges(cat);
+    }
+
+    // Click handlers on the 3 large badges
+    ['produccion', 'logistica', 'financiero'].forEach(function (cat) {
+        var el = document.getElementById('catBadge' + cat.charAt(0).toUpperCase() + cat.slice(1));
+        if (el) {
+            el.addEventListener('click', function () { activateCategory(cat); });
+        }
     });
+
+    // Init
+    setCategoryBadgeVisual(activeCategory);
+    // Hide all non-financiero datasets on init
+    chart.data.datasets.forEach(function (ds) {
+        var def = SERIES_BY_KEY[ds._key];
+        if (def && def.category !== activeCategory) { ds.hidden = true; }
+        if (def && def.category === activeCategory && def.parent !== null) { ds.hidden = true; }
+    });
+    chart.update();
+    renderSubSeriesBadges(activeCategory);
 })();
 </script>
 {% endblock %}

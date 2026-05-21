@@ -54,10 +54,6 @@
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
     <div>
         <h1 class="text-3xl font-bold text-slate-800">{{ nombre }}</h1>
-        <p class="mt-1 text-sm text-slate-500">
-            {{ totales.total }} unidad{{ totales.total|pluralize:"es" }} física{{ totales.total|pluralize:"s" }} &mdash;
-            incluye eliminadas y en depósito
-        </p>
     </div>
     <div class="flex items-center gap-3 mt-3 sm:mt-0">
         <a href="{% url 'produccion:modelo_list' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">

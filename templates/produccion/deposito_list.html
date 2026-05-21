@@ -11,6 +11,44 @@
 {% endblock %}
 
 {% block content %}
+<style>
+/* ── Dark mode: Depósito List ───────────────────────────────────────── */
+html.dark .bg-gradient-to-br.from-slate-50.to-slate-100 {
+  background: linear-gradient(135deg, var(--d-bg) 0%, var(--d-surf-2) 100%) !important;
+}
+html.dark .bg-gradient-to-r.from-amber-50.to-amber-100 {
+  background: linear-gradient(to right, rgba(245,158,11,0.10) 0%, rgba(245,158,11,0.18) 100%) !important;
+}
+html.dark .bg-gradient-to-r.from-green-50.to-green-100 {
+  background: linear-gradient(to right, rgba(34,197,94,0.10) 0%, rgba(34,197,94,0.18) 100%) !important;
+}
+html.dark .bg-gradient-to-r.from-indigo-50.to-indigo-100 {
+  background: linear-gradient(to right, rgba(99,102,241,0.12) 0%, rgba(99,102,241,0.20) 100%) !important;
+}
+html.dark a[style*="background-color:#d97706"] {
+  background-color: rgba(245,158,11,0.25) !important;
+  border: 1px solid rgba(245,158,11,0.35) !important;
+}
+html.dark a[style*="background-color:#d97706"]:hover {
+  background-color: rgba(245,158,11,0.35) !important;
+}
+html.dark .border-dashed.border-slate-200 {
+  border-color: var(--d-border-strong) !important;
+}
+html.dark .text-amber-500 {
+  color: #fcd34d !important;
+}
+html.dark .fa-warehouse.text-amber-500 {
+  color: rgba(245,158,11,0.6) !important;
+}
+html.dark .hover\:shadow-md:hover {
+  box-shadow: 0 4px 14px -2px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.03) inset !important;
+}
+html.dark .text-green-900 { color: #86efac !important; }
+html.dark .text-green-700 { color: #6ee7b7 !important; }
+html.dark .text-indigo-900 { color: #c7d2fe !important; }
+html.dark .text-indigo-700 { color: #a5b4fc !important; }
+</style>
 <div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-8">
     <div class="max-w-7xl mx-auto">
         <!-- Depósitos Grid (3 columnas) -->
