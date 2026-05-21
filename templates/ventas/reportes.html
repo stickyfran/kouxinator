@@ -491,7 +491,7 @@
                 (currencyMode === 'usd'
                     ? 'Eje izquierdo en dólares (US$). TC ref. ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD.'
                     : 'Eje izquierdo en pesos ($).') +
-                ' Franjas alternadas por mes con marca de agua diagonal. Líneas discontinuas finas = cambio de semana entre puntos; líneas continuas gruesas = 1 de cada mes. Curvas en u.: etiquetas en picos, valles y saltos.';
+                ' Cada punto = 1 semana. Fondos alternados por mes con etiqueta de 3 letras arriba. Línea gruesa = inicio de mes. Línea fina discontinua = separación entre semanas. Curvas en u.: etiquetas en picos, valles y saltos.';
         }
     }
 
@@ -662,11 +662,16 @@
         return left + (span > 0 ? (off / span) * (right - left) : 0);
     }
 
-    var MESES_CORTO_GRAF = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    var MESES3_LETRAS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+    function reportesIsDark() {
+        return document.documentElement.classList.contains('dark');
+    }
 
     var reportesVerticalGuidesPlugin = {
         id: 'reportesVerticalGuides',
-        beforeDatasetsDraw: function (ch) {
+        beforeDatasetsDraw: function () {},
+        afterDraw: function (ch) {
             var year = selectedYear;
             var ndays = reportesNdaysInYear(year);
             var top = ch.chartArea.top;
@@ -674,80 +679,83 @@
             var left0 = ch.chartArea.left;
             var right0 = ch.chartArea.right;
             var ctx = ch.ctx;
-            var fills = ['rgba(237, 242, 248, 0.88)', 'rgba(252, 251, 249, 0.92)'];
+            var isDark = reportesIsDark();
+            var chartH = bottom - top;
+            var xScale = ch.scales.x;
+            var n = (ch.data.labels && ch.data.labels.length) || 0;
 
+            // ═══ 1. BANDAS DE MES (sobre datos) ═══
+            var bA = isDark ? 'rgba(64, 80, 140, 0.16)' : 'rgba(79, 70, 229, 0.10)';
+            var bB = isDark ? 'rgba(64, 80, 140, 0.06)' : 'rgba(79, 70, 229, 0.04)';
+            ctx.save();
+            for (var mi = 0; mi < 12; mi++) {
+                var ds = reportesDayIndexJan1(year, mi + 1, 1);
+                var x0 = mi === 0 ? left0 : reportesXForDayIndex(ch, ds, ndays);
+                var x1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
+                if (x0 === null || x1 === null) continue;
+                if (x1 < x0) { var sw = x0; x0 = x1; x1 = sw; }
+                ctx.fillStyle = (mi % 2 === 0) ? bA : bB;
+                ctx.fillRect(x0, top, Math.max(1, x1 - x0), chartH);
+            }
+            ctx.restore();
+
+            // ═══ 2. ETIQUETAS DEL MES (marca de agua grande) ═══
             ctx.save();
             ctx.beginPath();
             ctx.rect(left0, top, right0 - left0, bottom - top);
             ctx.clip();
-
             for (var mi = 0; mi < 12; mi++) {
-                var dStart = reportesDayIndexJan1(year, mi + 1, 1);
-                var x0 = mi === 0 ? left0 : reportesXForDayIndex(ch, dStart, ndays);
-                var x1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
-                if (x0 === null || x1 === null) continue;
-                if (x1 < x0) {
-                    var swap = x0;
-                    x0 = x1;
-                    x1 = swap;
-                }
-                ctx.fillStyle = fills[mi % 2];
-                ctx.fillRect(x0, top, Math.max(1, x1 - x0), bottom - top);
-
-                var bandW = x1 - x0;
-                if (bandW > 32) {
-                    var cx = (x0 + x1) / 2;
-                    var cy = (top + bottom) / 2;
-                    ctx.save();
-                    ctx.translate(cx, cy);
-                    ctx.rotate(-Math.PI / 4);
-                    var fs = Math.min(44, Math.max(20, bandW * 0.22));
-                    ctx.font = 'italic 600 ' + fs + 'px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
-                    ctx.fillStyle = 'rgba(51, 65, 85, 0.085)';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(MESES_CORTO_GRAF[mi], 0, 0);
-                    ctx.restore();
-                }
-            }
-            ctx.restore();
-        },
-        afterDraw: function (ch) {
-            var xScale = ch.scales.x;
-            if (!xScale) return;
-            var top = ch.chartArea.top;
-            var bottom = ch.chartArea.bottom;
-            var ctx = ch.ctx;
-            var n = (ch.data.labels && ch.data.labels.length) || 0;
-            var ndays = reportesNdaysInYear(selectedYear);
-            if (n < 1) return;
-
-            function midBoundary(i0, i1) {
-                var x0 = xScale.getPixelForTick(i0);
-                var x1 = xScale.getPixelForTick(i1);
-                if (!isFinite(x0) || !isFinite(x1)) return null;
-                return (x0 + x1) / 2;
-            }
-
-            // Semanas: líneas finas discontinuas entre buckets
-            ctx.save();
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-            ctx.setLineDash([3, 5]);
-            for (var i = 1; i < n; i++) {
-                var xs = midBoundary(i - 1, i);
-                if (xs === null) continue;
-                ctx.beginPath();
-                ctx.moveTo(xs, top);
-                ctx.lineTo(xs, bottom);
-                ctx.stroke();
+                var d2 = reportesDayIndexJan1(year, mi + 1, 1);
+                var ax0 = mi === 0 ? left0 : reportesXForDayIndex(ch, d2, ndays);
+                var ax1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
+                if (ax0 === null || ax1 === null) continue;
+                if (ax1 < ax0) { var sw2 = ax0; ax0 = ax1; ax1 = sw2; }
+                var bw = ax1 - ax0;
+                if (bw < 48) continue;
+                var cx = (ax0 + ax1) / 2;
+                var cy = top + chartH * 0.50;
+                var fs = Math.min(50, Math.max(18, bw * 0.26));
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-0.34);
+                ctx.font = '800 ' + fs + 'px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+                ctx.fillStyle = isDark
+                    ? 'rgba(220, 230, 255, 0.16)'
+                    : 'rgba(15, 23, 42, 0.13)';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(MESES3_LETRAS[mi], 0, 0);
+                ctx.restore();
             }
             ctx.restore();
 
-            // Día 1 de cada mes: líneas continuas más gruesas (posición real en el tiempo dentro del bucket)
+            // ═══ 3. LÍNEAS SEMANALES (discontinuas finas) ═══
+            if (n > 1 && xScale) {
+                function midBoundary(i0, i1) {
+                    var px0 = xScale.getPixelForTick(i0);
+                    var px1 = xScale.getPixelForTick(i1);
+                    if (!isFinite(px0) || !isFinite(px1)) return null;
+                    return (px0 + px1) / 2;
+                }
+                ctx.save();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = isDark ? 'rgba(140, 155, 190, 0.38)' : 'rgba(148, 163, 184, 0.48)';
+                ctx.setLineDash([3, 5]);
+                for (var i = 1; i < n; i++) {
+                    var xm = midBoundary(i - 1, i);
+                    if (xm === null) continue;
+                    ctx.beginPath();
+                    ctx.moveTo(xm, top);
+                    ctx.lineTo(xm, bottom);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // ═══ 4. LÍNEAS DE INICIO DE MES (continuas gruesas) ═══
             ctx.save();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = 'rgba(30, 41, 59, 0.72)';
+            ctx.lineWidth = isDark ? 2.5 : 3;
+            ctx.strokeStyle = isDark ? 'rgba(200, 215, 235, 0.60)' : 'rgba(30, 41, 59, 0.58)';
             ctx.setLineDash([]);
             for (var m = 1; m <= 12; m++) {
                 var di = reportesDayIndexJan1(selectedYear, m, 1);
