@@ -404,7 +404,7 @@
     /** Etiquetas numéricas en curvas de unidades: extremos, máx./mín. locales y saltos día a día */
     function unitLineLabelDisplay(context) {
         var ds = context.dataset;
-        if (ds._unit !== 'u') return false;
+        if (ds._unit !== 'u' && ds._unit !== '$') return false;
         if (ds.hidden) return false;
         var data = ds.data;
         var i = context.dataIndex;
@@ -468,11 +468,16 @@
         var bUsd = document.getElementById('reportesCurUsd');
         var yf = document.getElementById('yearFormCur');
         if (yf) yf.value = currencyMode;
+        var isDark = document.documentElement.classList.contains('dark');
         function styleBtn(btn, active) {
             if (!btn) return;
-            btn.style.backgroundColor = active ? '#0f172a' : '#ffffff';
-            btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
-            btn.style.color = active ? '#ffffff' : '#64748b';
+            btn.style.backgroundColor = active
+                ? (isDark ? '#6366f1' : '#0f172a')
+                : (isDark ? '#121a30' : '#ffffff');
+            btn.style.borderColor = active
+                ? (isDark ? '#6366f1' : '#0f172a')
+                : (isDark ? '#2c365a' : '#cbd5e1');
+            btn.style.color = active ? '#ffffff' : (isDark ? '#a8b1cc' : '#64748b');
             btn.style.fontWeight = active ? '800' : '600';
             btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.12)' : 'none';
         }
@@ -522,11 +527,11 @@
         { key: 'devoluciones',        label: 'Devoluciones (u.)',   category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u', parent: null },
         { key: 'unidades_stock_local',label: 'Stock local (u.)',    category: 'logistica', axis: 'y1', color: '#b45309', kind: 'line', unit: 'u', parent: null },
         // ── Financiero ──
-        { key: 'ventas_total_monto',  label: 'Ventas Totales ($)',  category: 'financiero', axis: 'y', color: '#4f46e5', kind: 'bar',  unit: '$', parent: null },
-        { key: 'ventas_minor_monto',  label: '↳ Minorista ($)',     category: 'financiero', axis: 'y', color: '#0284c7', kind: 'bar',  unit: '$', parent: 'ventas_total_monto' },
-        { key: 'ventas_mayor_monto',  label: '↳ Mayorista ($)',     category: 'financiero', axis: 'y', color: '#9333ea', kind: 'bar',  unit: '$', parent: 'ventas_total_monto' },
+        { key: 'ventas_total_monto',  label: 'Ventas Totales ($)',  category: 'financiero', axis: 'y', color: '#4f46e5', kind: 'line', unit: '$', parent: null },
+        { key: 'ventas_minor_monto',  label: '↳ Minorista ($)',     category: 'financiero', axis: 'y', color: '#0284c7', kind: 'line', unit: '$', parent: 'ventas_total_monto' },
+        { key: 'ventas_mayor_monto',  label: '↳ Mayorista ($)',     category: 'financiero', axis: 'y', color: '#9333ea', kind: 'line', unit: '$', parent: 'ventas_total_monto' },
         { key: 'costes',              label: 'Costes ($)',          category: 'financiero', axis: 'y', color: '#dc2626', kind: 'line', unit: '$', parent: null },
-        { key: 'ganancias',           label: 'Ganancias ($)',       category: 'financiero', axis: 'y', color: '#059669', kind: 'line', unit: '$', parent: null },
+        { key: 'ganancias',           label: 'Ganancias ($)',       category: 'financiero', axis: 'y', color: '#059669', kind: 'bar',  unit: '$', parent: null },
     ];
 
     // Por defecto: solo las series "padre" (no las hijas) visibles
@@ -564,35 +569,37 @@
             hidden: !DEFAULT_VISIBLE.has(d.key),
         };
         const dlUnits =
-            d.unit === 'u'
+            (d.unit === 'u' || d.unit === '$')
                 ? {
-                      datalabels: {
-                          display: unitLineLabelDisplay,
-                          align: function (ctx) {
-                              var ds = ctx.dataset;
-                              var i = ctx.dataIndex;
-                              var v = Number(ds.data[i]);
-                              var prev = i > 0 ? Number(ds.data[i - 1]) : null;
-                              var next = i < ds.data.length - 1 ? Number(ds.data[i + 1]) : null;
-                              if (prev !== null && next !== null && v < prev && v < next) return 'bottom';
-                              return 'top';
-                          },
-                          offset: 4,
-                          clip: false,
-                          padding: { top: 2, right: 4, bottom: 2, left: 4 },
-                          backgroundColor: 'rgba(255,255,255,0.92)',
-                          borderRadius: 4,
-                          borderWidth: 1,
-                          borderColor: function (ctx) {
-                              return ctx.dataset.borderColor || '#cbd5e1';
-                          },
-                          color: '#0f172a',
-                          font: { size: 9, weight: '700' },
-                          formatter: function (value) {
-                              return Math.round(Number(value)).toLocaleString('es-AR');
-                          },
-                      },
-                  }
+                    datalabels: {
+                        display: unitLineLabelDisplay,
+                        align: function (ctx) {
+                            var ds = ctx.dataset;
+                            var i = ctx.dataIndex;
+                            var v = Number(ds.data[i]);
+                            var prev = i > 0 ? Number(ds.data[i - 1]) : null;
+                            var next = i < ds.data.length - 1 ? Number(ds.data[i + 1]) : null;
+                            if (prev !== null && next !== null && v < prev && v < next) return 'bottom';
+                            return 'top';
+                        },
+                        offset: 4,
+                        clip: false,
+                        padding: { top: 3, right: 5, bottom: 3, left: 5 },
+                        backgroundColor: function (ctx) {
+                            return ctx.dataset.borderColor || '#475569';
+                        },
+                        borderRadius: 5,
+                        borderWidth: 0,
+                        borderColor: 'transparent',
+                        color: '#ffffff',
+                        font: { size: 10, weight: '800' },
+                        formatter: function (value) {
+                            return (d.unit === '$')
+                                ? fmtMoneyChartVal(value)
+                                : Math.round(Number(value)).toLocaleString('es-AR');
+                        },
+                    },
+                }
                 : {};
         if (d.kind === 'bar') {
             return Object.assign(base, dlUnits, {
@@ -672,98 +679,83 @@
         id: 'reportesVerticalGuides',
         beforeDatasetsDraw: function () {},
         afterDraw: function (ch) {
-            var year = selectedYear;
-            var ndays = reportesNdaysInYear(year);
+            var Y = selectedYear;
+            var ndays = reportesNdaysInYear(Y);
             var top = ch.chartArea.top;
             var bottom = ch.chartArea.bottom;
-            var left0 = ch.chartArea.left;
-            var right0 = ch.chartArea.right;
+            var L = ch.chartArea.left;
+            var R = ch.chartArea.right;
             var ctx = ch.ctx;
             var isDark = reportesIsDark();
-            var chartH = bottom - top;
             var xScale = ch.scales.x;
             var n = (ch.data.labels && ch.data.labels.length) || 0;
+            var H = bottom - top;
+            if (!xScale || n < 1) return;
 
-            // ═══ 1. BANDAS DE MES (sobre datos) ═══
-            var bA = isDark ? 'rgba(64, 80, 140, 0.16)' : 'rgba(79, 70, 229, 0.10)';
-            var bB = isDark ? 'rgba(64, 80, 140, 0.06)' : 'rgba(79, 70, 229, 0.04)';
-            ctx.save();
+            // colores
+            var fillA  = isDark ? 'rgba(56, 72, 128, 0.18)' : 'rgba(79, 70, 229, 0.08)';
+            var fillB  = isDark ? 'rgba(56, 72, 128, 0.06)' : 'rgba(79, 70, 229, 0.02)';
+            var lblClr = isDark ? 'rgba(210, 220, 245, 0.17)' : 'rgba(15, 23, 42, 0.11)';
+            var wkClr  = isDark ? 'rgba(150, 165, 200, 0.36)' : 'rgba(148, 163, 184, 0.45)';
+            var moClr  = isDark ? 'rgba(190, 205, 230, 0.62)' : 'rgba(30, 41, 59, 0.60)';
+
+            // ── Posiciones X por proporción día-del-año (sin depender de ticks) ──
+            var monX = [];
+            var chartW = R - L;
             for (var mi = 0; mi < 12; mi++) {
-                var ds = reportesDayIndexJan1(year, mi + 1, 1);
-                var x0 = mi === 0 ? left0 : reportesXForDayIndex(ch, ds, ndays);
-                var x1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
+                var d1 = reportesDayIndexJan1(Y, mi + 1, 1);
+                monX[mi] = L + (d1 / ndays) * chartW;
+            }
+
+            // ── Dibujar bandas + etiquetas + líneas ──
+            for (var mi = 0; mi < 12; mi++) {
+                var x0 = monX[mi];
+                var x1 = mi < 11 ? monX[mi + 1] : R;
                 if (x0 === null || x1 === null) continue;
-                if (x1 < x0) { var sw = x0; x0 = x1; x1 = sw; }
-                ctx.fillStyle = (mi % 2 === 0) ? bA : bB;
-                ctx.fillRect(x0, top, Math.max(1, x1 - x0), chartH);
-            }
-            ctx.restore();
+                if (x1 <= x0 + 1) continue;
 
-            // ═══ 2. ETIQUETAS DEL MES (marca de agua grande) ═══
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(left0, top, right0 - left0, bottom - top);
-            ctx.clip();
-            for (var mi = 0; mi < 12; mi++) {
-                var d2 = reportesDayIndexJan1(year, mi + 1, 1);
-                var ax0 = mi === 0 ? left0 : reportesXForDayIndex(ch, d2, ndays);
-                var ax1 = mi < 11 ? reportesXForDayIndex(ch, reportesDayIndexJan1(year, mi + 2, 1), ndays) : right0;
-                if (ax0 === null || ax1 === null) continue;
-                if (ax1 < ax0) { var sw2 = ax0; ax0 = ax1; ax1 = sw2; }
-                var bw = ax1 - ax0;
-                if (bw < 48) continue;
-                var cx = (ax0 + ax1) / 2;
-                var cy = top + chartH * 0.50;
-                var fs = Math.min(50, Math.max(18, bw * 0.26));
+                // banda de fondo
+                ctx.fillStyle = (mi % 2 === 0) ? fillA : fillB;
+                ctx.fillRect(x0, top, x1 - x0, H);
+
+                // etiqueta 3 letras (horizontal, arriba-centro)
+                var bw = x1 - x0;
+                var fs = Math.min(48, Math.max(16, bw * 0.22));
                 ctx.save();
-                ctx.translate(cx, cy);
-                ctx.rotate(-0.34);
                 ctx.font = '800 ' + fs + 'px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
-                ctx.fillStyle = isDark
-                    ? 'rgba(220, 230, 255, 0.16)'
-                    : 'rgba(15, 23, 42, 0.13)';
+                ctx.fillStyle = lblClr;
                 ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(MESES3_LETRAS[mi], 0, 0);
+                ctx.textBaseline = 'top';
+                ctx.fillText(MESES3_LETRAS[mi], (x0 + x1) / 2, top + 8);
                 ctx.restore();
-            }
-            ctx.restore();
 
-            // ═══ 3. LÍNEAS SEMANALES (discontinuas finas) ═══
-            if (n > 1 && xScale) {
-                function midBoundary(i0, i1) {
-                    var px0 = xScale.getPixelForTick(i0);
-                    var px1 = xScale.getPixelForTick(i1);
-                    if (!isFinite(px0) || !isFinite(px1)) return null;
-                    return (px0 + px1) / 2;
-                }
-                ctx.save();
-                ctx.lineWidth = 1;
-                ctx.strokeStyle = isDark ? 'rgba(140, 155, 190, 0.38)' : 'rgba(148, 163, 184, 0.48)';
-                ctx.setLineDash([3, 5]);
-                for (var i = 1; i < n; i++) {
-                    var xm = midBoundary(i - 1, i);
-                    if (xm === null) continue;
+                // línea de inicio de mes (desde feb en adelante)
+                if (mi > 0) {
+                    ctx.save();
+                    ctx.lineWidth = isDark ? 2.5 : 3;
+                    ctx.strokeStyle = moClr;
+                    ctx.setLineDash([]);
                     ctx.beginPath();
-                    ctx.moveTo(xm, top);
-                    ctx.lineTo(xm, bottom);
+                    ctx.moveTo(x0, top);
+                    ctx.lineTo(x0, bottom);
                     ctx.stroke();
+                    ctx.restore();
                 }
-                ctx.restore();
             }
 
-            // ═══ 4. LÍNEAS DE INICIO DE MES (continuas gruesas) ═══
+            // ── líneas semanales (discontinuas) ──
             ctx.save();
-            ctx.lineWidth = isDark ? 2.5 : 3;
-            ctx.strokeStyle = isDark ? 'rgba(200, 215, 235, 0.60)' : 'rgba(30, 41, 59, 0.58)';
-            ctx.setLineDash([]);
-            for (var m = 1; m <= 12; m++) {
-                var di = reportesDayIndexJan1(selectedYear, m, 1);
-                var xv = reportesXForDayIndex(ch, di, ndays);
-                if (xv === null || !isFinite(xv)) continue;
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = wkClr;
+            ctx.setLineDash([3, 5]);
+            for (var i = 1; i < n; i++) {
+                var px0 = xScale.getPixelForTick(i - 1);
+                var px1 = xScale.getPixelForTick(i);
+                if (!isFinite(px0) || !isFinite(px1)) continue;
+                var xm = (px0 + px1) / 2;
                 ctx.beginPath();
-                ctx.moveTo(xv, top);
-                ctx.lineTo(xv, bottom);
+                ctx.moveTo(xm, top);
+                ctx.lineTo(xm, bottom);
                 ctx.stroke();
             }
             ctx.restore();
@@ -825,6 +817,7 @@
                 },
                 y1: {
                     beginAtZero: true,
+                    grace: 2,
                     position: 'right',
                     title: { display: true, text: 'Unidades', color: '#475569', font: { size: 11, weight: '600' } },
                     ticks: {
@@ -977,7 +970,7 @@
         if (active) {
             btn.style.backgroundColor = hexToRgba(c, 0.18);
             btn.style.borderColor = c;
-            btn.style.color = '#0f172a';
+            btn.style.color = document.documentElement.classList.contains('dark') ? '#ffffff' : '#0f172a';
             btn.style.opacity = '1';
             btn.style.boxShadow = '0 1px 3px rgba(15,23,42,0.08)';
             btn.style.fontWeight = '700';
