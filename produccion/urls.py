@@ -35,6 +35,7 @@ urlpatterns = [
     # Modelos
     path('modelos/', views.modelo_list, name='modelo_list'),
     path('modelos/nuevo/', views.modelo_create, name='modelo_create'),
+    path('modelos/<str:nombre>/unidades/', views.modelo_unidades, name='modelo_unidades'),
     path('modelos/<int:pk>/editar/', views.modelo_edit, name='modelo_edit'),
     path('modelos/<int:pk>/agregar-color/', views.modelo_add_color, name='modelo_add_color'),
     path('modelos/<int:pk>/eliminar/', views.modelo_delete, name='modelo_delete'),
@@ -97,6 +98,12 @@ urlpatterns = [
     path('proveedores/pago/<int:pk>/eliminar/', views.pago_proveedor_delete, name='pago_proveedor_delete'),
     path('proveedores/compra/<int:pk>/anular/', views.compra_proveedor_delete, name='compra_proveedor_delete'),
     path('proveedores/compra/<int:pk>/ver/', views.compra_proveedor_ver, name='compra_proveedor_ver'),
+
+    # Costos Fijos
+    path('costos-fijos/nuevo/', views.costo_fijo_create, name='costo_fijo_create'),
+    path('costos-fijos/<int:pk>/editar/', views.costo_fijo_edit, name='costo_fijo_edit'),
+    path('costos-fijos/<int:pk>/eliminar/', views.costo_fijo_delete, name='costo_fijo_delete'),
+    path('costos-fijos/<int:pk>/fetch-ai/', views.costo_fijo_fetch_ai, name='costo_fijo_fetch_ai'),
 
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),

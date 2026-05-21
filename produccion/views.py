@@ -21,7 +21,7 @@ from decimal import Decimal
 from .models import (
     Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo,
     PagoTaller, RemitoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
-    DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria,
+    DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria, CostoFijo,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
@@ -97,10 +97,18 @@ def proveedor_list(request):
     paginator = Paginator(insumos_qs, 25)
     insumos_page = paginator.get_page(request.GET.get('page'))
 
+    # ── Costos Fijos ─────────────────────────────────────────
+    costos_fijos = CostoFijo.objects.select_related().order_by('empresa', 'servicio')
+    dolar = TipoCambio.dolar_actual()
+    total_mensual_ars = sum(c.monto_ars for c in costos_fijos if c.activo)
+
     return render(request, 'produccion/proveedor_list.html', {
         'proveedores': proveedores,
         'insumos': insumos_page,
         'q': q,
+        'costos_fijos': costos_fijos,
+        'total_mensual_ars': total_mensual_ars,
+        'dolar': dolar,
     })
 
 
@@ -4485,4 +4493,188 @@ def vender_desde_deposito(request, pk):
     return render(request, 'produccion/vender_desde_deposito.html', {
         'unidad': unidad,
         'deposito': unidad.deposito,
+    })
+
+
+# ─── Unidades por Modelo (click-through desde modelo_list) ─────
+@login_required
+@permiso_required('modelos.ver')
+def modelo_unidades(request, nombre):
+    """
+    Lista todas las unidades físicas de un modelo (por nombre), incluyendo
+    soft-deleted y en depósito. Orden: disponibles → depósito → soft-deleted → resto.
+    """
+    from django.db.models import Case, When, Value, IntegerField
+
+    unidades = UnidadFisica.all_objects.filter(
+        modelo__nombre__iexact=nombre
+    ).select_related(
+        'modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido',
+    ).annotate(
+        sort_order=Case(
+            # 0 — Disponible (STOCK, local, activa, sin pedido)
+            When(
+                estado_produccion='STOCK',
+                is_deleted=False,
+                deposito__isnull=True,
+                pedido__isnull=True,
+                then=Value(0),
+            ),
+            # 1 — En depósito (STOCK, activa, con depósito)
+            When(
+                estado_produccion='STOCK',
+                is_deleted=False,
+                deposito__isnull=False,
+                then=Value(1),
+            ),
+            # 2 — Soft-deleted (cualquier estado)
+            When(is_deleted=True, then=Value(2)),
+            # 3 — En producción activa (PENDIENTE, CORTE, CORTE_LISTO, CONFECCION)
+            When(
+                estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
+                is_deleted=False,
+                then=Value(3),
+            ),
+            # 4 — Vendidas
+            When(
+                estado_produccion='VENDIDO',
+                is_deleted=False,
+                then=Value(4),
+            ),
+            # 5 — Personalizadas u otros (catch-all)
+            default=Value(5),
+            output_field=IntegerField(),
+        )
+    ).order_by('sort_order', 'modelo__talle', 'modelo__color', '-fecha_creacion')
+
+    # Conteos para badges
+    totales = {
+        'total': unidades.count(),
+        'disponibles': sum(1 for u in unidades if u.sort_order == 0),
+        'en_deposito': sum(1 for u in unidades if u.sort_order == 1),
+        'soft_deleted': sum(1 for u in unidades if u.sort_order == 2),
+        'en_produccion': sum(1 for u in unidades if u.sort_order == 3),
+        'vendidas': sum(1 for u in unidades if u.sort_order == 4),
+        'otras': sum(1 for u in unidades if u.sort_order == 5),
+    }
+
+    return render(request, 'produccion/modelo_unidades.html', {
+        'nombre': nombre,
+        'unidades': unidades,
+        'totales': totales,
+    })
+
+
+# ─── Costos Fijos (CRUD + fetch placeholder para AI) ──────────
+@login_required
+@permiso_required('insumos.ver')
+def costo_fijo_create(request):
+    """Crear un nuevo costo fijo (modal/AJAX o form completo)."""
+    from .forms import CostoFijoForm
+    form = CostoFijoForm(request.POST or None, request.FILES or None)
+    if form.is_valid():
+        costo = form.save()
+        audit_crear(request, costo)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'ok': True,
+                'pk': costo.pk,
+                'empresa': costo.empresa,
+                'servicio': costo.servicio,
+                'monto': str(costo.monto),
+                'moneda': costo.moneda,
+                'msg': f'Costo fijo "{costo.servicio}" creado.',
+            })
+        messages.success(request, f'Costo fijo "{costo.servicio}" creado.')
+        return redirect('produccion:proveedor_list')
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': False, 'errors': form.errors.as_json()}, status=400)
+    return render(request, 'produccion/costo_fijo_form.html', {
+        'form': form,
+        'titulo': 'Nuevo Costo Fijo',
+    })
+
+
+@login_required
+@permiso_required('insumos.editar')
+def costo_fijo_edit(request, pk):
+    """Editar un costo fijo existente."""
+    from .forms import CostoFijoForm
+    costo = get_object_or_404(CostoFijo, pk=pk)
+    antes = snapshot(costo)
+    form = CostoFijoForm(request.POST or None, request.FILES or None, instance=costo)
+    if form.is_valid():
+        costo = form.save()
+        audit_editar(request, costo, antes)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'ok': True,
+                'pk': costo.pk,
+                'empresa': costo.empresa,
+                'servicio': costo.servicio,
+                'monto': str(costo.monto),
+                'moneda': costo.moneda,
+                'msg': f'Costo fijo "{costo.servicio}" actualizado.',
+            })
+        messages.success(request, f'Costo fijo "{costo.servicio}" actualizado.')
+        return redirect('produccion:proveedor_list')
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': False, 'errors': form.errors.as_json()}, status=400)
+    return render(request, 'produccion/costo_fijo_form.html', {
+        'form': form,
+        'titulo': f'Editar {costo}',
+        'costo': costo,
+    })
+
+
+@login_required
+@permiso_required('insumos.eliminar')
+def costo_fijo_delete(request, pk):
+    """Soft-delete de un costo fijo."""
+    costo = get_object_or_404(CostoFijo, pk=pk)
+    if request.method == 'POST':
+        audit_eliminar(request, costo)
+        costo.soft_delete(user=request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': True, 'msg': f'Costo fijo "{costo.servicio}" eliminado.'})
+        messages.success(request, f'Costo fijo "{costo.servicio}" eliminado.')
+        return redirect('produccion:proveedor_list')
+    return render(request, 'produccion/confirm_delete.html', {
+        'objeto': costo,
+        'tipo': 'Costo Fijo'
+    })
+
+
+@login_required
+@permiso_required('insumos.editar')
+@require_POST
+def costo_fijo_fetch_ai(request, pk):
+    """
+    Placeholder para el futuro procesamiento de facturas con IA (DeepSeek API).
+    Por ahora, simplemente marca el costo como "pendiente de revisión manual".
+    """
+    costo = get_object_or_404(CostoFijo, pk=pk)
+
+    if not costo.factura:
+        return JsonResponse({
+            'ok': False,
+            'msg': 'Este costo fijo no tiene una factura cargada. Subila primero.',
+        }, status=400)
+
+    # TODO: Integrar con DeepSeek API
+    # 1. Enviar factura a DeepSeek Vision
+    # 2. Parsear respuesta JSON con empresa, servicio, monto, moneda, fecha
+    # 3. Actualizar campos del costo
+    # 4. Guardar ai_resultado_json y ai_procesado = True
+
+    costo.ai_procesado = True
+    costo.ai_resultado_json = '{"status": "placeholder", "msg": "AI processing not yet implemented"}'
+    costo.ultima_actualizacion_ia = timezone.now()
+    costo.save(update_fields=['ai_procesado', 'ai_resultado_json', 'ultima_actualizacion_ia'])
+
+    return JsonResponse({
+        'ok': True,
+        'msg': f'Factura de "{costo.servicio}" marcada para revisión. '
+               'La integración con IA estará disponible próximamente.',
+        'ai_procesado': True,
     })

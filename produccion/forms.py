@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.db.models import Q
-from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor
+from .models import Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, MovimientoInsumo, Proveedor, CompraProveedor, DetalleCompra, PagoProveedor, CostoFijo
 
 
 class TallerForm(forms.ModelForm):
@@ -280,5 +280,19 @@ class TipoCambioForm(forms.ModelForm):
         fields = ['fecha', 'dolar_oficial', 'dolar_blue', 'ipc_mensual', 'ipc_acumulado', 'notas']
         widgets = {
             'fecha': forms.DateInput(attrs={'type': 'date'}),
+            'notas': forms.Textarea(attrs={'rows': 2}),
+        }
+
+
+class CostoFijoForm(forms.ModelForm):
+    class Meta:
+        model = CostoFijo
+        fields = [
+            'empresa', 'servicio', 'monto', 'moneda', 'periodicidad',
+            'fecha_inicio', 'fecha_fin', 'activo', 'factura', 'notas',
+        ]
+        widgets = {
+            'fecha_inicio': forms.DateInput(attrs={'type': 'date'}),
+            'fecha_fin': forms.DateInput(attrs={'type': 'date'}),
             'notas': forms.Textarea(attrs={'rows': 2}),
         }

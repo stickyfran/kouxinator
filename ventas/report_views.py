@@ -10,7 +10,7 @@ import calendar
 import csv, json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from produccion.models import Modelo, UnidadFisica, Taller, TipoCambio
+from produccion.models import Modelo, UnidadFisica, Taller, TipoCambio, CostoFijo
 from ventas.models import Pedido, DetallePedido, CanalVenta, EstadoPedido, MovimientoEnvio
 from ventas.costos_reporte import triple_costos_detalle_reporte
 from kouxinator.roles import permiso_required
@@ -149,9 +149,23 @@ def _annual_series(year):
         ins, cr, cf = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache)
         costos_total[idx] += ins + cr + cf
 
-    # Ganancias = ventas - costos (por mes)
+    # --- Costos Fijos (piso mensual, se deduce de la ganancia) ---
+    costos_fijos_mensual_ars = Decimal('0')
+    for cf in CostoFijo.objects.filter(activo=True, is_deleted=False).iterator():
+        costos_fijos_mensual_ars += cf.monto_ars
+
+    # Distribuir costos fijos por mes (asumimos que aplican todos los meses)
+    costos_fijos_total = [costos_fijos_mensual_ars for _ in range(12)]
+
+    # Ganancias = ventas - costos variables - costos fijos
     ganancias_total = [
-        ventas_total_monto[i] - costos_total[i] for i in range(12)
+        ventas_total_monto[i] - costos_total[i] - costos_fijos_total[i]
+        for i in range(12)
+    ]
+
+    # Costes totales (variables + fijos)
+    costes_total_con_fijos = [
+        costos_total[i] + costos_fijos_total[i] for i in range(12)
     ]
 
     # --- Cortes / Confecciones (por fecha de etapa, agrupado en hora local) ---
@@ -217,7 +231,9 @@ def _annual_series(year):
         'ventas_minor_units': ventas_minor_units,
         'ventas_mayor_units': ventas_mayor_units,
         'ganancias': [float(v) for v in ganancias_total],
-        'costes': [float(v) for v in costos_total],
+        'costes': [float(v) for v in costes_total_con_fijos],
+        'costes_variables': [float(v) for v in costos_total],
+        'costos_fijos': [float(v) for v in costos_fijos_total],
         'cortes': cortes_count,
         'confecciones': confecciones_count,
         'devoluciones': devoluciones_count,
@@ -233,7 +249,9 @@ def _annual_series(year):
         'ventas_minor_units': sum(ventas_minor_units),
         'ventas_mayor_units': sum(ventas_mayor_units),
         'ganancias': sum(ganancias_total),
-        'costes': sum(costos_total),
+        'costes': sum(costes_total_con_fijos),
+        'costes_variables': sum(costos_total),
+        'costos_fijos': sum(costos_fijos_total),
         'cortes': sum(cortes_count),
         'confecciones': sum(confecciones_count),
         'devoluciones': sum(devoluciones_count),

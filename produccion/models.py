@@ -1239,6 +1239,112 @@ class ConfiguracionGSheets(models.Model):
         return obj
 
 
+# ─── Costos Fijos ────────────────────────────────────────────
+class CostoFijo(SoftDeleteMixin):
+    """Costos fijos mensuales: servicios, suscripciones, alquileres, etc."""
+
+    PERIODICIDAD_CHOICES = [
+        ('MENSUAL', 'Mensual'),
+        ('BIMESTRAL', 'Bimestral'),
+        ('TRIMESTRAL', 'Trimestral'),
+        ('SEMESTRAL', 'Semestral'),
+        ('ANUAL', 'Anual'),
+    ]
+
+    MONEDA_CHOICES = [
+        ('ARS', 'Pesos (ARS)'),
+        ('USD', 'Dólares (USD)'),
+    ]
+
+    empresa = models.CharField(max_length=150, verbose_name="Empresa / Proveedor")
+    servicio = models.CharField(max_length=200, verbose_name="Servicio / Concepto")
+    monto = models.DecimalField(
+        max_digits=12, decimal_places=2, verbose_name="Monto",
+        help_text="Monto por período (mensual por defecto)"
+    )
+    moneda = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS',
+        verbose_name="Moneda"
+    )
+    periodicidad = models.CharField(
+        max_length=15, choices=PERIODICIDAD_CHOICES, default='MENSUAL',
+        verbose_name="Periodicidad"
+    )
+    fecha_inicio = models.DateField(
+        null=True, blank=True, verbose_name="Fecha de inicio",
+        help_text="Desde cuándo aplica este costo"
+    )
+    fecha_fin = models.DateField(
+        null=True, blank=True, verbose_name="Fecha de fin",
+        help_text="Dejar vacío si está vigente"
+    )
+    activo = models.BooleanField(default=True, verbose_name="Activo")
+
+    # ─── Factura y AI parsing ──────────────────────────────────
+    factura = models.FileField(
+        upload_to='costos_fijos/facturas/%Y/%m/', blank=True, null=True,
+        verbose_name="Factura / Comprobante",
+        help_text="PDF o imagen de la factura para procesamiento automático"
+    )
+    fecha_factura = models.DateField(
+        null=True, blank=True, verbose_name="Fecha de la factura"
+    )
+    ai_procesado = models.BooleanField(
+        default=False, verbose_name="Procesado por IA",
+        help_text="Indica si la factura fue analizada por IA (DeepSeek)"
+    )
+    ai_resultado_json = models.TextField(
+        blank=True, default='',
+        verbose_name="Resultado IA (JSON)",
+        help_text="Respuesta cruda del modelo para auditoría"
+    )
+    ultima_actualizacion_ia = models.DateTimeField(
+        null=True, blank=True, verbose_name="Última actualización IA"
+    )
+
+    notas = models.TextField(blank=True, default='', verbose_name="Notas")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = 'Costo Fijo'
+        verbose_name_plural = 'Costos Fijos'
+        ordering = ['empresa', 'servicio']
+
+    def __str__(self):
+        simbolo = 'US$' if self.moneda == 'USD' else '$'
+        vigencia = '' if self.activo else ' (INACTIVO)'
+        return f"{self.empresa} — {self.servicio} {simbolo}{self.monto}{vigencia}"
+
+    @property
+    def monto_mensual(self):
+        """Convierte el monto a su equivalente mensual."""
+        if self.periodicidad == 'MENSUAL':
+            return self.monto
+        elif self.periodicidad == 'BIMESTRAL':
+            return self.monto / 2
+        elif self.periodicidad == 'TRIMESTRAL':
+            return self.monto / 3
+        elif self.periodicidad == 'SEMESTRAL':
+            return self.monto / 6
+        elif self.periodicidad == 'ANUAL':
+            return self.monto / 12
+        return self.monto
+
+    @property
+    def monto_ars(self):
+        """Monto mensual en ARS (convierte USD si corresponde)."""
+        if self.moneda == 'USD':
+            return self.monto_mensual * TipoCambio.dolar_actual()
+        return self.monto_mensual
+
+    @property
+    def moneda_simbolo(self):
+        return 'US$' if self.moneda == 'USD' else '$'
+
+
 @receiver(pre_delete, sender=CompraProveedor)
 def _borrar_archivos_imagenes_comprobante(sender, instance, **kwargs):
     """Al anular un remito, eliminar los archivos de comprobantes del disco (CASCADE no llama delete() por fila)."""

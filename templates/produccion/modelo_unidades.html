@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% load ventas_tags %}
+
+{% block title %}{{ nombre }} — Unidades — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<span class="inline-flex items-center gap-2 text-xs font-bold ml-3 overflow-x-auto whitespace-nowrap">
+    <a href="{% url 'produccion:modelo_list' %}" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+       style="background-color:#f1f5f9;color:#475569;border-color:#e2e8f0">
+        <i class="fas fa-arrow-left mr-1"></i>Modelos
+    </a>
+    <span class="text-slate-300">·</span>
+    <span class="px-2.5 py-1 rounded-lg border font-bold" style="background-color:#334155;color:#fff;border-color:#334155">
+        {{ totales.total }} total
+    </span>
+    <a href="#disponibles" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0"
+       style="background-color:#ecfdf5;color:#047857;border-color:#a7f3d0">
+        {{ totales.disponibles }} disponibles
+    </a>
+    {% if totales.en_deposito %}
+    <a href="#deposito" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0"
+       style="background-color:#fef3c7;color:#92400e;border-color:#fde68a">
+        <i class="fas fa-warehouse mr-0.5"></i>{{ totales.en_deposito }} depósito
+    </a>
+    {% endif %}
+    {% if totales.en_produccion %}
+    <a href="#produccion" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0"
+       style="background-color:#fffbeb;color:#b45309;border-color:#fde68a">
+        {{ totales.en_produccion }} producción
+    </a>
+    {% endif %}
+    {% if totales.vendidas %}
+    <span class="px-2.5 py-1 rounded-lg border shrink-0"
+       style="background-color:#f1f5f9;color:#64748b;border-color:#e2e8f0">
+        {{ totales.vendidas }} vendidas
+    </span>
+    {% endif %}
+    {% if totales.soft_deleted %}
+    <a href="#papelera" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0"
+       style="background-color:#fef2f2;color:#991b1b;border-color:#fecaca">
+        <i class="fas fa-trash-alt mr-0.5"></i>{{ totales.soft_deleted }} eliminadas
+    </a>
+    {% endif %}
+    {% if totales.otras %}
+    <span class="px-2.5 py-1 rounded-lg border shrink-0"
+       style="background-color:#f1f5f9;color:#64748b;border-color:#e2e8f0">
+        {{ totales.otras }} otras
+    </span>
+    {% endif %}
+</span>
+{% endblock %}
+
+{% block content %}
+
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800">{{ nombre }}</h1>
+        <p class="mt-1 text-sm text-slate-500">
+            {{ totales.total }} unidad{{ totales.total|pluralize:"es" }} física{{ totales.total|pluralize:"s" }} &mdash;
+            incluye eliminadas y en depósito
+        </p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <a href="{% url 'produccion:modelo_list' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+            <i class="fas fa-arrow-left"></i> Volver a Modelos
+        </a>
+        <a href="{% url 'produccion:unidad_create' %}" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+            <i class="fas fa-plus"></i> Nueva Unidad
+        </a>
+    </div>
+</div>
+
+{% if unidades %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left">#</th>
+                    <th class="px-4 py-3 text-left">Modelo</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-left">Depósito</th>
+                    <th class="px-4 py-3 text-left">Taller Corte</th>
+                    <th class="px-4 py-3 text-left">Taller Conf.</th>
+                    <th class="px-4 py-3 text-center">Pedido</th>
+                    <th class="px-4 py-3 text-left">Etiqueta</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in unidades %}
+                <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition
+                    {% if u.is_deleted %}bg-red-50/30{% elif u.sort_order == 1 %}bg-amber-50/20{% endif %}">
+                    {# PK #}
+                    <td class="px-4 py-3 text-left tabular-nums">
+                        <a href="{% url 'produccion:unidad_edit' u.pk %}" class="font-bold text-indigo-600 hover:text-indigo-800">
+                            #{{ u.pk }}
+                        </a>
+                    </td>
+                    {# Modelo (talle + color) #}
+                    <td class="px-4 py-3 text-left">
+                        <div class="font-semibold text-slate-700">
+                            {% if u.modelo %}
+                                Talle {{ u.modelo.talle }} &mdash; {{ u.modelo.color }}
+                            {% else %}
+                                <span class="text-slate-400 italic">Sin modelo</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {# Estado con badge de color — usa sort_order (DB) + estado_produccion para máximo detalle #}
+                    <td class="px-4 py-3 text-center">
+                        {# Badge principal según sort_order #}
+                        <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold
+                            {% if u.sort_order == 0 %}
+                                bg-emerald-100 text-emerald-800
+                            {% elif u.sort_order == 1 %}
+                                bg-amber-100 text-amber-800
+                            {% elif u.sort_order == 2 %}
+                                bg-red-100 text-red-800
+                            {% elif u.sort_order == 3 %}
+                                {% if u.estado_produccion == 'PENDIENTE' %}
+                                    bg-gray-100 text-gray-700
+                                {% elif u.estado_produccion == 'CORTE' %}
+                                    bg-orange-100 text-orange-800
+                                {% elif u.estado_produccion == 'CORTE_LISTO' %}
+                                    bg-yellow-100 text-yellow-800
+                                {% elif u.estado_produccion == 'CONFECCION' %}
+                                    bg-blue-100 text-blue-800
+                                {% else %}
+                                    bg-orange-100 text-orange-800
+                                {% endif %}
+                            {% elif u.sort_order == 4 %}
+                                bg-purple-100 text-purple-800
+                            {% elif u.sort_order == 5 %}
+                                {% if u.estado_produccion == 'PERSONALIZADA' %}
+                                    bg-pink-100 text-pink-800
+                                {% else %}
+                                    bg-slate-100 text-slate-700
+                                {% endif %}
+                            {% else %}
+                                bg-slate-100 text-slate-700
+                            {% endif %}">
+                            {{ u.get_estado_produccion_display }}
+                            {% if u.sort_order == 1 %}(Depósito){% endif %}
+                        </span>
+                        {% if u.is_deleted %}
+                        <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-600 text-white">
+                            ELIMINADA
+                        </span>
+                        {% endif %}
+                    </td>
+                    {# Depósito #}
+                    <td class="px-4 py-3 text-left">
+                        {% if u.deposito %}
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                                <i class="fas fa-warehouse text-[10px]"></i>
+                                {{ u.deposito.nombre }}
+                            </span>
+                        {% elif u.estado_produccion == 'STOCK' and not u.is_deleted %}
+                            <span class="text-xs text-emerald-600 font-semibold">Local</span>
+                        {% else %}
+                            <span class="text-slate-300">—</span>
+                        {% endif %}
+                    </td>
+                    {# Taller Corte #}
+                    <td class="px-4 py-3 text-left">
+                        {% if u.taller_corte %}
+                            <span class="text-xs text-slate-600">{{ u.taller_corte.nombre }}</span>
+                            {% if u.costo_corte_real %}
+                                <span class="text-[10px] text-slate-400 ml-1">${{ u.costo_corte_real|pesos }}</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-slate-300">—</span>
+                        {% endif %}
+                    </td>
+                    {# Taller Confección #}
+                    <td class="px-4 py-3 text-left">
+                        {% if u.taller_confeccion %}
+                            <span class="text-xs text-slate-600">{{ u.taller_confeccion.nombre }}</span>
+                            {% if u.costo_confeccion_real %}
+                                <span class="text-[10px] text-slate-400 ml-1">${{ u.costo_confeccion_real|pesos }}</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-slate-300">—</span>
+                        {% endif %}
+                    </td>
+                    {# Pedido asociado #}
+                    <td class="px-4 py-3 text-center">
+                        {% if u.pedido %}
+                            <a href="{% url 'ventas:pedido_detail' u.pedido.pk %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                #{{ u.pedido.pk }}
+                            </a>
+                        {% else %}
+                            <span class="text-slate-300">—</span>
+                        {% endif %}
+                    </td>
+                    {# Etiqueta visual (tipo de unidad) #}
+                    <td class="px-4 py-3 text-left">
+                        <div class="flex flex-wrap gap-1">
+                            {% if u.is_deleted %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-100 text-red-700"
+                                  title="Eliminada el {{ u.deleted_at|date:'d/m/Y' }}">
+                                <i class="fas fa-trash-alt mr-0.5"></i>Papelera
+                            </span>
+                            {% endif %}
+                            {% if u.sort_order == 0 %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-100 text-emerald-700">
+                                <i class="fas fa-check-circle mr-0.5"></i>Disponible
+                            </span>
+                            {% elif u.sort_order == 1 %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-100 text-amber-700">
+                                <i class="fas fa-warehouse mr-0.5"></i>Depósito
+                            </span>
+                            {% elif u.sort_order == 3 %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-orange-100 text-orange-700">
+                                <i class="fas fa-cogs mr-0.5"></i>Producción
+                            </span>
+                            {% elif u.sort_order == 4 %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-purple-100 text-purple-700">
+                                <i class="fas fa-tag mr-0.5"></i>Vendida
+                            </span>
+                            {% elif u.sort_order == 5 %}
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-100 text-slate-600">
+                                <i class="fas fa-circle-question mr-0.5"></i>Otro
+                            </span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {# Acciones #}
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <a href="{% url 'produccion:unidad_edit' u.pk %}"
+                           class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition px-2 py-1 rounded-lg hover:bg-indigo-50">
+                            <i class="fas fa-pen text-[10px]"></i>Editar
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{# Secciones de resumen visual #}
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-6" id="resumen-secciones">
+    <div class="bg-white rounded-xl shadow-sm border border-emerald-200 p-4 text-center" id="disponibles">
+        <div class="text-2xl font-black text-emerald-700 tabular-nums">{{ totales.disponibles }}</div>
+        <div class="text-[10px] font-bold text-emerald-600 mt-1 uppercase">Disponibles</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">STOCK local</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-amber-200 p-4 text-center" id="deposito">
+        <div class="text-2xl font-black text-amber-700 tabular-nums">{{ totales.en_deposito }}</div>
+        <div class="text-[10px] font-bold text-amber-600 mt-1 uppercase">En Depósito</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">STOCK externo</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-orange-200 p-4 text-center" id="produccion">
+        <div class="text-2xl font-black text-orange-700 tabular-nums">{{ totales.en_produccion }}</div>
+        <div class="text-[10px] font-bold text-orange-600 mt-1 uppercase">En Producción</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">Corte + Conf.</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-purple-200 p-4 text-center">
+        <div class="text-2xl font-black text-purple-700 tabular-nums">{{ totales.vendidas }}</div>
+        <div class="text-[10px] font-bold text-purple-600 mt-1 uppercase">Vendidas</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">Histórico</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-red-200 p-4 text-center" id="papelera">
+        <div class="text-2xl font-black text-red-700 tabular-nums">{{ totales.soft_deleted }}</div>
+        <div class="text-[10px] font-bold text-red-600 mt-1 uppercase">Eliminadas</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">Soft-deleted</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+        <div class="text-2xl font-black text-slate-600 tabular-nums">{{ totales.otras }}</div>
+        <div class="text-[10px] font-bold text-slate-500 mt-1 uppercase">Otras</div>
+        <div class="text-[9px] text-slate-400 mt-0.5">Personalizadas</div>
+    </div>
+</div>
+
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-box-open text-slate-400 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800">Sin unidades para "{{ nombre }}"</h3>
+    <p class="mt-1 text-sm text-slate-500">No hay unidades físicas registradas para este modelo (ni activas ni eliminadas).</p>
+</div>
+{% endif %}
+
+{% endblock %}
