@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load widget_tweaks %}
+{% load ventas_tags %}
 
 {% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
@@ -106,6 +107,45 @@
                     {% for error in form.estado_produccion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
                 </div>
             </div>
+        </div>
+
+        <!-- Historial de cambios -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+                <i class="fas fa-history text-slate-400"></i>
+                <h2 class="text-lg font-bold text-slate-800">Historial de cambios</h2>
+            </div>
+            {% if historial %}
+            <table class="min-w-full divide-y divide-slate-200">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Fecha</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Tipo</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Estado</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Usuario</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for h in historial %}
+                    <tr class="hover:bg-slate-50/60 transition">
+                        <td class="px-6 py-3 text-sm text-slate-500 font-mono">{{ h.history_date|date:"d/m/Y H:i" }}</td>
+                        <td class="px-6 py-3 text-sm">
+                            {% if h.history_type == '+' %}<span class="text-emerald-600 font-semibold"><i class="fas fa-plus-circle mr-1"></i>Creado</span>
+                            {% elif h.history_type == '~' %}<span class="text-indigo-600 font-semibold"><i class="fas fa-pen mr-1"></i>Editado</span>
+                            {% elif h.history_type == '-' %}<span class="text-red-600 font-semibold"><i class="fas fa-trash mr-1"></i>Eliminado</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-3 text-sm font-semibold text-slate-700">{{ h.get_estado_produccion_display }}</td>
+                        <td class="px-6 py-3 text-sm text-slate-500">{{ h.history_user|default:"Sistema" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="p-8 text-center">
+                <p class="text-sm text-slate-500">Sin registros de historial para esta unidad.</p>
+            </div>
+            {% endif %}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -227,6 +267,130 @@
             </button>
         </div>
     </form>
+
+    {% if unidad %}
+    <!-- ═══════════ TIMELINE DE PRODUCCIÓN ═══════════ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+            <i class="fas fa-industry text-indigo-400"></i>
+            <h2 class="text-lg font-bold text-slate-800">Timeline de Producción</h2>
+        </div>
+        <div class="p-6">
+            <div class="overflow-x-auto pb-2">
+                <div class="flex items-start gap-0 min-w-max">
+                    <!-- Creada -->
+                    <div class="flex items-start">
+                        <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                            <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 bg-slate-50 border-slate-400">
+                                <i class="fas fa-plus-circle text-slate-600 text-sm"></i>
+                            </div>
+                            <span class="mt-2 text-[10px] font-bold text-slate-700 leading-tight">Creada</span>
+                            <span class="text-[9px] text-slate-400">{{ unidad.fecha_creacion|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        <div class="flex items-center h-10"><div class="w-6 h-0.5 bg-slate-300"></div><i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i></div>
+                    </div>
+                    <!-- Corte -->
+                    <div class="flex items-start">
+                        <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                            <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_corte %}bg-yellow-50 border-yellow-400{% else %}bg-slate-50 border-slate-200{% endif %}">
+                                <i class="fas fa-cut text-sm {% if unidad.fecha_corte %}text-yellow-600{% else %}text-slate-300{% endif %}"></i>
+                            </div>
+                            <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_corte %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Corte</span>
+                            {% if unidad.fecha_corte %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_corte|date:"d/m/Y H:i" }}</span>{% endif %}
+                            {% if unidad.taller_corte %}<span class="mt-0.5 text-[8px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">{{ unidad.taller_corte.nombre }}</span>{% endif %}
+                        </div>
+                        <div class="flex items-center h-10"><div class="w-6 h-0.5 bg-slate-300"></div><i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i></div>
+                    </div>
+                    <!-- Confección -->
+                    <div class="flex items-start">
+                        <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                            <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_confeccion %}bg-blue-50 border-blue-400{% else %}bg-slate-50 border-slate-200{% endif %}">
+                                <i class="fas fa-tshirt text-sm {% if unidad.fecha_confeccion %}text-blue-600{% else %}text-slate-300{% endif %}"></i>
+                            </div>
+                            <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_confeccion %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Confección</span>
+                            {% if unidad.fecha_confeccion %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_confeccion|date:"d/m/Y H:i" }}</span>{% endif %}
+                            {% if unidad.taller_confeccion %}<span class="mt-0.5 text-[8px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">{{ unidad.taller_confeccion.nombre }}</span>{% endif %}
+                        </div>
+                        <div class="flex items-center h-10"><div class="w-6 h-0.5 bg-slate-300"></div><i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i></div>
+                    </div>
+                    <!-- Stock -->
+                    <div class="flex items-start">
+                        <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                            <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}bg-emerald-50 border-emerald-400{% else %}bg-slate-50 border-slate-200{% endif %}">
+                                <i class="fas fa-warehouse text-sm {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}text-emerald-600{% else %}text-slate-300{% endif %}"></i>
+                            </div>
+                            <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_stock or unidad.estado_produccion == 'STOCK' %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Stock</span>
+                            {% if unidad.fecha_stock %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_stock|date:"d/m/Y H:i" }}</span>{% elif unidad.estado_produccion == 'STOCK' %}<span class="text-[9px] text-slate-400 italic">Sin fecha ingreso</span>{% endif %}
+                            {% if unidad.estado_produccion == 'STOCK' and unidad.deposito %}<span class="mt-0.5 text-[8px] font-bold text-amber-800 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5 max-w-[10rem] truncate" title="{{ unidad.deposito.nombre }}"><i class="fas fa-warehouse mr-0.5 text-[7px]"></i>{{ unidad.deposito.nombre }}</span>{% endif %}
+                        </div>
+                        <div class="flex items-center h-10"><div class="w-6 h-0.5 bg-slate-300"></div><i class="fas fa-chevron-right text-[8px] text-slate-300 -ml-0.5"></i></div>
+                    </div>
+                    <!-- Vendida -->
+                    <div class="flex items-start">
+                        <div class="flex flex-col items-center text-center min-w-[7rem] w-28 shrink-0">
+                            <div class="h-10 w-10 rounded-full flex items-center justify-center shadow-sm border-2 {% if unidad.fecha_vendido %}bg-green-50 border-green-500{% else %}bg-slate-50 border-slate-200{% endif %}">
+                                <i class="fas fa-check-circle text-sm {% if unidad.fecha_vendido %}text-green-600{% else %}text-slate-300{% endif %}"></i>
+                            </div>
+                            <span class="mt-2 text-[10px] font-bold {% if unidad.fecha_vendido %}text-slate-700{% else %}text-slate-300{% endif %} leading-tight">Vendida</span>
+                            {% if unidad.fecha_vendido %}<span class="text-[9px] text-slate-400">{{ unidad.fecha_vendido|date:"d/m/Y H:i" }}</span>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pedidos asociados -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+            <i class="fas fa-clipboard-list text-emerald-400"></i>
+            <h2 class="text-lg font-bold text-slate-800">Pedidos</h2>
+        </div>
+        {% if detalles_pedido %}
+        <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Pedido</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Canal</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Cliente</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Estado</th>
+                    <th class="px-6 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Precio</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Fecha</th>
+                    <th class="px-6 py-3 text-center text-xs font-semibold text-slate-500 uppercase">Nota</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for dp in detalles_pedido %}
+                <tr class="hover:bg-slate-50/60 transition">
+                    <td class="px-6 py-3 text-sm">
+                        <a href="{% url 'ventas:pedido_detail' dp.pedido.pk %}" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline">#{{ dp.pedido.pk }}</a>
+                    </td>
+                    <td class="px-6 py-3 text-sm">
+                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white" style="background-color: {{ dp.pedido.canal.color }};">{{ dp.pedido.canal.nombre }}</span>
+                    </td>
+                    <td class="px-6 py-3 text-sm text-slate-700">{{ dp.pedido.cliente.nombre|default:dp.pedido.nombre_comprador|default:"—" }}</td>
+                    <td class="px-6 py-3 text-sm">
+                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold text-white" style="background-color: {{ dp.pedido.estado_logistico.color }};">
+                            <i class="fas {{ dp.pedido.estado_logistico.icono }} mr-0.5 text-[9px]"></i> {{ dp.pedido.estado_logistico.nombre }}
+                        </span>
+                        {% if dp.is_deleted %}<span class="ml-1 text-[10px] font-bold text-orange-500"><i class="fas fa-exchange-alt"></i> Cambiada</span>{% endif %}
+                    </td>
+                    <td class="px-6 py-3 text-sm text-right font-bold text-emerald-600">${{ dp.precio_final_cobrado|pesos }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-500">{{ dp.pedido.fecha_creacion|date:"d/m/Y" }}</td>
+                    <td class="px-6 py-3 text-center">
+                        {% if dp.is_deleted %}<span class="text-[10px] text-orange-500 font-semibold">Devuelta por cambio</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="p-8 text-center">
+            <p class="text-sm text-slate-500">Esta unidad no fue incluida en ningún pedido.</p>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
 
     {% if not unidad and grupos %}
     {# ── BULK QUICK-ADD GRID ── #}

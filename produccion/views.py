@@ -24,7 +24,7 @@ from .models import (
     DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria, CostoFijo,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
-from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
+from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago, DetallePedido
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from kouxinator.roles import permiso_required
 from kouxinator.roles import tiene_permiso
@@ -3548,7 +3548,7 @@ def unidad_bulk_create(request):
 @login_required
 @permiso_required('unidades.editar')
 def unidad_edit(request, pk):
-    unidad = get_object_or_404(UnidadFisica, pk=pk)
+    unidad = get_object_or_404(UnidadFisica.all_objects.select_related('modelo', 'taller_corte', 'taller_confeccion', 'deposito', 'pedido'), pk=pk)
     antes = snapshot(unidad)
     old_estado = unidad.estado_produccion
     form = UnidadFisicaForm(request.POST or None, instance=unidad)
@@ -3570,7 +3570,16 @@ def unidad_edit(request, pk):
             audit_editar(request, unidad, antes)
             messages.success(request, 'Unidad actualizada.')
             return redirect('produccion:unidad_list')
-    return render(request, 'produccion/unidad_form.html', {'form': form, 'titulo': f'Editar Unidad #{unidad.pk}', 'unidad': unidad})
+    # Historial de cambios (django-simple-history)
+    historial = unidad.history.all().order_by('-history_date')[:50]
+    # Pedidos donde esta unidad participó (activos + soft-deleted)
+    detalles_pedido = DetallePedido.all_objects.filter(
+        unidad_fisica=unidad
+    ).select_related('pedido__canal', 'pedido__estado_logistico', 'pedido__cliente').order_by('-pedido__fecha_creacion')
+    return render(request, 'produccion/unidad_form.html', {
+        'form': form, 'titulo': f'Editar Unidad #{unidad.pk}', 'unidad': unidad,
+        'historial': historial, 'detalles_pedido': detalles_pedido,
+    })
 
 
 @login_required
