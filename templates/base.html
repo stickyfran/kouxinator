@@ -380,7 +380,54 @@
       html.dark .bg-white\/10,
       html.dark .bg-white\/20 { background-color: rgba(255,255,255,0.18) !important; }
       html.dark .bg-white\/70 { background-color: rgba(255,255,255,0.85) !important; color: #0f172a !important; }
-    </style>
+
+      /* ── Sidebar Collapse (icon-only mode) ──────────────────────────────── */
+      #sidebar-collapse-btn {
+          transition: opacity 0.2s;
+      }
+      #sidebar-collapse-btn i {
+          transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
+      }
+      /* Sidebar collapsed: solo iconos (w-16 = 4rem) */
+      aside.sidebar-collapsed {
+          width: 4rem !important;
+          overflow-x: hidden;
+      }
+      aside.sidebar-collapsed nav a span,
+      aside.sidebar-collapsed nav p,
+      aside.sidebar-collapsed nav hr {
+          display: none !important;
+      }
+      aside.sidebar-collapsed nav a {
+          justify-content: center;
+          padding-left: 0.75rem !important;
+          padding-right: 0.75rem !important;
+      }
+      aside.sidebar-collapsed nav .sidebar-sub {
+          display: none !important;
+      }
+      aside.sidebar-collapsed #sidebar-collapse-icon {
+          transform: rotate(180deg);
+      }
+      aside.sidebar-collapsed .sidebar-footer-info {
+          display: none;
+      }
+      /* Main content se ajusta cuando el sidebar está colapsado */
+      @media (min-width: 768px) {
+          #sidebar.sidebar-collapsed ~ #app-main {
+              margin-left: 4rem !important;
+              width: calc(100% - 4rem) !important;
+              max-width: 100%;
+          }
+      }
+      /* Transiciones suaves */
+      #sidebar {
+          transition: width 0.25s ease;
+      }
+      #app-main {
+          transition: margin-left 0.25s ease, width 0.25s ease;
+      }
+   </style>
     <script>
     /* ── PrecioFormatter: formatea inputs monetarios con separador de miles ── */
     var PrecioFormatter = (function() {
@@ -438,11 +485,17 @@
 
             <!-- Nav -->
             <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 flex flex-col">
+                <!-- Collapse toggle (desktop) -->
+                <button id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()"
+                        class="hidden md:flex items-center justify-center h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition mb-1 self-end"
+                        title="Colapsar menú">
+                    <i class="fas fa-chevron-left text-xs" id="sidebar-collapse-icon"></i>
+                </button>
                 <!-- Sección superior (flex-1 para que crezca) -->
                 <div>
 
                 <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{{ app_name }}</p>
-                <a href="{% url 'ventas:dashboard' %}"
+                <a href="{% url 'ventas:dashboard' %}" title="Ventas"
                        class="flex items-center space-x-3 p-3 rounded-lg transition
                               {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}style="background-color:#2563eb; box-shadow: 0 10px 15px -3px rgba(37,99,235,0.3);"{% endif %}
@@ -451,7 +504,7 @@
                         <span>Ventas</span>
                     </a>
 
-                <a href="{% url 'produccion:modelo_list' %}"
+                <a href="{% url 'produccion:modelo_list' %}" title="Modelos"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'modelos' in request.path %}bg-emerald-600 text-white shadow-lg shadow-emerald-500/30{% else %}text-slate-400{% endif %}"
                    {% if 'modelos' not in request.path %}data-hover-bg="rgba(5,150,105,0.2)" data-hover-text="#6ee7b7"{% endif %}>
@@ -461,7 +514,7 @@
 
                 {% if 'talleres.ver' in user_permisos or is_admin or user.is_superuser %}
                 <div class="mb-1">
-                    <a href="{% url 'produccion:taller_list' %}"
+                    <a href="{% url 'produccion:taller_list' %}" title="Talleres"
                        class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'talleres' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                        {% if 'talleres' not in request.path %}data-hover-bg="rgba(136,19,55,0.3)" data-hover-text="#fda4af"{% endif %}
@@ -471,7 +524,7 @@
                     </a>
                     
                     <!-- Sub-links de talleres -->
-                    <div class="ml-8 mt-1.5 mb-2 space-y-0.5 border-l-2 border-slate-700/60 pl-0">
+                    <div class="sidebar-sub ml-8 mt-1.5 mb-2 space-y-0.5 border-l-2 border-slate-700/60 pl-0">
                         {% for taller in talleres_menu %}
                         <a href="{% url 'produccion:taller_detail' taller.pk %}"
                            class="group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2
@@ -492,7 +545,7 @@
 
                 {# Depósitos #}
                 {% if 'ventas.ver_stock' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'produccion:deposito_list' %}"
+                <a href="{% url 'produccion:deposito_list' %}" title="Depósitos"
                    class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'depositos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'depositos' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="#fcd34d"{% endif %}
@@ -504,7 +557,7 @@
 
                 {# Pedidos en Producción #}
                 {% if 'ventas.ver' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'ventas:pedidos_produccion' %}"
+                <a href="{% url 'ventas:pedidos_produccion' %}" title="Pedidos"
                    class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'pedidos-produccion' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'pedidos-produccion' not in request.path %}data-hover-bg="rgba(147,51,234,0.2)" data-hover-text="#d8b4fe"{% endif %}
@@ -518,7 +571,7 @@
                 <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parametros</p>
 
                 {% if 'fiscal.ver' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'fiscal:dashboard' %}"
+                <a href="{% url 'fiscal:dashboard' %}" title="Fiscal"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'fiscal' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'fiscal' not in request.path %}data-hover-bg="rgba(139,92,246,0.2)" data-hover-text="#c4b5fd"{% endif %}
@@ -528,7 +581,7 @@
                 </a>
                 {% endif %}
 
-                <a href="{% url 'produccion:proveedor_list' %}"
+                <a href="{% url 'produccion:proveedor_list' %}" title="Insumos"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'proveedores' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'proveedores' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
@@ -541,7 +594,7 @@
                 <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Análisis</p>
 
                 {% if 'reportes.ver' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'reports_dashboard' %}"
+                <a href="{% url 'reports_dashboard' %}" title="Reportes"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'reportes' in request.path %}bg-indigo-600 text-white shadow-lg shadow-indigo-500/30{% else %}text-slate-400 hover:bg-indigo-600/20 hover:text-indigo-300{% endif %}">
                     <i class="fas fa-chart-bar w-5 text-center"></i>
@@ -550,7 +603,7 @@
                 {% endif %}
 
                 {% if 'auditoria.ver' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'auditoria:auditoria_list' %}"
+                <a href="{% url 'auditoria:auditoria_list' %}" title="Auditoría"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'auditoria' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'auditoria' in request.path %}style="background-color:#d97706; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
@@ -561,7 +614,7 @@
                 {% endif %}
 
                 {% if 'ajustes.editar' in user_permisos or is_admin or user.is_superuser %}
-                <a href="{% url 'produccion:ajustes' %}"
+                <a href="{% url 'produccion:ajustes' %}" title="Ajustes"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'ajustes' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'ajustes' not in request.path %}data-hover-bg="rgba(220,38,38,0.2)" data-hover-text="#fca5a5"{% endif %}
@@ -588,7 +641,7 @@
                             {{ user.username|first|upper }}
                         </div>
                         {% endif %}
-                        <div class="flex-1 min-w-0">
+                        <div class="flex-1 min-w-0 sidebar-footer-info">
                             <p class="text-sm font-semibold text-white truncate group-hover:text-indigo-300 transition leading-tight">{{ user.username }}</p>
                             <span class="text-[10px] font-bold text-purple-300">{{ user_role|default:"Admin" }}</span>
                         </div>
@@ -817,6 +870,33 @@
     <script>
         function toggleSidebar(){const s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');s.classList.toggle('-translate-x-full');o.classList.toggle('hidden')}
         function toggleNotificationBellSidebar(){const panel=document.getElementById('notificationsPanelSidebar');if(panel)panel.classList.toggle('hidden')}
+
+        /* ── Sidebar Collapse (icon-only mode) ── */
+        function toggleSidebarCollapse() {
+            var sidebar = document.getElementById('sidebar');
+            if (!sidebar) return;
+            var collapsed = sidebar.classList.toggle('sidebar-collapsed');
+            try { localStorage.setItem('koux-sidebar-collapsed', collapsed ? '1' : '0'); } catch(e) {}
+            updateCollapseBtnTitle();
+        }
+        function updateCollapseBtnTitle() {
+            var sidebar = document.getElementById('sidebar');
+            var btn = document.getElementById('sidebar-collapse-btn');
+            if (!sidebar || !btn) return;
+            var collapsed = sidebar.classList.contains('sidebar-collapsed');
+            btn.title = collapsed ? 'Expandir menú' : 'Colapsar menú';
+            btn.setAttribute('aria-label', btn.title);
+        }
+        /* Restore sidebar collapse state on load */
+        (function() {
+            try {
+                if (localStorage.getItem('koux-sidebar-collapsed') === '1') {
+                    var sidebar = document.getElementById('sidebar');
+                    if (sidebar) sidebar.classList.add('sidebar-collapsed');
+                }
+            } catch(e) {}
+            updateCollapseBtnTitle();
+        })();
 
         /* ── Tema claro/oscuro ── */
         function updateThemeIcon(){

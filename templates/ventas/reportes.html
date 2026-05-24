@@ -97,7 +97,7 @@
 
     <!-- Chart canvas -->
     <div class="p-4 sm:p-6">
-        <div class="relative w-full" style="min-height: 380px;">
+        <div class="relative w-full" style="min-height: 480px;">
             <canvas id="annualChart"></canvas>
         </div>
         <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
@@ -401,7 +401,30 @@
         return m.charAt(0).toUpperCase() + m.slice(1);
     }
 
-    /** Etiquetas numéricas en curvas de unidades: extremos, máx./mín. locales y saltos día a día */
+    /** Pre-compute index of the max value for each month in a dataset.
+     *  Uses chartLabelsIso (ISO strings "YYYY-MM-DD") to group by month. */
+    function computeMonthlyMaxIndices(data) {
+        var maxByMonth = {};
+        for (var i = 0; i < data.length && i < chartLabelsIso.length; i++) {
+            var iso = chartLabelsIso[i];
+            if (!iso) continue;
+            var month = iso.substring(5, 7); // "MM"
+            var v = Number(data[i]);
+            if (!isFinite(v)) continue;
+            if (!(month in maxByMonth) || v > maxByMonth[month].value) {
+                maxByMonth[month] = { index: i, value: v };
+            }
+        }
+        var indices = new Set();
+        for (var m in maxByMonth) {
+            if (maxByMonth[m].value > 0) {
+                indices.add(maxByMonth[m].index);
+            }
+        }
+        return indices;
+    }
+
+    /** Etiquetas numéricas: solo el valor máximo de cada mes (el resto se ve en tooltip). */
     function unitLineLabelDisplay(context) {
         var ds = context.dataset;
         if (ds._unit !== 'u' && ds._unit !== '$') return false;
@@ -411,14 +434,12 @@
         var n = data.length;
         if (!n) return false;
         var v = Number(data[i]);
-        if (!isFinite(v)) return false;
-        var prev = i > 0 ? Number(data[i - 1]) : null;
-        var next = i < n - 1 ? Number(data[i + 1]) : null;
-        if (i === 0 || i === n - 1) return true;
-        if (prev !== null && v !== prev) return true;
-        if (prev !== null && next !== null && v > prev && v > next) return true;
-        if (prev !== null && next !== null && v < prev && v < next) return true;
-        return false;
+        if (!isFinite(v) || v <= 0) return false;
+        // Compute once per dataset, cache on the dataset object
+        if (!ds._monthlyMaxIndices) {
+            ds._monthlyMaxIndices = computeMonthlyMaxIndices(data);
+        }
+        return ds._monthlyMaxIndices.has(i);
     }
 
     var REPORTES_TC = 1;
@@ -582,8 +603,8 @@
                             if (prev !== null && next !== null && v < prev && v < next) return 'bottom';
                             return 'top';
                         },
-                        offset: 4,
-                        clip: false,
+                        offset: 5,
+                        clip: true,
                         padding: { top: 3, right: 5, bottom: 3, left: 5 },
                         backgroundColor: function (ctx) {
                             return ctx.dataset.borderColor || '#475569';
@@ -617,6 +638,7 @@
 
     function syncChartToCurrency() {
         chart.data.datasets.forEach(function (ds) {
+            ds._monthlyMaxIndices = null;  // invalidate cache, data will change
             if (ds._unit === '$' && ds._dataArs) {
                 if (currencyMode === 'usd') {
                     ds.data = ds._dataArs.map(function (v) {
@@ -759,6 +781,38 @@
                 ctx.stroke();
             }
             ctx.restore();
+
+            // ── Colored X-axis tick labels (centered per month) ──
+            var xTickColors = ch._xTickColors;
+            if (!xTickColors) return;
+            var ticks = xScale.ticks;
+            if (!ticks) return;
+            ctx.save();
+            ctx.font = '600 9px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (var ti = 0; ti < ticks.length; ti++) {
+                var colors = xTickColors[ti];
+                if (!colors) continue;
+                var label = ticks[ti].label;
+                if (!label || !Array.isArray(label) || !label.length) continue;
+                // Determine month index from the first line (e.g., "ENE" → 0)
+                var monthAbbr = label[0];
+                var monthIdx = MESES3_LETRAS.indexOf(monthAbbr);
+                if (monthIdx < 0) continue;
+                // Center X within the month band (same as top labels)
+                var x0 = monX[monthIdx];
+                var x1 = monthIdx < 11 ? monX[monthIdx + 1] : R;
+                var cx = (x0 + x1) / 2;
+                if (!isFinite(cx)) continue;
+                var lineH = 11;
+                var y0 = bottom + 10;
+                for (var li = 0; li < label.length; li++) {
+                    ctx.fillStyle = colors[li] || '#64748b';
+                    ctx.fillText(label[li], cx, y0 + li * lineH);
+                }
+            }
+            ctx.restore();
         },
     };
 
@@ -769,6 +823,7 @@
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: { bottom: 30 } },
             interaction: { intersect: false, mode: 'index' },
             datasets: {
                 bar: { maxBarThickness: 12, categoryPercentage: 0.85, barPercentage: 0.9 },
@@ -807,6 +862,7 @@
             scales: {
                 y: {
                     beginAtZero: true,
+                    grace: '8%',
                     position: 'left',
                     title: { display: true, text: currencyMode === 'usd' ? 'Dólares (US$)' : 'Pesos ($)', color: '#475569', font: { size: 11, weight: '600' } },
                     ticks: {
@@ -829,10 +885,66 @@
                 x: {
                     grid: { display: false },
                     ticks: {
-                        color: '#64748b',
-                        maxRotation: 45,
-                        autoSkip: true,
-                        maxTicksLimit: 26,
+                        maxRotation: 0,
+                        autoSkip: false,
+                        font: { size: 9, weight: '600' },
+                        color: 'transparent',
+                        callback: function (value, index) {
+                            if (index >= chartLabelsIso.length) return '';
+                            var iso = chartLabelsIso[index];
+                            if (!iso) return '';
+                            var monthNum = parseInt(iso.substring(5, 7), 10);
+                            // Only first tick of each month
+                            if (index > 0) {
+                                var prevIso = chartLabelsIso[index - 1];
+                                if (prevIso && parseInt(prevIso.substring(5, 7), 10) === monthNum) return '';
+                            }
+                            var mon = MESES3_LETRAS[monthNum - 1] || '';
+                            function monthTotal(ds) {
+                                if (!ds || ds.hidden) return 0;
+                                var total = 0;
+                                for (var i2 = index; i2 < chartLabelsIso.length; i2++) {
+                                    var iso2 = chartLabelsIso[i2];
+                                    if (!iso2 || parseInt(iso2.substring(5, 7), 10) !== monthNum) break;
+                                    total += Number(ds.data[i2]) || 0;
+                                }
+                                return total;
+                            }
+                            // Collect parent datasets for active category
+                            var allDs = this.chart.data.datasets;
+                            var catDs = [];
+                            for (var d = 0; d < allDs.length; d++) {
+                                var ds = allDs[d];
+                                var def = SERIES_BY_KEY[ds._key];
+                                if (!def || def.category !== activeCategory || def.parent !== null) continue;
+                                catDs.push(ds);
+                            }
+                            var lines = [mon];
+                            var colors = [reportesIsDark() ? '#94a3b8' : '#64748b']; // month name (neutral, dark-aware)
+                            for (var d = 0; d < catDs.length; d++) {
+                                var ds = catDs[d];
+                                var total = monthTotal(ds);
+                                var def2 = SERIES_BY_KEY[ds._key];
+                                var dsColor = def2 ? def2.color : '#64748b';
+                                var shortLabel = ds.label
+                                    .replace(' ($)', '').replace(' (u.)', '')
+                                    .replace('Totales ', 'Tot.')
+                                    .replace('↳ ', '');
+                                if (shortLabel.length > 7) shortLabel = shortLabel.substring(0, 6) + '.';
+                                var valStr;
+                                if (ds._unit === '$') {
+                                    valStr = total > 0 ? fmtMoneyChartVal(total) : '—';
+                                } else {
+                                    valStr = total > 0 ? Math.round(total).toLocaleString('es-AR') : '—';
+                                }
+                                lines.push(shortLabel + ' ' + valStr);
+                                colors.push(dsColor);
+                            }
+                            // Store per-line colors for custom plugin rendering
+                            if (!this.chart._xTickColors) this.chart._xTickColors = {};
+                            this.chart._xTickColors[index] = colors;
+                            return lines.length > 1 ? lines : '';
+                        },
                     },
                 },
             },
