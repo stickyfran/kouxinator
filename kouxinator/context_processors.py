@@ -188,25 +188,27 @@ def nav_badges_context(request):
     return cached
 
 
+def _hex_to_rgba(hex_color, alpha=0.20):
+    """Convierte #RRGGBB a rgba(R,G,B,alpha)."""
+    h = hex_color.lstrip('#')
+    if len(h) != 6:
+        return 'rgba(0,0,0,0.2)'
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f'rgba({r},{g},{b},{alpha})'
+
+_COLOR_FIELDS = ('ventas','modelos','talleres','depositos','pedidos','fiscal',
+                 'insumos','reportes','auditoria','ajustes')
+
 def branding_context(request):
-    """Inyecta logo, favicon, nombre de la app y colores del sidebar en todos los templates (cacheado)."""
-    data = cache.get('branding_config')
-    if data is None:
-        config = ConfiguracionSistema.get_solo()
-        data = {
-            'app_name': config.nombre_app or 'Kouxinator',
-            'app_logo_url': config.logo.url if config.logo else '',
-            'app_favicon_url': config.favicon.url if config.favicon else '',
-            'sidebar_color_ventas': config.sidebar_color_ventas,
-            'sidebar_color_modelos': config.sidebar_color_modelos,
-            'sidebar_color_talleres': config.sidebar_color_talleres,
-            'sidebar_color_depositos': config.sidebar_color_depositos,
-            'sidebar_color_pedidos': config.sidebar_color_pedidos,
-            'sidebar_color_fiscal': config.sidebar_color_fiscal,
-            'sidebar_color_insumos': config.sidebar_color_insumos,
-            'sidebar_color_reportes': config.sidebar_color_reportes,
-            'sidebar_color_auditoria': config.sidebar_color_auditoria,
-            'sidebar_color_ajustes': config.sidebar_color_ajustes,
-        }
-        cache.set('branding_config', data, 300)
-    return data
+    """Inyecta logo, favicon, nombre de la app y colores del sidebar en todos los templates."""
+    config = ConfiguracionSistema.get_solo()
+    ctx = {
+        'app_name': config.nombre_app or 'Kouxinator',
+        'app_logo_url': config.logo.url if config.logo else '',
+        'app_favicon_url': config.favicon.url if config.favicon else '',
+    }
+    for field in _COLOR_FIELDS:
+        hex_val = getattr(config, f'sidebar_color_{field}')
+        ctx[f'sidebar_color_{field}'] = hex_val
+        ctx[f'sidebar_color_{field}_rgba'] = _hex_to_rgba(hex_val)
+    return ctx

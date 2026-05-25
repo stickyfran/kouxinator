@@ -166,11 +166,14 @@
       html.dark aside#sidebar .sidebar-sub {
           border-left-color: rgba(255,255,255,0.06) !important;
       }
-      /* Sidebar hover: texto blanco como cuando está seleccionado (sobrescribe data-hover-text) */
-      html.dark aside#sidebar a:hover,
-      html.dark aside#sidebar a:hover i,
-      html.dark aside#sidebar a:hover span {
-          color: #ffffff !important;
+      /* Sidebar hover: la JS ahora usa setProperty('color', val, 'important').
+         En dark mode el hover text usa los colores configurables del menú. */
+      /* Sidebar footer avatar: hover bg oscuro en dark (slate-800 → text-strong = blanco) */
+      /* Sidebar footer buttons (bell, theme, logout): hover bg oscuro */
+      html.dark aside#sidebar .shrink-0 a[href*="logout"]:hover,
+      html.dark aside#sidebar button:hover,
+      html.dark aside#sidebar a[title="Mi perfil"]:hover {
+          background-color: var(--d-surf-3) !important;
       }
       /* Sidebar sub-links (talleres): hover bg oscuro coherente */
       html.dark aside#sidebar .sidebar-sub a:hover {
@@ -638,7 +641,7 @@
                        class="flex items-center space-x-3 p-3 rounded-lg transition
                               {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}style="background-color:{{ sidebar_color_ventas }}; box-shadow: 0 10px 15px -3px rgba(37,99,235,0.3);"{% endif %}
-                   {% if not request.resolver_match.url_name == 'dashboard' or 'ventas' not in request.path %}data-hover-bg="rgba(37,99,235,0.2)" data-hover-text="{{ sidebar_color_ventas }}"{% endif %}>
+                   {% if not request.resolver_match.url_name == 'dashboard' or 'ventas' not in request.path %}data-hover-bg="{{ sidebar_color_ventas_rgba }}" data-hover-text="{{ sidebar_color_ventas }}"{% endif %}>
                         <i class="fas fa-chart-line w-5 text-center"></i>
                         <span>Ventas</span>
                     </a>
@@ -647,7 +650,7 @@
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'modelos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    style="{% if 'modelos' in request.path %}background-color:{{ sidebar_color_modelos }}; box-shadow: 0 10px 15px -3px rgba(5,150,105,0.3);{% endif %}"
-                   {% if 'modelos' not in request.path %}data-hover-bg="rgba(5,150,105,0.2)" data-hover-text="{{ sidebar_color_modelos }}"{% endif %}>
+                   {% if 'modelos' not in request.path %}data-hover-bg="{{ sidebar_color_modelos_rgba }}" data-hover-text="{{ sidebar_color_modelos }}"{% endif %}>
                     <i class="fas fa-tshirt w-5 text-center"></i>
                     <span>Modelos</span>
                 </a>
@@ -657,7 +660,7 @@
                     <a href="{% url 'produccion:taller_list' %}" title="Talleres"
                        class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'talleres' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                       {% if 'talleres' not in request.path %}data-hover-bg="rgba(136,19,55,0.3)" data-hover-text="{{ sidebar_color_talleres }}"{% endif %}
+                       {% if 'talleres' not in request.path %}data-hover-bg="{{ sidebar_color_talleres_rgba }}" data-hover-text="{{ sidebar_color_talleres }}"{% endif %}
                        {% if 'talleres' in request.path %}style="background-color:{{ sidebar_color_talleres }}; box-shadow: 0 10px 15px -3px rgba(136,19,55,0.3);"{% endif %}>
                         <i class="fas fa-industry w-5 text-center"></i>
                         <span class="flex-1 text-left">Talleres</span>
@@ -688,7 +691,7 @@
                 <a href="{% url 'produccion:deposito_list' %}" title="Depósitos"
                    class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'depositos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                   {% if 'depositos' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="{{ sidebar_color_depositos }}"{% endif %}
+                   {% if 'depositos' not in request.path %}data-hover-bg="{{ sidebar_color_depositos_rgba }}" data-hover-text="{{ sidebar_color_depositos }}"{% endif %}
                    {% if 'depositos' in request.path %}style="background-color:{{ sidebar_color_depositos }}; box-shadow: 0 10px 15px -3px rgba(202,138,4,0.3);"{% endif %}>
                     <i class="fas fa-warehouse w-5 text-center"></i>
                     <span class="flex-1 text-left">Depósitos</span>
@@ -700,7 +703,7 @@
                 <a href="{% url 'ventas:pedidos_produccion' %}" title="Pedidos"
                    class="w-full flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'pedidos-produccion' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                   {% if 'pedidos-produccion' not in request.path %}data-hover-bg="rgba(147,51,234,0.2)" data-hover-text="{{ sidebar_color_pedidos }}"{% endif %}
+                   {% if 'pedidos-produccion' not in request.path %}data-hover-bg="{{ sidebar_color_pedidos_rgba }}" data-hover-text="{{ sidebar_color_pedidos }}"{% endif %}
                    {% if 'pedidos-produccion' in request.path %}style="background-color:{{ sidebar_color_pedidos }}; box-shadow: 0 10px 15px -3px rgba(124,58,237,0.3);"{% endif %}>
                     <i class="fas fa-clipboard-list w-5 text-center"></i>
                     <span class="flex-1 text-left">Pedidos</span>
@@ -714,7 +717,7 @@
                 <a href="{% url 'fiscal:dashboard' %}" title="Fiscal"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'fiscal' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                   {% if 'fiscal' not in request.path %}data-hover-bg="rgba(139,92,246,0.2)" data-hover-text="{{ sidebar_color_fiscal }}"{% endif %}
+                   {% if 'fiscal' not in request.path %}data-hover-bg="{{ sidebar_color_fiscal_rgba }}" data-hover-text="{{ sidebar_color_fiscal }}"{% endif %}
                    {% if 'fiscal' in request.path %}style="background-color:{{ sidebar_color_fiscal }}; box-shadow: 0 10px 15px -3px rgba(124,58,237,0.3);"{% endif %}>
                     <i class="fas fa-file-invoice-dollar w-5 text-center"></i>
                     <span>Fiscal</span>
@@ -725,7 +728,7 @@
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'proveedores' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'proveedores' in request.path %}style="background-color:{{ sidebar_color_insumos }}; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
-                   {% if 'proveedores' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="{{ sidebar_color_insumos }}"{% endif %}>
+                   {% if 'proveedores' not in request.path %}data-hover-bg="{{ sidebar_color_insumos_rgba }}" data-hover-text="{{ sidebar_color_insumos }}"{% endif %}>
                     <i class="fas fa-cubes w-5 text-center"></i>
                     <span>Insumos</span>
                 </a>
@@ -738,7 +741,7 @@
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'reportes' in request.path %}text-white shadow-lg{% else %}text-slate-400 hover:bg-indigo-600/20 hover:text-indigo-300{% endif %}"
                    style="{% if 'reportes' in request.path %}background-color:{{ sidebar_color_reportes }}; box-shadow: 0 10px 15px -3px rgba(99,102,241,0.3);{% endif %}"
-                   {% if 'reportes' not in request.path %}data-hover-bg="rgba(99,102,241,0.2)" data-hover-text="{{ sidebar_color_reportes }}"{% endif %}>
+                   {% if 'reportes' not in request.path %}data-hover-bg="{{ sidebar_color_reportes_rgba }}" data-hover-text="{{ sidebar_color_reportes }}"{% endif %}>
                     <i class="fas fa-chart-bar w-5 text-center"></i>
                     <span>Reportes</span>
                 </a>
@@ -749,7 +752,7 @@
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'auditoria' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
                    {% if 'auditoria' in request.path %}style="background-color:{{ sidebar_color_auditoria }}; box-shadow: 0 10px 15px -3px rgba(217,119,6,0.3);"{% endif %}
-                   {% if 'auditoria' not in request.path %}data-hover-bg="rgba(217,119,6,0.2)" data-hover-text="{{ sidebar_color_auditoria }}"{% endif %}>
+                   {% if 'auditoria' not in request.path %}data-hover-bg="{{ sidebar_color_auditoria_rgba }}" data-hover-text="{{ sidebar_color_auditoria }}"{% endif %}>
                     <i class="fas fa-user-shield w-5 text-center"></i>
                     <span>Auditoría</span>
                 </a>
@@ -759,7 +762,7 @@
                 <a href="{% url 'produccion:ajustes' %}" title="Ajustes"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'ajustes' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
-                   {% if 'ajustes' not in request.path %}data-hover-bg="rgba(220,38,38,0.2)" data-hover-text="{{ sidebar_color_ajustes }}"{% endif %}
+                   {% if 'ajustes' not in request.path %}data-hover-bg="{{ sidebar_color_ajustes_rgba }}" data-hover-text="{{ sidebar_color_ajustes }}"{% endif %}
                    {% if 'ajustes' in request.path %}style="background-color:{{ sidebar_color_ajustes }}; box-shadow: 0 10px 15px -3px rgba(220,38,38,0.3);"{% endif %}>
                     <i class="fas fa-cog w-5 text-center"></i>
                     <span>Ajustes</span>
@@ -1070,7 +1073,7 @@
                 }
             });
         } catch(e) {}
-        document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.color=t});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.color=''})});
+        document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.setProperty('color',t,'important')});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.removeProperty('color')})});
         if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
 
         /* ── Header Badge Dropdowns ── */
