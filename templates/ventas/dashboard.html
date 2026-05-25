@@ -34,8 +34,8 @@
         </a>
         {% else %}
         <a href="?canal={{ c.id }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}"
-           class="inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap border-slate-200"
-           style="color:{{ c.color }};">
+           class="inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap"
+           style="color:{{ c.color }};border-color:{{ c.color }};">
             <i class="fas fa-satellite-dish mr-1 text-[10px]"></i><span class="text-[9px] font-bold">{{ c.num_pedidos }}</span> {{ c.nombre }}
         </a>
         {% endif %}

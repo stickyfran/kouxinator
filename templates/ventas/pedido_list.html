@@ -9,12 +9,12 @@
     <!-- Canal badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if estado_actual %}?estado={{ estado_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white border-transparent{% else %}bg-white text-slate-500 border-slate-200 hover:bg-slate-50{% endif %}"
-           {% if not canal_actual %}style="background-color: #6366f1;"{% endif %}>Todos</a>
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
+           {% if not canal_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
         {% for c in canales %}
         <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if estado_actual %}&estado={{ estado_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
-           style="{% if canal_actual == c.pk|stringformat:'d' %}background-color: {{ c.color }};{% else %}color: {{ c.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if canal_actual == c.pk|stringformat:'d' %}background-color: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ canal_counts|get_item:c.pk }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
         </a>
         {% endfor %}
@@ -22,23 +22,23 @@
     <!-- Estado badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not estado_actual %}text-white border-transparent{% else %}bg-white text-slate-500 border-slate-200 hover:bg-slate-50{% endif %}"
-           {% if not estado_actual %}style="background-color: #6366f1;"{% endif %}>Todos</a>
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not estado_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
+           {% if not estado_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
         <a href="{% url 'ventas:pedido_list' %}?estado=procesando{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'procesando' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
-           style="{% if estado_actual == 'procesando' %}background-color: {{ procesando_color }};{% else %}color: {{ procesando_color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'procesando' %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if estado_actual == 'procesando' %}background-color: {{ procesando_color }}; border-color: {{ procesando_color }};{% else %}color: {{ procesando_color }}; border-color: {{ procesando_color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ procesando_count }}</span> <i class="fas fa-clock mr-0.5"></i> Procesando
         </a>
         <a href="{% url 'ventas:pedido_list' %}?estado=finalizados{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'finalizados' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
-           style="{% if estado_actual == 'finalizados' %}background-color: #8b5cf6;{% else %}color: #8b5cf6;{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'finalizados' %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if estado_actual == 'finalizados' %}background-color: #8b5cf6; border-color: #8b5cf6;{% else %}color: #8b5cf6; border-color: #8b5cf6;{% endif %}">
             <span class="text-[9px] font-bold">{{ finalizados_count }}</span> <i class="fas fa-check-circle mr-0.5"></i> Finalizados
         </a>
         {% for e in estados %}
             {% if e.pk not in procesando_ids and e.pk not in finalizados_ids %}
             <a href="{% url 'ventas:pedido_list' %}?estado={{ e.pk }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-               class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == e.pk|stringformat:'d' %}text-white border-transparent{% else %}border-slate-200 hover:bg-slate-50{% endif %}"
-               style="{% if estado_actual == e.pk|stringformat:'d' %}background-color: {{ e.color }};{% else %}color: {{ e.color }};{% endif %}">
+               class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == e.pk|stringformat:'d' %}text-white{% else %}hover:bg-slate-50{% endif %}"
+               style="{% if estado_actual == e.pk|stringformat:'d' %}background-color: {{ e.color }}; border-color: {{ e.color }};{% else %}color: {{ e.color }}; border-color: {{ e.color }};{% endif %}">
                 <span class="text-[9px] font-bold">{{ estado_counts|get_item:e.pk }}</span> <i class="fas {{ e.icono }} mr-0.5"></i> {{ e.nombre }}
             </a>
             {% endif %}

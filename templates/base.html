@@ -718,9 +718,9 @@
                     <a href="{% url 'usuarios:mi_perfil' %}" class="flex items-center gap-2 flex-1 min-w-0 p-2 rounded-xl hover:bg-slate-800 transition group" title="Mi perfil">
                         {% if user.perfil.get_avatar_url %}
                         <img src="{{ user.perfil.get_avatar_url }}" alt="Avatar {{ user.username }}"
-                             class="h-8 w-8 rounded-full object-cover border border-indigo-300 shrink-0" loading="lazy">
+                             class="h-8 w-8 rounded-full object-cover shrink-0" loading="lazy">
                         {% else %}
-                        <div class="h-8 w-8 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-sm shrink-0">
+                        <div class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm shrink-0">
                             {{ user.username|first|upper }}
                         </div>
                         {% endif %}
