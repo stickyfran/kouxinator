@@ -206,6 +206,23 @@
       /* text-white DEBE ser blanco puro (--color-white está remapeado a surf-2 para bg) */
       html.dark .text-white { color: #ffffff !important; }
 
+      /* ── Filter badges: inactive con fondo tintado sutil ────────────────── */
+      /* Usa pseudo-element + currentColor para heredar el color inline */
+      .badge-tint {
+          position: relative;
+          isolation: isolate;
+      }
+      .badge-tint::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          background-color: currentColor;
+          opacity: 0.10;
+          z-index: -1;
+          pointer-events: none;
+      }
+
       /* ── Hover neutros ──────────────────────────────────────────────────── */
       html.dark .hover\:bg-slate-50:hover { background-color: rgba(26,36,64,0.7) !important; }
       html.dark .hover\:bg-slate-100:hover { background-color: var(--d-surf-3) !important; }

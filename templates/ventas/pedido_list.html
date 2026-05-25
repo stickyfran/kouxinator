@@ -9,7 +9,7 @@
     <!-- Canal badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if estado_actual %}?estado={{ estado_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
+           class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white{% else %}text-slate-500 hover:bg-slate-50{% endif %}"
            {% if not canal_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
         {% for c in canales %}
         <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if estado_actual %}&estado={{ estado_actual }}{% endif %}"

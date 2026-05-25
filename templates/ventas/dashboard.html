@@ -17,7 +17,7 @@
         </a>
         {% else %}
         <a href="?estado_envio=procesando{% if canal_filter %}&canal={{ canal_filter }}{% endif %}"
-           class="px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold"
+           class="badge-tint px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold"
            style="color:{{ procesando_color }};border-color:{{ procesando_color }};">
             <span class="text-[9px] font-bold">{{ envio_estados_con_conteo.0.count }}</span> <i class="fas fa-clock mr-0.5"></i> Procesando
         </a>
@@ -34,7 +34,7 @@
         </a>
         {% else %}
         <a href="?canal={{ c.id }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}"
-           class="inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap"
+           class="badge-tint inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap"
            style="color:{{ c.color }};border-color:{{ c.color }};">
             <i class="fas fa-satellite-dish mr-1 text-[10px]"></i><span class="text-[9px] font-bold">{{ c.num_pedidos }}</span> {{ c.nombre }}
         </a>
