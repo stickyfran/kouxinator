@@ -785,31 +785,31 @@
                         </div>
                         {% endif %}
                         {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #16a34a;" onmouseover="this.style.backgroundColor='#15803d'" onmouseout="this.style.backgroundColor='#16a34a'">
+                        <button type="submit" class="btn-action-emerald flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-check-circle"></i> Avanzar
                         </button>
                         {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #ea580c;" onmouseover="this.style.backgroundColor='#c2410c'" onmouseout="this.style.backgroundColor='#ea580c'">
+                        <button type="submit" class="btn-action-orange flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-arrow-right"></i> Avanzar
                         </button>
                         {% elif t.key == 'RECIBIDO_KOUX' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #059669;" onmouseover="this.style.backgroundColor='#047857'" onmouseout="this.style.backgroundColor='#059669'">
+                        <button type="submit" class="btn-action-green flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-store"></i> Avanzar
                         </button>
                         {% elif t.key == 'ENVIO_KOUX' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #a855f7;" onmouseover="this.style.backgroundColor='#9333ea'" onmouseout="this.style.backgroundColor='#a855f7'">
+                        <button type="submit" class="btn-action-purple flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-truck"></i> Avanzar
                         </button>
                         {% elif t.key == 'CAMBIO_ENVIAR' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #b45309;" onmouseover="this.style.backgroundColor='#92400e'" onmouseout="this.style.backgroundColor='#b45309'">
+                        <button type="submit" class="btn-action-amber flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-box-open"></i> Avanzar
                         </button>
                         {% elif t.key == 'EN_CAMINO' or t.key == 'CAMBIO_EN_CAMINO' %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #2563eb;" onmouseover="this.style.backgroundColor='#1d4ed8'" onmouseout="this.style.backgroundColor='#2563eb'">
+                        <button type="submit" class="btn-action-blue flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm">
                             <i class="fas fa-truck"></i> Avanzar
                         </button>
                         {% else %}
-                        <button type="submit" class="flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition text-white shadow-sm" style="background-color: #4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">
+                        <button type="submit" class="btn-action-blue flex items-center gap-1.5 text-sm font-bold px-4 py-1.5 rounded-lg transition shadow-sm" style="background-color: #4f46e5;">
                             <i class="fas fa-arrow-right"></i> Avanzar
                         </button>
                         {% endif %}

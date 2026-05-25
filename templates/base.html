@@ -90,6 +90,8 @@
              Estos overrides afectan a from-X / to-X / via-X / placeholder-X. ── */
         --color-white:       var(--d-surf-2);
         --color-slate-50:    var(--d-bg);
+        /* ⚠️ text-white DEBE ser blanco puro (no remapear a surf-2);
+           bg-white se remapea correctamente vía --color-white para fondos. */
         --color-slate-100:   var(--d-surf-2);
         --color-slate-200:   var(--d-surf-3);
         --color-slate-300:   var(--d-surf-4);
@@ -151,6 +153,20 @@
         border-right: 1px solid var(--d-border) !important;
       }
       html.dark aside#sidebar hr { border-color: var(--d-border) !important; }
+      /* Sidebar texto e íconos más claros (--d-text-muted en vez de --d-text-dim) */
+      html.dark aside#sidebar .text-slate-400,
+      html.dark aside#sidebar .text-slate-500,
+      html.dark aside#sidebar i.text-slate-400,
+      html.dark aside#sidebar i.text-slate-500 {
+          color: #a8b1cc !important;
+      }
+      /* Sidebar: enlaces activos más visibles (text-white ya está, reforzamos) */
+      html.dark aside#sidebar a.text-white,
+      html.dark aside#sidebar .text-white i,
+      html.dark aside#sidebar span.text-white {
+          color: #ffffff !important;
+          text-shadow: 0 1px 3px rgba(0,0,0,0.4) !important;
+      }
 
       /* Header: glassmorphism sutil */
       html.dark header.bg-white {
@@ -187,6 +203,8 @@
       html.dark .text-slate-400 { color: var(--d-text-dim) !important; }
       html.dark .text-slate-300 { color: var(--d-text-muted) !important; }
       html.dark .text-black { color: var(--d-text-strong) !important; }
+      /* text-white DEBE ser blanco puro (--color-white está remapeado a surf-2 para bg) */
+      html.dark .text-white { color: #ffffff !important; }
 
       /* ── Hover neutros ──────────────────────────────────────────────────── */
       html.dark .hover\:bg-slate-50:hover { background-color: rgba(26,36,64,0.7) !important; }
@@ -381,7 +399,72 @@
       html.dark .bg-white\/20 { background-color: rgba(255,255,255,0.18) !important; }
       html.dark .bg-white\/70 { background-color: rgba(255,255,255,0.85) !important; color: #0f172a !important; }
 
-      /* ── Sidebar Collapse (icon-only mode) ──────────────────────────────── */
+       /* ── Re-mapeo de colores de texto faltantes (legibilidad en oscuro) ─── */
+       html.dark .text-gray-100, html.dark .text-gray-200 { color: var(--d-text-muted) !important; }
+       html.dark .text-gray-700, html.dark .text-gray-600 { color: var(--d-text-dim) !important; }
+       html.dark .text-gray-500, html.dark .text-gray-400 { color: var(--d-text-dim) !important; }
+       html.dark .text-sky-600, html.dark .text-sky-700, html.dark .text-sky-800, html.dark .text-sky-900 { color: #7dd3fc !important; }
+       html.dark .text-cyan-600, html.dark .text-cyan-700, html.dark .text-cyan-800, html.dark .text-cyan-900 { color: #67e8f9 !important; }
+       html.dark .text-violet-600, html.dark .text-violet-700, html.dark .text-violet-800, html.dark .text-violet-900 { color: #c4b5fd !important; }
+       html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-rose-800, html.dark .text-rose-900 { color: #fda4af !important; }
+       html.dark .text-pink-600, html.dark .text-pink-700, html.dark .text-pink-800, html.dark .text-pink-900 { color: #f9a8d4 !important; }
+       html.dark .text-teal-600, html.dark .text-teal-700, html.dark .text-teal-800, html.dark .text-teal-900 { color: #5eead4 !important; }
+       html.dark .text-lime-600, html.dark .text-lime-700, html.dark .text-lime-800, html.dark .text-lime-900 { color: #bef264 !important; }
+       html.dark .text-fuchsia-600, html.dark .text-fuchsia-700, html.dark .text-fuchsia-800, html.dark .text-fuchsia-900 { color: #f0abfc !important; }
+
+      /* ── Re-mapeo de bordes coloreados (200-series) ──────────────────────── */
+      html.dark .border-emerald-200 { border-color: rgba(16,185,129,0.30) !important; }
+      html.dark .border-amber-200   { border-color: rgba(245,158,11,0.30) !important; }
+      html.dark .border-blue-200    { border-color: rgba(59,130,246,0.30) !important; }
+      html.dark .border-red-200     { border-color: rgba(239,68,68,0.30) !important; }
+      html.dark .border-purple-200  { border-color: rgba(168,85,247,0.30) !important; }
+      html.dark .border-pink-200    { border-color: rgba(236,72,153,0.30) !important; }
+      html.dark .border-orange-200  { border-color: rgba(249,115,22,0.30) !important; }
+      html.dark .border-sky-200     { border-color: rgba(14,165,233,0.30) !important; }
+      html.dark .border-teal-200    { border-color: rgba(20,184,166,0.30) !important; }
+      html.dark .border-green-200   { border-color: rgba(34,197,94,0.30) !important; }
+      html.dark .border-violet-200  { border-color: rgba(139,92,246,0.30) !important; }
+      html.dark .border-rose-200    { border-color: rgba(244,63,94,0.30) !important; }
+      html.dark .border-cyan-200    { border-color: rgba(6,182,212,0.30) !important; }
+      html.dark .border-fuchsia-200 { border-color: rgba(217,70,239,0.30) !important; }
+      html.dark .border-lime-200    { border-color: rgba(132,204,22,0.30) !important; }
+
+      /* ── Re-mapeo de fondos tintados 200-series ─────────────────────────── */
+      html.dark .bg-emerald-200 { background-color: rgba(16,185,129,0.18) !important; }
+      html.dark .bg-amber-200   { background-color: rgba(245,158,11,0.18) !important; }
+      html.dark .bg-blue-200    { background-color: rgba(59,130,246,0.18) !important; }
+      html.dark .bg-red-200     { background-color: rgba(239,68,68,0.18) !important; }
+      html.dark .bg-purple-200  { background-color: rgba(168,85,247,0.18) !important; }
+      html.dark .bg-pink-200    { background-color: rgba(236,72,153,0.18) !important; }
+      html.dark .bg-orange-200  { background-color: rgba(249,115,22,0.18) !important; }
+      html.dark .bg-sky-200     { background-color: rgba(14,165,233,0.18) !important; }
+      html.dark .bg-teal-200    { background-color: rgba(20,184,166,0.18) !important; }
+      html.dark .bg-green-200   { background-color: rgba(34,197,94,0.18) !important; }
+      html.dark .bg-violet-200  { background-color: rgba(139,92,246,0.18) !important; }
+      html.dark .bg-rose-200    { background-color: rgba(244,63,94,0.18) !important; }
+      html.dark .bg-cyan-200    { background-color: rgba(6,182,212,0.18) !important; }
+      html.dark .bg-fuchsia-200 { background-color: rgba(217,70,239,0.18) !important; }
+      html.dark .bg-lime-200    { background-color: rgba(132,204,22,0.18) !important; }
+
+      /* ── Action button colors (consistent in dark mode) ──────────────────── */
+      .btn-action-green  { background-color: #059669 !important; color: #fff !important; }
+      .btn-action-green:hover  { background-color: #047857 !important; }
+      .btn-action-orange { background-color: #ea580c !important; color: #fff !important; }
+      .btn-action-orange:hover { background-color: #c2410c !important; }
+      .btn-action-purple { background-color: #7c3aed !important; color: #fff !important; }
+      .btn-action-purple:hover { background-color: #6d28d9 !important; }
+      .btn-action-blue   { background-color: #2563eb !important; color: #fff !important; }
+      .btn-action-blue:hover   { background-color: #1d4ed8 !important; }
+      .btn-action-amber  { background-color: #b45309 !important; color: #fff !important; }
+      .btn-action-amber:hover  { background-color: #92400e !important; }
+      .btn-action-emerald { background-color: #047857 !important; color: #fff !important; }
+      .btn-action-emerald:hover { background-color: #065f46 !important; }
+      .btn-action-red    { background-color: #dc2626 !important; color: #fff !important; }
+      .btn-action-red:hover    { background-color: #b91c1c !important; }
+      .btn-action-slate  { background-color: #64748b !important; color: #fff !important; }
+      .btn-action-slate:hover  { background-color: #475569 !important; }
+
+       /* ── Sidebar Collapse (icon-only mode) ──────────────────────────────── */
       #sidebar-collapse-btn {
           transition: opacity 0.2s;
       }

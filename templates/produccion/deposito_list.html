@@ -92,8 +92,7 @@ html.dark .text-indigo-700 { color: #a5b4fc !important; }
                                             <p class="text-xs text-slate-500">{{ unidad.get_estado_produccion_display }}</p>
                                         </div>
                                         <a href="{% url 'produccion:vender_desde_deposito' unidad.pk %}"
-                                           class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-white rounded text-xs font-bold transition"
-                                           style="background-color:#16a34a;">
+                                            class="btn-action-emerald shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold transition">
                                             <i class="fas fa-bolt"></i> Vender
                                         </a>
                                     </div>
@@ -105,14 +104,12 @@ html.dark .text-indigo-700 { color: #a5b4fc !important; }
 
                         <!-- Botones -->
                         <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex gap-2">
-                            <a href="{% url 'produccion:deposito_detail' deposito.pk %}" 
-                               class="flex-1 text-center py-2 px-3 text-white text-sm font-bold rounded-lg transition"
-                               style="background-color:#4f46e5;">
+                            <a href="{% url 'produccion:deposito_detail' deposito.pk %}"
+                               class="btn-action-blue flex-1 text-center py-2 px-3 text-sm font-bold rounded-lg transition">
                                 <i class="fas fa-eye mr-1"></i> Ver Detalle
                             </a>
-                            <a href="{% url 'produccion:deposito_edit' deposito.pk %}" 
-                               class="flex-1 text-center py-2 px-3 text-white text-sm font-bold rounded-lg transition"
-                               style="background-color:#64748b;">
+                            <a href="{% url 'produccion:deposito_edit' deposito.pk %}"
+                               class="btn-action-slate flex-1 text-center py-2 px-3 text-sm font-bold rounded-lg transition">
                                 <i class="fas fa-edit mr-1"></i> Editar
                             </a>
                         </div>
@@ -124,7 +121,7 @@ html.dark .text-indigo-700 { color: #a5b4fc !important; }
                 <i class="fas fa-inbox text-5xl text-slate-300 mb-4"></i>
                 <h3 class="text-xl font-semibold text-slate-700 mb-2">Sin Depósitos</h3>
                 <p class="text-slate-600 mb-6">Crea tu primer depósito para comenzar a gestionar tu almacenamiento.</p>
-                <a href="{% url 'produccion:deposito_create' %}" class="inline-flex items-center gap-2 bg-amber-500 text-white font-bold px-6 py-3 rounded-lg hover:bg-amber-600 transition">
+                <a href="{% url 'produccion:deposito_create' %}" class="btn-action-amber inline-flex items-center gap-2 font-bold px-6 py-3 rounded-lg transition">
                     <i class="fas fa-plus"></i> Crear Depósito
                 </a>
             </div>
@@ -161,7 +158,7 @@ html.dark .text-indigo-700 { color: #a5b4fc !important; }
 
         <!-- Nuevo Depósito -->
         <div class="mt-6 flex justify-end">
-            <a href="{% url 'produccion:deposito_create' %}" class="flex items-center gap-2 text-white font-bold px-6 py-3 rounded-lg shadow transition" style="background-color:#d97706;">
+            <a href="{% url 'produccion:deposito_create' %}" class="btn-action-amber flex items-center gap-2 font-bold px-6 py-3 rounded-lg shadow transition">
                 <i class="fas fa-plus"></i> Nuevo Depósito
             </a>
         </div>

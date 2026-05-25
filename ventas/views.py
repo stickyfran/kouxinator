@@ -890,7 +890,7 @@ def pedido_edit(request, pk):
 @login_required
 @permiso_required('ventas.ver')
 def pedido_detail(request, pk):
-    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos'), pk=pk)
+    pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos', 'items'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo', 'metodo_pago')
 
     # Auto-corregir: si todos los items están en STOCK/VENDIDO y el estado es "En Producción"
@@ -2470,10 +2470,13 @@ def pedidos_produccion(request):
         'imagenes',
     ).order_by('-fecha_creacion')
 
-    # Annotate production progress per pedido
+    # Annotate production progress per pedido (single loop, no extra queries)
     pedidos_data = []
+    badge_counts = {'procesando': 0, 'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
     for p in pedidos:
-        unidades = list(p.unidades_produccion.filter(is_deleted=False))
+        # Use Python filtering on prefetched data (avoid .filter() that triggers N+1 queries)
+        all_units = p.unidades_produccion.all()
+        unidades = [u for u in all_units if not u.is_deleted]
         total_unidades = len(unidades)
         estados_count = {}
         for u in unidades:
@@ -2488,6 +2491,18 @@ def pedidos_produccion(request):
         has_stock = any(u.estado_produccion == 'STOCK' for u in unidades)
         is_completado = progreso == 100
         is_procesando = (has_corte or has_confeccion or has_stock) and not is_completado
+
+        # Badge counts (accumulate while iterating, no second loop)
+        if is_procesando:
+            badge_counts['procesando'] += 1
+        if has_corte:
+            badge_counts['corte'] += 1
+        if has_confeccion:
+            badge_counts['confeccion'] += 1
+        if has_stock:
+            badge_counts['stock'] += 1
+        if is_completado:
+            badge_counts['completado'] += 1
 
         # Aplicar filtros
         if estado_filter and estado_filter != 'todos':
@@ -2506,9 +2521,9 @@ def pedidos_produccion(request):
             if not cliente_id or str(cliente_id) != cliente_filter:
                 continue
 
-        # Primera imagen como "perfil"
+        # Primera imagen (Python slicing, no extra query)
         primera_imagen = None
-        imgs = list(p.imagenes.all()[:1])
+        imgs = list(p.imagenes.all())
         if imgs:
             primera_imagen = imgs[0].imagen.url
 
@@ -2521,31 +2536,6 @@ def pedidos_produccion(request):
             'progreso': progreso,
             'primera_imagen': primera_imagen,
         })
-
-    # Badge counts (sin filtro para mostrar conteos totales)
-    badge_counts = {'procesando': 0, 'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
-    for p in Pedido.objects.filter(unidades_produccion__isnull=False).distinct().prefetch_related('unidades_produccion'):
-        unidades = list(p.unidades_produccion.filter(is_deleted=False))
-        total = len(unidades)
-        if not total:
-            continue
-        terminadas_c = sum(1 for u in unidades if u.estado_produccion in ('STOCK', 'VENDIDO'))
-        has_corte_c = any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades)
-        has_confeccion_c = any(u.estado_produccion == 'CONFECCION' for u in unidades)
-        has_stock_c = any(u.estado_produccion == 'STOCK' for u in unidades)
-        is_completado_c = terminadas_c == total
-        is_procesando_c = (has_corte_c or has_confeccion_c or has_stock_c) and not is_completado_c
-        
-        if is_procesando_c:
-            badge_counts['procesando'] += 1
-        if has_corte_c:
-            badge_counts['corte'] += 1
-        if has_confeccion_c:
-            badge_counts['confeccion'] += 1
-        if has_stock_c:
-            badge_counts['stock'] += 1
-        if is_completado_c:
-            badge_counts['completado'] += 1
 
     # Clientes mayoristas — con pedidos pendientes y deuda
     _pagos_sq = PagoPedido.objects.filter(
@@ -3081,7 +3071,10 @@ def remito_mayorista_crear(request, cliente_pk):
 
     items_disponibles = []
     for p in pedidos:
-        for det in p.items.filter(is_deleted=False):
+        # Use Python filtering on prefetched items (avoid N+1 queries)
+        for det in p.items.all():
+            if det.is_deleted:
+                continue
             ya_entregado = det.entregas_remito.exists()
             if not ya_entregado:
                 items_disponibles.append({

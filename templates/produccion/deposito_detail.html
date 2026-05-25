@@ -19,16 +19,15 @@
         <!-- Acciones rápidas -->
         <div class="mb-8 flex gap-2 flex-wrap">
             <a href="{% url 'produccion:transferir_a_deposito' %}?deposito={{ deposito.pk }}"
-               class="flex items-center gap-2 text-white font-bold px-5 py-3 rounded-lg transition"
-               style="background-color:#16a34a;">
+               class="btn-action-emerald flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
                 <i class="fas fa-arrow-right"></i> Enviar Stock acá
             </a>
-            <a href="{% url 'produccion:deposito_edit' deposito.pk %}" class="flex items-center gap-2 text-white font-bold px-5 py-3 rounded-lg transition" style="background-color:#64748b;">
+            <a href="{% url 'produccion:deposito_edit' deposito.pk %}" class="btn-action-slate flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
                 <i class="fas fa-edit"></i> Editar
             </a>
             <form method="POST" action="{% url 'produccion:deposito_delete' deposito.pk %}" style="display:inline;" onsubmit="return confirm('¿Estás seguro? Se eliminarán todas las referencias.');">
                 {% csrf_token %}
-                <button type="submit" class="flex items-center gap-2 text-white font-bold px-5 py-3 rounded-lg transition" style="background-color:#ef4444;">
+                <button type="submit" class="btn-action-red flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
                     <i class="fas fa-trash"></i> Eliminar
                 </button>
             </form>
@@ -110,8 +109,7 @@
                                         <div class="flex items-center justify-center gap-2">
                                             {% if not cliente_asignado %}
                                             <a href="{% url 'produccion:vender_desde_deposito' unidad.pk %}"
-                                               class="inline-flex items-center gap-1 px-3 py-2 text-white rounded-lg text-xs font-bold transition"
-                                               style="background-color:#16a34a;">
+                                               class="btn-action-emerald inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold transition">
                                                 <i class="fas fa-bolt"></i> Vender
                                             </a>
                                             <a href="{% url 'produccion:transferir_del_deposito' unidad.pk %}"

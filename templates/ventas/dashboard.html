@@ -307,34 +307,34 @@
                                                 </select>
                                                 {% endif %}
                                                 {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #16a34a; border-color: #16a34a;" onmouseover="this.style.backgroundColor='#15803d'" onmouseout="this.style.backgroundColor='#16a34a'">
+                                                <button type="submit" class="btn-action-emerald text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-check-circle mr-1"></i>Avanzar
                                                 </button>
                                                 {% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #ea580c; border-color: #ea580c;" onmouseover="this.style.backgroundColor='#c2410c'" onmouseout="this.style.backgroundColor='#ea580c'">
+                                                <button type="submit" class="btn-action-orange text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-arrow-right mr-1"></i>Avanzar
                                                 </button>
                                                 {% elif t.key == 'RECIBIDO_KOUX' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #059669; border-color: #059669;" onmouseover="this.style.backgroundColor='#047857'" onmouseout="this.style.backgroundColor='#059669'">
+                                                <button type="submit" class="btn-action-green text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-store mr-1"></i>Avanzar
                                                 </button>
                                                 {% elif t.key == 'ENVIO_KOUX' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #a855f7; border-color: #a855f7;" onmouseover="this.style.backgroundColor='#9333ea'" onmouseout="this.style.backgroundColor='#a855f7'">
+                                                <button type="submit" class="btn-action-purple text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-truck mr-1"></i>Avanzar
                                                 </button>
                                                 {% elif t.key == 'CAMBIO_ENVIAR' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #b45309; border-color: #b45309;" onmouseover="this.style.backgroundColor='#92400e'" onmouseout="this.style.backgroundColor='#b45309'">
+                                                <button type="submit" class="btn-action-amber text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-box-open mr-1"></i>Avanzar
                                                 </button>
-                                                <button type="button" onclick="openAgregarItemModal({{ p.pk }}, event)" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1 ml-2" style="background-color: #7c2d12; border-color: #7c2d12;" onmouseover="this.style.backgroundColor='#65a30d'" onmouseout="this.style.backgroundColor='#7c2d12'">
+                                                <button type="button" onclick="openAgregarItemModal({{ p.pk }}, event)" class="btn-action-amber text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1 ml-2" style="background-color:#7c2d12;">
                                                     <i class="fas fa-plus mr-1"></i>Personalizado
                                                 </button>
                                                 {% elif t.key == 'EN_CAMINO' or t.key == 'CAMBIO_EN_CAMINO' %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #2563eb; border-color: #2563eb;" onmouseover="this.style.backgroundColor='#1d4ed8'" onmouseout="this.style.backgroundColor='#2563eb'">
+                                                <button type="submit" class="btn-action-blue text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
                                                     <i class="fas fa-truck mr-1"></i>Avanzar
                                                 </button>
                                                 {% else %}
-                                                <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #4f46e5; border-color: #4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">
+                                                <button type="submit" class="btn-action-blue text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1" style="background-color:#4f46e5;">
                                                     <i class="fas fa-arrow-right mr-1"></i>Avanzar
                                                 </button>
                                                 {% endif %}
