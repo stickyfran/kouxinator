@@ -1152,6 +1152,18 @@ class ConfiguracionSistema(models.Model):
         help_text='Ícono de pestaña y PWA (recomendado: PNG cuadrado, mínimo 512×512px)',
     )
 
+    # Sidebar colors (custom branding per menu item)
+    sidebar_color_ventas = models.CharField(max_length=7, default='#2563eb', verbose_name='Color Ventas')
+    sidebar_color_modelos = models.CharField(max_length=7, default='#059669', verbose_name='Color Modelos')
+    sidebar_color_talleres = models.CharField(max_length=7, default='#881337', verbose_name='Color Talleres')
+    sidebar_color_depositos = models.CharField(max_length=7, default='#ca8a04', verbose_name='Color Depósitos')
+    sidebar_color_pedidos = models.CharField(max_length=7, default='#7c3aed', verbose_name='Color Pedidos')
+    sidebar_color_fiscal = models.CharField(max_length=7, default='#7c3aed', verbose_name='Color Fiscal')
+    sidebar_color_insumos = models.CharField(max_length=7, default='#d97706', verbose_name='Color Insumos')
+    sidebar_color_reportes = models.CharField(max_length=7, default='#6366f1', verbose_name='Color Reportes')
+    sidebar_color_auditoria = models.CharField(max_length=7, default='#d97706', verbose_name='Color Auditoría')
+    sidebar_color_ajustes = models.CharField(max_length=7, default='#dc2626', verbose_name='Color Ajustes')
+
     # Remito
     remito_titulo = models.CharField(
         max_length=100, blank=True, default='',

@@ -189,7 +189,7 @@ def nav_badges_context(request):
 
 
 def branding_context(request):
-    """Inyecta logo, favicon y nombre de la app en todos los templates (cacheado)."""
+    """Inyecta logo, favicon, nombre de la app y colores del sidebar en todos los templates (cacheado)."""
     data = cache.get('branding_config')
     if data is None:
         config = ConfiguracionSistema.get_solo()
@@ -197,6 +197,16 @@ def branding_context(request):
             'app_name': config.nombre_app or 'Kouxinator',
             'app_logo_url': config.logo.url if config.logo else '',
             'app_favicon_url': config.favicon.url if config.favicon else '',
+            'sidebar_color_ventas': config.sidebar_color_ventas,
+            'sidebar_color_modelos': config.sidebar_color_modelos,
+            'sidebar_color_talleres': config.sidebar_color_talleres,
+            'sidebar_color_depositos': config.sidebar_color_depositos,
+            'sidebar_color_pedidos': config.sidebar_color_pedidos,
+            'sidebar_color_fiscal': config.sidebar_color_fiscal,
+            'sidebar_color_insumos': config.sidebar_color_insumos,
+            'sidebar_color_reportes': config.sidebar_color_reportes,
+            'sidebar_color_auditoria': config.sidebar_color_auditoria,
+            'sidebar_color_ajustes': config.sidebar_color_ajustes,
         }
         cache.set('branding_config', data, 300)
     return data

@@ -478,6 +478,14 @@ def ajustes(request):
         if request.POST.get('clear_favicon') == '1' and config.favicon:
             config.favicon.delete(save=False)
             config.favicon = None
+        # Sidebar colors
+        for field in ('sidebar_color_ventas', 'sidebar_color_modelos', 'sidebar_color_talleres',
+                       'sidebar_color_depositos', 'sidebar_color_pedidos', 'sidebar_color_fiscal',
+                       'sidebar_color_insumos', 'sidebar_color_reportes', 'sidebar_color_auditoria',
+                       'sidebar_color_ajustes'):
+            val = request.POST.get(field, '').strip()
+            if val and val.startswith('#'):
+                setattr(config, field, val)
         config.save()
         cache.delete('branding_config')
         messages.success(request, 'Branding actualizado.')
