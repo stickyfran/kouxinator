@@ -1083,6 +1083,7 @@ class RemitoTaller(models.Model):
     TIPO_REMITO = [
         ('CONFECCION', 'Confección'),
         ('CORTE', 'Corte'),
+        ('MIXTO', 'Mixto'),
     ]
 
     taller = models.ForeignKey(
@@ -1103,11 +1104,27 @@ class RemitoTaller(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, verbose_name="Registrado por",
     )
+    fecha_cierre = models.DateField(
+        null=True, blank=True,
+        verbose_name="Fecha de cierre",
+        help_text="Día hábil que cubre este remito automático",
+    )
+    es_automatico = models.BooleanField(
+        default=False,
+        verbose_name="Generado automáticamente",
+        help_text="True si fue creado por el proceso diario automático",
+    )
 
     class Meta:
         verbose_name = 'Remito de Taller'
         verbose_name_plural = 'Remitos de Taller'
         ordering = ['-fecha', '-pk']
+        indexes = [
+            models.Index(
+                fields=['taller', 'fecha_cierre', 'es_automatico'],
+                name='idx_remito_taller_fecha_auto',
+            ),
+        ]
 
     def __str__(self):
         return f"Remito #{self.pk} — {self.taller.nombre} ({self.get_tipo_display()})"

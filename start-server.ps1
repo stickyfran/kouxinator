@@ -1,9 +1,10 @@
 #!/usr/bin/env powershell
 <#
 .SYNOPSIS
-    Inicia el servidor Django de Kouxinator
+    Inicia el servidor Django de Kouxinator con HTTPS
 .DESCRIPTION
-    Activa el entorno virtual, compila CSS si es necesario, y arranca el servidor en puerto 8000
+    Activa el entorno virtual, compila CSS si es necesario, genera certificados SSL,
+    y arranca el servidor HTTPS en puerto 8000 usando run_https.py
 .EXAMPLE
     .\start-server.ps1
 #>
@@ -47,7 +48,8 @@ Write-Log "   ✓ $pythonVersion" "ok"
 
 # Compilar CSS si fue modificado
 Write-Log "`n🎨 Verificando CSS..." "info"
-if ((Test-Path ".\static\css\styles.css") -and ((Get-Item ".\static\css\styles.css").LastWriteTime -gt (Get-Item ".\static\css\output.css").LastWriteTime)) {
+if ((Test-Path ".\static\css\styles.css") -and (Test-Path ".\static\css\output.css") -and
+    ((Get-Item ".\static\css\styles.css").LastWriteTime -gt (Get-Item ".\static\css\output.css").LastWriteTime)) {
     Write-Log "   CSS modificado, recompilando..." "warn"
     npm run build:css
 }
@@ -66,17 +68,17 @@ else {
 }
 
 # Generar certificado SSL si no existe
-if (-not (Test-Path ".\ssl\fullchain.pem")) {
+if (-not (Test-Path ".\ssl\cert.pem")) {
     Write-Log "`n🔐 Generando certificado SSL autofirmado..." "warn"
     python generate_ssl_cert.py
 }
 
-# Iniciar servidor
+# Iniciar servidor HTTPS
 Write-Log "`n🌐 Iniciando servidor en https://localhost:8000" "info"
 Write-Log "   📝 Presiona Ctrl+C para detener" "info"
 Write-Log "`n" "info"
 
-python manage.py runserver_plus --cert-file ssl\fullchain.pem --key-file ssl\key.pem --nopin --reloader-type watchdog
+python run_https.py
 
 # Limpiar
 Pop-Location

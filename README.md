@@ -4,7 +4,7 @@ Sistema de gestión de producción, ventas y facturación para una empresa de ca
 
 **Stack:** Django 6.0.2 · Python 3.14 · SQLite3 (MySQL-ready) · Tailwind CSS 4 + DaisyUI 5 · PostCSS · Node.js
 **Idioma:** Español argentino (`es-ar`) · Zona horaria: `America/Argentina/Buenos_Aires`
-**Login:** `admin` / `admin` · URL: http://localhost:8000
+**Login:** `admin` / `admin` · URL: https://localhost:8000
 
 ---
 
@@ -765,6 +765,65 @@ cssnano ^7.1.3 (dev)
 
 ---
 
+## 🔐 HTTPS / SSL
+
+El proyecto incluye [`run_https.py`](run_https.py) que maneja HTTPS en dos modos automáticamente:
+
+### Modo Local (desarrollo)
+
+Usa certificados **autofirmados** generados por [`generate_ssl_cert.py`](generate_ssl_cert.py). Funciona sin configuración adicional.
+
+```bash
+# Iniciar servidor HTTPS (genera certs automáticamente si no existen)
+python run_https.py
+
+# O usando los scripts de inicio:
+.\start.bat                    # Windows
+.\start-server.ps1             # Windows PowerShell
+./start.sh                     # Linux/Mac
+```
+
+**Para evitar la advertencia de seguridad** en el navegador (una sola vez):
+
+```bash
+# Windows (como Administrador) — Chrome/Edge/Brave confiarán automáticamente:
+python trust_ca.py
+
+# Firefox — seguir las instrucciones que muestra:
+python trust_ca.py --firefox
+```
+
+O usar [`mkcert`](https://github.com/FiloSottile/mkcert) que instala su CA automáticamente:
+```bash
+choco install mkcert           # o: winget install FiloSottile.mkcert
+mkcert -install
+mkcert -key-file ssl\key.pem -cert-file ssl\fullchain.pem localhost 127.0.0.1
+```
+
+### Modo Producción (con dominio real)
+
+Cuando tengas un dominio público, obtené certificados **gratuitos y confiables** con Let's Encrypt:
+
+```bash
+# En el servidor (una sola vez, renovación automática):
+certbot certonly --standalone -d tudominio.com -d www.tudominio.com
+```
+
+Luego configurá en [`.env`](.env):
+
+```env
+# Producción
+SSL_CERT_FILE=/etc/letsencrypt/live/tudominio.com/fullchain.pem
+SSL_KEY_FILE=/etc/letsencrypt/live/tudominio.com/privkey.pem
+DJANGO_ALLOWED_HOSTS=tudominio.com,www.tudominio.com
+CSRF_TRUSTED_ORIGINS=https://tudominio.com,https://www.tudominio.com
+DJANGO_DEBUG=False
+```
+
+El mismo [`run_https.py`](run_https.py) detecta las variables y usa los certificados reales automáticamente.
+
+---
+
 ## Comandos Útiles
 
 ```bash
@@ -773,8 +832,12 @@ source venv/bin/activate.fish      # Fish shell
 source venv/bin/activate           # Bash
 .\venv\Scripts\activate            # Windows PowerShell
 
+# Servidor
+python run_https.py                # HTTPS (recomendado)
+.\start.bat                        # Windows - inicio rápido
+.\start-server.ps1                 # Windows PowerShell
+
 # Django
-python manage.py runserver         # Servidor dev
 python manage.py migrate           # Aplicar migraciones
 python manage.py makemigrations    # Crear migraciones
 python manage.py createsuperuser   # Crear superusuario
@@ -785,6 +848,11 @@ python manage.py shell             # Django shell
 # CSS
 npm run build:css                  # Compilar Tailwind una vez
 npm run watch:css                  # Watch mode
+
+# SSL / Certificados
+python generate_ssl_cert.py        # Generar certs autofirmados
+python trust_ca.py                 # Importar CA en Windows
+python trust_ca.py --firefox       # Instrucciones para Firefox
 
 # Seed data (alternativo)
 cat seed_data.py | python manage.py shell     # Linux
@@ -810,7 +878,7 @@ python manage.py shell < reset_db_produccion.py
 7. `DJANGO_SUPERUSER_PASSWORD=admin python manage.py createsuperuser --username admin --email admin@koux.com --noinput`
 8. `cat seed_data.py | python manage.py shell`
 9. `python manage.py generar_alertas`
-10. `python manage.py runserver` → http://localhost:8000
+10. `python run_https.py` → https://localhost:8000
 
 ---
 
@@ -818,7 +886,7 @@ python manage.py shell < reset_db_produccion.py
 
 **Copiar:** Todo el proyecto + `db.sqlite3` + `media/`. **NO copiar:** `venv/`, `node_modules/`, `__pycache__/`.
 
-En destino: Eliminar venv viejo → crear nuevo → `pip install -r requirements.txt` → `npm install` → `npm run build:css` → `python manage.py migrate` → `python manage.py runserver`.
+En destino: Eliminar venv viejo → crear nuevo → `pip install -r requirements.txt` → `npm install` → `npm run build:css` → `python manage.py migrate` → `python run_https.py`.
 
 ---
 

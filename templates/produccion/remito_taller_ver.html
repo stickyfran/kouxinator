@@ -221,10 +221,22 @@ window.addEventListener('afterprint', function () {
                                 {% endif %}
                             </td>
                             <td class="r abono">
-                                {% if u.pagado_confeccion %}
-                                    Sí · ${{ u.costo_confeccion_real|pesos }}
+                                {% if remito.tipo == 'CORTE' %}
+                                    {% if u.pagado_corte %}
+                                        Sí · ${{ u.costo_corte_real|pesos }}
+                                    {% else %}
+                                        No
+                                    {% endif %}
+                                {% elif remito.tipo == 'CONFECCION' %}
+                                    {% if u.pagado_confeccion %}
+                                        Sí · ${{ u.costo_confeccion_real|pesos }}
+                                    {% else %}
+                                        No
+                                    {% endif %}
                                 {% else %}
-                                    No
+                                    {# MIXTO: mostrar ambos estados #}
+                                    {% if u.pagado_corte %}Corte: Sí{% else %}Corte: No{% endif %}
+                                    {% if u.pagado_confeccion %} · Conf: Sí · ${{ u.costo_confeccion_real|pesos }}{% else %} · Conf: No{% endif %}
                                 {% endif %}
                             </td>
                         </tr>
@@ -232,7 +244,7 @@ window.addEventListener('afterprint', function () {
                     </tbody>
                 </table>
                 <div class="total-abono">
-                    <span class="lbl">Total abonado (confección):</span>
+                    <span class="lbl">Total abonado:</span>
                     <span class="val">${{ total_abonado_remito|pesos }}</span>
                 </div>
             </div>

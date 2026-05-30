@@ -26,6 +26,8 @@ from .models import (
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
 from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago, DetallePedido
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
+from produccion.management.commands.generar_remitos_diarios import generar_remito_para_taller
+from produccion.signals import _remover_de_remito_automatico
 from kouxinator.roles import permiso_required
 from kouxinator.roles import tiene_permiso
 from notificaciones.models import Notificacion
@@ -1190,6 +1192,9 @@ def taller_list(request):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_stock'])
                     audit_bulk_editar(request, edits)
+                    for u in unidades:
+                        if u.taller_confeccion_id:
+                            generar_remito_para_taller(u.taller_confeccion)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} confirmada{"s" if count > 1 else ""} en stock.', 'produccion:taller_list')
         else:
@@ -1204,7 +1209,10 @@ def taller_list(request):
                 unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CORTE'))
                 if unidades:
                     edits = []
+                    talleres_a_remover = {}
                     for unidad in unidades:
+                        if unidad.taller_corte_id:
+                            talleres_a_remover[unidad.pk] = unidad.taller_corte
                         antes = snapshot(unidad)
                         unidad.avanzar_estado('PENDIENTE')
                         unidad.taller_corte = None
@@ -1213,6 +1221,10 @@ def taller_list(request):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'taller_corte', 'costo_corte_real', 'fecha_corte'])
                     audit_bulk_editar(request, edits)
+                    for u in unidades:
+                        taller_anterior = talleres_a_remover.get(u.pk)
+                        if taller_anterior:
+                            _remover_de_remito_automatico(u, taller_anterior)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a pendiente.', 'produccion:taller_list')
         else:
@@ -1227,7 +1239,10 @@ def taller_list(request):
                 unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='CONFECCION'))
                 if unidades:
                     edits = []
+                    talleres_a_remover = {}
                     for unidad in unidades:
+                        if unidad.taller_confeccion_id:
+                            talleres_a_remover[unidad.pk] = unidad.taller_confeccion
                         antes = snapshot(unidad)
                         unidad.avanzar_estado('CORTE_LISTO')
                         unidad.taller_confeccion = None
@@ -1236,6 +1251,10 @@ def taller_list(request):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
                     audit_bulk_editar(request, edits)
+                    for u in unidades:
+                        taller_anterior = talleres_a_remover.get(u.pk)
+                        if taller_anterior:
+                            _remover_de_remito_automatico(u, taller_anterior)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a corte listo.', 'produccion:taller_list')
         else:
@@ -1267,6 +1286,12 @@ def taller_list(request):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
                     audit_bulk_editar(request, edits)
+                    # Generar remitos para los talleres involucrados
+                    for u in unidades:
+                        if u.taller_corte_id:
+                            generar_remito_para_taller(u.taller_corte)
+                    if taller_conf:
+                        generar_remito_para_taller(taller_conf)
                     count = len(edits)
                     if taller_conf:
                         return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', 'produccion:taller_list')
@@ -1318,6 +1343,7 @@ def taller_list(request):
                             edits.append((unidad, antes))
                         bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_confeccion', 'costo_confeccion_real', 'estado_produccion', 'fecha_confeccion'])
                         audit_bulk_editar(request, edits)
+                        generar_remito_para_taller(taller_conf)
                         count = len(edits)
                         return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', 'produccion:taller_list')
             else:
@@ -1348,6 +1374,7 @@ def taller_list(request):
                             edits.append((unidad, antes))
                         bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_corte', 'costo_corte_real', 'estado_produccion', 'fecha_corte'])
                         audit_bulk_editar(request, edits)
+                        generar_remito_para_taller(taller_c)
                         count = len(edits)
                         return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a corte en {taller_c.nombre}.', 'produccion:taller_list')
             else:
@@ -1541,6 +1568,7 @@ def taller_detail(request, pk):
     qs_completadas = (
         UnidadFisica.objects.filter(completadas_q)
         .select_related('modelo')
+        .prefetch_related('remitos_taller')
         .annotate(
             en_produccion=Case(
                 When(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], then=Value(0)),
@@ -1596,6 +1624,7 @@ def taller_detail(request, pk):
                         registrado_por=request.user if request.user.is_authenticated else None,
                     )
                     pago.unidades.set(unidades)
+                    generar_remito_para_taller(taller)
                     return _ajax_or_redirect(request, f'Pago de corte ${monto_total} registrado ({len(unidades)} unidad{"es" if len(unidades) > 1 else ""}).', ('produccion:taller_detail', pk))
         else:
             return _ajax_warn(request, 'Seleccioná al menos una unidad.', ('produccion:taller_detail', pk))
@@ -1642,6 +1671,8 @@ def taller_detail(request, pk):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'taller_corte', 'costo_corte_real', 'fecha_corte'])
                     audit_bulk_editar(request, edits)
+                    for u in unidades:
+                        _remover_de_remito_automatico(u, taller)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a pendiente.', ('produccion:taller_detail', pk))
         else:
@@ -1667,6 +1698,8 @@ def taller_detail(request, pk):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
                     audit_bulk_editar(request, edits)
+                    for u in unidades:
+                        _remover_de_remito_automatico(u, taller)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} revertida{"s" if count > 1 else ""} a corte listo.', ('produccion:taller_detail', pk))
         else:
@@ -1689,6 +1722,7 @@ def taller_detail(request, pk):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_stock'])
                     audit_bulk_editar(request, edits)
+                    generar_remito_para_taller(taller)
                     count = len(edits)
                     return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a stock.', ('produccion:taller_detail', pk))
         else:
@@ -1721,6 +1755,9 @@ def taller_detail(request, pk):
                         edits.append((unidad, antes))
                     bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['estado_produccion', 'fecha_corte', 'taller_confeccion', 'costo_confeccion_real', 'fecha_confeccion'])
                     audit_bulk_editar(request, edits)
+                    generar_remito_para_taller(taller)
+                    if taller_conf:
+                        generar_remito_para_taller(taller_conf)
                     count = len(edits)
                     if taller_conf:
                         return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} marcada{"s" if count > 1 else ""} como cortada{"s" if count > 1 else ""} y enviada{"s" if count > 1 else ""} a {taller_conf.nombre}.', ('produccion:taller_detail', pk))
@@ -1753,6 +1790,8 @@ def taller_detail(request, pk):
                             edits.append((unidad, antes))
                         bulk_update_with_history([u for u, _ in edits], UnidadFisica, ['taller_confeccion', 'costo_confeccion_real', 'estado_produccion', 'fecha_confeccion'])
                         audit_bulk_editar(request, edits)
+                        generar_remito_para_taller(taller)
+                        generar_remito_para_taller(taller_conf)
                         count = len(edits)
                         return _ajax_or_redirect(request, f'{count} unidad{"es" if count > 1 else ""} enviada{"s" if count > 1 else ""} a confección en {taller_conf.nombre}.', ('produccion:taller_detail', pk))
             else:
@@ -1813,7 +1852,175 @@ def taller_detail(request, pk):
             return _ajax_or_redirect(request, f'Unidad avanzó a {unidad.get_estado_produccion_display()}.', ('produccion:taller_detail', pk))
         except ValueError as e:
             return _ajax_error(request, str(e), ('produccion:taller_detail', pk))
-    
+
+    # POST: confirmar pagos de unidades sin abonar (con monto custom por unidad)
+    if request.method == 'POST' and 'confirmar_pagos_sin_abonar' in request.POST:
+        unidad_ids = request.POST.getlist('pagar_unidad_ids')
+        if not unidad_ids:
+            return _ajax_warn(request, 'Seleccioná al menos una unidad para abonar.', ('produccion:taller_detail', pk))
+        if not tiene_permiso(request.user, 'talleres.pagos'):
+            return _ajax_error(request, 'No tenés permisos para registrar pagos a talleres.', ('produccion:taller_detail', pk))
+
+        with transaction.atomic():
+            unidades_pay = []
+            edits = []
+            monto_total = Decimal('0')
+            ahora = timezone.now()
+            for uid in unidad_ids:
+                try:
+                    uid_int = int(uid)
+                except (ValueError, TypeError):
+                    continue
+                unidad = UnidadFisica.objects.select_for_update().filter(pk=uid_int, is_deleted=False).first()
+                if not unidad:
+                    continue
+                # Determinar tipo según relación con el taller
+                tipo = None
+                if unidad.taller_corte_id == taller.pk and not unidad.pagado_corte and unidad.estado_produccion != 'CORTE':
+                    tipo = 'CORTE'
+                elif unidad.taller_confeccion_id == taller.pk and not unidad.pagado_confeccion:
+                    tipo = 'CONFECCION'
+                if not tipo:
+                    continue
+
+                antes = snapshot(unidad)
+                # Leer monto custom del POST
+                raw = request.POST.get(f'monto_custom_{uid}', '')
+                s = str(raw or '').strip()
+                if s == '':
+                    new_cost = unidad.costo_corte_real if tipo == 'CORTE' else unidad.costo_confeccion_real
+                else:
+                    if s.startswith(',') or s.startswith('.'):
+                        s = '0' + s
+                    last_dot = s.rfind('.')
+                    last_comma = s.rfind(',')
+                    if last_dot != -1 and last_comma != -1:
+                        if last_comma > last_dot:
+                            s = s.replace('.', '').replace(',', '.')
+                        else:
+                            s = s.replace(',', '')
+                    else:
+                        s = s.replace(',', '.')
+                    try:
+                        new_cost = Decimal(s)
+                    except Exception:
+                        return _ajax_error(request, f'Monto inválido en unidad #{uid}.', ('produccion:taller_detail', pk))
+
+                fields = []
+                if tipo == 'CORTE':
+                    if new_cost != unidad.costo_corte_real:
+                        unidad.costo_corte_real = new_cost
+                        fields.append('costo_corte_real')
+                    unidad.pagado_corte = True
+                    unidad.fecha_pago_corte = ahora
+                    fields.extend(['pagado_corte', 'fecha_pago_corte'])
+                else:
+                    if new_cost != unidad.costo_confeccion_real:
+                        unidad.costo_confeccion_real = new_cost
+                        fields.append('costo_confeccion_real')
+                    unidad.pagado_confeccion = True
+                    unidad.fecha_pago_confeccion = ahora
+                    fields.extend(['pagado_confeccion', 'fecha_pago_confeccion'])
+
+                monto_total += new_cost
+                edits.append((unidad, antes, fields))
+                unidades_pay.append((unidad, tipo))
+
+            if not edits:
+                return _ajax_warn(request, 'No hay unidades válidas para abonar.', ('produccion:taller_detail', pk))
+
+            # Agrupar por conjunto de campos para bulk_update
+            by_fields = {}
+            for unidad, antes, fields in edits:
+                key = tuple(sorted(fields))
+                by_fields.setdefault(key, []).append((unidad, antes))
+            for fields_key, unit_list in by_fields.items():
+                bulk_update_with_history([u for u, _ in unit_list], UnidadFisica, list(fields_key))
+
+            audit_bulk_editar(request, [(u, a) for u, a, _ in edits])
+
+            # Crear PagoTaller individual por unidad (sin remito, para facilitar borrado)
+            for unidad, tipo in unidades_pay:
+                monto = unidad.costo_corte_real if tipo == 'CORTE' else unidad.costo_confeccion_real
+                pago = PagoTaller.objects.create(
+                    taller=taller,
+                    tipo=tipo,
+                    monto_total=monto,
+                    notas=f'Pago individual #{unidad.pk}',
+                    registrado_por=request.user if request.user.is_authenticated else None,
+                )
+                pago.unidades.set([unidad])
+
+            # Generar remito automático para este taller (del día)
+            generar_remito_para_taller(taller)
+
+            return _ajax_or_redirect(
+                request,
+                f'Pago de ${monto_total} registrado ({len(unidades_pay)} unidad{"es" if len(unidades_pay) > 1 else ""}).',
+                ('produccion:taller_detail', pk),
+            )
+
+    # POST: borrar pago individual de una unidad (solo pagos sin remito asociado)
+    if request.method == 'POST' and 'borrar_pago_individual' in request.POST:
+        unidad_id = request.POST.get('borrar_pago_individual', '').strip()
+        if not unidad_id:
+            return _ajax_warn(request, 'Unidad no especificada.', ('produccion:taller_detail', pk))
+        try:
+            unidad_id = int(unidad_id)
+        except (ValueError, TypeError):
+            return _ajax_error(request, 'ID de unidad no válido.', ('produccion:taller_detail', pk))
+        unidad = get_object_or_404(UnidadFisica, pk=unidad_id, is_deleted=False)
+        if not tiene_permiso(request.user, 'talleres.pagos'):
+            return _ajax_error(request, 'No tenés permisos para modificar pagos.', ('produccion:taller_detail', pk))
+
+        # Solo pagos individuales (1 sola unidad, sin remito)
+        pagos_candidatos = PagoTaller.objects.filter(
+            taller=taller,
+            remito_taller__isnull=True,
+            unidades__pk=unidad_id,
+        ).distinct()
+        pagos_a_borrar = [p for p in pagos_candidatos if p.unidades.count() == 1]
+        if not pagos_a_borrar:
+            return _ajax_warn(request, 'No se encontró un pago individual para borrar en esta unidad.', ('produccion:taller_detail', pk))
+
+        with transaction.atomic():
+            for pago in pagos_a_borrar:
+                for u in pago.unidades.all():
+                    antes = snapshot(u)
+                    if pago.tipo == 'CORTE':
+                        hist = None
+                        for h in UnidadFisica.history.filter(id=u.pk).order_by('-history_date'):
+                            if not h.pagado_corte:
+                                hist = h
+                                break
+                        if hist is not None:
+                            u.pagado_corte = hist.pagado_corte
+                            u.fecha_pago_corte = hist.fecha_pago_corte
+                            u.costo_corte_real = hist.costo_corte_real
+                        else:
+                            u.pagado_corte = False
+                            u.fecha_pago_corte = None
+                        u.save()
+                    else:
+                        hist = _historial_confeccion_antes_del_pago(u.pk)
+                        if hist is not None:
+                            u.pagado_confeccion = hist.pagado_confeccion
+                            u.fecha_pago_confeccion = hist.fecha_pago_confeccion
+                            u.costo_confeccion_real = hist.costo_confeccion_real
+                        else:
+                            u.pagado_confeccion = False
+                            u.fecha_pago_confeccion = None
+                        u.save()
+                    audit_editar(request, u, antes)
+                audit_eliminar(request, pago)
+                pago.delete()
+
+        return _ajax_or_redirect(
+            request,
+            f'Pago de unidad #{unidad_id} eliminado.',
+            ('produccion:taller_detail', pk),
+        )
+
     # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION
     talleres_confeccion = list(
         Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
@@ -1829,23 +2036,40 @@ def taller_detail(request, pk):
         u.costo_corte_real for u in cortes_pendientes_pago
     )
 
+    # ─── Totales para el template ───
+    total_cortes_pendientes = sum(u.costo_corte_real for u in cortes_pendientes_pago)
+
+    confecciones_pendientes_pago = []
+    if taller.tipo in ('CONFECCION', 'AMBOS'):
+        for u in en_confeccion:
+            if not u.pagado_confeccion:
+                confecciones_pendientes_pago.append(u)
+        confecciones_pendientes_pago.extend(stock_pendiente)
+    total_confecciones_pendientes = sum(
+        u.costo_confeccion_real for u in confecciones_pendientes_pago
+    )
+
     # Filtro de sección (historial de cortes / historial de pagos)
     seccion_filter = request.GET.get('seccion', '')  # '' = ambas, 'historial', 'pagos'
 
-    # Historial de pagos. Paginator.count es cached_property, así que lo
-    # reutilizamos para evitar un .count() duplicado.
-    pagos_qs = PagoTaller.objects.filter(taller=taller).prefetch_related('unidades__modelo').order_by('-fecha')
-    pagos_paginator = Paginator(pagos_qs, 20)
+    # Historial de pagos — último mes, paginado de a 5.
+    desde = timezone.now() - timezone.timedelta(days=30)
+    pagos_qs = (
+        PagoTaller.objects.filter(taller=taller, fecha__gte=desde)
+        .prefetch_related('unidades__modelo')
+        .order_by('-fecha')
+    )
+    pagos_paginator = Paginator(pagos_qs, 5)
     pagos_page = pagos_paginator.get_page(request.GET.get('pagos_page', 1))
     historial_pagos_total = pagos_paginator.count
 
-    # Historial de remitos del taller (confección/corte) — paginado.
+    # Historial de remitos del taller (confección/corte) — últimos 5.
     remitos_qs = (
         RemitoTaller.objects.filter(taller=taller)
         .prefetch_related('unidades__modelo', 'pagos_del_remito')
         .order_by('-fecha', '-pk')
     )
-    remitos_paginator = Paginator(remitos_qs, 20)
+    remitos_paginator = Paginator(remitos_qs, 5)
     remitos_page = remitos_paginator.get_page(request.GET.get('remitos_page', 1))
     remitos_total = remitos_paginator.count
     rids_remitos = [o.pk for o in remitos_page]
@@ -1854,8 +2078,8 @@ def taller_detail(request, pk):
     for o in remitos_page:
         o.monto_pagos_taller = monto_por.get(o.pk, zd)
 
-    # Historial de completadas con paginación (mismo patrón).
-    historial_paginator = Paginator(qs_completadas, 20)
+    # Historial de completadas — últimos 5.
+    historial_paginator = Paginator(qs_completadas, 5)
     completadas_page = historial_paginator.get_page(request.GET.get('historial_page', 1))
     completadas_total = historial_paginator.count
 
@@ -1866,8 +2090,10 @@ def taller_detail(request, pk):
         'en_confeccion': en_confeccion,
         'cortes_pendientes_pago': cortes_pendientes_pago,
         'deuda_corte_pendiente': deuda_corte_pendiente,
-        'stock_pendiente': stock_pendiente,
-        'deuda_pendiente': deuda_pendiente,
+        'total_cortes_pendientes': total_cortes_pendientes,
+        'confecciones_pendientes_pago': confecciones_pendientes_pago,
+        'deuda_confeccion_pendiente': deuda_pendiente,
+        'total_confecciones_pendientes': total_confecciones_pendientes,
         'completadas': completadas_page,
         'talleres_confeccion': talleres_confeccion,
         'historial_pagos': pagos_page,
@@ -1901,8 +2127,12 @@ def taller_remito_ver(request, pk):
     unidades_qs = list(remito.unidades.select_related('modelo').all())
     total_abonado_remito = Decimal('0')
     for u in unidades_qs:
-        if u.pagado_confeccion and u.costo_confeccion_real is not None:
-            total_abonado_remito += u.costo_confeccion_real
+        if remito.tipo in ('CORTE', 'MIXTO'):
+            if u.pagado_corte and u.costo_corte_real is not None:
+                total_abonado_remito += u.costo_corte_real
+        if remito.tipo in ('CONFECCION', 'MIXTO'):
+            if u.pagado_confeccion and u.costo_confeccion_real is not None:
+                total_abonado_remito += u.costo_confeccion_real
 
     return render(request, 'produccion/remito_taller_ver.html', {
         'remito': remito,
@@ -3994,6 +4224,8 @@ def enviar_a_corte(request):
 
         if creadas:
             messages.success(request, f'{creadas} unidad(es) creada(s) y enviada(s) a corte.')
+        if taller:
+            generar_remito_para_taller(taller)
         return redirect('produccion:enviar_a_corte')
 
     # GET — agrupar modelos existentes por nombre+color para mostrar la grilla de talles
@@ -4076,6 +4308,8 @@ def enviar_a_confeccion(request):
 
         if avanzadas:
             messages.success(request, f'{avanzadas} unidad(es) enviada(s) a confección.')
+        if taller:
+            generar_remito_para_taller(taller)
         return redirect('produccion:enviar_a_confeccion')
 
     # GET — agrupar unidades en CORTE_LISTO por modelo nombre

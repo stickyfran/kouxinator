@@ -340,21 +340,23 @@
         <form method="post" id="form-bulk-pagar-corte">
         {% csrf_token %}
         <div class="px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50">
-            <div class="flex items-center gap-2">
-                <i class="fas fa-scissors text-amber-600"></i>
-                <h2 class="text-lg font-bold text-amber-900">Cortes Pendientes de Pago ({{ cortes_pendientes_pago|length }})</h2>
-            </div>
-            <div class="flex items-center gap-3 flex-wrap">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-scissors text-amber-600 shrink-0"></i>
+                    <h2 class="text-base font-bold text-amber-900">Cortes Pendientes de Pago ({{ cortes_pendientes_pago|length }})</h2>
+                </div>
                 <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
-                    <i class="fas fa-dollar-sign mr-1"></i> Deuda corte: ${{ deuda_corte_pendiente }}
+                    <i class="fas fa-dollar-sign mr-1"></i> Total corte: ${{ total_cortes_pendientes }}
                 </span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap shrink-0 sm:ml-auto">
                 <span id="monto-seleccionado-corte" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
                     <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor-corte">0</span>
                 </span>
-                <button type="submit" name="bulk_pagar_corte" value="1"
+                <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
                         style="background-color: #d97706; color: #fff;"
                         class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
-                    <i class="fas fa-money-bill-wave"></i> Pagar cortes
+                    <i class="fas fa-check"></i> Confirmar
                 </button>
             </div>
         </div>
@@ -363,44 +365,56 @@
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-3 text-center w-10">
+                        <th class="px-3 py-2 text-center w-10">
                             <input type="checkbox" id="select-all-pago-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
                         </th>
-                        <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Modelo</th>
-                        <th class="px-4 py-3 text-center">Costo Corte</th>
-                        <th class="px-4 py-3 text-center">Estado</th>
+                        <th class="px-3 py-2 text-left">ID</th>
+                        <th class="px-3 py-2 text-left">Modelo</th>
+                        <th class="px-3 py-2 text-center">Fecha Envío</th>
+                        <th class="px-3 py-2 text-center">Fecha Fin.</th>
+                        <th class="px-3 py-2 text-center">Tipo</th>
+                        <th class="px-3 py-2 text-center">Monto</th>
+                        <th class="px-3 py-2 text-center">Borrar pago</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    {% for unidad in cortes_pendientes_pago %}
+                    {% for u in cortes_pendientes_pago %}
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-3 text-center">
-                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}"
-                                   data-monto="{{ unidad.costo_corte_real|unlocalize }}"
+                        <td class="px-3 py-2 text-center">
+                            <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
+                                   data-monto="{{ u.costo_corte_real|unlocalize }}"
                                    class="cb-pago-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
                         </td>
-                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
-                        <td class="px-4 py-3">
-                            {% if unidad.modelo %}
-                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
-                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</td>
+                        <td class="px-3 py-2">
+                            {% if u.modelo %}
+                            <div class="font-semibold text-slate-800 text-xs">{{ u.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
                             {% else %}
-                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
-                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            <div class="font-semibold text-purple-700 text-xs">{{ u.notas_medidas|default:"Personalizada" }}</div>
                             {% endif %}
                         </td>
-                        <td class="px-4 py-3 text-center">
-                            <span class="font-semibold text-slate-800">${{ unidad.costo_corte_real }}</span>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">
+                            {% if u.fecha_corte %}{{ u.fecha_corte|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">—</span>{% endif %}
                         </td>
-                        <td class="px-4 py-3 text-center text-xs">
-                            <span class="px-2.5 py-1 rounded-full font-bold
-                                {% if unidad.estado_produccion == 'CORTE_LISTO' %}text-green-700 bg-green-100
-                                {% elif unidad.estado_produccion == 'CONFECCION' %}text-blue-700 bg-blue-100
-                                {% elif unidad.estado_produccion == 'STOCK' %}text-emerald-700 bg-emerald-100
-                                {% endif %}">
-                                {{ unidad.get_estado_produccion_display }}
-                            </span>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">
+                            {% if u.fecha_confeccion %}{{ u.fecha_confeccion|date:"d/m/Y H:i" }}{% elif u.fecha_stock %}{{ u.fecha_stock|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">—</span>{% endif %}
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 bg-amber-100">Corte</span>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <input type="text" name="monto_custom_{{ u.pk }}"
+                                   placeholder="$0.00"
+                                   inputmode="decimal" autocomplete="off"
+                                   class="js-monto-corte w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <button type="submit" name="borrar_pago_individual" value="{{ u.pk }}"
+                                    onclick="return confirm('¿Eliminar el pago registrado de la unidad #{{ u.pk }}?');"
+                                    class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition">
+                                <i class="fas fa-trash"></i>
+                            </button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -412,36 +426,63 @@
 
     <script>
     (function() {
-        const selectAll = document.getElementById('select-all-pago-corte');
-        const cbs = document.querySelectorAll('.cb-pago-corte');
-        const montoEl = document.getElementById('monto-valor-corte');
-        const badge = document.getElementById('monto-seleccionado-corte');
-
+        var s = document.getElementById('select-all-pago-corte');
+        if (!s) return;
+        var cbs = document.querySelectorAll('.cb-pago-corte');
+        var mEl = document.getElementById('monto-valor-corte');
+        var badge = document.getElementById('monto-seleccionado-corte');
         function recalc() {
-            let total = 0;
-            cbs.forEach(cb => {
-                if (cb.checked) total += parseFloat(cb.dataset.monto || 0);
-            });
-            montoEl.textContent = total.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
-            badge.classList.toggle('hidden', total === 0);
+            var t = 0;
+            cbs.forEach(function(c) { if (c.checked) t += parseFloat(c.dataset.monto || 0); });
+            if (mEl) mEl.textContent = t.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2});
+            if (badge) badge.classList.toggle('hidden', t === 0);
         }
-
-        selectAll.addEventListener('change', function() {
-            cbs.forEach(cb => cb.checked = this.checked);
-            recalc();
+        s.addEventListener('change', function() { cbs.forEach(function(c) { c.checked = s.checked; }); recalc(); });
+        cbs.forEach(function(c) { c.addEventListener('change', recalc); });
+        document.querySelectorAll('.js-monto-corte').forEach(function(inp) {
+            inp.addEventListener('input', function() {
+                var row = inp.closest('tr'), cb = row ? row.querySelector('.cb-pago-corte') : null;
+                if (!cb) return;
+                var v = inp.value.trim();
+                if (v === '') { cb.dataset.monto = cb.getAttribute('data-monto-orig') || cb.dataset.monto; }
+                else {
+                    if (!cb.getAttribute('data-monto-orig')) cb.setAttribute('data-monto-orig', cb.dataset.monto);
+                    var ld = v.lastIndexOf('.'), lc = v.lastIndexOf(',');
+                    if (ld !== -1 && lc !== -1) { if (lc > ld) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, ''); }
+                    else v = v.replace(',', '.');
+                    var x = parseFloat(v); cb.dataset.monto = isFinite(x) ? x : 0;
+                }
+                recalc();
+            });
         });
-        cbs.forEach(cb => cb.addEventListener('change', recalc));
     })();
     </script>
     {% endif %}
 
-    <!-- Confección en stock — pendiente de pago -->
-    {% if stock_pendiente %}
+    <!-- Confecciones Pendientes de Pago -->
+    {% if confecciones_pendientes_pago %}
     <div class="bg-white rounded-2xl shadow-sm border border-orange-200 overflow-hidden mb-6">
-        <div class="px-4 sm:px-6 py-4 border-b border-orange-200 bg-orange-50">
-            <div class="flex items-center gap-2">
-                <i class="fas fa-exclamation-circle text-orange-600"></i>
-                <h2 class="text-lg font-bold text-orange-900">Confección en Stock — Pendiente de Pago ({{ stock_pendiente|length }})</h2>
+        <form method="post" id="form-pagar-confeccion">
+        {% csrf_token %}
+        <div class="px-4 sm:px-6 py-4 border-b border-orange-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-orange-50">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-shirt text-orange-600 shrink-0"></i>
+                    <h2 class="text-base font-bold text-orange-900">Confecciones Pendientes de Pago ({{ confecciones_pendientes_pago|length }})</h2>
+                </div>
+                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
+                    <i class="fas fa-dollar-sign mr-1"></i> Total confección: ${{ total_confecciones_pendientes }}
+                </span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap shrink-0 sm:ml-auto">
+                <span id="monto-seleccionado-conf" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
+                    <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor-conf">0</span>
+                </span>
+                <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
+                        style="background-color: #ea580c; color: #fff;"
+                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                    <i class="fas fa-check"></i> Confirmar
+                </button>
             </div>
         </div>
 
@@ -449,31 +490,98 @@
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Modelo</th>
-                        <th class="px-4 py-3 text-center">Costo confección</th>
+                        <th class="px-3 py-2 text-center w-10">
+                            <input type="checkbox" id="select-all-pago-conf" class="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                        </th>
+                        <th class="px-3 py-2 text-left">ID</th>
+                        <th class="px-3 py-2 text-left">Modelo</th>
+                        <th class="px-3 py-2 text-center">Fecha Envío</th>
+                        <th class="px-3 py-2 text-center">Fecha Fin.</th>
+                        <th class="px-3 py-2 text-center">Tipo</th>
+                        <th class="px-3 py-2 text-center">Monto</th>
+                        <th class="px-3 py-2 text-center">Borrar pago</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    {% for unidad in stock_pendiente %}
+                    {% for u in confecciones_pendientes_pago %}
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
-                        <td class="px-4 py-3">
-                            {% if unidad.modelo %}
-                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
-                            <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                        <td class="px-3 py-2 text-center">
+                            <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
+                                   data-monto="{{ u.costo_confeccion_real|unlocalize }}"
+                                   class="cb-pago-conf h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                        </td>
+                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</td>
+                        <td class="px-3 py-2">
+                            {% if u.modelo %}
+                            <div class="font-semibold text-slate-800 text-xs">{{ u.modelo.nombre }}</div>
+                            <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
                             {% else %}
-                            <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
-                            <div class="text-xs text-purple-400">Producción personalizada</div>
+                            <div class="font-semibold text-purple-700 text-xs">{{ u.notas_medidas|default:"Personalizada" }}</div>
                             {% endif %}
                         </td>
-                        <td class="px-4 py-3 text-center font-semibold text-slate-800">${{ unidad.costo_confeccion_real|pesos }}</td>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">
+                            {% if u.fecha_confeccion %}{{ u.fecha_confeccion|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">—</span>{% endif %}
+                        </td>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">
+                            {% if u.fecha_stock %}{{ u.fecha_stock|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">—</span>{% endif %}
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-blue-700 bg-blue-100">Conf.</span>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <input type="text" name="monto_custom_{{ u.pk }}"
+                                   placeholder="$0.00"
+                                   inputmode="decimal" autocomplete="off"
+                                   class="js-monto-conf w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none">
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <button type="submit" name="borrar_pago_individual" value="{{ u.pk }}"
+                                    onclick="return confirm('¿Eliminar el pago registrado de la unidad #{{ u.pk }}?');"
+                                    class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        </form>
     </div>
+
+    <script>
+    (function() {
+        var s = document.getElementById('select-all-pago-conf');
+        if (!s) return;
+        var cbs = document.querySelectorAll('.cb-pago-conf');
+        var mEl = document.getElementById('monto-valor-conf');
+        var badge = document.getElementById('monto-seleccionado-conf');
+        function recalc() {
+            var t = 0;
+            cbs.forEach(function(c) { if (c.checked) t += parseFloat(c.dataset.monto || 0); });
+            if (mEl) mEl.textContent = t.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2});
+            if (badge) badge.classList.toggle('hidden', t === 0);
+        }
+        s.addEventListener('change', function() { cbs.forEach(function(c) { c.checked = s.checked; }); recalc(); });
+        cbs.forEach(function(c) { c.addEventListener('change', recalc); });
+        document.querySelectorAll('.js-monto-conf').forEach(function(inp) {
+            inp.addEventListener('input', function() {
+                var row = inp.closest('tr'), cb = row ? row.querySelector('.cb-pago-conf') : null;
+                if (!cb) return;
+                var v = inp.value.trim();
+                if (v === '') { cb.dataset.monto = cb.getAttribute('data-monto-orig') || cb.dataset.monto; }
+                else {
+                    if (!cb.getAttribute('data-monto-orig')) cb.setAttribute('data-monto-orig', cb.dataset.monto);
+                    var ld = v.lastIndexOf('.'), lc = v.lastIndexOf(',');
+                    if (ld !== -1 && lc !== -1) { if (lc > ld) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, ''); }
+                    else v = v.replace(',', '.');
+                    var x = parseFloat(v); cb.dataset.monto = isFinite(x) ? x : 0;
+                }
+                recalc();
+            });
+        });
+    })();
+    </script>
     {% endif %}
 
     <!-- Remitos de Taller -->
@@ -490,14 +598,10 @@
                 </div>
                 <span class="text-sm font-bold text-red-600 bg-red-50/90 px-2.5 py-1 rounded-lg border border-red-200/80 inline-flex items-center w-fit max-w-full">
                     <i class="fas fa-dollar-sign mr-1.5 text-xs"></i>
-                    <span>Deuda confección: ${{ deuda_pendiente|pesos }}</span>
+                    <span>Deuda confección: ${{ deuda_confeccion_pendiente|pesos }}</span>
                 </span>
             </div>
             <div class="flex items-center gap-2 flex-wrap shrink-0 sm:ml-auto">
-            <a href="{% url 'produccion:taller_remito_create' taller.pk %}" target="_blank"
-               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white text-xs font-bold px-3 py-2 hover:bg-indigo-700 transition">
-                <i class="fas fa-plus"></i> Generar remito
-            </a>
             {% if remitos_taller.paginator.num_pages > 1 %}
             <span class="text-xs text-slate-500">Pág. {{ remitos_taller.number }}/{{ remitos_taller.paginator.num_pages }}</span>
             {% endif %}
@@ -566,15 +670,6 @@
                                    class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-800 transition">
                                     <i class="fas fa-print"></i> Imprimir
                                 </a>
-                                <form method="post" action="{% url 'produccion:taller_remito_delete' r.pk %}"
-                                      onsubmit="return confirm('¿Eliminar el remito #{{ r.pk }}?');"
-                                      class="inline">
-                                    {% csrf_token %}
-                                    <button type="submit"
-                                            class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition">
-                                        <i class="fas fa-trash"></i> Eliminar
-                                    </button>
-                                </form>
                             </div>
                         </td>
                     </tr>
@@ -690,7 +785,7 @@
     {% endif %}
 
     <!-- Sin unidades en proceso -->
-    {% if not en_corte and not cortes_listos and not en_confeccion and not cortes_pendientes_pago and not stock_pendiente %}
+    {% if not en_corte and not cortes_listos and not en_confeccion and not cortes_pendientes_pago and not confecciones_pendientes_pago %}
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center mb-6">
         <div class="h-14 w-14 rounded-2xl bg-green-100 flex items-center justify-center mx-auto mb-4">
             <i class="fas fa-check-circle text-green-500 text-2xl"></i>
@@ -728,6 +823,7 @@
                         <th class="px-3 py-2 text-left">Modelo</th>
                         <th class="px-3 py-2 text-left">Estado</th>
                         <th class="px-3 py-2 text-center">Fecha de Realización</th>
+                        <th class="px-3 py-2 text-center">Remito</th>
                         <th class="px-3 py-2 text-center">Detalle</th>
                     </tr>
                 </thead>
@@ -756,6 +852,18 @@
                         </td>
                         <td class="px-3 py-2 text-center text-slate-600 text-xs">
                             {{ unidad.fecha_actualizacion|date:"d/m/Y H:i" }}
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            {% with remito=unidad.remitos_taller.all|first %}
+                            {% if remito %}
+                                <a href="{% url 'produccion:taller_remito_ver' remito.pk %}?preview=1" target="_blank"
+                                   class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                                    <i class="fas fa-file-lines"></i> #{{ remito.pk }}
+                                </a>
+                            {% else %}
+                                <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                            {% endwith %}
                         </td>
                         <td class="px-3 py-2 text-center">
                             <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold transition text-xs">
@@ -817,6 +925,7 @@
                         <th class="px-3 py-2 text-center">Monto</th>
                         <th class="px-3 py-2 text-center">Uds.</th>
                         <th class="px-3 py-2 text-center">Registró</th>
+                        <th class="px-3 py-2 text-center">Remito</th>
                         <th class="px-3 py-2 text-center">Comp.</th>
                     </tr>
                 </thead>
@@ -837,6 +946,16 @@
                         <td class="px-3 py-2 text-center font-bold text-emerald-700 text-xs">${{ pago.monto_total }}</td>
                         <td class="px-3 py-2 text-center text-xs text-slate-600">{{ pago.unidades.count }}</td>
                         <td class="px-3 py-2 text-center text-xs text-slate-600">{{ pago.registrado_por.username|default:"—" }}</td>
+                        <td class="px-3 py-2 text-center">
+                            {% if pago.remito_taller %}
+                                <a href="{% url 'produccion:taller_remito_ver' pago.remito_taller.pk %}?preview=1" target="_blank"
+                                   class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                                    #{{ pago.remito_taller.pk }}
+                                </a>
+                            {% else %}
+                                <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                        </td>
                         <td class="px-3 py-2 text-center">
                             <a href="{% url 'produccion:pago_comprobante' pago.pk %}" target="_blank"
                                class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
