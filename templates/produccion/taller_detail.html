@@ -340,18 +340,16 @@
         <form method="post" id="form-bulk-pagar-corte">
         {% csrf_token %}
         <div class="px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50">
-            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
-                <div class="flex items-center gap-2">
-                    <i class="fas fa-scissors text-amber-600 shrink-0"></i>
-                    <h2 class="text-base font-bold text-amber-900">Cortes Pendientes de Pago ({{ cortes_pendientes_pago|length }})</h2>
-                </div>
-                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
-                    <i class="fas fa-dollar-sign mr-1"></i> Total corte: ${{ total_cortes_pendientes }}
-                </span>
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fas fa-scissors text-amber-600 shrink-0"></i>
+                <h2 class="text-base font-bold text-amber-900">Cortes Pendientes de Pago ({{ cortes_pendientes_pago|length }})</h2>
             </div>
             <div class="flex items-center gap-3 flex-wrap shrink-0 sm:ml-auto">
                 <span id="monto-seleccionado-corte" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
                     <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor-corte">0</span>
+                </span>
+                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
+                    <i class="fas fa-dollar-sign mr-1"></i> Total corte: {{ total_cortes_pendientes }}
                 </span>
                 <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
                         style="background-color: #d97706; color: #fff;"
@@ -405,7 +403,7 @@
                         </td>
                         <td class="px-3 py-2 text-center">
                             <input type="text" name="monto_custom_{{ u.pk }}"
-                                   placeholder="$0.00"
+                                   placeholder="${{ u.costo_corte_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-corte w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
                         </td>
@@ -465,18 +463,16 @@
         <form method="post" id="form-pagar-confeccion">
         {% csrf_token %}
         <div class="px-4 sm:px-6 py-4 border-b border-orange-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-orange-50">
-            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
-                <div class="flex items-center gap-2">
-                    <i class="fas fa-shirt text-orange-600 shrink-0"></i>
-                    <h2 class="text-base font-bold text-orange-900">Confecciones Pendientes de Pago ({{ confecciones_pendientes_pago|length }})</h2>
-                </div>
-                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
-                    <i class="fas fa-dollar-sign mr-1"></i> Total confección: ${{ total_confecciones_pendientes }}
-                </span>
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fas fa-shirt text-orange-600 shrink-0"></i>
+                <h2 class="text-base font-bold text-orange-900">Confecciones Pendientes de Pago ({{ confecciones_pendientes_pago|length }})</h2>
             </div>
             <div class="flex items-center gap-3 flex-wrap shrink-0 sm:ml-auto">
                 <span id="monto-seleccionado-conf" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 hidden">
                     <i class="fas fa-check-circle mr-1"></i> Seleccionado: $<span id="monto-valor-conf">0</span>
+                </span>
+                <span class="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full border border-red-200">
+                    <i class="fas fa-dollar-sign mr-1"></i> Total confección: {{ total_confecciones_pendientes }}
                 </span>
                 <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
                         style="background-color: #ea580c; color: #fff;"
@@ -530,7 +526,7 @@
                         </td>
                         <td class="px-3 py-2 text-center">
                             <input type="text" name="monto_custom_{{ u.pk }}"
-                                   placeholder="$0.00"
+                                   placeholder="${{ u.costo_confeccion_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-conf w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none">
                         </td>
