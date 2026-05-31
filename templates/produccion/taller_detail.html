@@ -61,9 +61,7 @@
     {% endif %}
 
     {% if seccion_filter != 'info' %}
-    {% if en_corte or cortes_listos %}
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:stretch;" class="mb-6">
-    {% if en_corte %}
     <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden h-full flex flex-col">
         <form method="post" id="form-detail-en-corte">
         {% csrf_token %}
@@ -72,6 +70,7 @@
                 <i class="fas fa-scissors text-amber-600"></i>
                 <h2 class="text-lg font-bold text-amber-900">En Corte ({{ en_corte|length }})</h2>
             </div>
+            {% if en_corte %}
             <div class="flex items-center gap-2 flex-wrap">
                 <select name="taller_confeccion_id"
                         class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none w-full sm:w-auto">
@@ -92,8 +91,10 @@
                     <i class="fas fa-check-double"></i> Marcar cortado y enviar
                 </button>
             </div>
+            {% endif %}
         </div>
 
+        {% if en_corte %}
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
@@ -146,11 +147,15 @@
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <div class="px-6 py-10 text-center text-slate-400">
+            <i class="fas fa-scissors text-3xl mb-2 opacity-30"></i>
+            <p class="text-sm">No hay prendas en corte en este taller.</p>
+        </div>
+        {% endif %}
         </form>
     </div>
-    {% endif %}
 
-    {% if cortes_listos %}
     <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden h-full flex flex-col">
         <form method="post" id="form-detail-corte-listo">
         {% csrf_token %}
@@ -159,6 +164,7 @@
                 <i class="fas fa-boxes-stacked text-green-600"></i>
                 <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ cortes_listos|length }})</h2>
             </div>
+            {% if cortes_listos %}
             <div class="flex items-center gap-2 flex-wrap">
                 <select name="taller_confeccion_id"
                         class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none w-full sm:w-auto">
@@ -179,8 +185,10 @@
                     <i class="fas fa-arrow-right"></i> Enviar a confección
                 </button>
             </div>
+            {% endif %}
         </div>
 
+        {% if cortes_listos %}
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
@@ -245,11 +253,15 @@
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <div class="px-6 py-10 text-center text-slate-400">
+            <i class="fas fa-boxes-stacked text-3xl mb-2 opacity-30"></i>
+            <p class="text-sm">No hay cortes en stock en este taller.</p>
+        </div>
+        {% endif %}
         </form>
     </div>
-    {% endif %}
     </div>
-    {% endif %}
 
     <script>
     (function() {
@@ -793,7 +805,7 @@
     {% endif %}
 
     <!-- Sin unidades en proceso -->
-    {% if not en_corte and not cortes_listos and not en_confeccion and not cortes_pendientes_pago and not confecciones_pendientes_pago %}
+    {% if not en_confeccion and not cortes_pendientes_pago and not confecciones_pendientes_pago %}
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center mb-6">
         <div class="h-14 w-14 rounded-2xl bg-green-100 flex items-center justify-center mx-auto mb-4">
             <i class="fas fa-check-circle text-green-500 text-2xl"></i>

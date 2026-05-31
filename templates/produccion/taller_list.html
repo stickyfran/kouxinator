@@ -109,7 +109,6 @@ document.getElementById('select-all-corte').addEventListener('change', function(
 
 <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:stretch;" class="mb-6">
 <!-- Resumen: Unidades en Corte -->
-{% if unidades_en_corte %}
 <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden h-full flex flex-col">
     <form method="post" id="form-marcar-cortado">
     {% csrf_token %}
@@ -118,6 +117,7 @@ document.getElementById('select-all-corte').addEventListener('change', function(
             <i class="fas fa-scissors text-amber-600"></i>
             <h2 class="text-lg font-bold text-amber-900">En Corte ({{ unidades_en_corte|length }})</h2>
         </div>
+        {% if unidades_en_corte %}
         <div class="flex items-center gap-2 flex-wrap">
             <select name="taller_confeccion_id"
                     class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none w-full sm:w-auto">
@@ -139,8 +139,10 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                 <i class="fas fa-check-double"></i> Enviar/Confirmar
             </button>
         </div>
+        {% endif %}
     </div>
 
+    {% if unidades_en_corte %}
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
@@ -209,15 +211,22 @@ document.getElementById('select-all-corte').addEventListener('change', function(
         Mostrando 30 de {{ unidades_en_corte|length }} unidades en corte
     </div>
     {% endif %}
+    {% else %}
+    <div class="px-6 py-10 text-center text-slate-400">
+        <i class="fas fa-scissors text-3xl mb-2 opacity-30"></i>
+        <p class="text-sm">No hay prendas en corte en este momento.</p>
+    </div>
+    {% endif %}
     </form>
 </div>
 
 <script>
-document.getElementById('select-all-en-corte').addEventListener('change', function() {
-    document.querySelectorAll('.cb-en-corte').forEach(cb => cb.checked = this.checked);
-});
+if (document.getElementById('select-all-en-corte')) {
+    document.getElementById('select-all-en-corte').addEventListener('change', function() {
+        document.querySelectorAll('.cb-en-corte').forEach(cb => cb.checked = this.checked);
+    });
+}
 </script>
-{% endif %}
 
 <!-- Resumen: Cortes Listos (disponibles para asignar a confección) -->
 <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden h-full flex flex-col">
