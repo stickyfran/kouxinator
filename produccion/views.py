@@ -1404,9 +1404,27 @@ def taller_list(request):
         return redirect('produccion:taller_list')
     
     # Unidades en proceso en todos los talleres (single query, split in Python)
+    # Usamos .only() para reducir el ancho de fila: solo los campos que el
+    # template y los list-comprehensions de abajo realmente consultan.
+    # IMPORTANTE: incluir modelo_id, taller_corte_id, taller_confeccion_id
+    # para que select_related pueda resolver los FK sin queries extra.
     all_active_units = list(UnidadFisica.objects.filter(
         estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION']
-    ).select_related('modelo', 'taller_corte', 'taller_confeccion').order_by('fecha_creacion'))
+    ).select_related('modelo', 'taller_corte', 'taller_confeccion')
+     .only(
+        'pk', 'estado_produccion', 'fecha_creacion',
+        'modelo_id',
+        'modelo__nombre', 'modelo__talle', 'modelo__color',
+        'taller_corte_id',
+        'taller_corte__id', 'taller_corte__nombre',
+        'taller_confeccion_id',
+        'taller_confeccion__id', 'taller_confeccion__nombre',
+        'costo_corte_real', 'costo_confeccion_real',
+        'fecha_corte', 'fecha_confeccion',
+        'pagado_corte', 'fecha_pago_corte',
+        'pagado_confeccion', 'fecha_pago_confeccion',
+        'notas_medidas',
+    ).order_by('fecha_creacion'))
     
     unidades_pendientes_corte = [u for u in all_active_units if u.estado_produccion == 'PENDIENTE']
     unidades_en_corte = [u for u in all_active_units if u.estado_produccion == 'CORTE']
@@ -1458,11 +1476,12 @@ def taller_list(request):
             pass
     
     # Materializamos los selectors (se iteran 1+ vez en el template).
+    # ActiveManager ya filtra is_deleted=False, no hace falta repetirlo.
     talleres_corte = list(
-        Taller.objects.filter(tipo__in=['CORTE', 'AMBOS'], is_deleted=False).order_by('nombre')
+        Taller.objects.filter(tipo__in=['CORTE', 'AMBOS']).order_by('nombre')
     )
     talleres_confeccion = list(
-        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
+        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).order_by('nombre')
     )
 
     return render(request, 'produccion/taller_list.html', {
@@ -1546,6 +1565,17 @@ def taller_detail(request, pk):
     all_taller_units = list(
         UnidadFisica.objects.filter(active_filter)
         .select_related('modelo')
+        .only(
+            'pk', 'estado_produccion', 'fecha_creacion',
+            'modelo_id',
+            'modelo__nombre', 'modelo__talle', 'modelo__color',
+            'taller_corte_id', 'taller_confeccion_id',
+            'costo_corte_real', 'costo_confeccion_real',
+            'fecha_corte', 'fecha_confeccion',
+            'pagado_corte', 'fecha_pago_corte',
+            'pagado_confeccion', 'fecha_pago_confeccion',
+            'notas_medidas',
+        )
         .order_by('fecha_creacion')
     )
 
@@ -1569,6 +1599,12 @@ def taller_detail(request, pk):
         UnidadFisica.objects.filter(completadas_q)
         .select_related('modelo')
         .prefetch_related('remitos_taller')
+        .only(
+            'pk', 'estado_produccion', 'fecha_actualizacion',
+            'modelo_id',
+            'modelo__nombre', 'modelo__talle', 'modelo__color',
+            'notas_medidas',
+        )
         .annotate(
             en_produccion=Case(
                 When(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'], then=Value(0)),
@@ -1960,9 +1996,12 @@ def taller_detail(request, pk):
                 ('produccion:taller_detail', pk),
             )
 
-    # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION
+    # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION.
+    # ActiveManager ya filtra is_deleted=False.
     talleres_confeccion = list(
-        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
+        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).only(
+            'pk', 'nombre', 'precio_estandar_confeccion',
+        ).order_by('nombre')
     )
     
     # Calcular deuda total pendiente de pago (confección en stock)
@@ -2003,9 +2042,18 @@ def taller_detail(request, pk):
     historial_pagos_total = pagos_paginator.count
 
     # Historial de remitos del taller (confección/corte) — últimos 5.
+    # Prefetch unidades con sus pagos para evitar N+1 en el accordion expandido.
     remitos_qs = (
         RemitoTaller.objects.filter(taller=taller)
-        .prefetch_related('unidades__modelo', 'pagos_del_remito')
+        .prefetch_related(
+            'unidades__modelo',
+            'unidades__pagos_taller',
+            'pagos_del_remito',
+        )
+        .annotate(
+            unidades_count=Count('unidades'),
+            pagos_count=Count('pagos_del_remito'),
+        )
         .order_by('-fecha', '-pk')
     )
     remitos_paginator = Paginator(remitos_qs, 5)

@@ -648,7 +648,7 @@
                                 <span class="px-2 py-0.5 rounded-full text-xs font-bold text-blue-700 bg-blue-100">Conf.</span>
                             {% endif %}
                         </td>
-                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.unidades.count }}</td>
+                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.unidades_count }}</td>
                         <td class="px-3 py-2 text-center text-xs">
                             <span class="min-w-[4.5rem] inline-block text-center font-bold text-emerald-700 tabular-nums">
                                 {% if r.monto_pagos_taller and r.monto_pagos_taller > 0 %}
@@ -681,10 +681,10 @@
                     <tr id="remito-det-{{ r.pk }}" class="hidden bg-slate-50/80">
                         <td class="!p-0" colspan="7">
                             <div class="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-indigo-100/80 text-xs">
-                                {% if r.pagos_del_remito.count %}
+                                {% if r.pagos_count %}
                                 <p class="mb-2 text-slate-600 font-medium">
                                     Pagos vinculados
-                                    ({{ r.pagos_del_remito.count }}):
+                                    ({{ r.pagos_count }}):
                                 </p>
                                 <ul class="flex flex-wrap gap-x-3 gap-y-1 mb-3 list-none p-0">
                                     {% for pago in r.pagos_del_remito.all %}
