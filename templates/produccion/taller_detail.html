@@ -61,9 +61,10 @@
     {% endif %}
 
     {% if seccion_filter != 'info' %}
-    <!-- En Corte -->
+    {% if en_corte or cortes_listos %}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:stretch;" class="mb-6">
     {% if en_corte %}
-    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden mb-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden h-full flex flex-col">
         <form method="post" id="form-detail-en-corte">
         {% csrf_token %}
         <div class="px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50">
@@ -74,19 +75,21 @@
             <div class="flex items-center gap-2 flex-wrap">
                 <select name="taller_confeccion_id"
                         class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-amber-500 outline-none w-full sm:w-auto">
-                    <option value="">Sin taller (solo marcar cortado)</option>
+                    <option value="">Sin Taller</option>
                     {% for tc in talleres_confeccion %}
                     <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
                     {% endfor %}
                 </select>
+                <button type="submit" name="cancel_corte" value="1" title="Cancelar corte"
+                        onclick="return confirm('¿Cancelar corte? Se perderán los cambios.')"
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg transition border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer shrink-0"
+                        aria-label="Cancelar corte">
+                    <i class="fas fa-xmark"></i>
+                </button>
                 <button type="submit" name="bulk_marcar_cortado" value="1"
                         style="background-color: #2563eb; color: #fff;"
                         class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
                     <i class="fas fa-check-double"></i> Marcar cortado y enviar
-                </button>
-                <button type="submit" name="cancel_corte" value="1"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
-                    <i class="fas fa-xmark"></i> Cancelar corte
                 </button>
             </div>
         </div>
@@ -145,17 +148,10 @@
         </div>
         </form>
     </div>
-
-    <script>
-    document.getElementById('select-all-detail-corte').addEventListener('change', function() {
-        document.querySelectorAll('.cb-detail-corte').forEach(cb => cb.checked = this.checked);
-    });
-    </script>
     {% endif %}
 
-    <!-- Corte en Stock -->
     {% if cortes_listos %}
-    <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden mb-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-green-200 overflow-hidden h-full flex flex-col">
         <form method="post" id="form-detail-corte-listo">
         {% csrf_token %}
         <div class="px-4 sm:px-6 py-4 border-b border-green-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-green-50">
@@ -164,10 +160,6 @@
                 <h2 class="text-lg font-bold text-green-900">Corte en Stock ({{ cortes_listos|length }})</h2>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <button type="submit" name="revertir_corte_listo" value="1"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
-                    <i class="fas fa-undo"></i> Volver atrás
-                </button>
                 <select name="taller_confeccion_id"
                         class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-green-500 outline-none w-full sm:w-auto">
                     <option value="">Taller de confección...</option>
@@ -175,6 +167,12 @@
                     <option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>
                     {% endfor %}
                 </select>
+                <button type="submit" name="revertir_corte_listo" value="1" title="Volver Atras"
+                        onclick="return confirm('¿Volver las unidades a corte pendiente?')"
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg transition border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer shrink-0"
+                        aria-label="Volver Atras">
+                    <i class="fas fa-undo"></i>
+                </button>
                 <button type="submit" name="bulk_enviar_confeccion" value="1"
                         style="background-color: #2563eb; color: #fff;"
                         class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
@@ -249,13 +247,26 @@
         </div>
         </form>
     </div>
+    {% endif %}
+    </div>
+    {% endif %}
 
     <script>
-    document.getElementById('select-all-detail-corte-listo').addEventListener('change', function() {
-        document.querySelectorAll('.cb-detail-corte-listo').forEach(cb => cb.checked = this.checked);
-    });
+    (function() {
+        var el = document.getElementById('select-all-detail-corte');
+        if (el) el.addEventListener('change', function() {
+            document.querySelectorAll('.cb-detail-corte').forEach(cb => cb.checked = this.checked);
+        });
+    })();
     </script>
-    {% endif %}
+    <script>
+    (function() {
+        var el = document.getElementById('select-all-detail-corte-listo');
+        if (el) el.addEventListener('change', function() {
+            document.querySelectorAll('.cb-detail-corte-listo').forEach(cb => cb.checked = this.checked);
+        });
+    })();
+    </script>
 
     <!-- En Confección -->
     {% if en_confeccion %}
@@ -268,9 +279,11 @@
                 <h2 class="text-lg font-bold text-blue-900">En Confección ({{ en_confeccion|length }})</h2>
             </div>
             <div class="flex gap-3 w-full sm:w-auto flex-wrap">
-                <button type="submit" name="revertir_confeccion" value="1"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer flex-1 sm:flex-none justify-center">
-                    <i class="fas fa-undo"></i> Volver atrás
+                <button type="submit" name="revertir_confeccion" value="1" title="Volver Atras"
+                        onclick="return confirm('¿Volver las unidades a corte en stock?')"
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg transition border border-red-300 text-red-600 bg-white hover:bg-red-50 active:scale-95 cursor-pointer shrink-0"
+                        aria-label="Volver Atras">
+                    <i class="fas fa-undo"></i>
                 </button>
                 <button type="submit" name="bulk_a_stock" value="1"
                         style="background-color: #2563eb; color: #fff;"
@@ -372,7 +385,6 @@
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
                         <th class="px-3 py-2 text-center">Monto</th>
-                        <th class="px-3 py-2 text-center">Borrar pago</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -406,13 +418,6 @@
                                    placeholder="${{ u.costo_corte_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-corte w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
-                        </td>
-                        <td class="px-3 py-2 text-center">
-                            <button type="submit" name="borrar_pago_individual" value="{{ u.pk }}"
-                                    onclick="return confirm('¿Eliminar el pago registrado de la unidad #{{ u.pk }}?');"
-                                    class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition">
-                                <i class="fas fa-trash"></i>
-                            </button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -495,7 +500,6 @@
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
                         <th class="px-3 py-2 text-center">Monto</th>
-                        <th class="px-3 py-2 text-center">Borrar pago</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -529,13 +533,6 @@
                                    placeholder="${{ u.costo_confeccion_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-conf w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none">
-                        </td>
-                        <td class="px-3 py-2 text-center">
-                            <button type="submit" name="borrar_pago_individual" value="{{ u.pk }}"
-                                    onclick="return confirm('¿Eliminar el pago registrado de la unidad #{{ u.pk }}?');"
-                                    class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition">
-                                <i class="fas fa-trash"></i>
-                            </button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -698,12 +695,13 @@
                                         <tr class="text-[10px] text-slate-500 uppercase border-b border-slate-200 bg-slate-50/90">
                                             <th class="px-2 py-1.5 font-medium">ID</th>
                                             <th class="px-2 py-1.5 font-medium">Artículo</th>
+                                            <th class="px-2 py-1.5 text-center font-medium">Pago vinculado</th>
                                             {% if r.tipo == 'CORTE' %}
                                             <th class="px-2 py-1.5 text-center font-medium w-20">$ corte</th>
                                             {% else %}
                                             <th class="px-2 py-1.5 font-medium w-1/3">Estado</th>
                                             <th class="px-2 py-1.5 text-right font-medium w-24">Confección</th>
-                                            <th class="px-2 py-1.5 text-center font-medium w-20">Pago</th>
+                                            <th class="px-2 py-1.5 text-center font-medium w-20">Pagado</th>
                                             {% endif %}
                                         </tr>
                                     </thead>
@@ -722,6 +720,20 @@
                                             <span class="text-slate-500 text-[10px]"> · {{ u.notas_medidas|truncatechars:40 }}</span>
                                             {% endif %}
                                             {% endif %}
+                                        </td>
+                                        <td class="px-2 py-1.5 text-center text-[10px]">
+                                            {% with pagos_unitarios=u.pagos_taller.all %}
+                                                {% if pagos_unitarios %}
+                                                    {% for pu in pagos_unitarios %}
+                                                        <a href="{% url 'produccion:pago_comprobante' pu.pk %}" target="_blank"
+                                                           class="font-mono text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                            #{{ pu.pk }}{% if not forloop.last %}, {% endif %}
+                                                        </a>
+                                                    {% endfor %}
+                                                {% else %}
+                                                    <span class="text-slate-400">—</span>
+                                                {% endif %}
+                                            {% endwith %}
                                         </td>
                                         {% if r.tipo == 'CORTE' %}
                                         <td class="px-2 py-1.5 text-center font-semibold text-slate-800">${{ u.costo_corte_real }}</td>
@@ -916,6 +928,7 @@
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
                         <th class="px-3 py-2 text-left">#</th>
+                        <th class="px-3 py-2 text-left">Modelo</th>
                         <th class="px-3 py-2 text-left">Fecha</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
                         <th class="px-3 py-2 text-center">Monto</th>
@@ -923,12 +936,22 @@
                         <th class="px-3 py-2 text-center">Registró</th>
                         <th class="px-3 py-2 text-center">Remito</th>
                         <th class="px-3 py-2 text-center">Comp.</th>
+                        <th class="px-3 py-2 text-center">Acción</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for pago in historial_pagos %}
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ pago.pk }}</td>
+                        <td class="px-3 py-2 text-xs text-slate-700">
+                            {% for u in pago.unidades.all %}
+                                {% if u.modelo %}
+                                    <span>{{ u.modelo.nombre }}</span>{% if not forloop.last %}, {% endif %}
+                                {% else %}
+                                    <span class="text-purple-700">Personalizada</span>{% if not forloop.last %}, {% endif %}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
                         <td class="px-3 py-2 text-slate-700 text-xs">{{ pago.fecha|date:"d/m/Y H:i" }}</td>
                         <td class="px-3 py-2 text-center">
                             {% if pago.tipo == 'CORTE' %}
@@ -957,6 +980,17 @@
                                class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
                                 <i class="fas fa-file-lines"></i>
                             </a>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <form method="post" action="{% url 'produccion:pago_taller_delete' pago.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        onclick="return confirm('¿Eliminar el pago #{{ pago.pk }} de ${{ pago.monto_total }}? Las unidades volverán a pendiente de pago.');"
+                                        class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 transition"
+                                        title="Eliminar pago">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
                         </td>
                     </tr>
                     {% endfor %}

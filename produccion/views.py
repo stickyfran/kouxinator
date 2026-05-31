@@ -1960,67 +1960,6 @@ def taller_detail(request, pk):
                 ('produccion:taller_detail', pk),
             )
 
-    # POST: borrar pago individual de una unidad (solo pagos sin remito asociado)
-    if request.method == 'POST' and 'borrar_pago_individual' in request.POST:
-        unidad_id = request.POST.get('borrar_pago_individual', '').strip()
-        if not unidad_id:
-            return _ajax_warn(request, 'Unidad no especificada.', ('produccion:taller_detail', pk))
-        try:
-            unidad_id = int(unidad_id)
-        except (ValueError, TypeError):
-            return _ajax_error(request, 'ID de unidad no válido.', ('produccion:taller_detail', pk))
-        unidad = get_object_or_404(UnidadFisica, pk=unidad_id, is_deleted=False)
-        if not tiene_permiso(request.user, 'talleres.pagos'):
-            return _ajax_error(request, 'No tenés permisos para modificar pagos.', ('produccion:taller_detail', pk))
-
-        # Solo pagos individuales (1 sola unidad, sin remito)
-        pagos_candidatos = PagoTaller.objects.filter(
-            taller=taller,
-            remito_taller__isnull=True,
-            unidades__pk=unidad_id,
-        ).distinct()
-        pagos_a_borrar = [p for p in pagos_candidatos if p.unidades.count() == 1]
-        if not pagos_a_borrar:
-            return _ajax_warn(request, 'No se encontró un pago individual para borrar en esta unidad.', ('produccion:taller_detail', pk))
-
-        with transaction.atomic():
-            for pago in pagos_a_borrar:
-                for u in pago.unidades.all():
-                    antes = snapshot(u)
-                    if pago.tipo == 'CORTE':
-                        hist = None
-                        for h in UnidadFisica.history.filter(id=u.pk).order_by('-history_date'):
-                            if not h.pagado_corte:
-                                hist = h
-                                break
-                        if hist is not None:
-                            u.pagado_corte = hist.pagado_corte
-                            u.fecha_pago_corte = hist.fecha_pago_corte
-                            u.costo_corte_real = hist.costo_corte_real
-                        else:
-                            u.pagado_corte = False
-                            u.fecha_pago_corte = None
-                        u.save()
-                    else:
-                        hist = _historial_confeccion_antes_del_pago(u.pk)
-                        if hist is not None:
-                            u.pagado_confeccion = hist.pagado_confeccion
-                            u.fecha_pago_confeccion = hist.fecha_pago_confeccion
-                            u.costo_confeccion_real = hist.costo_confeccion_real
-                        else:
-                            u.pagado_confeccion = False
-                            u.fecha_pago_confeccion = None
-                        u.save()
-                    audit_editar(request, u, antes)
-                audit_eliminar(request, pago)
-                pago.delete()
-
-        return _ajax_or_redirect(
-            request,
-            f'Pago de unidad #{unidad_id} eliminado.',
-            ('produccion:taller_detail', pk),
-        )
-
     # Para GET: pasar talleres de confección disponibles por si avanzamos a CONFECCION
     talleres_confeccion = list(
         Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS'], is_deleted=False).order_by('nombre')
@@ -2111,6 +2050,80 @@ def pago_comprobante(request, pago_pk):
     """Genera un comprobante de pago imprimible."""
     pago = get_object_or_404(PagoTaller.objects.prefetch_related('unidades__modelo'), pk=pago_pk)
     return render(request, 'produccion/pago_comprobante.html', {'pago': pago})
+
+
+@login_required
+@permiso_required('talleres.pagos')
+@require_POST
+def pago_taller_delete(request, pk):
+    """
+    Elimina un PagoTaller desde el historial de pagos.
+    - Revierte pagado_* a False en todas sus unidades (vuelven a "Pendiente de pago")
+    - Remueve cada unidad del RemitoTaller asociado (si existe)
+    - Si el remito queda vacío, lo elimina
+    - Elimina el PagoTaller (desconecta la señal post_delete para evitar doble procesamiento)
+    """
+    from django.db.models.signals import post_delete
+    from .signals import _on_pago_taller_deleted
+
+    pago = get_object_or_404(
+        PagoTaller.objects.select_related('taller', 'remito_taller').prefetch_related('unidades'),
+        pk=pk
+    )
+    taller_pk = pago.taller_id
+
+    with transaction.atomic():
+        # 1. Revertir cada unidad a "pendiente de pago"
+        for unidad in pago.unidades.all():
+            antes = snapshot(unidad)
+            if pago.tipo == 'CORTE':
+                hist = None
+                for h in UnidadFisica.history.filter(id=unidad.pk).order_by('-history_date'):
+                    if not h.pagado_corte:
+                        hist = h
+                        break
+                if hist is not None:
+                    unidad.pagado_corte = hist.pagado_corte
+                    unidad.fecha_pago_corte = hist.fecha_pago_corte
+                    unidad.costo_corte_real = hist.costo_corte_real
+                else:
+                    unidad.pagado_corte = False
+                    unidad.fecha_pago_corte = None
+                unidad.save()
+            else:
+                hist = _historial_confeccion_antes_del_pago(unidad.pk)
+                if hist is not None:
+                    unidad.pagado_confeccion = hist.pagado_confeccion
+                    unidad.fecha_pago_confeccion = hist.fecha_pago_confeccion
+                    unidad.costo_confeccion_real = hist.costo_confeccion_real
+                else:
+                    unidad.pagado_confeccion = False
+                    unidad.fecha_pago_confeccion = None
+                unidad.save()
+            audit_editar(request, unidad, antes)
+
+        # 2. Remover unidades del RemitoTaller asociado
+        remito = pago.remito_taller
+        if remito:
+            for unidad in pago.unidades.all():
+                remito.unidades.remove(unidad)
+            if remito.unidades.count() == 0:
+                audit_eliminar(request, remito)
+                remito.delete()
+
+        # 3. Eliminar PagoTaller (desconectar señal para evitar doble procesamiento)
+        audit_eliminar(request, pago)
+        post_delete.disconnect(_on_pago_taller_deleted, sender=PagoTaller)
+        try:
+            pago.delete()
+        finally:
+            post_delete.connect(_on_pago_taller_deleted, sender=PagoTaller)
+
+    return _ajax_or_redirect(
+        request,
+        f'Pago #{pk} eliminado. Las unidades volvieron a pendiente de pago.',
+        ('produccion:taller_detail', taller_pk),
+    )
 
 
 @login_required
