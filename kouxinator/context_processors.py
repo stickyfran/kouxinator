@@ -140,7 +140,7 @@ def nav_badges_context(request):
             }
             for p in ventas_procesando_qs
         ]
-        ventas_procesando_count = Pedido.objects.filter(ventas_q).count()
+        ventas_procesando_count = len(ventas_procesando_qs)
 
         corte_qs = list(
             UnidadFisica.objects.filter(estado_produccion='CORTE')
@@ -178,12 +178,12 @@ def nav_badges_context(request):
         cached = {
             'badge_ventas_procesando': ventas_procesando_count,
             'badge_ventas_procesando_items': ventas_procesando_list,
-            'badge_corte': UnidadFisica.objects.filter(estado_produccion='CORTE').count(),
+            'badge_corte': len(corte_qs),
             'badge_corte_items': corte_list,
-            'badge_confeccion': UnidadFisica.objects.filter(estado_produccion='CONFECCION').count(),
+            'badge_confeccion': len(confeccion_qs),
             'badge_confeccion_items': confeccion_list,
         }
-        cache.set('nav_badges', cached, 30)
+        cache.set('nav_badges', cached, 60)
 
     return cached
 
@@ -200,15 +200,18 @@ _COLOR_FIELDS = ('ventas','modelos','talleres','depositos','pedidos','fiscal',
                  'insumos','reportes','auditoria','ajustes')
 
 def branding_context(request):
-    """Inyecta logo, favicon, nombre de la app y colores del sidebar en todos los templates."""
-    config = ConfiguracionSistema.get_solo()
-    ctx = {
-        'app_name': config.nombre_app or 'Kouxinator',
-        'app_logo_url': config.logo.url if config.logo else '',
-        'app_favicon_url': config.favicon.url if config.favicon else '',
-    }
-    for field in _COLOR_FIELDS:
-        hex_val = getattr(config, f'sidebar_color_{field}')
-        ctx[f'sidebar_color_{field}'] = hex_val
-        ctx[f'sidebar_color_{field}_rgba'] = _hex_to_rgba(hex_val)
-    return ctx
+    """Inyecta logo, favicon, nombre de la app y colores del sidebar (cacheado 300s)."""
+    data = cache.get('branding_config')
+    if data is None:
+        config = ConfiguracionSistema.get_solo()
+        data = {
+            'app_name': config.nombre_app or 'Kouxinator',
+            'app_logo_url': config.logo.url if config.logo else '',
+            'app_favicon_url': config.favicon.url if config.favicon else '',
+        }
+        for field in _COLOR_FIELDS:
+            hex_val = getattr(config, f'sidebar_color_{field}')
+            data[f'sidebar_color_{field}'] = hex_val
+            data[f'sidebar_color_{field}_rgba'] = _hex_to_rgba(hex_val)
+        cache.set('branding_config', data, 300)
+    return data

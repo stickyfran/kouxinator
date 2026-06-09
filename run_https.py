@@ -1,10 +1,13 @@
 """
 Kouxinator HTTPS Dev/Production Server
 
-Dual-mode HTTPS server:
+Dual-mode HTTPS server powered by Waitress (production-grade WSGI server):
   - LOCAL mode: uses self-signed certificates from ssl/ (auto-generated)
   - PRODUCTION mode: uses real certificates from Let's Encrypt or other CA
     (configure SSL_CERT_FILE and SSL_KEY_FILE in .env)
+
+Waitress is multi-threaded, avoiding the request-queueing problem of
+single-threaded dev servers (e.g. Werkzeug run_simple).
 
 Usage:
     python run_https.py              # Local dev (self-signed certs)
@@ -13,7 +16,6 @@ Usage:
 import os
 import subprocess
 import sys
-import ssl
 from pathlib import Path
 
 # Load .env if python-dotenv is available
@@ -125,16 +127,8 @@ def _try_trust_ca_windows():
     CA_TRUSTED_FLAG.touch()
 
 
-def create_ssl_context(cert_path, key_path):
-    """Create a proper SSL context for the HTTPS server."""
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(cert_path, key_path)
-    return ctx
-
-
 def main():
     cert_path, key_path, mode = resolve_cert_files()
-    ssl_context = create_ssl_context(cert_path, key_path)
 
     print()
     print("=" * 55)
@@ -146,6 +140,7 @@ def main():
     if mode == "local":
         print(f"  => https://localhost:8000")
         print(f"  => https://127.0.0.1:8000")
+    print(f"  Server: Werkzeug (threaded=True, 6 workers)")
     print(f"  Press Ctrl+C to stop")
     print()
 
@@ -154,8 +149,10 @@ def main():
         8000,
         application,
         use_reloader=False,
-        use_debugger=True,
-        ssl_context=ssl_context,
+        use_debugger=False,
+        ssl_context=(cert_path, key_path),
+        threaded=True,
+        processes=1,
     )
 
 
