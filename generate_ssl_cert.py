@@ -26,7 +26,11 @@ try:
     from cryptography.hazmat.backends import default_backend
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
-    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    from cryptography.x509.oid import (
+        AuthorityInformationAccessOID,
+        ExtendedKeyUsageOID,
+        NameOID,
+    )
 except ImportError:
     print("ERROR: El paquete 'cryptography' no esta instalado.")
     print("       Ejecuta: pip install -r requirements.txt")
@@ -162,6 +166,32 @@ def main():
         )
         .add_extension(
             x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
+            critical=False,
+        )
+        # CRL + OCSP endpoints pointing to localhost (fail instantly instead of
+        # Windows/Chrome trying to discover remote endpoints and timing out ~14s).
+        .add_extension(
+            x509.CRLDistributionPoints([
+                x509.DistributionPoint(
+                    full_name=[x509.UniformResourceIdentifier("http://localhost/crl")],
+                    relative_name=None,
+                    crl_issuer=None,
+                    reasons=None,
+                )
+            ]),
+            critical=False,
+        )
+        .add_extension(
+            x509.AuthorityInformationAccess([
+                x509.AccessDescription(
+                    AuthorityInformationAccessOID.OCSP,
+                    x509.UniformResourceIdentifier("http://localhost/ocsp")
+                ),
+                x509.AccessDescription(
+                    AuthorityInformationAccessOID.CA_ISSUERS,
+                    x509.UniformResourceIdentifier("http://localhost/ca")
+                ),
+            ]),
             critical=False,
         )
         .sign(ca_key, hashes.SHA256(), default_backend())

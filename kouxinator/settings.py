@@ -40,8 +40,9 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-# Template caching (independiente de DEBUG)
-USE_CACHED_LOADER = os.environ.get('DJANGO_USE_CACHED_LOADER', 'False').lower() in ('true', '1', 'yes')
+# Template caching: activado por defecto (compila templates en RAM, ~50% más rápido).
+# Desactivar solo en desarrollo si editás templates frecuentemente: DJANGO_USE_CACHED_LOADER=False
+USE_CACHED_LOADER = os.environ.get('DJANGO_USE_CACHED_LOADER', 'True').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
@@ -207,6 +208,22 @@ STORAGES = {
         'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },
 }
+
+# WhiteNoise: aggressive caching for static assets (fingerprinted by collectstatic)
+# Fonts, icons, CSS, JS: cached 1 year (immutable because hashed filenames change on update)
+WHITENOISE_MAX_AGE = 31536000  # 1 año en segundos
+WHITENOISE_KEEP_ONLY_HASHED_FILES = False  # también cachear archivos no-hasheados (icons, sw.js)
+
+# WhiteNoise: add immutable Cache-Control for files with hashes in the name
+def _immutable_file_test(path, url):
+    # Match files with hashed content (e.g., output.abc123.css)
+    import re
+    hashed = bool(re.search(r'\.[a-f0-9]{8,}\.', path))
+    # Also mark known static assets as immutable (fonts, icons, sw.js)
+    known = any(path.endswith(ext) for ext in ('.woff2', '.ttf', '.png', '.svg', '.ico'))
+    return hashed or known
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _immutable_file_test
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
