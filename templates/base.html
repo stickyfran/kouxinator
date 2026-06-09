@@ -67,495 +67,31 @@
     </script>
     {# Hojas de estilo: sincrónicas para evitar flicker (el SW las cachea en la primera carga) #}
     <link rel="stylesheet" href="{% static 'css/output.css' %}">
+    <link rel="stylesheet" href="{% static 'css/dark-mode.css' %}">
     <link rel="stylesheet" href="{% static 'fontawesome/css/all.min.css' %}">
-    {# Layout escalable: tipografía/padding responsivos + sidebar fijo (w-64) en md+ #}
+    {# Layout + sidebar collapse CSS mínimo (necesario inline para evitar flash) #}
     <style>
-      /* Escala global: evita tener que hacer zoom-out en pantallas chicas */
       html { font-size: 15px; }
       @media (max-width: 640px) { html { font-size: 14px; } }
       @media (min-width: 1280px) { html { font-size: 16px; } }
-      @media (min-width: 768px) { /* md */
-        /* Sidebar fijo w-64: desplazar y reducir ancho para evitar overflow */
-        #app-main { margin-left: 16rem; width: calc(100% - 16rem); max-width: 100%; } /* w-64 */
+      @media (min-width: 768px) {
+        #app-main { margin-left: 16rem; width: calc(100% - 16rem); max-width: 100%; }
       }
 
-      /* ── Layout Stability: evitar layout shifts en navegación ──────────── */
-      /* Sidebar: aislamiento de layout para que no recalcule en cada página */
-      #sidebar {
-        contain: layout style;
-        content-visibility: auto;
-      }
-      /* Main content: estabilidad de layout + render diferido de secciones off-screen */
-      #app-main {
-        contain: layout style;
-      }
-      #app-main > section {
-        contain: layout style paint;
-        content-visibility: auto;
-      }
-      /* Header: no necesita re-layout al navegar */
-      header {
-        contain: layout style;
-        content-visibility: visible; /* siempre visible, forzar render inmediato */
-      }
-      /* Avatar e imágenes decorativas: evitar que causen CLS mientras cargan */
-      img[loading="lazy"] {
-        aspect-ratio: attr(width) / attr(height);
-      }
-      /* Imágenes con dimensiones fijas: reservar espacio para evitar layout shift */
-      .shrink-0 img, img.shrink-0 {
-        content-visibility: auto;
-      }
+      #sidebar { contain: layout style; content-visibility: auto; transition: width 0.25s ease; }
+      #app-main { contain: layout style; transition: margin-left 0.25s ease, width 0.25s ease; }
+      #app-main > section { contain: layout style paint; content-visibility: auto; }
+      header { contain: layout style; content-visibility: visible; }
 
-      /* ═══════════════════════════════════════════════════════════════════════
-         DARK MODE — Sistema cohesivo con tokens y elevación por capas
-         Inspirado en Linear / Vercel / Radix Dark. Paleta basada en un hue
-         azul-marino (~225°) con saturación consistente.
-         ═══════════════════════════════════════════════════════════════════════ */
-      html.dark {
-        color-scheme: dark;
+      .badge-tint { position: relative; isolation: isolate; }
+      .badge-tint::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background-color: currentColor; opacity: 0.10; z-index: -1; pointer-events: none; }
 
-        /* ── Superficies (capas de elevación, oscuro → claro) ────────────────── */
-        --d-bg:          #0a0f1f;   /* canvas / body */
-        --d-surf-1:      #060a16;   /* sidebar (capa más profunda) */
-        --d-surf-2:      #121a30;   /* cards, header */
-        --d-surf-3:      #1a2440;   /* hover, tablas zebra, secciones embebidas */
-        --d-surf-4:      #232e50;   /* dropdowns, modales, popovers */
-        --d-surf-sunken: #060a16;   /* inputs (efecto hundido) */
-
-        /* ── Bordes (escala de visibilidad) ──────────────────────────────────── */
-        --d-border:        #1f2742;
-        --d-border-strong: #2c365a;
-        --d-border-focus:  #6366f1;
-
-        /* ── Texto (jerarquía clara) ─────────────────────────────────────────── */
-        --d-text:         #e7eaf5;  /* texto base */
-        --d-text-strong:  #f5f7fc;  /* títulos, totales */
-        --d-text-muted:   #a8b1cc;  /* labels secundarios */
-        --d-text-dim:     #6e7796;  /* hints, captions */
-        --d-placeholder:  #8e96b3;  /* legible en input oscuro pero claramente "vacío" */
-
-        /* ── Acento principal (indigo: color de marca) ───────────────────────── */
-        --d-accent:       #818cf8;
-        --d-accent-soft:  rgba(99,102,241,0.16);
-        --d-accent-hover: rgba(99,102,241,0.24);
-        --d-accent-ring:  rgba(99,102,241,0.35);
-
-        /* ── Sombras propias del modo oscuro (más definidas + inset highlight) ─ */
-        --d-shadow-sm: 0 1px 2px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.025) inset;
-        --d-shadow:    0 4px 14px -2px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.03) inset;
-        --d-shadow-lg: 0 18px 40px -14px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04) inset;
-
-        /* ── Re-mapeo de los tokens de Tailwind para que gradientes y demás
-             se resuelvan al color correcto en modo oscuro de forma natural.
-             Estos overrides afectan a from-X / to-X / via-X / placeholder-X. ── */
-        --color-white:       var(--d-surf-2);
-        --color-slate-50:    var(--d-bg);
-        /* ⚠️ text-white DEBE ser blanco puro (no remapear a surf-2);
-           bg-white se remapea correctamente vía --color-white para fondos. */
-        --color-slate-100:   var(--d-surf-2);
-        --color-slate-200:   var(--d-surf-3);
-        --color-slate-300:   var(--d-surf-4);
-        --color-slate-400:   var(--d-placeholder);
-        --color-slate-500:   var(--d-text-muted);
-        --color-slate-600:   var(--d-text-muted);
-        --color-slate-700:   var(--d-text);
-        --color-slate-800:   var(--d-text-strong);
-        --color-slate-900:   var(--d-text-strong);
-        --color-indigo-50:   rgba(99,102,241,0.12);
-        --color-emerald-50:  rgba(16,185,129,0.10);
-        --color-amber-50:    rgba(245,158,11,0.10);
-        --color-red-50:      rgba(239,68,68,0.10);
-        --color-orange-50:   rgba(249,115,22,0.10);
-        --color-purple-50:   rgba(168,85,247,0.10);
-        --color-blue-50:     rgba(59,130,246,0.10);
-        --color-green-50:    rgba(34,197,94,0.10);
-        --color-teal-50:     rgba(20,184,166,0.10);
-        --color-rose-50:     rgba(244,63,94,0.10);
-        --color-yellow-50:   rgba(234,179,8,0.10);
-        --color-pink-50:     rgba(236,72,153,0.10);
-        --color-violet-50:   rgba(139,92,246,0.15);
-        --color-sky-50:      rgba(14,165,233,0.15);
-        --color-cyan-50:     rgba(6,182,212,0.10);
-        --color-fuchsia-50:  rgba(217,70,239,0.10);
-        --color-lime-50:     rgba(132,204,22,0.10);
-      }
-
-      /* ── Body, selección y scrollbars ───────────────────────────────────── */
-      html.dark body {
-        background-color: var(--d-bg);
-        color: var(--d-text);
-      }
-      html.dark ::selection { background: var(--d-accent-hover); color: #fff; }
-      html.dark { scrollbar-color: #2f3a5c transparent; scrollbar-width: thin; }
-      html.dark *::-webkit-scrollbar { width: 11px; height: 11px; }
-      html.dark *::-webkit-scrollbar-track { background: transparent; }
-      html.dark *::-webkit-scrollbar-thumb {
-        background: #2c365a;
-        border-radius: 999px;
-        border: 2px solid transparent;
-        background-clip: padding-box;
-      }
-      html.dark *::-webkit-scrollbar-thumb:hover { background-color: #3d4870; background-clip: padding-box; }
-
-      /* ── Superficies (cards, paneles, headers, sidebar) ─────────────────── */
-      html.dark .bg-white,
-      html.dark .bg-slate-100 { background-color: var(--d-surf-2) !important; }
-      html.dark .bg-slate-50 { background-color: var(--d-bg) !important; }
-      html.dark .bg-slate-200 { background-color: var(--d-surf-3) !important; }
-      html.dark .bg-slate-300 { background-color: var(--d-surf-4) !important; }
-      html.dark .bg-slate-50\/40,
-      html.dark .bg-slate-50\/50,
-      html.dark .bg-slate-50\/60,
-      html.dark .bg-slate-50\/80,
-      html.dark .bg-slate-50\/90 { background-color: rgba(26,36,64,0.55) !important; }
-      html.dark .bg-slate-100\/40,
-      html.dark .bg-slate-100\/60,
-      html.dark .bg-slate-100\/80 { background-color: rgba(26,36,64,0.7) !important; }
-
-      /* Sidebar: capa más profunda con borde sutil para definir el límite */
-      html.dark aside#sidebar {
-        background-color: var(--d-surf-1) !important;
-        border-right: 1px solid var(--d-border) !important;
-      }
-      html.dark aside#sidebar hr { border-color: var(--d-border) !important; }
-      /* Sidebar footer divider más sutil en dark */
-      html.dark aside#sidebar .shrink-0.border-t {
-          border-top-color: rgba(255,255,255,0.06) !important;
-      }
-      /* Sidebar sub-links: línea vertical más sutil en dark */
-      html.dark aside#sidebar .sidebar-sub {
-          border-left-color: rgba(255,255,255,0.06) !important;
-      }
-      /* Sidebar hover: la JS ahora usa setProperty('color', val, 'important').
-         En dark mode el hover text usa los colores configurables del menú. */
-      /* Sidebar footer avatar: hover bg oscuro en dark (slate-800 → text-strong = blanco) */
-      /* Sidebar footer buttons (bell, theme, logout): hover bg oscuro */
-      html.dark aside#sidebar .shrink-0 a[href*="logout"]:hover,
-      html.dark aside#sidebar button:hover,
-      html.dark aside#sidebar a[title="Mi perfil"]:hover {
-          background-color: var(--d-surf-3) !important;
-      }
-      /* Sidebar sub-links (talleres): hover bg oscuro coherente */
-      html.dark aside#sidebar .sidebar-sub a:hover {
-          background-color: var(--d-surf-3) !important;
-          border-left-color: rgba(99,102,241,0.50) !important;
-      }
-      html.dark aside#sidebar .sidebar-sub a[style*="border-indigo-400"],
-      html.dark aside#sidebar .sidebar-sub a.border-indigo-400 {
-          background-color: rgba(99,102,241,0.25) !important;
-      }
-      /* Sidebar texto e íconos más claros (--d-text-muted en vez de --d-text-dim) */
-      html.dark aside#sidebar .text-slate-400,
-      html.dark aside#sidebar .text-slate-500,
-      html.dark aside#sidebar i.text-slate-400,
-      html.dark aside#sidebar i.text-slate-500 {
-          color: #a8b1cc !important;
-      }
-      /* Sidebar: enlaces activos más visibles (text-white ya está, reforzamos) */
-      html.dark aside#sidebar a.text-white,
-      html.dark aside#sidebar .text-white i,
-      html.dark aside#sidebar span.text-white {
-          color: #ffffff !important;
-          text-shadow: 0 1px 3px rgba(0,0,0,0.4) !important;
-      }
-
-      /* Header: glassmorphism sutil */
-      html.dark header.bg-white {
-        background-color: rgba(18,26,48,0.85) !important;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        border-bottom-color: var(--d-border) !important;
-      }
-
-      /* ── Sombras: re-tunadas para verse en fondo oscuro ─────────────────── */
-      html.dark .shadow-sm  { box-shadow: var(--d-shadow-sm) !important; }
-      html.dark .shadow     { box-shadow: var(--d-shadow) !important; }
-      html.dark .shadow-md  { box-shadow: var(--d-shadow) !important; }
-      html.dark .shadow-lg  { box-shadow: var(--d-shadow-lg) !important; }
-      html.dark .shadow-xl  { box-shadow: var(--d-shadow-lg) !important; }
-      html.dark .shadow-2xl { box-shadow: var(--d-shadow-lg) !important; }
-
-      /* ── Bordes y divisores ──────────────────────────────────────────────── */
-      html.dark .border-slate-100,
-      html.dark .border-slate-200 { border-color: var(--d-border) !important; }
-      html.dark .border-slate-300 { border-color: var(--d-border-strong) !important; }
-      html.dark .border-slate-400 { border-color: var(--d-border-strong) !important; }
-      html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-      html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--d-border) !important; }
-      html.dark hr,
-      html.dark .border-slate-700 { border-color: var(--d-border) !important; }
-
-      /* ── Texto: jerarquía completa ───────────────────────────────────────── */
-      html.dark .text-slate-900,
-      html.dark .text-slate-800 { color: var(--d-text-strong) !important; }
-      html.dark .text-slate-700 { color: var(--d-text) !important; }
-      html.dark .text-slate-600 { color: var(--d-text-muted) !important; }
-      html.dark .text-slate-500 { color: var(--d-text-muted) !important; }
-      html.dark .text-slate-400 { color: var(--d-text-dim) !important; }
-      html.dark .text-slate-300 { color: var(--d-text-muted) !important; }
-      html.dark .text-black { color: var(--d-text-strong) !important; }
-      /* text-white DEBE ser blanco puro (--color-white está remapeado a surf-2 para bg) */
-      html.dark .text-white { color: #ffffff !important; }
-
-      /* ── Filter badges: inactive con fondo tintado sutil ────────────────── */
-      /* Usa pseudo-element + currentColor para heredar el color inline */
-      .badge-tint {
-          position: relative;
-          isolation: isolate;
-      }
-      .badge-tint::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          border-radius: inherit;
-          background-color: currentColor;
-          opacity: 0.10;
-          z-index: -1;
-          pointer-events: none;
-      }
-
-      /* ── Hover neutros ──────────────────────────────────────────────────── */
-      html.dark .hover\:bg-slate-50:hover { background-color: rgba(26,36,64,0.7) !important; }
-      html.dark .hover\:bg-slate-100:hover { background-color: var(--d-surf-3) !important; }
-      html.dark .hover\:bg-slate-200:hover { background-color: var(--d-surf-4) !important; }
-      html.dark .hover\:text-slate-700:hover { color: var(--d-text) !important; }
-      html.dark .hover\:text-slate-800:hover { color: var(--d-text-strong) !important; }
-      html.dark .hover\:text-slate-600:hover { color: var(--d-text-muted) !important; }
-      html.dark .hover\:bg-slate-50\/60:hover,
-      html.dark .hover\:bg-slate-50\/80:hover,
-      html.dark .hover\:bg-slate-50\/90:hover { background-color: rgba(26,36,64,0.8) !important; }
-
-      /* ── Backgrounds con tinte de color (50/100) ─────────────────────────── */
-      /* Reglas: 50 → 0.10 alpha · 100 → 0.18 alpha. Mantiene tinte sin gritar.  */
-      html.dark .bg-indigo-50  { background-color: rgba(99,102,241,0.12) !important; }
-      html.dark .bg-emerald-50 { background-color: rgba(16,185,129,0.10) !important; }
-      html.dark .bg-amber-50   { background-color: rgba(245,158,11,0.10) !important; }
-      html.dark .bg-red-50     { background-color: rgba(239,68,68,0.10) !important; }
-      html.dark .bg-orange-50  { background-color: rgba(249,115,22,0.10) !important; }
-      html.dark .bg-purple-50  { background-color: rgba(168,85,247,0.10) !important; }
-      html.dark .bg-blue-50    { background-color: rgba(59,130,246,0.10) !important; }
-      html.dark .bg-green-50   { background-color: rgba(34,197,94,0.10) !important; }
-      html.dark .bg-teal-50    { background-color: rgba(20,184,166,0.10) !important; }
-      html.dark .bg-rose-50    { background-color: rgba(244,63,94,0.10) !important; }
-      html.dark .bg-yellow-50  { background-color: rgba(234,179,8,0.10) !important; }
-      html.dark .bg-pink-50    { background-color: rgba(236,72,153,0.10) !important; }
-      html.dark .bg-cyan-50    { background-color: rgba(6,182,212,0.10) !important; }
-      html.dark .bg-sky-50     { background-color: rgba(14,165,233,0.15) !important; }
-      html.dark .bg-lime-50    { background-color: rgba(132,204,22,0.10) !important; }
-      html.dark .bg-violet-50  { background-color: rgba(139,92,246,0.15) !important; }
-      html.dark .bg-fuchsia-50 { background-color: rgba(217,70,239,0.10) !important; }
-
-      html.dark .bg-indigo-100  { background-color: rgba(99,102,241,0.20) !important; }
-      html.dark .bg-emerald-100 { background-color: rgba(16,185,129,0.18) !important; }
-      html.dark .bg-amber-100   { background-color: rgba(245,158,11,0.18) !important; }
-      html.dark .bg-red-100     { background-color: rgba(239,68,68,0.18) !important; }
-      html.dark .bg-orange-100  { background-color: rgba(249,115,22,0.18) !important; }
-      html.dark .bg-purple-100  { background-color: rgba(168,85,247,0.18) !important; }
-      html.dark .bg-blue-100    { background-color: rgba(59,130,246,0.18) !important; }
-      html.dark .bg-green-100   { background-color: rgba(34,197,94,0.18) !important; }
-      html.dark .bg-teal-100    { background-color: rgba(20,184,166,0.18) !important; }
-      html.dark .bg-rose-100    { background-color: rgba(244,63,94,0.18) !important; }
-      html.dark .bg-yellow-100  { background-color: rgba(234,179,8,0.18) !important; }
-      html.dark .bg-pink-100    { background-color: rgba(236,72,153,0.18) !important; }
-      html.dark .bg-cyan-100    { background-color: rgba(6,182,212,0.18) !important; }
-      html.dark .bg-sky-100     { background-color: rgba(14,165,233,0.18) !important; }
-      html.dark .bg-violet-100  { background-color: rgba(139,92,246,0.18) !important; }
-      html.dark .bg-fuchsia-100 { background-color: rgba(217,70,239,0.18) !important; }
-
-      /* Hover de versiones tintadas (100 → más cargado) */
-      html.dark .hover\:bg-indigo-100:hover  { background-color: rgba(99,102,241,0.28) !important; }
-      html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16,185,129,0.26) !important; }
-      html.dark .hover\:bg-amber-100:hover   { background-color: rgba(245,158,11,0.26) !important; }
-      html.dark .hover\:bg-red-100:hover     { background-color: rgba(239,68,68,0.26) !important; }
-      html.dark .hover\:bg-orange-100:hover  { background-color: rgba(249,115,22,0.26) !important; }
-      html.dark .hover\:bg-purple-100:hover  { background-color: rgba(168,85,247,0.26) !important; }
-      html.dark .hover\:bg-blue-100:hover    { background-color: rgba(59,130,246,0.26) !important; }
-      html.dark .hover\:bg-green-100:hover   { background-color: rgba(34,197,94,0.26) !important; }
-      html.dark .hover\:bg-teal-100:hover    { background-color: rgba(20,184,166,0.26) !important; }
-
-      /* ── Texto coloreado (600/700/800/900) → tonos 300 (legibles) ────────── */
-      html.dark .text-indigo-600,  html.dark .text-indigo-700,  html.dark .text-indigo-800,  html.dark .text-indigo-900  { color: #a5b4fc !important; }
-      html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #6ee7b7 !important; }
-      html.dark .text-amber-600,   html.dark .text-amber-700,   html.dark .text-amber-800,   html.dark .text-amber-900   { color: #fcd34d !important; }
-      html.dark .text-red-600,     html.dark .text-red-700,     html.dark .text-red-800,     html.dark .text-red-900     { color: #fca5a5 !important; }
-      html.dark .text-orange-600,  html.dark .text-orange-700,  html.dark .text-orange-800,  html.dark .text-orange-900  { color: #fdba74 !important; }
-      html.dark .text-purple-600,  html.dark .text-purple-700,  html.dark .text-purple-800,  html.dark .text-purple-900  { color: #d8b4fe !important; }
-      html.dark .text-blue-600,    html.dark .text-blue-700,    html.dark .text-blue-800,    html.dark .text-blue-900    { color: #93c5fd !important; }
-      html.dark .text-green-600,   html.dark .text-green-700,   html.dark .text-green-800,   html.dark .text-green-900   { color: #86efac !important; }
-      html.dark .text-teal-600,    html.dark .text-teal-700,    html.dark .text-teal-800,    html.dark .text-teal-900    { color: #5eead4 !important; }
-      html.dark .text-rose-600,    html.dark .text-rose-700,    html.dark .text-rose-800,    html.dark .text-rose-900    { color: #fda4af !important; }
-      html.dark .text-yellow-600,  html.dark .text-yellow-700,  html.dark .text-yellow-800,  html.dark .text-yellow-900  { color: #fde047 !important; }
-      html.dark .text-pink-600,    html.dark .text-pink-700,    html.dark .text-pink-800,    html.dark .text-pink-900    { color: #f9a8d4 !important; }
-      html.dark .text-cyan-600,    html.dark .text-cyan-700,    html.dark .text-cyan-800,    html.dark .text-cyan-900    { color: #67e8f9 !important; }
-      html.dark .text-sky-600,     html.dark .text-sky-700,     html.dark .text-sky-800,     html.dark .text-sky-900     { color: #7dd3fc !important; }
-      html.dark .text-violet-600,  html.dark .text-violet-700,  html.dark .text-violet-800,  html.dark .text-violet-900  { color: #c4b5fd !important; }
-      html.dark .text-fuchsia-600, html.dark .text-fuchsia-700, html.dark .text-fuchsia-800, html.dark .text-fuchsia-900 { color: #f0abfc !important; }
-      html.dark .text-lime-600,    html.dark .text-lime-700,    html.dark .text-lime-800,    html.dark .text-lime-900    { color: #bef264 !important; }
-
-      /* Hover de texto coloreado: misma escala 300 (un tic más brillante) */
-      html.dark .hover\:text-indigo-300:hover,  html.dark .hover\:text-indigo-700:hover,  html.dark .hover\:text-indigo-800:hover  { color: #c7d2fe !important; }
-      html.dark .hover\:text-emerald-700:hover, html.dark .hover\:text-emerald-800:hover { color: #a7f3d0 !important; }
-      html.dark .hover\:text-red-700:hover,     html.dark .hover\:text-red-800:hover     { color: #fecaca !important; }
-      html.dark .hover\:text-amber-700:hover,   html.dark .hover\:text-amber-800:hover,
-      html.dark .hover\:text-amber-900:hover    { color: #fde68a !important; }
-      html.dark .hover\:text-purple-700:hover,  html.dark .hover\:text-purple-800:hover  { color: #e9d5ff !important; }
-      html.dark .hover\:text-blue-700:hover,    html.dark .hover\:text-blue-800:hover    { color: #bfdbfe !important; }
-      html.dark .hover\:text-orange-700:hover,  html.dark .hover\:text-orange-800:hover  { color: #fed7aa !important; }
-
-      /* ── Bordes coloreados (100/200) → tonos translúcidos cohesivos ──────── */
-      html.dark .border-indigo-100  { border-color: rgba(99,102,241,0.30) !important; }
-      html.dark .border-emerald-100 { border-color: rgba(16,185,129,0.30) !important; }
-      html.dark .border-amber-100   { border-color: rgba(245,158,11,0.30) !important; }
-      html.dark .border-red-100     { border-color: rgba(239,68,68,0.30) !important; }
-      html.dark .border-orange-100  { border-color: rgba(249,115,22,0.30) !important; }
-      html.dark .border-purple-100  { border-color: rgba(168,85,247,0.30) !important; }
-      html.dark .border-blue-100    { border-color: rgba(59,130,246,0.30) !important; }
-      html.dark .border-green-100   { border-color: rgba(34,197,94,0.30) !important; }
-      html.dark .border-teal-100    { border-color: rgba(20,184,166,0.30) !important; }
-      html.dark .border-pink-100    { border-color: rgba(236,72,153,0.30) !important; }
-      html.dark .border-cyan-100    { border-color: rgba(6,182,212,0.30) !important; }
-      html.dark .border-rose-100    { border-color: rgba(244,63,94,0.30) !important; }
-      html.dark .border-yellow-100  { border-color: rgba(234,179,8,0.30) !important; }
-
-      html.dark .border-indigo-200  { border-color: rgba(99,102,241,0.40) !important; }
-      html.dark .border-emerald-200 { border-color: rgba(16,185,129,0.40) !important; }
-      html.dark .border-amber-200   { border-color: rgba(245,158,11,0.40) !important; }
-      html.dark .border-red-200     { border-color: rgba(239,68,68,0.40) !important; }
-      html.dark .border-orange-200  { border-color: rgba(249,115,22,0.40) !important; }
-      html.dark .border-purple-200  { border-color: rgba(168,85,247,0.40) !important; }
-      html.dark .border-blue-200    { border-color: rgba(59,130,246,0.40) !important; }
-      html.dark .border-green-200   { border-color: rgba(34,197,94,0.40) !important; }
-      html.dark .border-teal-200    { border-color: rgba(20,184,166,0.40) !important; }
-      html.dark .border-rose-200    { border-color: rgba(244,63,94,0.40) !important; }
-      html.dark .border-yellow-200  { border-color: rgba(234,179,8,0.40) !important; }
-      html.dark .border-cyan-200    { border-color: rgba(6,182,212,0.40) !important; }
-      html.dark .border-pink-200    { border-color: rgba(236,72,153,0.40) !important; }
-
-      /* ── Formularios (inputs/textarea/select) — efecto "sunken" ──────────── */
-      html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
-      html.dark textarea,
-      html.dark select {
-        background-color: var(--d-surf-sunken) !important;
-        color: var(--d-text);
-        border-color: var(--d-border-strong) !important;
-        transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
-      }
-      html.dark input::placeholder,
-      html.dark textarea::placeholder { color: var(--d-placeholder) !important; opacity: 1; }
-      /* placeholder-slate-X de Tailwind: el `--color-slate-X` ya se remapeó
-         arriba, pero forzamos un mínimo de contraste por las dudas. */
-      html.dark .placeholder-slate-300::placeholder,
-      html.dark .placeholder-slate-400::placeholder,
-      html.dark .placeholder-slate-500::placeholder { color: var(--d-placeholder) !important; opacity: 1; }
-      html.dark input:focus, html.dark textarea:focus, html.dark select:focus,
-      html.dark input:focus-visible, html.dark textarea:focus-visible, html.dark select:focus-visible {
-        border-color: var(--d-border-focus) !important;
-        box-shadow: 0 0 0 3px var(--d-accent-ring) !important;
-        outline: none !important;
-      }
-      html.dark input[disabled], html.dark textarea[disabled], html.dark select[disabled] {
-        background-color: var(--d-surf-2) !important;
-        color: var(--d-text-dim) !important;
-        opacity: .65;
-      }
-      html.dark input[type="checkbox"], html.dark input[type="radio"] { accent-color: var(--d-accent); }
-      html.dark input[type="file"] { color: var(--d-text-muted); background: transparent !important; border: none !important; }
-      html.dark input[type="file"]::file-selector-button {
-        background-color: var(--d-accent-soft);
-        color: var(--d-accent);
-        border: none;
-      }
-
-      /* Focus rings (ring-X-500) reemplazados por accent ring */
-      html.dark .focus\:ring-indigo-500:focus,
-      html.dark .focus\:ring-emerald-500:focus,
-      html.dark .focus\:ring-amber-500:focus,
-      html.dark .focus\:ring-red-500:focus,
-      html.dark .focus\:ring-blue-500:focus,
-      html.dark .focus\:ring-purple-500:focus,
-      html.dark .focus\:ring-teal-500:focus,
-      html.dark .focus\:ring-rose-500:focus { box-shadow: 0 0 0 3px var(--d-accent-ring) !important; }
-
-      /* ── Overlays / modales ──────────────────────────────────────────────── */
-      html.dark .bg-black\/40 { background-color: rgba(0,0,0,0.72) !important; }
-      html.dark .bg-black\/50 { background-color: rgba(0,0,0,0.78) !important; }
-      html.dark .bg-black\/60 { background-color: rgba(0,0,0,0.82) !important; }
-
-      /* ── Dashed borders ──────────────────────────────────────────────────── */
-      html.dark .border-dashed { border-color: var(--d-border-strong) !important; }
-
-      /* ── Imágenes (un toque menos brillo) ────────────────────────────────── */
-      html.dark img:not(.no-dim) { filter: brightness(.92) contrast(1.02); }
-
-      /* ── Toggle de tema (estética del botón) ─────────────────────────────── */
       #themeToggleBtn { transition: background-color .2s, color .2s; }
       #themeToggleBtn .fa-sun  { color: #fbbf24; filter: drop-shadow(0 0 4px rgba(251,191,36,0.45)); }
       #themeToggleBtn .fa-moon { color: #cbd5e1; }
       #themeToggleBtn i { transition: transform .35s cubic-bezier(.4,1.6,.6,.95); }
       #themeToggleBtn:hover i { transform: rotate(18deg) scale(1.08); }
 
-      /* ── Botones indigo "sólidos" (bg-indigo-600 / hover-700) ────────────── */
-      /* Mantienen su brillo brand pero un toque más vibrante en dark */
-      html.dark .bg-indigo-600 { background-color: #6366f1 !important; }
-      html.dark .hover\:bg-indigo-700:hover { background-color: #4f46e5 !important; }
-      html.dark .bg-emerald-600 { background-color: #10b981 !important; }
-      html.dark .hover\:bg-emerald-700:hover { background-color: #059669 !important; }
-
-      /* ── Badge ✱: <span> con fondo blanco translúcido en gradientes ──────── */
-      /* Mantener visible sobre gradientes oscuros */
-      html.dark .bg-white\/10,
-      html.dark .bg-white\/20 { background-color: rgba(255,255,255,0.18) !important; }
-      html.dark .bg-white\/70 { background-color: rgba(255,255,255,0.85) !important; color: #0f172a !important; }
-
-       /* ── Re-mapeo de colores de texto faltantes (legibilidad en oscuro) ─── */
-       html.dark .text-gray-100, html.dark .text-gray-200 { color: var(--d-text-muted) !important; }
-       html.dark .text-gray-700, html.dark .text-gray-600 { color: var(--d-text-dim) !important; }
-       html.dark .text-gray-500, html.dark .text-gray-400 { color: var(--d-text-dim) !important; }
-       html.dark .text-sky-600, html.dark .text-sky-700, html.dark .text-sky-800, html.dark .text-sky-900 { color: #7dd3fc !important; }
-       html.dark .text-cyan-600, html.dark .text-cyan-700, html.dark .text-cyan-800, html.dark .text-cyan-900 { color: #67e8f9 !important; }
-       html.dark .text-violet-600, html.dark .text-violet-700, html.dark .text-violet-800, html.dark .text-violet-900 { color: #c4b5fd !important; }
-       html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-rose-800, html.dark .text-rose-900 { color: #fda4af !important; }
-       html.dark .text-pink-600, html.dark .text-pink-700, html.dark .text-pink-800, html.dark .text-pink-900 { color: #f9a8d4 !important; }
-       html.dark .text-teal-600, html.dark .text-teal-700, html.dark .text-teal-800, html.dark .text-teal-900 { color: #5eead4 !important; }
-       html.dark .text-lime-600, html.dark .text-lime-700, html.dark .text-lime-800, html.dark .text-lime-900 { color: #bef264 !important; }
-       html.dark .text-fuchsia-600, html.dark .text-fuchsia-700, html.dark .text-fuchsia-800, html.dark .text-fuchsia-900 { color: #f0abfc !important; }
-
-      /* ── Re-mapeo de bordes coloreados (200-series) ──────────────────────── */
-      html.dark .border-emerald-200 { border-color: rgba(16,185,129,0.30) !important; }
-      html.dark .border-amber-200   { border-color: rgba(245,158,11,0.30) !important; }
-      html.dark .border-blue-200    { border-color: rgba(59,130,246,0.30) !important; }
-      html.dark .border-red-200     { border-color: rgba(239,68,68,0.30) !important; }
-      html.dark .border-purple-200  { border-color: rgba(168,85,247,0.30) !important; }
-      html.dark .border-pink-200    { border-color: rgba(236,72,153,0.30) !important; }
-      html.dark .border-orange-200  { border-color: rgba(249,115,22,0.30) !important; }
-      html.dark .border-sky-200     { border-color: rgba(14,165,233,0.30) !important; }
-      html.dark .border-teal-200    { border-color: rgba(20,184,166,0.30) !important; }
-      html.dark .border-green-200   { border-color: rgba(34,197,94,0.30) !important; }
-      html.dark .border-violet-200  { border-color: rgba(139,92,246,0.30) !important; }
-      html.dark .border-rose-200    { border-color: rgba(244,63,94,0.30) !important; }
-      html.dark .border-cyan-200    { border-color: rgba(6,182,212,0.30) !important; }
-      html.dark .border-fuchsia-200 { border-color: rgba(217,70,239,0.30) !important; }
-      html.dark .border-lime-200    { border-color: rgba(132,204,22,0.30) !important; }
-
-      /* ── Re-mapeo de fondos tintados 200-series ─────────────────────────── */
-      html.dark .bg-emerald-200 { background-color: rgba(16,185,129,0.18) !important; }
-      html.dark .bg-amber-200   { background-color: rgba(245,158,11,0.18) !important; }
-      html.dark .bg-blue-200    { background-color: rgba(59,130,246,0.18) !important; }
-      html.dark .bg-red-200     { background-color: rgba(239,68,68,0.18) !important; }
-      html.dark .bg-purple-200  { background-color: rgba(168,85,247,0.18) !important; }
-      html.dark .bg-pink-200    { background-color: rgba(236,72,153,0.18) !important; }
-      html.dark .bg-orange-200  { background-color: rgba(249,115,22,0.18) !important; }
-      html.dark .bg-sky-200     { background-color: rgba(14,165,233,0.18) !important; }
-      html.dark .bg-teal-200    { background-color: rgba(20,184,166,0.18) !important; }
-      html.dark .bg-green-200   { background-color: rgba(34,197,94,0.18) !important; }
-      html.dark .bg-violet-200  { background-color: rgba(139,92,246,0.18) !important; }
-      html.dark .bg-rose-200    { background-color: rgba(244,63,94,0.18) !important; }
-      html.dark .bg-cyan-200    { background-color: rgba(6,182,212,0.18) !important; }
-      html.dark .bg-fuchsia-200 { background-color: rgba(217,70,239,0.18) !important; }
-      html.dark .bg-lime-200    { background-color: rgba(132,204,22,0.18) !important; }
-
-      /* ── Action button colors (consistent in dark mode) ──────────────────── */
       .btn-action-green  { background-color: #059669 !important; color: #fff !important; }
       .btn-action-green:hover  { background-color: #047857 !important; }
       .btn-action-orange { background-color: #ea580c !important; color: #fff !important; }
@@ -573,80 +109,29 @@
       .btn-action-slate  { background-color: #64748b !important; color: #fff !important; }
       .btn-action-slate:hover  { background-color: #475569 !important; }
 
-       /* ── Sidebar Collapse (icon-only mode) ──────────────────────────────── */
-      /* Previene flash: aplica collapsed desde el primer paint si el usuario lo dejó así */
-      html.sidebar-collapsed-pending aside#sidebar {
-          width: 4rem !important;
-          overflow-x: hidden;
-      }
+      html.sidebar-collapsed-pending aside#sidebar { width: 4rem !important; overflow-x: hidden; }
       html.sidebar-collapsed-pending aside#sidebar nav a span,
       html.sidebar-collapsed-pending aside#sidebar nav p,
-      html.sidebar-collapsed-pending aside#sidebar nav hr {
-          display: none !important;
-      }
-      html.sidebar-collapsed-pending aside#sidebar nav a {
-          justify-content: center;
-          padding-left: 0.75rem !important;
-          padding-right: 0.75rem !important;
-      }
-      html.sidebar-collapsed-pending aside#sidebar nav .sidebar-sub {
-          display: none !important;
-      }
-      html.sidebar-collapsed-pending aside#sidebar .sidebar-footer-info {
-          display: none;
-      }
+      html.sidebar-collapsed-pending aside#sidebar nav hr { display: none !important; }
+      html.sidebar-collapsed-pending aside#sidebar nav a { justify-content: center; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+      html.sidebar-collapsed-pending aside#sidebar nav .sidebar-sub { display: none !important; }
+      html.sidebar-collapsed-pending aside#sidebar .sidebar-footer-info { display: none; }
       @media (min-width: 768px) {
-          html.sidebar-collapsed-pending #app-main {
-              margin-left: 4rem !important;
-              width: calc(100% - 4rem) !important;
-              max-width: 100%;
-          }
+          html.sidebar-collapsed-pending #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
 
-      #sidebar-collapse-btn {
-          transition: opacity 0.2s;
-      }
-      #sidebar-collapse-btn i {
-          transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
-      }
-      /* Sidebar collapsed: solo iconos (w-16 = 4rem) */
-      aside.sidebar-collapsed {
-          width: 4rem !important;
-          overflow-x: hidden;
-      }
+      #sidebar-collapse-btn { transition: opacity 0.2s; }
+      #sidebar-collapse-btn i { transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95); }
+      aside.sidebar-collapsed { width: 4rem !important; overflow-x: hidden; }
       aside.sidebar-collapsed nav a span,
       aside.sidebar-collapsed nav p,
-      aside.sidebar-collapsed nav hr {
-          display: none !important;
-      }
-      aside.sidebar-collapsed nav a {
-          justify-content: center;
-          padding-left: 0.75rem !important;
-          padding-right: 0.75rem !important;
-      }
-      aside.sidebar-collapsed nav .sidebar-sub {
-          display: none !important;
-      }
-      aside.sidebar-collapsed #sidebar-collapse-icon {
-          transform: rotate(180deg);
-      }
-      aside.sidebar-collapsed .sidebar-footer-info {
-          display: none;
-      }
-      /* Main content se ajusta cuando el sidebar está colapsado */
+      aside.sidebar-collapsed nav hr { display: none !important; }
+      aside.sidebar-collapsed nav a { justify-content: center; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+      aside.sidebar-collapsed nav .sidebar-sub { display: none !important; }
+      aside.sidebar-collapsed #sidebar-collapse-icon { transform: rotate(180deg); }
+      aside.sidebar-collapsed .sidebar-footer-info { display: none; }
       @media (min-width: 768px) {
-          #sidebar.sidebar-collapsed ~ #app-main {
-              margin-left: 4rem !important;
-              width: calc(100% - 4rem) !important;
-              max-width: 100%;
-          }
-      }
-      /* Transiciones suaves */
-      #sidebar {
-          transition: width 0.25s ease;
-      }
-      #app-main {
-          transition: margin-left 0.25s ease, width 0.25s ease;
+          #sidebar.sidebar-collapsed ~ #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
    </style>
     <script>

@@ -196,32 +196,50 @@ def _annual_series(year):
             cambios_count[idx] = len(pedidos)
 
     # --- Unidades en stock local (fin de cada mes, aprox.) ---
-    # Misma idea que q_stock_disponible_local: sin pedido, sin depósito, sin DetallePedido activo.
-    # Por mes: ingresó al stock (fecha_stock) a más tardar el último instante del mes;
-    # sigue “disponible” si no hay venta con fecha_vendido anterior o igual a ese cierre
-    # (ventas posteriores al cierre cuentan como stock en ese mes).
+    # Single query + sweep-line in Python: evita 12 COUNTs con subquery EXISTS sobre la red.
     unidades_stock_local = _zeros12()
     tz_stock = timezone.get_current_timezone()
     detalle_activo_en_unidad = DetallePedido.objects.filter(
         unidad_fisica_id=OuterRef('pk'),
         is_deleted=False,
     )
+    stock_rows = (
+        UnidadFisica.objects.filter(
+            is_deleted=False,
+            fecha_stock__isnull=False,
+            fecha_stock__lt=end_local,
+            deposito__isnull=True,
+            pedido__isnull=True,
+        )
+        .filter(Q(fecha_vendido__isnull=True) | Q(fecha_vendido__gte=start_local))
+        .annotate(_det_activo=Exists(detalle_activo_en_unidad))
+        .filter(_det_activo=False)
+        .values_list('fecha_stock', 'fecha_vendido')
+    )
+    events = []  # (timestamp, delta)  delta=+1 for enter, -1 for exit
+    for fs, fv in stock_rows:
+        if fs.tzinfo is not None:
+            fs = fs.astimezone(tz_stock)
+        else:
+            fs = timezone.make_aware(fs, tz_stock)
+        events.append((fs, +1))
+        if fv:
+            if fv.tzinfo is not None:
+                fv = fv.astimezone(tz_stock)
+            else:
+                fv = timezone.make_aware(fv, tz_stock)
+            events.append((fv, -1))
+    events.sort(key=lambda x: x[0])
+
+    active = 0
+    ei = 0
     for month in range(1, 13):
-        idx = month - 1
         last_day = calendar.monthrange(year, month)[1]
         end_month_ts = datetime(year, month, last_day, 23, 59, 59, 999999, tzinfo=tz_stock)
-        unidades_stock_local[idx] = (
-            UnidadFisica.objects.filter(
-                is_deleted=False,
-                fecha_stock__isnull=False,
-                fecha_stock__lte=end_month_ts,
-                deposito__isnull=True,
-                pedido__isnull=True,
-            )
-            .filter(Q(fecha_vendido__isnull=True) | Q(fecha_vendido__gt=end_month_ts))
-            .filter(~Exists(detalle_activo_en_unidad))
-            .count()
-        )
+        while ei < len(events) and events[ei][0] <= end_month_ts:
+            active += events[ei][1]
+            ei += 1
+        unidades_stock_local[month - 1] = active
 
     series = {
         'ventas_total_monto': [float(v) for v in ventas_total_monto],
@@ -443,27 +461,30 @@ def _weekly_chart_series(year):
         .filter(_det_activo=False)
         .values_list('fecha_stock', 'fecha_vendido')
     )
-    parsed_stock = []
+    # Sweep-line: O(n log n + m) instead of O(n*m)
+    events = []  # (timestamp, delta)
     for fs, fv in stock_rows:
         fs_l = _aware_local(fs)
         if fs_l is None:
             continue
-        fv_l = _aware_local(fv) if fv else None
-        parsed_stock.append((fs_l, fv_l))
+        events.append((fs_l, +1))
+        if fv:
+            fv_l = _aware_local(fv)
+            if fv_l is not None:
+                events.append((fv_l, -1))
+    events.sort(key=lambda x: x[0])
 
     unidades_stock_local = _zeros_nw()
+    active = 0
+    ei = 0
     for w in range(nweeks):
         last_day_idx = min((w + 1) * 7 - 1, ndays - 1)
         d0 = date(year, 1, 1) + timedelta(days=last_day_idx)
         end_d = datetime(d0.year, d0.month, d0.day, 23, 59, 59, 999999, tzinfo=tz)
-        n = 0
-        for fs_l, fv_l in parsed_stock:
-            if fs_l > end_d:
-                continue
-            if fv_l is not None and fv_l <= end_d:
-                continue
-            n += 1
-        unidades_stock_local[w] = n
+        while ei < len(events) and events[ei][0] <= end_d:
+            active += events[ei][1]
+            ei += 1
+        unidades_stock_local[w] = active
 
     series = {
         'ventas_total_monto': [float(v) for v in ventas_total_monto],

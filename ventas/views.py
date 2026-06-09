@@ -325,12 +325,16 @@ def dashboard(request):
             )
             total_pedidos = agg['total_pedidos'] or 0
             monto_total = agg['monto_total'] or 0
+        # Materializar IDs de pedidos para badges: evita subqueries costosas
+        # con pedido__in=<queryset> que el ORM traduce como sub-SELECT.
+        canal_badge_pids = list(base_for_canal_badges.values_list('pk', flat=True))
         por_canal = list(CanalVenta.objects.annotate(
-            num_pedidos=Count('pedido', filter=Q(pedido__in=base_for_canal_badges)),
-            total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=base_for_canal_badges)),
+            num_pedidos=Count('pedido', filter=Q(pedido__in=canal_badge_pids)),
+            total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=canal_badge_pids)),
         ))
+        estado_badge_pids = list(pedidos_qs.values_list('pk', flat=True))
         por_estado = list(EstadoPedido.objects.annotate(
-            num_pedidos=Count('pedido', filter=Q(pedido__in=pedidos_qs)),
+            num_pedidos=Count('pedido', filter=Q(pedido__in=estado_badge_pids)),
         ))
         procesando_count = base_for_envio_badges.filter(
             (
@@ -503,11 +507,15 @@ def dashboard(request):
         cache.set('ventas_anos_disponibles', anos_disponibles, 300)
     
     # Datos para modal de agregar item (para transiciones de cambio)
-    todos_modelos = list(
-        Modelo.objects.values(
-            'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+    # Cacheado 10 min: esta lista rara vez cambia y puede tener miles de filas.
+    todos_modelos = cache.get('todos_modelos_list')
+    if todos_modelos is None:
+        todos_modelos = list(
+            Modelo.objects.values(
+                'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+            )
         )
-    )
+        cache.set('todos_modelos_list', todos_modelos, 600)
     
     contexto = {
         'total_pedidos': total_pedidos,
@@ -620,6 +628,8 @@ def canal_create(request):
         formset.instance = canal
         formset.save()
         audit_crear(request, canal)
+        cache.delete('canales_all_cache')
+        cache.delete('esquemas_precios_matriz')
         messages.success(request, 'Canal de venta creado.')
         return redirect('ventas:canal_list')
     return render(request, 'ventas/canal_form.html', {
@@ -639,6 +649,8 @@ def canal_edit(request, pk):
         canal = form.save()
         formset.save()
         audit_editar(request, canal, antes)
+        cache.delete('canales_all_cache')
+        cache.delete('esquemas_precios_matriz')
         messages.success(request, 'Canal actualizado.')
         return redirect('ventas:canal_list')
     return render(request, 'ventas/canal_form.html', {
@@ -654,6 +666,8 @@ def canal_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, canal)
         canal.soft_delete(user=request.user)
+        cache.delete('canales_all_cache')
+        cache.delete('esquemas_precios_matriz')
         return _ajax_or_redirect(request, 'Canal eliminado.', 'ventas:canal_list')
     return render(request, 'ventas/confirm_delete.html', {'objeto': canal, 'tipo': 'Canal de Venta'})
 
@@ -737,6 +751,7 @@ def estado_create(request):
     if form.is_valid():
         estado = form.save()
         audit_crear(request, estado)
+        cache.delete('estados_all_cache')
         messages.success(request, 'Estado creado.')
         return redirect('ventas:estado_list')
     return render(request, 'ventas/estado_form.html', {'form': form, 'titulo': 'Nuevo Estado', 'icon_choices': ICON_CHOICES})
@@ -751,6 +766,7 @@ def estado_edit(request, pk):
     if form.is_valid():
         estado = form.save()
         audit_editar(request, estado, antes)
+        cache.delete('estados_all_cache')
         messages.success(request, 'Estado actualizado.')
         return redirect('ventas:estado_list')
     return render(request, 'ventas/estado_form.html', {'form': form, 'titulo': f'Editar {estado.nombre}', 'icon_choices': ICON_CHOICES})
@@ -822,8 +838,8 @@ def pedido_list(request):
         estado_counts = dict(
             Pedido.objects.values_list('estado_logistico_id').annotate(c=Count('id')).values_list('estado_logistico_id', 'c')
         )
-        cache.set('pedido_canal_counts', canal_counts, 30)
-        cache.set('pedido_estado_counts', estado_counts, 30)
+        cache.set('pedido_canal_counts', canal_counts, 60)
+        cache.set('pedido_estado_counts', estado_counts, 60)
     procesando_count = sum(estado_counts.get(eid, 0) for eid in procesando_ids)
     finalizados_count = sum(estado_counts.get(eid, 0) for eid in finalizados_ids)
 
@@ -839,9 +855,15 @@ def pedido_list(request):
             procesando_color = en_cambio_color
         cache.set('procesando_color', procesando_color, 300)
 
-    # Pre-cargar canales y estados (evita queries duplicadas)
-    canales_all = list(CanalVenta.objects.all())
-    estados_all = list(EstadoPedido.objects.all())
+    # Pre-cargar canales y estados (cache 5 min — son tablas chicas que rara vez cambian)
+    canales_all = cache.get('canales_all_cache')
+    if canales_all is None:
+        canales_all = list(CanalVenta.objects.all())
+        cache.set('canales_all_cache', canales_all, 300)
+    estados_all = cache.get('estados_all_cache')
+    if estados_all is None:
+        estados_all = list(EstadoPedido.objects.all())
+        cache.set('estados_all_cache', estados_all, 300)
 
     # Comprobantes fiscales de los pedidos en la página actual
     from fiscal.models import ComprobanteVenta
@@ -1932,22 +1954,35 @@ def venta_rapida(request, modelo_pk=None):
     modelos_con_stock.sort(key=lambda x: (x['nombre'], Modelo.TALLES_STANDARD.index(x['talle']) if x['talle'] in Modelo.TALLES_STANDARD else 999, x['color']))
 
     # Todos los modelos (para "A Producir" — no requiere stock)
-    todos_modelos = list(
-        Modelo.objects.all().order_by('nombre', 'talle', 'color').values(
-            'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+    # Cacheado 10 min: miles de filas, rara vez cambia.
+    todos_modelos = cache.get('todos_modelos_list')
+    if todos_modelos is None:
+        todos_modelos = list(
+            Modelo.objects.all().order_by('nombre', 'talle', 'color').values(
+                'pk', 'nombre', 'talle', 'color', 'genero', 'precio_lista'
+            )
         )
-    )
-    for m in todos_modelos:
-        m['precio_lista'] = str(m['precio_lista'])
+        for m in todos_modelos:
+            m['precio_lista'] = str(m['precio_lista'])
+        cache.set('todos_modelos_list', todos_modelos, 600)
+    else:
+        # Ensure precio_lista is always a string (cache may return Decimal)
+        for m in todos_modelos:
+            m['precio_lista'] = str(m['precio_lista'])
 
     # Build pricing matrix for JS: {canal_pk_str: {metodo_pago_pk_str: porcentaje}}
-    esquemas = EsquemaPrecioCanal.objects.filter(canal__in=canales).select_related('metodo_pago')
-    esquemas_precios = {}
-    for e in esquemas:
-        canal_key = str(e.canal_id)
-        if canal_key not in esquemas_precios:
-            esquemas_precios[canal_key] = {}
-        esquemas_precios[canal_key][str(e.metodo_pago_id)] = float(e.porcentaje)
+    # Cacheado 10 min: rara vez cambia (solo al editar canales/metodos de pago).
+    esquemas_cache_key = 'esquemas_precios_matriz'
+    esquemas_precios = cache.get(esquemas_cache_key)
+    if esquemas_precios is None:
+        esquemas = EsquemaPrecioCanal.objects.filter(canal__in=canales).select_related('metodo_pago')
+        esquemas_precios = {}
+        for e in esquemas:
+            canal_key = str(e.canal_id)
+            if canal_key not in esquemas_precios:
+                esquemas_precios[canal_key] = {}
+            esquemas_precios[canal_key][str(e.metodo_pago_id)] = float(e.porcentaje)
+        cache.set(esquemas_cache_key, esquemas_precios, 600)
 
     metodos_pago = [{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()]
 

@@ -3031,6 +3031,7 @@ def modelo_create(request):
                 messages.warning(request, f'Ya existe "{nombre} - {color}" como accesorio.')
             else:
                 messages.warning(request, f'El modelo "{nombre} - {color}" ya existe con todos los talles.')
+        cache.delete('todos_modelos_list')
         return redirect('produccion:modelo_list')
     return render(request, 'produccion/modelo_form.html', {'form': form, 'titulo': 'Nuevo Modelo'})
 
@@ -3248,6 +3249,7 @@ def modelo_edit(request, pk):
                     f'se fusionaron o eliminaron {n_absorbed} registro(s) de talles extra.'
                 )
             messages.success(request, msg)
+            cache.delete('todos_modelos_list')
             return redirect('produccion:modelo_list')
 
     # Calcular costos. Reutilizamos costo_insumos para no consultar 2 veces los
@@ -3405,6 +3407,7 @@ def modelo_delete(request, pk):
     if request.method == 'POST':
         audit_eliminar(request, modelo)
         modelo.soft_delete(user=request.user)
+        cache.delete('todos_modelos_list')
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({'ok': True, 'msg': 'Modelo eliminado.'})
         messages.success(request, 'Modelo eliminado.')

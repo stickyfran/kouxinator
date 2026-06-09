@@ -6,6 +6,7 @@ const CACHE_PAGES = CACHE_VERSION + '-pages';
 // ─── App Shell: assets that rarely change ─────────────────────────────
 const SHELL_ASSETS = [
   '/static/css/output.css',
+  '/static/css/dark-mode.css',
   '/static/fontawesome/css/all.min.css',
   '/static/fontawesome/webfonts/fa-solid-900.woff2',
   '/static/fontawesome/webfonts/fa-regular-400.woff2',
