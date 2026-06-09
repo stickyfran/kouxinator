@@ -1362,6 +1362,13 @@
     var pedidoEditFormEl = document.getElementById('pedidoEditForm');
     if (pedidoEditFormEl) {
         pedidoEditFormEl.addEventListener('submit', function() {
+            // Parsear inputs [data-pf] vinculados vía form="pedidoEditForm" (fuera del form)
+            // para asegurar que valores formateados como "33.000" se conviertan a "33000"
+            document.querySelectorAll('[form="pedidoEditForm"][data-pf]').forEach(function(inp) {
+                if (typeof PrecioFormatter !== 'undefined') {
+                    inp.value = PrecioFormatter.parse(inp.value) || 0;
+                }
+            });
             var canalSel = document.getElementById('id_canal');
             var clienteSel = document.getElementById('id_cliente');
             if (!canalSel || !clienteSel) return;

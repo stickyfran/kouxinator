@@ -592,9 +592,17 @@
                 if (form._pfBound) return;
                 form._pfBound = true;
                 form.addEventListener('submit', function() {
+                    // Elementos dentro del form
                     form.querySelectorAll('[data-pf]').forEach(function(inp) {
                         inp.value = parse(inp.value) || 0;
                     });
+                    // Elementos fuera del form pero vinculados vía form="id"
+                    var fid = form.getAttribute('id');
+                    if (fid) {
+                        document.querySelectorAll('[data-pf][form="' + fid + '"]').forEach(function(inp) {
+                            inp.value = parse(inp.value) || 0;
+                        });
+                    }
                 });
             });
         }

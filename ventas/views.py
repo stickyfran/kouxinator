@@ -115,8 +115,18 @@ def _parse_post_money_decimal(raw, *, allow_empty: bool = False) -> Decimal:
             return Decimal('0')
         raise InvalidOperation('empty')
     if ',' in raw and '.' in raw:
+        # Ambos presentes: coma es decimal, punto es separador de miles → "1.234,56"
         raw = raw.replace('.', '').replace(',', '.')
+    elif '.' in raw and ',' not in raw:
+        # Solo puntos: podría ser "33.000" (miles) o "33.50" (decimal legado)
+        # Heurística: si hay más de un punto, o el último grupo tiene 3 dígitos
+        # y NO tiene exactamente 2 dígitos al final, asumimos separador de miles
+        parts = raw.split('.')
+        if len(parts) >= 3 or (len(parts) == 2 and len(parts[-1]) == 3):
+            raw = raw.replace('.', '')
+        # else: un solo punto con 1 o 2 dígitos → tratar como decimal (sin cambios)
     else:
+        # Solo comas: "1.234,56" ya fue manejado arriba, aquí es "1234,56"
         raw = raw.replace(',', '.')
     return Decimal(raw)
 
