@@ -61,6 +61,7 @@ class PedidoForm(forms.ModelForm):
     monto_sena = forms.DecimalField(
         required=False,
         min_value=Decimal('0'),
+        max_value=Decimal('9999999999999'),
         label='Seña',
         widget=forms.TextInput(attrs={'inputmode': 'numeric', 'data-pf': '', 'class': _INP}),
     )

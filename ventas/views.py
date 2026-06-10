@@ -1,6 +1,8 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.urls import reverse
+from django.utils.safestring import mark_safe
 from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField, Exists
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
@@ -25,6 +27,46 @@ from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, q_stock_
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required, tiene_permiso
 
+
+def _fmt_num(val):
+    """Formatea un número como string sin decimales innecesarios."""
+    try:
+        d = Decimal(str(val))
+        return str(int(d)) if d == d.to_integral_value() else str(d.normalize())
+    except Exception:
+        return str(val)
+
+def _metodo_name(mp_id):
+    """Devuelve el nombre de un método de pago por ID."""
+    if not mp_id or mp_id == 'None':
+        return '—'
+    try:
+        from .models import MetodoPago
+        return MetodoPago.objects.filter(pk=int(mp_id)).values_list('nombre', flat=True).first() or f'ID {mp_id}'
+    except Exception:
+        return f'ID {mp_id}'
+
+def _format_change_value(field, val):
+    """Formatea un valor para mostrar en el resumen de cambios."""
+    if val == '' or val == 'None' or val is None:
+        return '—'
+    if field == 'requiere_envio':
+        return 'Sí' if val in ('True', '1', True) else 'No'
+    if field in ('monto_sena', 'costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual'):
+        return f'${_fmt_num(val)}'
+    if field == 'canal_id':
+        try:
+            from .models import CanalVenta
+            return CanalVenta.objects.filter(pk=int(val)).values_list('nombre', flat=True).first() or f'ID {val}'
+        except Exception:
+            return f'ID {val}'
+    if field == 'cliente_id':
+        try:
+            from .models import Cliente
+            return Cliente.objects.filter(pk=int(val)).values_list('nombre', flat=True).first() or '—'
+        except Exception:
+            return '—'
+    return val if val else '—'
 
 def _safe_redirect(next_url, fallback_url):
     """Prevent open redirects by only accepting relative paths.
@@ -948,6 +990,33 @@ def pedido_detail(request, pk):
             messages.error(request, 'No tenés permisos para editar pedidos.')
             return redirect('ventas:pedido_detail', pk=pk)
         antes = snapshot(pedido)
+        # ── Capturar estado previo de detalles para deshacer ──
+        detalles_antes = {}
+        for d in pedido.items.filter(is_deleted=False):
+            detalles_antes[str(d.pk)] = {
+                'precio_final_cobrado': str(d.precio_final_cobrado),
+                'metodo_pago_id': d.metodo_pago_id,
+                'moneda_pago': d.moneda_pago or 'ARS',
+                'costo_insumos_manual': str(d.costo_insumos_manual or '0'),
+                'costo_corte_manual': str(d.costo_corte_manual or '0'),
+                'costo_confeccion_manual': str(d.costo_confeccion_manual or '0'),
+            }
+        pedido_antes = {
+            'canal_id': pedido.canal_id,
+            'cliente_id': pedido.cliente_id,
+            'nombre_comprador': pedido.nombre_comprador or '',
+            'monto_sena': str(pedido.monto_sena),
+            'telefono_envio': pedido.telefono_envio or '',
+            'direccion_envio': pedido.direccion_envio or '',
+            'localidad_envio': pedido.localidad_envio or '',
+            'requiere_envio': pedido.requiere_envio,
+            'notas': pedido.notas or '',
+        }
+        request.session[f'pedido_undo_{pk}'] = {
+            'pedido': pedido_antes,
+            'detalles': detalles_antes,
+        }
+        # ──────────────────────────────────────────────────────
         estado_previo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
         edit_form = PedidoForm(request.POST, instance=pedido)
         updates, line_errors = _prepare_pedido_detalle_updates_from_post(request, pedido)
@@ -978,7 +1047,94 @@ def pedido_detail(request, pk):
                     request,
                     f'Se alinearon {n_sync} unidad(es) en STOCK al depósito del mayorista o "Pedidos" según el pedido.',
                 )
-            messages.success(request, 'Pedido actualizado.')
+            undo_url = reverse('ventas:pedido_undo', args=[pk])
+            # ── Calcular resumen de cambios ──
+            cambios_lines = []
+            # Pedido fields
+            field_labels = {
+                'canal_id': 'Canal',
+                'cliente_id': 'Mayorista',
+                'nombre_comprador': 'Nombre comprador',
+                'monto_sena': 'Seña',
+                'telefono_envio': 'Teléfono (envío)',
+                'direccion_envio': 'Dirección (envío)',
+                'localidad_envio': 'Localidad',
+                'requiere_envio': 'Requiere envío',
+                'notas': 'Notas',
+            }
+            for field, label in field_labels.items():
+                old_val = pedido_antes.get(field)
+                if field == 'canal_id':
+                    new_val = pedido.canal_id
+                elif field == 'cliente_id':
+                    new_val = pedido.cliente_id
+                elif field == 'monto_sena':
+                    new_val = str(pedido.monto_sena)
+                elif field == 'requiere_envio':
+                    new_val = pedido.requiere_envio
+                else:
+                    new_val = str(getattr(pedido, field, '') or '')
+                old_val = str(old_val or '')
+                if old_val != new_val:
+                    old_display = _format_change_value(field, old_val)
+                    new_display = _format_change_value(field, new_val)
+                    cambios_lines.append(f'• {label}: {old_display} → {new_display}')
+
+            # Detalle fields
+            for d in pedido.items.filter(is_deleted=False):
+                d_key = str(d.pk)
+                if d_key in detalles_antes:
+                    dd = detalles_antes[d_key]
+                    old_precio = dd.get('precio_final_cobrado', '0')
+                    new_precio = str(d.precio_final_cobrado)
+                    if old_precio != new_precio:
+                        cambios_lines.append(
+                            f'• Ítem #{d.pk}: ${_fmt_num(old_precio)} → ${_fmt_num(new_precio)}'
+                        )
+                    old_mp = str(dd.get('metodo_pago_id') or '')
+                    new_mp = str(d.metodo_pago_id or '')
+                    if old_mp != new_mp:
+                        old_name = _metodo_name(old_mp)
+                        new_name = _metodo_name(new_mp)
+                        cambios_lines.append(
+                            f'• Ítem #{d.pk} método pago: {old_name} → {new_name}'
+                        )
+                    old_mon = dd.get('moneda_pago', 'ARS')
+                    new_mon = d.moneda_pago or 'ARS'
+                    if old_mon != new_mon:
+                        cambios_lines.append(
+                            f'• Ítem #{d.pk} moneda: {old_mon} → {new_mon}'
+                        )
+                    for cost_key, cost_label in [
+                        ('costo_insumos_manual', 'Costo insumos'),
+                        ('costo_corte_manual', 'Costo corte'),
+                        ('costo_confeccion_manual', 'Costo confección'),
+                    ]:
+                        old_cost = dd.get(cost_key, '0')
+                        new_cost = str(getattr(d, cost_key, '0') or '0')
+                        if old_cost != new_cost:
+                            cambios_lines.append(
+                                f'• Ítem #{d.pk} {cost_label}: ${_fmt_num(old_cost)} → ${_fmt_num(new_cost)}'
+                            )
+            # ──────────────────────────────────
+
+            if cambios_lines:
+                cambios_html = ''.join(f'<span class="block text-xs font-medium leading-relaxed">{line}</span>' for line in cambios_lines)
+                msg = (
+                    f'Pedido actualizado.'
+                    f'<div class="mt-2 mb-2">{cambios_html}</div>'
+                    f'<a href="{undo_url}" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-green-300 bg-green-100 text-green-800 text-xs font-bold hover:bg-green-200 transition cursor-pointer no-underline">'
+                    f'<i class="fas fa-undo-alt"></i> Deshacer cambios'
+                    f'</a>'
+                )
+            else:
+                msg = (
+                    f'Pedido actualizado (sin cambios detectados). '
+                    f'<a href="{undo_url}" class="inline-flex items-center gap-1 px-3 py-1 ml-2 rounded-lg border border-green-300 bg-green-100 text-green-800 text-xs font-bold hover:bg-green-200 transition cursor-pointer no-underline">'
+                    f'<i class="fas fa-undo-alt"></i> Deshacer cambios'
+                    f'</a>'
+                )
+            messages.success(request, mark_safe(msg))
             return redirect('ventas:pedido_detail', pk=pedido.pk)
         if line_errors:
             for msg in line_errors[:5]:
@@ -3560,3 +3716,60 @@ def reportes_mensuales(request):
     }
     
     return render(request, 'ventas/reportes_mensuales.html', contexto)
+
+
+# ═══════════════════════════════════════════════════════════════
+# Deshacer cambios de un pedido
+# ═══════════════════════════════════════════════════════════════
+
+@login_required
+@permiso_required('ventas.editar')
+def pedido_undo(request, pk):
+    """Restaura el pedido y sus detalles al estado previo a la última edición."""
+    pedido = get_object_or_404(Pedido, pk=pk)
+    undo_key = f'pedido_undo_{pk}'
+    data = request.session.get(undo_key)
+    if not data:
+        messages.warning(request, 'No hay cambios para deshacer (la sesión puede haber expirado).')
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    pedido_data = data.get('pedido', {})
+    detalles_data = data.get('detalles', {})
+
+    with transaction.atomic():
+        # Restaurar pedido
+        pedido.canal_id = pedido_data.get('canal_id', pedido.canal_id)
+        pedido.cliente_id = pedido_data.get('cliente_id')
+        pedido.nombre_comprador = pedido_data.get('nombre_comprador', '')
+        pedido.monto_sena = Decimal(pedido_data.get('monto_sena', '0') or '0')
+        pedido.telefono_envio = pedido_data.get('telefono_envio', '')
+        pedido.direccion_envio = pedido_data.get('direccion_envio', '')
+        pedido.localidad_envio = pedido_data.get('localidad_envio', '')
+        pedido.requiere_envio = pedido_data.get('requiere_envio', pedido.requiere_envio)
+        pedido.notas = pedido_data.get('notas', '')
+        pedido.save()
+
+        # Restaurar detalles
+        for d in pedido.items.filter(is_deleted=False):
+            d_key = str(d.pk)
+            if d_key in detalles_data:
+                dd = detalles_data[d_key]
+                d.precio_final_cobrado = Decimal(dd.get('precio_final_cobrado', '0') or '0')
+                d.metodo_pago_id = dd.get('metodo_pago_id') or None
+                d.moneda_pago = dd.get('moneda_pago', 'ARS')
+                d.costo_insumos_manual = Decimal(dd.get('costo_insumos_manual', '0') or '0')
+                d.costo_corte_manual = Decimal(dd.get('costo_corte_manual', '0') or '0')
+                d.costo_confeccion_manual = Decimal(dd.get('costo_confeccion_manual', '0') or '0')
+                d.save(update_fields=[
+                    'precio_final_cobrado', 'metodo_pago_id', 'moneda_pago',
+                    'costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual',
+                ])
+
+        pedido.calcular_total()
+
+    # Limpiar la sesión
+    del request.session[undo_key]
+    request.session.modified = True
+
+    messages.success(request, 'Cambios deshechos. El pedido volvió al estado anterior.')
+    return redirect('ventas:pedido_detail', pk=pk)

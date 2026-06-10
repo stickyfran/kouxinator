@@ -88,12 +88,12 @@ class Taller(SoftDeleteMixin):
     
     # Precios estándar
     precio_estandar_corte = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0, blank=True,
+        max_digits=12, decimal_places=2, default=0, blank=True,
         verbose_name="Precio estándar de corte",
         help_text="Precio que se asignará automáticamente al enviar a este taller"
     )
     precio_estandar_confeccion = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0, blank=True,
+        max_digits=12, decimal_places=2, default=0, blank=True,
         verbose_name="Precio estándar de confección",
         help_text="Precio que se asignará automáticamente al enviar a este taller"
     )
@@ -196,7 +196,7 @@ class HistorialPrecioInsumo(models.Model):
         'Insumo', on_delete=models.CASCADE, related_name='historial_precios'
     )
     fecha = models.DateTimeField(auto_now_add=True)
-    costo_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    costo_unitario = models.DecimalField(max_digits=12, decimal_places=2)
     moneda = models.CharField(max_length=3, choices=MONEDA_CHOICES, default='ARS')
     tipo_cambio_usado = models.DecimalField(
         max_digits=10, decimal_places=2, blank=True, null=True,
@@ -279,7 +279,7 @@ class Insumo(SoftDeleteMixin):
         verbose_name="Moneda"
     )
     costo_unitario = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0,
+        max_digits=12, decimal_places=2, default=0,
         verbose_name="Costo unitario",
         help_text="Precio de compra por unidad de medida"
     )
@@ -404,7 +404,7 @@ class CompraProveedor(models.Model):
     fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha")
     notas = models.TextField(blank=True, verbose_name="Notas")
     tipo_cambio = models.DecimalField(
-        max_digits=10, decimal_places=2, null=True, blank=True,
+        max_digits=12, decimal_places=2, null=True, blank=True,
         verbose_name="Tipo de cambio (ARS/USD)",
         help_text="Cotización del dólar al momento del remito"
     )
@@ -474,7 +474,7 @@ class DetalleCompra(models.Model):
     )
     cantidad = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Cantidad")
     precio_unitario = models.DecimalField(
-        max_digits=10, decimal_places=2, verbose_name="Precio unitario"
+        max_digits=12, decimal_places=2, verbose_name="Precio unitario"
     )
     moneda = models.CharField(
         max_length=3, choices=MONEDA_CHOICES, default='ARS',
@@ -513,7 +513,7 @@ class PagoProveedor(models.Model):
         null=True, blank=True, related_name='pagos_asociados',
         verbose_name="Remito asociado"
     )
-    monto = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Monto")
+    monto = models.DecimalField(max_digits=15, decimal_places=2, verbose_name="Monto")
     moneda = models.CharField(
         max_length=3, choices=MONEDA_CHOICES, default='ARS',
         verbose_name="Moneda del pago"
@@ -600,7 +600,7 @@ class Modelo(SoftDeleteMixin):
         verbose_name="Categoría de precio",
     )
     precio_lista = models.DecimalField(
-        max_digits=10, decimal_places=2, verbose_name="Precio de lista"
+        max_digits=14, decimal_places=2, verbose_name="Precio de lista"
     )
     woocommerce_sku = models.CharField(
         max_length=64,
@@ -634,7 +634,7 @@ class Modelo(SoftDeleteMixin):
         null=True, blank=True, verbose_name="Taller de corte"
     )
     costo_corte = models.DecimalField(
-        max_digits=10, decimal_places=2, null=True, blank=True,
+        max_digits=12, decimal_places=2, null=True, blank=True,
         verbose_name="Costo de corte por prenda",
         help_text="Dejar vacío para usar el precio estándar del taller"
     )
@@ -643,7 +643,7 @@ class Modelo(SoftDeleteMixin):
         null=True, blank=True, verbose_name="Taller de confección"
     )
     costo_confeccion = models.DecimalField(
-        max_digits=10, decimal_places=2, null=True, blank=True,
+        max_digits=12, decimal_places=2, null=True, blank=True,
         verbose_name="Costo de confección por prenda",
         help_text="Dejar vacío para usar el precio estándar del taller"
     )
@@ -803,7 +803,7 @@ class UnidadFisica(SoftDeleteMixin):
         null=True, blank=True, verbose_name="Taller de corte"
     )
     costo_corte_real = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0,
+        max_digits=12, decimal_places=2, default=0,
         verbose_name="Costo real de corte"
     )
 
@@ -813,7 +813,7 @@ class UnidadFisica(SoftDeleteMixin):
         null=True, blank=True, verbose_name="Taller de confección"
     )
     costo_confeccion_real = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0,
+        max_digits=12, decimal_places=2, default=0,
         verbose_name="Costo real de confección"
     )
 
@@ -1047,7 +1047,7 @@ class PagoTaller(models.Model):
     fecha = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de pago")
     tipo = models.CharField(max_length=20, choices=TIPO_PAGO, verbose_name="Tipo de pago")
     monto_total = models.DecimalField(
-        max_digits=12, decimal_places=2, default=0,
+        max_digits=15, decimal_places=2, default=0,
         verbose_name="Monto total pagado"
     )
     unidades = models.ManyToManyField(

@@ -146,10 +146,10 @@ class Pedido(SoftDeleteMixin):
     )
     fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
     monto_total = models.DecimalField(
-        max_digits=12, decimal_places=2, default=0, verbose_name="Monto total"
+        max_digits=15, decimal_places=2, default=0, verbose_name="Monto total"
     )
     monto_sena = models.DecimalField(
-        max_digits=12, decimal_places=2, default=0,
+        max_digits=15, decimal_places=2, default=0,
         verbose_name="Seña", help_text="Monto de seña/pago parcial"
     )
     # Datos de envío
@@ -240,17 +240,17 @@ class DetallePedido(SoftDeleteMixin):
     # Costos manuales para ítems "libres / a producción" (sin unidad_fisica).
     # Se usan en reportes cuando no hay UnidadFisica para derivar costos reales.
     costo_insumos_manual = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal('0'),
+        max_digits=15, decimal_places=2, default=Decimal('0'),
         verbose_name="Costo insumos (manual)",
         help_text="Usar si el item no tiene unidad física asociada",
     )
     costo_corte_manual = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal('0'),
+        max_digits=15, decimal_places=2, default=Decimal('0'),
         verbose_name="Costo corte (manual)",
         help_text="Usar si el item no tiene unidad física asociada",
     )
     costo_confeccion_manual = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal('0'),
+        max_digits=15, decimal_places=2, default=Decimal('0'),
         verbose_name="Costo confección (manual)",
         help_text="Usar si el item no tiene unidad física asociada",
     )
@@ -270,7 +270,7 @@ class DetallePedido(SoftDeleteMixin):
 class PagoPedido(models.Model):
     """Pago parcial (seña) o total asociado a un pedido."""
     pedido = models.ForeignKey(Pedido, related_name='pagos', on_delete=models.CASCADE)
-    monto = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Monto")
+    monto = models.DecimalField(max_digits=15, decimal_places=2, verbose_name="Monto")
     metodo_pago = models.ForeignKey(
         MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
         verbose_name="Método de pago"
@@ -413,7 +413,7 @@ class CostoTramoEnvio(models.Model):
         verbose_name="Tramo"
     )
     costo_estandar = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0,
+        max_digits=12, decimal_places=2, default=0,
         verbose_name="Costo estándar"
     )
 

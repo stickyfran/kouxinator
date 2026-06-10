@@ -168,10 +168,27 @@
       @media (min-width: 768px) {
           #sidebar.sidebar-collapsed ~ #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
+
+      /* ── Validation error states (PrecioFormatter) ── */
+      input.pf-error-state,
+      select.pf-error-state {
+        border-color: #ef4444 !important;
+        box-shadow: 0 0 0 2px rgba(239,68,68,0.15) !important;
+      }
+      .pf-error-msg {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #ef4444;
+      }
    </style>
     <script>
     /* ── PrecioFormatter: formatea inputs monetarios con separador de miles ── */
     var PrecioFormatter = (function() {
+        var MAX_VALUE = 9999999999999; /* 13 dígitos máximo */
+        var MAX_DIGITS = 13;
+
         function parse(str) {
             return parseFloat(String(str).replace(/\./g, '').replace(',', '.')) || 0;
         }
@@ -184,11 +201,46 @@
             input._pfBound = true;
             input.addEventListener('input', function() {
                 var digits = this.value.replace(/[^0-9]/g, '');
-                if (digits === '') { this.value = ''; return; }
+                if (digits === '') { this.value = ''; clearError(this); return; }
+                // Limitar cantidad de dígitos
+                if (digits.length > MAX_DIGITS) {
+                    digits = digits.slice(0, MAX_DIGITS);
+                    showError(this, 'Máximo ' + MAX_DIGITS + ' dígitos');
+                } else {
+                    clearError(this);
+                }
                 var cursor = this.selectionEnd, oldLen = this.value.length;
                 this.value = parseInt(digits, 10).toLocaleString('es-AR');
                 try { this.setSelectionRange(cursor + this.value.length - oldLen, cursor + this.value.length - oldLen); } catch(e) {}
             });
+        }
+        function validate(input) {
+            var raw = input.value;
+            if (!raw || raw.trim() === '') return { valid: true }; // empty is OK, forms handle required
+            var parsed = parse(raw);
+            if (parsed > MAX_VALUE) {
+                return { valid: false, msg: 'El valor excede el máximo permitido' };
+            }
+            if (isNaN(parsed) || parsed < 0) {
+                return { valid: false, msg: 'Ingresá un número válido' };
+            }
+            return { valid: true };
+        }
+        function showError(input, msg) {
+            input.classList.add('pf-error-state');
+            // Buscar o crear el mensaje de error
+            var err = input.parentNode.querySelector('.pf-error-msg');
+            if (!err) {
+                err = document.createElement('p');
+                err.className = 'pf-error-msg';
+                input.parentNode.insertBefore(err, input);
+            }
+            err.textContent = msg;
+        }
+        function clearError(input) {
+            input.classList.remove('pf-error-state');
+            var err = input.parentNode.querySelector('.pf-error-msg');
+            if (err) err.remove();
         }
         function init(scope) {
             (scope || document).querySelectorAll('[data-pf]').forEach(function(inp) {
@@ -201,24 +253,35 @@
             (scope || document).querySelectorAll('form').forEach(function(form) {
                 if (form._pfBound) return;
                 form._pfBound = true;
-                form.addEventListener('submit', function() {
-                    // Elementos dentro del form
-                    form.querySelectorAll('[data-pf]').forEach(function(inp) {
-                        inp.value = parse(inp.value) || 0;
-                    });
-                    // Elementos fuera del form pero vinculados vía form="id"
+                form.addEventListener('submit', function(e) {
+                    var hasErrors = false;
+                    // Validar todos los [data-pf] vinculados a este form
                     var fid = form.getAttribute('id');
+                    var allInputs = form.querySelectorAll('[data-pf]');
                     if (fid) {
-                        document.querySelectorAll('[data-pf][form="' + fid + '"]').forEach(function(inp) {
-                            inp.value = parse(inp.value) || 0;
-                        });
+                        var external = document.querySelectorAll('[data-pf][form="' + fid + '"]');
+                        allInputs = new Set([...allInputs, ...external]);
+                    }
+                    allInputs.forEach(function(inp) {
+                        inp.value = parse(inp.value) || 0;
+                        var result = validate(inp);
+                        if (!result.valid) {
+                            showError(inp, result.msg);
+                            hasErrors = true;
+                        } else {
+                            clearError(inp);
+                        }
+                    });
+                    if (hasErrors) {
+                        e.preventDefault();
+                        e.stopPropagation();
                     }
                 });
             });
         }
         var ready = function(fn) { document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn(); };
         ready(function() { init(document); bindForms(document); });
-        return { parse: parse, set: set, attach: attach, init: init, bindForms: bindForms };
+        return { parse: parse, set: set, attach: attach, init: init, bindForms: bindForms, validate: validate, showError: showError, clearError: clearError };
     })();
     </script>
 </head>
@@ -412,14 +475,6 @@
                         </div>
                     </a>
 
-                    <!-- Campana de notificaciones -->
-                    <button onclick="toggleNotificationBellSidebar()" class="relative flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Notificaciones">
-                        <i class="fas fa-bell"></i>
-                        {% if notificaciones_count %}
-                        <span class="absolute top-1 right-1 bg-red-500 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full leading-none">{{ notificaciones_count }}</span>
-                        {% endif %}
-                    </button>
-
                     <!-- Modo oscuro / claro -->
                     <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="relative flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cambiar tema" aria-label="Cambiar tema claro/oscuro">
                         <i class="fas fa-moon" id="themeToggleIcon"></i>
@@ -429,26 +484,6 @@
                     <a href="{% url 'logout' %}" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
                         <i class="fas fa-right-from-bracket"></i>
                     </a>
-                </div>
-
-                <!-- Notifications panel (hidden by default) -->
-                <div id="notificationsPanelSidebar" class="hidden border-t border-slate-700 mt-3 pt-3 max-h-64 overflow-y-auto space-y-2">
-                    {% if notificaciones_recientes %}
-                        {% for notif in notificaciones_recientes %}
-                        <a href="{{ notif.get_absolute_url }}" class="block p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition text-xs text-slate-200">
-                            <p class="font-semibold text-white truncate">{{ notif.titulo }}</p>
-                            <p class="text-slate-400 text-[11px] truncate">{{ notif.mensaje|truncatewords:10 }}</p>
-                            <p class="text-slate-500 text-[10px] mt-1">{{ notif.fecha_creacion|date:"d/m H:i" }}</p>
-                        </a>
-                        {% endfor %}
-                        {% if notificaciones_recientes|length >= 5 %}
-                        <a href="{% url 'notificaciones:notificacion_list' %}" class="block p-2 text-center text-xs text-indigo-400 hover:text-indigo-300 transition font-semibold">
-                            Ver todas las notificaciones
-                        </a>
-                        {% endif %}
-                    {% else %}
-                    <p class="text-xs text-slate-500 text-center py-2">Sin notificaciones</p>
-                    {% endif %}
                 </div>
             </div>
         </aside>
@@ -619,7 +654,7 @@
                     {% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border border-amber-200
                     {% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">
                     <i class="fas {% if message.tags == 'success' %}fa-check-circle{% elif message.tags == 'error' %}fa-exclamation-circle{% elif message.tags == 'warning' %}fa-exclamation-triangle{% else %}fa-info-circle{% endif %}"></i>
-                    {{ message }}
+                    {{ message|safe }}
                 </div>
                 {% endfor %}
             </div>
@@ -630,6 +665,7 @@
                 {% block content %}{% endblock %}
             </section>
         </main>
+        {% block floating_buttons %}{% endblock %}
     </div>
 
     <script>

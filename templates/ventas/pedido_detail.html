@@ -5,37 +5,6 @@
 {% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
 
 {% block content %}
-<style>
-#pedido-edit button[type="submit"][form="pedidoEditForm"] {
-    position: fixed !important;
-    bottom: 24px !important;
-    right: 24px !important;
-    z-index: 9999 !important;
-    display: flex !important;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.875rem 1.75rem;
-    font-weight: 700;
-    font-size: 1rem;
-    border-radius: 0.75rem;
-    border: none;
-    cursor: pointer;
-    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
-}
-#pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
-    filter: brightness(1.05);
-}
-@media (max-width: 768px) {
-    #pedido-edit button[type="submit"][form="pedidoEditForm"] {
-        bottom: 16px !important;
-        right: 16px !important;
-        padding: 0.75rem 1.25rem;
-        font-size: 0.875rem;
-    }
-}
-</style>
 <!-- Header del Pedido (resumen siempre visible) -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
     <div class="sm:flex sm:items-start sm:justify-between">
@@ -421,14 +390,6 @@
         </form>
     </div>
 </div>
-
-{% if 'ventas.editar' in user_permisos %}
-<div id="pedido-edit">
-    <button type="submit" form="pedidoEditForm">
-        <i class="fas fa-save"></i> Guardar pedido
-    </button>
-</div>
-{% endif %}
 
 {% if items_cambiados %}
 <!-- Camperas cambiadas (historial de cambios) -->
@@ -1258,28 +1219,47 @@
     </div>
 </div>
 
-{# Solo usuarios con edición tienen pedidoEditForm; el script comprueba existencia #}
-<div id="pedido-unsaved-modal" class="hidden fixed inset-0 z-[11000] flex items-center justify-center p-4 bg-black/45" aria-modal="true" role="dialog" aria-labelledby="pedido-unsaved-title">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-amber-200 bg-amber-50 flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
-            </div>
-            <div class="min-w-0">
-                <h2 id="pedido-unsaved-title" class="text-lg font-bold text-slate-900">¿Salir sin guardar?</h2>
-                <p class="text-sm text-slate-600 mt-1">Hay cambios en este pedido que no se guardaron con <strong class="text-indigo-700">Guardar pedido</strong>.</p>
-            </div>
-        </div>
-        <div class="px-5 py-4 overflow-y-auto flex-1">
-            <p class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">Cambios pendientes</p>
-            <ul id="pedido-unsaved-list" class="text-sm text-slate-800 space-y-2 list-disc pl-5"></ul>
-        </div>
-        <div class="px-5 py-4 border-t border-slate-100 flex flex-wrap justify-end gap-2 bg-slate-50">
-            <button type="button" id="pedido-unsaved-cancel" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-white transition cursor-pointer">Seguir editando</button>
-            <button type="button" id="pedido-unsaved-leave" class="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition cursor-pointer shadow-sm">Salir sin guardar</button>
-        </div>
-    </div>
+{% endblock %}
+
+{% block floating_buttons %}
+<style>
+#pedido-edit button[type="submit"][form="pedidoEditForm"] {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9999 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 1rem;
+    border-radius: 0.75rem;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+}
+#pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
+    filter: brightness(1.05);
+}
+@media (max-width: 768px) {
+    #pedido-edit button[type="submit"][form="pedidoEditForm"] {
+        bottom: 16px !important;
+        right: 16px !important;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.875rem;
+    }
+}
+</style>
+{% if 'ventas.editar' in user_permisos %}
+<div id="pedido-edit">
+    <button type="submit" form="pedidoEditForm">
+        <i class="fas fa-save"></i> Guardar pedido
+    </button>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -1809,204 +1789,6 @@
             }
         });
     }
-})();
-(function() {
-    var form = document.getElementById('pedidoEditForm');
-    if (!form) return;
-
-    var baseline = {};
-    var pendingNav = null;
-    var submitting = false;
-
-    function getControls() {
-        var list = [];
-        form.querySelectorAll('input, select, textarea').forEach(function(el) { list.push(el); });
-        document.querySelectorAll('[form="pedidoEditForm"]').forEach(function(el) { list.push(el); });
-        return list;
-    }
-
-    function rawValue(el) {
-        if (el.type === 'checkbox') return el.checked ? '1' : '0';
-        if (el.type === 'radio') return el.checked ? String(el.value) : '__unchecked__';
-        return String(el.value != null ? el.value : '').trim();
-    }
-
-    function captureBaseline() {
-        baseline = {};
-        getControls().forEach(function(el) {
-            var name = el.name;
-            if (!name || name === 'csrfmiddlewaretoken') return;
-            baseline[name] = rawValue(el);
-        });
-    }
-
-    function isDirty() {
-        var dirty = false;
-        getControls().forEach(function(el) {
-            var name = el.name;
-            if (!name || name === 'csrfmiddlewaretoken') return;
-            if (!Object.prototype.hasOwnProperty.call(baseline, name)) return;
-            var cur = rawValue(el);
-            if (cur !== baseline[name]) dirty = true;
-        });
-        return dirty;
-    }
-
-    function shorten(str, maxLen) {
-        str = String(str || '');
-        if (str.length <= maxLen) return str || '—';
-        return str.slice(0, maxLen) + '…';
-    }
-
-    function displayValue(el, raw) {
-        if (el.type === 'checkbox') return raw === '1' ? 'Sí' : 'No';
-        if (el.tagName === 'SELECT') {
-            var opt = Array.prototype.find.call(el.options, function(o) { return String(o.value) === String(raw); });
-            return opt ? shorten(opt.textContent.trim(), 120) : shorten(raw, 120);
-        }
-        return shorten(raw, 100);
-    }
-
-    function labelForField(name) {
-        var map = {
-            canal: 'Canal',
-            cliente: 'Mayorista',
-            nombre_comprador: 'Nombre comprador',
-            telefono_envio: 'Teléfono (envío)',
-            direccion_envio: 'Dirección (envío)',
-            localidad_envio: 'Localidad (envío)',
-            requiere_envio: 'Requiere envío',
-            notas: 'Notas',
-            monto_sena: 'Seña',
-            edit_pedido: null
-        };
-        if (Object.prototype.hasOwnProperty.call(map, name)) return map[name];
-
-        var m = name.match(/^detalle_(\d+)_precio_final_cobrado$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Precio cobrado';
-        m = name.match(/^detalle_(\d+)_metodo_pago$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Método de pago';
-        m = name.match(/^detalle_(\d+)_moneda_pago$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Moneda';
-        m = name.match(/^detalle_(\d+)_costo_insumos_manual$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Costo insumos (manual)';
-        m = name.match(/^detalle_(\d+)_costo_corte_manual$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Costo corte (manual)';
-        m = name.match(/^detalle_(\d+)_costo_confeccion_manual$/);
-        if (m) return 'Ítem línea #' + m[1] + ' — Costo confección (manual)';
-
-        return 'Campo "' + name + '"';
-    }
-
-    function summarizeChanges() {
-        var lines = [];
-        getControls().forEach(function(el) {
-            var name = el.name;
-            if (!name || name === 'csrfmiddlewaretoken' || name === 'edit_pedido') return;
-            if (!Object.prototype.hasOwnProperty.call(baseline, name)) return;
-            var cur = rawValue(el);
-            var orig = baseline[name];
-            if (cur === orig) return;
-            var label = labelForField(name);
-            if (!label) return;
-            var oDisp = displayValue(el, orig === '__unchecked__' ? '' : orig);
-            var cDisp = displayValue(el, cur === '__unchecked__' ? '' : cur);
-            lines.push(label + ': «' + oDisp + '» → «' + cDisp + '»');
-        });
-        return lines;
-    }
-
-    function openUnsavedModal(lines) {
-        var modal = document.getElementById('pedido-unsaved-modal');
-        var ul = document.getElementById('pedido-unsaved-list');
-        if (!modal || !ul) return;
-        ul.innerHTML = '';
-        if (!lines.length) {
-            var li = document.createElement('li');
-            li.textContent = 'Se modificó algún dato del pedido (revisá cliente, ítems o notas).';
-            ul.appendChild(li);
-        } else {
-            lines.forEach(function(text) {
-                var li = document.createElement('li');
-                li.textContent = text;
-                ul.appendChild(li);
-            });
-        }
-        modal.classList.remove('hidden');
-    }
-
-    function closeUnsavedModal() {
-        var modal = document.getElementById('pedido-unsaved-modal');
-        if (modal) modal.classList.add('hidden');
-        pendingNav = null;
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', captureBaseline);
-    } else {
-        captureBaseline();
-    }
-
-    form.addEventListener('submit', function() {
-        submitting = true;
-    });
-
-    window.addEventListener('beforeunload', function(e) {
-        if (submitting || !isDirty()) return;
-        e.preventDefault();
-        e.returnValue = '';
-    });
-
-    document.addEventListener('click', function(e) {
-        if (!isDirty() || submitting) return;
-        var a = e.target.closest('a[href]');
-        if (!a) return;
-        if (a.closest('#pedido-unsaved-modal')) return;
-        var href = a.getAttribute('href');
-        if (!href || href.indexOf('javascript:') === 0) return;
-        if (a.getAttribute('download') != null) return;
-        if ((a.getAttribute('target') || '').toLowerCase() === '_blank') return;
-        if (href.charAt(0) === '#') return;
-
-        var url;
-        try {
-            url = new URL(href, window.location.href);
-        } catch (err) {
-            return;
-        }
-
-        if (url.origin !== window.location.origin) return;
-
-        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-
-        e.preventDefault();
-        pendingNav = url.href;
-        openUnsavedModal(summarizeChanges());
-    }, true);
-
-    var btnCancel = document.getElementById('pedido-unsaved-cancel');
-    var btnLeave = document.getElementById('pedido-unsaved-leave');
-    if (btnCancel) btnCancel.addEventListener('click', closeUnsavedModal);
-    if (btnLeave) {
-        btnLeave.addEventListener('click', function() {
-            var dest = pendingNav;
-            closeUnsavedModal();
-            if (dest) window.location.href = dest;
-        });
-    }
-
-    var unsavedModalEl = document.getElementById('pedido-unsaved-modal');
-    if (unsavedModalEl) {
-        unsavedModalEl.addEventListener('click', function(e) {
-            if (e.target === unsavedModalEl) closeUnsavedModal();
-        });
-    }
-
-    document.addEventListener('keydown', function(e) {
-        if (e.key !== 'Escape') return;
-        var m = document.getElementById('pedido-unsaved-modal');
-        if (m && !m.classList.contains('hidden')) closeUnsavedModal();
-    });
 })();
 </script>
 {% endblock %}
