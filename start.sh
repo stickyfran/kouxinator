@@ -14,7 +14,7 @@ fi
 
 # Aplicar migraciones pendientes
 echo "Verificando migraciones..."
-python manage.py migrate --run-syncdb 2>/dev/null || true
+python manage.py migrate --run-syncdb
 
 # Generar certificado SSL si no existe
 if [ ! -f "ssl/cert.pem" ]; then

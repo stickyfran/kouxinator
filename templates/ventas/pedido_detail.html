@@ -221,7 +221,7 @@
                         {% if d.unidad_fisica and d.unidad_fisica.estado_produccion == 'VENDIDO' and 'ventas.editar' in user_permisos %}
                         <button type="button"
                                 onclick="openArregloModal({{ d.pk }}, {{ d.unidad_fisica.pk }})"
-                                class="text-amber-600 hover:text-amber-800 font-semibold whitespace-nowrap">
+                                class="text-amber-600 hover:text-amber-800 font-semibold whitespace-nowrap cursor-pointer">
                             <i class="fas fa-tools mr-1"></i>Arreglo
                         </button>
                         {% endif %}
@@ -954,6 +954,50 @@
     </div>
 </div>
 
+{% endblock %}
+
+{% block floating_buttons %}
+<style>
+#pedido-edit button[type="submit"][form="pedidoEditForm"] {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9999 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 1rem;
+    border-radius: 0.75rem;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+}
+#pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
+    filter: brightness(1.05);
+}
+@media (max-width: 768px) {
+    #pedido-edit button[type="submit"][form="pedidoEditForm"] {
+        bottom: 16px !important;
+        right: 16px !important;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.875rem;
+    }
+}
+</style>
+{% if 'ventas.editar' in user_permisos %}
+<div id="pedido-edit">
+    <button type="submit" form="pedidoEditForm">
+        <i class="fas fa-save"></i> Guardar pedido
+    </button>
+</div>
+{% endif %}
+
+<!-- ═══ MODALES (fuera del section para evitar el contain:paint de #app-main > section) ═══ -->
+
 <!-- Modal de Arreglo -->
 <div id="arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg mx-4">
@@ -1277,47 +1321,6 @@
     </div>
 </div>
 
-{% endblock %}
-
-{% block floating_buttons %}
-<style>
-#pedido-edit button[type="submit"][form="pedidoEditForm"] {
-    position: fixed !important;
-    bottom: 24px !important;
-    right: 24px !important;
-    z-index: 9999 !important;
-    display: flex !important;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.875rem 1.75rem;
-    font-weight: 700;
-    font-size: 1rem;
-    border-radius: 0.75rem;
-    border: none;
-    cursor: pointer;
-    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
-}
-#pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
-    filter: brightness(1.05);
-}
-@media (max-width: 768px) {
-    #pedido-edit button[type="submit"][form="pedidoEditForm"] {
-        bottom: 16px !important;
-        right: 16px !important;
-        padding: 0.75rem 1.25rem;
-        font-size: 0.875rem;
-    }
-}
-</style>
-{% if 'ventas.editar' in user_permisos %}
-<div id="pedido-edit">
-    <button type="submit" form="pedidoEditForm">
-        <i class="fas fa-save"></i> Guardar pedido
-    </button>
-</div>
-{% endif %}
 {% endblock %}
 
 {% block extra_js %}

@@ -9,7 +9,15 @@ echo.
 call .\venv\Scripts\activate.bat
 
 echo Aplicando migraciones pendientes...
-python manage.py migrate --run-syncdb 2>nul
+python manage.py migrate --run-syncdb
+if %errorlevel% neq 0 (
+    echo.
+    echo [91mERROR: Las migraciones fallaron. Revisa el mensaje arriba.[0m
+    echo [91mEl servidor NO se iniciara para evitar errores en runtime.[0m
+    echo.
+    pause
+    exit /b 1
+)
 
 echo.
 if not exist "ssl\cert.pem" (

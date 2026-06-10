@@ -202,6 +202,7 @@
                         <th class="px-4 py-3 text-center">Fecha Corte</th>
                         <th class="px-4 py-3 text-center">Pago</th>
                         <th class="px-4 py-3 text-center">Fecha Pago</th>
+                        <th class="px-4 py-3 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -246,6 +247,15 @@
                                 {{ unidad.fecha_pago_corte|date:"d/m/Y H:i" }}
                             {% else %}
                                 <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
+                            <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
                             {% endif %}
                         </td>
                     </tr>
@@ -316,6 +326,7 @@
                         <th class="px-4 py-3 text-left">Modelo</th>
                         <th class="px-4 py-3 text-center">Costo</th>
                         <th class="px-4 py-3 text-center">Fecha Ingreso</th>
+                        <th class="px-4 py-3 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -349,6 +360,15 @@
                                 {{ unidad.fecha_confeccion|date:"d/m/Y H:i" }}
                             {% else %}
                                 <span class="text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
+                            <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
                             {% endif %}
                         </td>
                     </tr>
@@ -404,6 +424,7 @@
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
                         <th class="px-3 py-2 text-center">Monto</th>
+                        <th class="px-3 py-2 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -437,6 +458,15 @@
                                    placeholder="${{ u.costo_corte_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-corte w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            {% if u.estado_produccion != 'STOCK' and u.estado_produccion != 'VENDIDO' %}
+                            <a href="{% url 'produccion:imprimir_corte' u.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -519,6 +549,7 @@
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
                         <th class="px-3 py-2 text-center">Monto</th>
+                        <th class="px-3 py-2 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -552,6 +583,15 @@
                                    placeholder="${{ u.costo_confeccion_real }}"
                                    inputmode="decimal" autocomplete="off"
                                    class="js-monto-conf w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none">
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            {% if u.estado_produccion != 'STOCK' and u.estado_produccion != 'VENDIDO' %}
+                            <a href="{% url 'produccion:imprimir_corte' u.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -852,6 +892,7 @@
                         <th class="px-3 py-2 text-center">Fecha de Realización</th>
                         <th class="px-3 py-2 text-center">Remito</th>
                         <th class="px-3 py-2 text-center">Detalle</th>
+                        <th class="px-3 py-2 text-center w-10"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -896,6 +937,15 @@
                             <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold transition text-xs">
                                 <i class="fas fa-edit"></i>
                             </a>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
+                            <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                               title="Imprimir etiqueta">
+                                <i class="fas fa-print text-sm"></i>
+                            </a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}

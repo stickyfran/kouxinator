@@ -57,15 +57,17 @@ else {
     Write-Log "   ✓ CSS actualizado" "ok"
 }
 
-# Verificar base de datos
-Write-Log "`n🗄️  Verificando base de datos..." "info"
-if (-not (Test-Path ".\db.sqlite3")) {
-    Write-Log "   ⚠️  db.sqlite3 no encontrada, creando..." "warn"
-    python manage.py migrate
+# Verificar y aplicar migraciones
+Write-Log "`n🗄️  Aplicando migraciones pendientes..." "info"
+python manage.py migrate
+if ($LASTEXITCODE -ne 0) {
+    Write-Log "   ❌ ERROR: Las migraciones fallaron. Revisa el mensaje arriba." "error"
+    Write-Log "   ❌ El servidor NO se iniciara para evitar errores en runtime." "error"
+    Read-Host "   Presiona ENTER para salir"
+    Pop-Location
+    exit 1
 }
-else {
-    Write-Log "   ✓ Base de datos lista" "ok"
-}
+Write-Log "   ✓ Migraciones aplicadas correctamente" "ok"
 
 # Generar certificado SSL si no existe
 if (-not (Test-Path ".\ssl\cert.pem")) {

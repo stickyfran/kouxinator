@@ -275,6 +275,7 @@ if (document.getElementById('select-all-en-corte')) {
                     <th class="px-4 py-3 text-center">Fecha Corte</th>
                     <th class="px-4 py-3 text-center">Pago</th>
                     <th class="px-4 py-3 text-center">Fecha Pago</th>
+                    <th class="px-4 py-3 text-center w-10"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -328,6 +329,15 @@ if (document.getElementById('select-all-en-corte')) {
                             {{ unidad.fecha_pago_corte|date:"d/m/Y H:i" }}
                         {% else %}
                             <span class="text-slate-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
+                        <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                           class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                           title="Imprimir etiqueta">
+                            <i class="fas fa-print text-sm"></i>
+                        </a>
                         {% endif %}
                     </td>
                 </tr>
@@ -398,6 +408,7 @@ if (document.getElementById('select-all-corte-listo')) {
                     <th class="px-4 py-3 text-center">Costo</th>
                     <th class="px-4 py-3 text-center">Pago</th>
                     <th class="px-4 py-3 text-center">Ingresó</th>
+                    <th class="px-4 py-3 text-center w-10"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -446,6 +457,15 @@ if (document.getElementById('select-all-corte-listo')) {
                     </td>
                     <td class="px-4 py-3 text-center text-xs text-slate-600">
                         {{ unidad.fecha_confeccion|date:"d/m H:i" }}
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
+                        <a href="{% url 'produccion:imprimir_corte' unidad.pk %}" target="_blank"
+                           class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"
+                           title="Imprimir etiqueta">
+                            <i class="fas fa-print text-sm"></i>
+                        </a>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
