@@ -69,13 +69,48 @@
     <link rel="stylesheet" href="{% static 'css/output.css' %}">
     <link rel="stylesheet" href="{% static 'css/dark-mode.css' %}">
     <link rel="stylesheet" href="{% static 'fontawesome/css/all.min.css' %}">
-    {# Layout + sidebar collapse CSS mínimo (necesario inline para evitar flash) #}
+    {# Layout + sidebar collapse CSS mínimo + View Transitions (necesario inline para evitar flash) #}
     <style>
       html { font-size: 15px; }
       @media (max-width: 640px) { html { font-size: 14px; } }
       @media (min-width: 1280px) { html { font-size: 16px; } }
       @media (min-width: 768px) {
         #app-main { margin-left: 16rem; width: calc(100% - 16rem); max-width: 100%; }
+      }
+
+      /* ── View Transitions: morph suave entre páginas (Chromium 111+) ─────── */
+      @view-transition {
+        navigation: auto;
+      }
+      /* Sidebar y header: view-transition-name fijo = no se animan (estables) */
+      #sidebar { view-transition-name: sidebar; }
+      header    { view-transition-name: header; }
+      /* Contenido principal: el morph ocurre solo en esta capa */
+      #app-main > section { view-transition-name: page-content; }
+      /* View Transition más rápida: 150ms en vez de 250ms default */
+      ::view-transition-group(*) { animation-duration: 0.15s; }
+      /* Sidebar y header: sin animación (se mantienen fijos) */
+      ::view-transition-group(sidebar),
+      ::view-transition-group(header) { animation: none; }
+
+      /* ── NProgress-style loading bar ──────────────────────────────────── */
+      #nav-progress {
+        position: fixed; top: 0; left: 0; z-index: 9999;
+        width: 0; height: 3px;
+        background: linear-gradient(90deg, #6366f1, #818cf8, #a78bfa);
+        transition: width 0.15s ease;
+        opacity: 0; pointer-events: none;
+      }
+      #nav-progress.active {
+        opacity: 1;
+        animation: navProg 2s cubic-bezier(0.4, 0, 1, 1) forwards;
+      }
+      @keyframes navProg {
+        0%   { width: 0; }
+        30%  { width: 30%; }
+        60%  { width: 60%; }
+        90%  { width: 85%; }
+        100% { width: 92%; }
       }
 
       #sidebar { contain: layout style; content-visibility: auto; transition: width 0.25s ease; }
@@ -188,22 +223,8 @@
     </script>
 </head>
 <body class="bg-slate-50 font-sans text-slate-900 min-h-screen overflow-x-hidden">
-    {# View Transitions: animación de morph entre páginas (Chromium 111+) #}
-    <style>
-        @view-transition {
-            navigation: auto;
-        }
-        /* Sidebar y header: estables, sin animación de transición */
-        #sidebar { view-transition-name: sidebar; }
-        header { view-transition-name: header; }
-        /* Contenido principal: animación de morph suave */
-        #app-main > section { view-transition-name: page-content; }
-        /* Evitar animación en la primera carga */
-        html:not(.vt-active)::view-transition-old(root),
-        html:not(.vt-active)::view-transition-new(root) {
-            animation: none;
-        }
-    </style>
+    {# NProgress-style loading bar: feedback visual al hacer click en cualquier link #}
+    <div id="nav-progress"></div>
     <div class="flex min-h-screen">
 
         <!-- ═══════════ SIDEBAR ═══════════ -->
@@ -676,6 +697,33 @@
         } catch(e) {}
         document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.setProperty('color',t,'important')});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.removeProperty('color')})});
         if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
+
+        /* ── View Transitions: skip animation on first load (pageswap is a real navigation) ── */
+        var __vtFirstLoad = true;
+        window.addEventListener('pageswap', function() { __vtFirstLoad = false; });
+        /* On BFCache restore, also skip animation */
+        window.addEventListener('pageshow', function(e) { if (e.persisted) { try { document.documentElement.classList.add('skip-vt'); } catch(_){} } });
+        window.addEventListener('pagehide', function() { try { document.documentElement.classList.remove('skip-vt'); } catch(_){} });
+
+        /* ── NProgress: show loading bar on internal link clicks ── */
+        (function(){
+            var bar = document.getElementById('nav-progress');
+            if (!bar) return;
+            document.addEventListener('click', function(e){
+                var link = e.target.closest('a[href]');
+                if (!link) return;
+                var href = link.getAttribute('href');
+                // Skip external, javascript:, #, admin, logout, tel:, mailto:
+                if (!href || href.startsWith('javascript:') || href === '#' || href.startsWith('tel:') || href.startsWith('mailto:') || href.startsWith('http')) return;
+                if (href.startsWith('/admin') || href.startsWith('/logout')) return;
+                // Skip if it's a form submit or has data-no-progress
+                if (link.hasAttribute('data-no-progress')) return;
+                bar.classList.add('active');
+            });
+            /* Hide bar when page is fully loaded (including BFCache restore) */
+            window.addEventListener('pageshow', function(){ bar.classList.remove('active'); });
+            window.addEventListener('load', function(){ setTimeout(function(){ bar.classList.remove('active'); }, 100); });
+        })();
 
         /* ── Header Badge Dropdowns ── */
         function toggleDropdown(id){

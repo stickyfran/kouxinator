@@ -349,7 +349,7 @@ def dashboard(request):
                 'por_canal': por_canal,
                 'por_estado': por_estado,
                 'procesando_count': procesando_count,
-            }, 60)
+            }, 120)
 
     # Historial: filtrar por fecha, mantener como queryset (no materializar)
     fecha_hace_3_meses = timezone.now() - timedelta(days=90)

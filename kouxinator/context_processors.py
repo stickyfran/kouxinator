@@ -59,11 +59,12 @@ def talleres_context(request):
     if not request.user.is_authenticated:
         return {}
     
-    # Cache talleres for 60 seconds — they rarely change
+    # Cache talleres for 70 seconds — they rarely change
+    # (staggered TTL: 70s vs 55s nav_badges vs 65s notificaciones avoids cache stampede)
     talleres = cache.get('talleres_menu')
     if talleres is None:
         talleres = list(Taller.objects.filter(is_deleted=False).order_by('nombre').values('pk', 'nombre', 'tipo'))
-        cache.set('talleres_menu', talleres, 60)
+        cache.set('talleres_menu', talleres, 70)
     
     # Detectar taller activo por URL
     active_taller_id = None
@@ -94,7 +95,7 @@ def _unidad_label(u):
 
 
 def nav_badges_context(request):
-    """Inyecta contadores y listas recientes para los badges del header (cacheado 30s)."""
+    """Inyecta contadores y listas recientes para los badges del header (cacheado 55s, staggered vs 70s/65s)."""
     if not request.user.is_authenticated:
         return {}
 
@@ -183,7 +184,7 @@ def nav_badges_context(request):
             'badge_confeccion': len(confeccion_qs),
             'badge_confeccion_items': confeccion_list,
         }
-        cache.set('nav_badges', cached, 60)
+        cache.set('nav_badges', cached, 55)
 
     return cached
 

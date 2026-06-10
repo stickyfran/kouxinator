@@ -17,7 +17,8 @@ def notificaciones_context(request):
                 leida=False,
             ).order_by('-fecha')[:6]
         )
-        cache.set(cache_key, recientes, 60)
+        # Staggered TTL (65s vs 55s nav_badges vs 70s talleres_menu — evita cache stampede)
+        cache.set(cache_key, recientes, 65)
     count = len(recientes)
     return {
         'notificaciones_count': count,
