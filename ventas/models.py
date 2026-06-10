@@ -220,7 +220,7 @@ class DetallePedido(SoftDeleteMixin):
         help_text="Para items personalizados sin modelo/unidad",
     )
     precio_final_cobrado = models.DecimalField(
-        max_digits=14, decimal_places=2, verbose_name="Precio final cobrado",
+        max_digits=16, decimal_places=2, verbose_name="Precio final cobrado",
         help_text="Precio personalizado si se negoció"
     )
     metodo_pago = models.ForeignKey(
@@ -530,7 +530,7 @@ class DetalleRemito(models.Model):
         verbose_name="Detalle de pedido"
     )
     precio = models.DecimalField(
-        max_digits=14, decimal_places=2,
+        max_digits=16, decimal_places=2,
         verbose_name="Precio al momento de entrega"
     )
 

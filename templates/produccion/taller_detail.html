@@ -327,7 +327,14 @@
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
                             {% if unidad.modelo %}
-                            <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
+                            <div class="font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
+                                {{ unidad.modelo.nombre }}
+                                {% if unidad.es_arreglo %}
+                                <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700">
+                                    <i class="fas fa-tools"></i> Arreglo
+                                </span>
+                                {% endif %}
+                            </div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
                             {% else %}
                             <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>

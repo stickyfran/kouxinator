@@ -964,6 +964,7 @@ def pedido_edit(request, pk):
 @login_required
 @permiso_required('ventas.ver')
 def pedido_detail(request, pk):
+    from produccion.models import Taller
     pedido = get_object_or_404(Pedido.objects.select_related('canal', 'estado_logistico', 'cliente').prefetch_related('pagos', 'items'), pk=pk)
     detalles = pedido.items.select_related('unidad_fisica__modelo', 'metodo_pago')
 
@@ -1360,6 +1361,11 @@ def pedido_detail(request, pk):
         'clientes_contacto_json': clientes_contacto_json,
         'pedido_canal_modo_cliente': canal_modo_cliente(pedido.canal.nombre) if pedido.canal_id else 'otro',
         'cliente_uruguay_pk': cu.pk if cu else None,
+        'talleres_confeccion': list(
+            Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).only(
+                'pk', 'nombre', 'precio_estandar_confeccion',
+            ).order_by('nombre')
+        ),
     })
 
 
@@ -1906,6 +1912,81 @@ def detalle_precio_update(request, pk):
     pedido.calcular_total()
 
     messages.success(request, 'Precio actualizado.')
+    return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+def detalle_arreglo(request, pk):
+    """Envía una unidad vendida a arreglo (confección nuevamente)."""
+    from produccion.models import Taller
+
+    detalle = get_object_or_404(
+        DetallePedido.objects.select_related('pedido', 'unidad_fisica'), pk=pk
+    )
+    pedido = detalle.pedido
+    unidad = detalle.unidad_fisica
+
+    if request.method != 'POST':
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    if not unidad:
+        messages.error(request, 'Este ítem no tiene unidad física asociada.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    if unidad.estado_produccion != 'VENDIDO':
+        messages.error(request, f'La unidad está en estado "{unidad.get_estado_produccion_display()}", no puede enviarse a arreglo.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    taller_confeccion_id = request.POST.get('taller_confeccion_id', '').strip()
+    notas = request.POST.get('notas', '').strip()
+
+    if not taller_confeccion_id:
+        messages.error(request, 'Seleccioná un taller de confección.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    try:
+        taller_conf = Taller.objects.get(
+            pk=int(taller_confeccion_id), tipo__in=['CONFECCION', 'AMBOS']
+        )
+    except (Taller.DoesNotExist, ValueError):
+        messages.error(request, 'Taller de confección no válido.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    with transaction.atomic():
+        antes_unidad = snapshot(unidad)
+        antes_pedido = snapshot(pedido)
+
+        # Mover unidad directamente a CONFECCION (salta CORTE/CORTE_LISTO)
+        unidad.estado_produccion = 'CONFECCION'
+        unidad.taller_confeccion = taller_conf
+        if taller_conf.precio_estandar_confeccion:
+            unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+        unidad.fecha_confeccion = timezone.now()
+        unidad.es_arreglo = True
+
+        if notas:
+            if unidad.notas_produccion:
+                unidad.notas_produccion = f"{unidad.notas_produccion}\n[ARREGLO] {notas}"
+            else:
+                unidad.notas_produccion = f"[ARREGLO] {notas}"
+
+        unidad.save()
+        audit_editar(request, unidad, antes_unidad)
+
+        # Actualizar estado del pedido a "En Producción"
+        estado_prod, _ = EstadoPedido.objects.get_or_create(
+            nombre='En Producción',
+            defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+        )
+        pedido.estado_logistico = estado_prod
+        pedido.save(update_fields=['estado_logistico'])
+        audit_editar(request, pedido, antes_pedido)
+
+    messages.success(
+        request,
+        f'Unidad #{unidad.pk} enviada a arreglo en {taller_conf.nombre}.'
+    )
     return redirect('ventas:pedido_detail', pk=pedido.pk)
 
 
@@ -2683,7 +2764,14 @@ def pedidos_produccion(request):
         for u in unidades:
             label = u.get_estado_produccion_display()
             estados_count[label] = estados_count.get(label, 0) + 1
-        terminadas = sum(1 for u in unidades if u.estado_produccion in ('STOCK', 'VENDIDO'))
+        # Para arreglo: STOCK no se considera terminada hasta ser entregada (VENDIDO)
+        def _es_terminada(u):
+            if u.estado_produccion == 'VENDIDO':
+                return True
+            if u.estado_produccion == 'STOCK' and not u.es_arreglo:
+                return True
+            return False
+        terminadas = sum(1 for u in unidades if _es_terminada(u))
         progreso = round(terminadas / total_unidades * 100) if total_unidades else 0
 
         # Determinar estado principal para filtro

@@ -194,7 +194,14 @@
                             <td class="px-4 py-2 font-mono font-semibold text-slate-700">#{{ u.pk }}</td>
                             <td class="px-4 py-2">
                                 {% if u.modelo %}
-                                <div class="font-semibold text-slate-800">{{ u.modelo.nombre }}</div>
+                                <div class="font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
+                                    {{ u.modelo.nombre }}
+                                    {% if u.es_arreglo %}
+                                    <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700">
+                                        <i class="fas fa-tools"></i> Arreglo
+                                    </span>
+                                    {% endif %}
+                                </div>
                                 <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
                                 {% else %}
                                 <div class="font-semibold text-purple-700">{{ u.notas_medidas|default:"Personalizada" }}</div>

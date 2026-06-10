@@ -29,6 +29,28 @@ class WooConfig:
             timeout_s=int(os.getenv("WOO_TIMEOUT_S") or "20"),
         )
 
+    @staticmethod
+    def from_db() -> "WooConfig":
+        """Lee configuración desde la DB (ConfiguracionIntegraciones)."""
+        from produccion.models import ConfiguracionIntegraciones
+        cfg = ConfiguracionIntegraciones.get_solo()
+        base_url = (cfg.woo_base_url or "").strip().rstrip("/")
+        consumer_key = (cfg.woo_consumer_key or "").strip() or None
+        consumer_secret = (cfg.woo_consumer_secret or "").strip() or None
+        username = (cfg.woo_username or "").strip() or None
+        app_password = (cfg.woo_app_password or "").strip() or None
+        if not base_url:
+            # Fallback a env si no hay datos en DB
+            return WooConfig.from_env()
+        return WooConfig(
+            base_url=base_url,
+            consumer_key=consumer_key,
+            consumer_secret=consumer_secret,
+            username=username,
+            app_password=app_password,
+            timeout_s=cfg.woo_timeout_s or 20,
+        )
+
 
 class WooError(RuntimeError):
     pass

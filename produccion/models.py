@@ -838,6 +838,12 @@ class UnidadFisica(SoftDeleteMixin):
         verbose_name="Notas de producción",
         help_text="Observaciones del artículo para taller (venta rápida / a producir).",
     )
+    es_arreglo = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="Es arreglo/reparación",
+        help_text="Indica si la unidad fue enviada a arreglo desde un pedido ya entregado.",
+    )
 
     # Fechas de cada etapa de producción
     fecha_corte = models.DateTimeField(
@@ -900,7 +906,7 @@ class UnidadFisica(SoftDeleteMixin):
         'CORTE_LISTO': ['CONFECCION', 'CORTE', 'PENDIENTE'],
         'CONFECCION': ['STOCK', 'CORTE_LISTO'],
         'STOCK': ['VENDIDO'],
-        'VENDIDO': [],
+        'VENDIDO': ['CONFECCION'],   # Arreglo: re-envío a confección
         'PERSONALIZADA': ['STOCK', 'PENDIENTE'],
     }
 
@@ -1213,6 +1219,123 @@ class ConfiguracionSistema(models.Model):
     def save(self, *args, **kwargs):
         # Asegura que solo exista un registro
         self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+# ─── Configuración de integraciones externas (DB en lugar de .env) ───
+class ConfiguracionIntegraciones(models.Model):
+    """
+    Singleton con credenciales de APIs externas (ML, WooCommerce).
+    Reemplaza las variables de entorno; se edita desde /produccion/ajustes/.
+    """
+
+    # ── Mercado Libre ──────────────────────────────────────────
+    ml_app_id = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name='ML App ID',
+        help_text='App ID de la aplicación de Mercado Libre.',
+    )
+    ml_client_secret = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='ML Client Secret',
+        help_text='Client Secret de la aplicación de Mercado Libre.',
+    )
+    ml_redirect_uri = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='ML Redirect URI',
+        help_text='URL de redirección OAuth (ej. https://localhost:8000/ventas/importaciones/mercadolibre/callback/)',
+    )
+    ml_site_id = models.CharField(
+        max_length=10, blank=True, default='MLA',
+        verbose_name='ML Site ID',
+        help_text='Código de país (MLA = Argentina).',
+    )
+    ml_timeout_s = models.PositiveSmallIntegerField(
+        default=25,
+        verbose_name='ML Timeout (s)',
+        help_text='Timeout en segundos para llamadas a la API de ML.',
+    )
+
+    # ── WooCommerce (importación de pedidos) ───────────────────
+    woo_base_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='Woo Base URL',
+        help_text='URL base de la tienda WooCommerce (ej. https://www.koux.com.ar).',
+    )
+    woo_consumer_key = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Woo Consumer Key',
+        help_text='Consumer Key (CK_) del API REST de WooCommerce.',
+    )
+    woo_consumer_secret = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Woo Consumer Secret',
+        help_text='Consumer Secret (CS_) del API REST de WooCommerce.',
+    )
+    woo_username = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name='Woo Username (Basic Auth)',
+        help_text='Usuario WP con rol administrativo (alternativa a Consumer Key).',
+    )
+    woo_app_password = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Woo App Password',
+        help_text='Application Password generada desde WP Admin → Usuarios.',
+    )
+    woo_timeout_s = models.PositiveSmallIntegerField(
+        default=20,
+        verbose_name='Woo Timeout (s)',
+        help_text='Timeout en segundos para llamadas a la API REST de WooCommerce.',
+    )
+
+    # ── WooCommerce Push (sincronización de precios) ───────────
+    woo_push_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='Woo Push URL',
+        help_text='URL del plugin WP de sincro (ej. https://www.koux.com.ar/wp-json/koux-sync/v1/prices).',
+    )
+    woo_push_api_key = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Woo Push API Key',
+        help_text='API Key del plugin Koux Sync (generada en WP).',
+    )
+    woo_push_api_secret = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Woo Push API Secret',
+        help_text='API Secret del plugin Koux Sync (generada en WP).',
+    )
+    woo_push_timeout_s = models.PositiveSmallIntegerField(
+        default=25,
+        verbose_name='Woo Push Timeout (s)',
+        help_text='Timeout en segundos para llamadas al plugin de sincro.',
+    )
+
+    # ── WooCommerce Push — cálculo de precios ──────────────────
+    woo_sync_canal = models.CharField(
+        max_length=100, blank=True, default='Web',
+        verbose_name='Woo Sync Canal',
+        help_text='Nombre del canal de venta para calcular precio tarjeta.',
+    )
+    woo_sync_metodo_pago = models.CharField(
+        max_length=100, blank=True, default='Tarjeta',
+        verbose_name='Woo Sync Método de Pago',
+        help_text='Nombre del método de pago para calcular precio tarjeta.',
+    )
+
+    class Meta:
+        verbose_name = 'Configuración de Integraciones'
+        verbose_name_plural = 'Configuración de Integraciones'
+
+    def __str__(self):
+        return 'Configuración de Integraciones'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1  # singleton
         super().save(*args, **kwargs)
 
     @classmethod

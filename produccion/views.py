@@ -20,7 +20,7 @@ import json
 from decimal import Decimal
 from .models import (
     Taller, Modelo, UnidadFisica, Insumo, ModeloInsumo, TipoCambio, HistorialPrecioInsumo,
-    PagoTaller, RemitoTaller, ConfiguracionSistema, MovimientoInsumo, Proveedor, CompraProveedor,
+    PagoTaller, RemitoTaller, ConfiguracionSistema, ConfiguracionIntegraciones, MovimientoInsumo, Proveedor, CompraProveedor,
     DetalleCompra, PagoProveedor, ImagenComprobanteCompra, PrecioCategoria, CostoFijo,
 )
 from .forms import TallerForm, ModeloForm, UnidadFisicaForm, BulkUnidadForm, InsumoForm, ModeloInsumoForm, TipoCambioForm, MovimientoInsumoForm, ProveedorForm, CompraProveedorForm, DetalleCompraForm, PagoProveedorForm, ModeloCostosMasivosRowForm
@@ -502,8 +502,50 @@ def ajustes(request):
         messages.success(request, 'Configuración de remito actualizada.')
         return redirect('produccion:ajustes')
 
+    # ── Integraciones externas (Zona de Peligro) ────────────────
+    intcfg = ConfiguracionIntegraciones.get_solo()
+    if request.method == 'POST' and 'save_integraciones' in request.POST:
+        # MercadoLibre
+        intcfg.ml_app_id = request.POST.get('ml_app_id', '').strip()[:100]
+        intcfg.ml_client_secret = request.POST.get('ml_client_secret', '').strip()[:200]
+        intcfg.ml_redirect_uri = request.POST.get('ml_redirect_uri', '').strip()[:300]
+        intcfg.ml_site_id = request.POST.get('ml_site_id', '').strip()[:10] or 'MLA'
+        try:
+            intcfg.ml_timeout_s = int(request.POST.get('ml_timeout_s', '25'))
+        except (ValueError, TypeError):
+            intcfg.ml_timeout_s = 25
+
+        # WooCommerce (importación)
+        intcfg.woo_base_url = request.POST.get('woo_base_url', '').strip().rstrip('/')[:300]
+        intcfg.woo_consumer_key = request.POST.get('woo_consumer_key', '').strip()[:200]
+        intcfg.woo_consumer_secret = request.POST.get('woo_consumer_secret', '').strip()[:200]
+        intcfg.woo_username = request.POST.get('woo_username', '').strip()[:100]
+        intcfg.woo_app_password = request.POST.get('woo_app_password', '').strip()[:200]
+        try:
+            intcfg.woo_timeout_s = int(request.POST.get('woo_timeout_s', '20'))
+        except (ValueError, TypeError):
+            intcfg.woo_timeout_s = 20
+
+        # WooCommerce Push
+        intcfg.woo_push_url = request.POST.get('woo_push_url', '').strip()[:300]
+        intcfg.woo_push_api_key = request.POST.get('woo_push_api_key', '').strip()[:200]
+        intcfg.woo_push_api_secret = request.POST.get('woo_push_api_secret', '').strip()[:200]
+        try:
+            intcfg.woo_push_timeout_s = int(request.POST.get('woo_push_timeout_s', '25'))
+        except (ValueError, TypeError):
+            intcfg.woo_push_timeout_s = 25
+
+        # WooCommerce Push — cálculo
+        intcfg.woo_sync_canal = request.POST.get('woo_sync_canal', '').strip()[:100] or 'Web'
+        intcfg.woo_sync_metodo_pago = request.POST.get('woo_sync_metodo_pago', '').strip()[:100] or 'Tarjeta'
+
+        intcfg.save()
+        messages.success(request, 'Configuración de integraciones externas actualizada.')
+        return redirect('produccion:ajustes')
+
     return render(request, 'produccion/ajustes.html', {
         'config': config,
+        'intcfg': intcfg,
         'formato_precio_choices': ConfiguracionSistema.FORMATO_PRECIO_CHOICES,
     })
 
@@ -1424,6 +1466,7 @@ def taller_list(request):
         'pagado_corte', 'fecha_pago_corte',
         'pagado_confeccion', 'fecha_pago_confeccion',
         'notas_medidas',
+        'es_arreglo',
     ).order_by('fecha_creacion'))
     
     unidades_pendientes_corte = [u for u in all_active_units if u.estado_produccion == 'PENDIENTE']
@@ -1575,6 +1618,7 @@ def taller_detail(request, pk):
             'pagado_corte', 'fecha_pago_corte',
             'pagado_confeccion', 'fecha_pago_confeccion',
             'notas_medidas',
+            'es_arreglo',
         )
         .order_by('fecha_creacion')
     )
@@ -3382,7 +3426,7 @@ def modelo_push_woocommerce(request, pk):
 
     dry_run = (request.POST.get('dry_run') or '').strip() == '1'
     try:
-        cfg = WooPushConfig.from_env()
+        cfg = WooPushConfig.from_db()
         item = build_item(modelo.woocommerce_product_id, modelo.woocommerce_sku or None, precio)
         res = push_prices(cfg, [item], dry_run=dry_run)
         messages.success(request, f"WooCommerce: push OK. Updated={res.get('updated')} dry_run={res.get('dry_run')}")

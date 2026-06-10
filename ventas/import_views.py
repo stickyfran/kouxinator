@@ -40,11 +40,11 @@ from ventas.models import MercadoLibreToken
 @permiso_required('ventas.crear')
 def importaciones_hub(request):
     """Índice de importaciones externas."""
-    cfg = WooConfig.from_env()
+    cfg = WooConfig.from_db()
     woo_ok = bool((cfg.base_url or '').strip() and (cfg.consumer_key or (cfg.username and cfg.app_password)))
     ml_ok = False
     try:
-        MercadoLibreConfig.from_env()
+        MercadoLibreConfig.from_db()
         ml_ok = MercadoLibreToken.objects.exclude(access_token='').exists()
     except MercadoLibreError:
         pass
@@ -58,7 +58,7 @@ def importaciones_hub(request):
 @permiso_required('ventas.crear')
 def woocommerce_orders_list(request):
     try:
-        cfg = WooConfig.from_env()
+        cfg = WooConfig.from_db()
     except WooError as e:
         messages.error(request, str(e))
         return redirect('ventas:importaciones_hub')
@@ -106,7 +106,7 @@ def woocommerce_orders_list(request):
 @require_POST
 def woocommerce_order_prefill(request, order_id: int):
     try:
-        cfg = WooConfig.from_env()
+        cfg = WooConfig.from_db()
         order = woo_get_order(cfg, order_id)
     except WooError as e:
         messages.error(request, str(e))
@@ -124,7 +124,7 @@ def woocommerce_order_prefill(request, order_id: int):
 @permiso_required('ventas.crear')
 def mercadolibre_oauth_start(request):
     try:
-        cfg = MercadoLibreConfig.from_env()
+        cfg = MercadoLibreConfig.from_db()
     except MercadoLibreError as e:
         messages.error(request, str(e))
         return redirect('ventas:importaciones_hub')
@@ -145,7 +145,7 @@ def mercadolibre_oauth_callback(request):
         messages.error(request, 'Mercado Libre no devolvió código de autorización.')
         return redirect('ventas:importaciones_hub')
     try:
-        cfg = MercadoLibreConfig.from_env()
+        cfg = MercadoLibreConfig.from_db()
         data = exchange_code_for_tokens(cfg, code)
         access = data.get('access_token', '')
         refresh = data.get('refresh_token', '')
@@ -171,7 +171,7 @@ def mercadolibre_oauth_callback(request):
 @permiso_required('ventas.crear')
 def mercadolibre_orders_list(request):
     try:
-        cfg = MercadoLibreConfig.from_env()
+        cfg = MercadoLibreConfig.from_db()
     except MercadoLibreError as e:
         messages.error(request, str(e))
         return redirect('ventas:importaciones_hub')
@@ -225,7 +225,7 @@ def mercadolibre_orders_list(request):
 @require_POST
 def mercadolibre_order_prefill(request, order_id: int):
     try:
-        cfg = MercadoLibreConfig.from_env()
+        cfg = MercadoLibreConfig.from_db()
         token_row = MercadoLibreToken.objects.filter(pk=1).first()
         if not token_row:
             raise MercadoLibreError('Sin token')

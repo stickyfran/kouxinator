@@ -39,6 +39,26 @@ class WooPushConfig:
             timeout_s=int(os.getenv("WOO_PUSH_TIMEOUT_S") or "25"),
         )
 
+    @staticmethod
+    def from_db() -> "WooPushConfig":
+        """Lee configuración desde la DB (ConfiguracionIntegraciones)."""
+        from produccion.models import ConfiguracionIntegraciones
+        cfg = ConfiguracionIntegraciones.get_solo()
+        url = (cfg.woo_push_url or "").strip()
+        api_key = (cfg.woo_push_api_key or "").strip()
+        api_secret = (cfg.woo_push_api_secret or "").strip()
+        if not url:
+            # Fallback a env
+            return WooPushConfig.from_env()
+        if not api_key or not api_secret:
+            return WooPushConfig.from_env()
+        return WooPushConfig(
+            url=url,
+            api_key=api_key,
+            api_secret=api_secret,
+            timeout_s=cfg.woo_push_timeout_s or 25,
+        )
+
 
 def _sign(ts: int, body: str, secret: str) -> str:
     msg = f"{ts}\n{body}".encode("utf-8")
@@ -89,6 +109,20 @@ def build_item(product_id: int, sku: str | None, price: Decimal) -> dict:
     }
 
 
+def _woo_sync_canal_metodo() -> tuple[str, str]:
+    """Lee WOO_SYNC_CANAL y WOO_SYNC_METODO_PAGO desde DB (o env como fallback)."""
+    try:
+        from produccion.models import ConfiguracionIntegraciones
+        cfg = ConfiguracionIntegraciones.get_solo()
+        canal = (cfg.woo_sync_canal or "").strip()
+        metodo = (cfg.woo_sync_metodo_pago or "").strip()
+        if canal and metodo:
+            return canal, metodo
+    except Exception:
+        pass
+    return (os.getenv("WOO_SYNC_CANAL") or "Web").strip(), (os.getenv("WOO_SYNC_METODO_PAGO") or "Tarjeta").strip()
+
+
 def tarjeta_price_for_precio_lista(precio_lista: Decimal | str) -> Decimal:
     """
     Precio tarjeta = precio_lista * (1 + %/100) según EsquemaPrecioCanal.
@@ -96,8 +130,7 @@ def tarjeta_price_for_precio_lista(precio_lista: Decimal | str) -> Decimal:
     """
     from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
 
-    canal_nombre = (os.getenv("WOO_SYNC_CANAL") or "Web").strip()
-    metodo_nombre = (os.getenv("WOO_SYNC_METODO_PAGO") or "Tarjeta").strip()
+    canal_nombre, metodo_nombre = _woo_sync_canal_metodo()
     canal = CanalVenta.objects.filter(nombre__iexact=canal_nombre, is_deleted=False).first()
     if not canal:
         raise WooPushError(f'No existe canal "{canal_nombre}" para calcular precio tarjeta (WOO_SYNC_CANAL).')
@@ -151,7 +184,7 @@ def run_tarjeta_push_for_queryset(
     items, skipped, conflicts = aggregate_tarjeta_items_by_product_id(modelos)
     if not items:
         return {}, items, skipped, conflicts
-    cfg = WooPushConfig.from_env()
+    cfg = WooPushConfig.from_db()
     res = push_prices(cfg, items, dry_run=dry_run)
     return res, items, skipped, conflicts
 

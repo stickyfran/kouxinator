@@ -39,6 +39,25 @@ class MercadoLibreConfig:
             timeout_s=int(os.getenv('ML_TIMEOUT_S') or '25'),
         )
 
+    @staticmethod
+    def from_db() -> 'MercadoLibreConfig':
+        """Lee configuración desde la DB (ConfiguracionIntegraciones)."""
+        from produccion.models import ConfiguracionIntegraciones
+        cfg = ConfiguracionIntegraciones.get_solo()
+        app_id = (cfg.ml_app_id or '').strip()
+        secret = (cfg.ml_client_secret or '').strip()
+        redirect = (cfg.ml_redirect_uri or '').strip()
+        if not app_id or not secret or not redirect:
+            # Fallback a env si no hay datos en DB
+            return MercadoLibreConfig.from_env()
+        return MercadoLibreConfig(
+            app_id=app_id,
+            client_secret=secret,
+            redirect_uri=redirect,
+            site_id=(cfg.ml_site_id or 'MLA').strip(),
+            timeout_s=cfg.ml_timeout_s or 25,
+        )
+
 
 ML_AUTH_URL = 'https://auth.mercadolibre.com.ar/authorization'
 ML_TOKEN_URL = 'https://api.mercadolibre.com/oauth/token'
