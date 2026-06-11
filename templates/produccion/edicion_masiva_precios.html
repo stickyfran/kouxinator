@@ -17,6 +17,10 @@
             <div class="flex items-center gap-2">
                 <i class="fas fa-tags text-indigo-600 text-sm"></i>
                 <h2 class="text-xs font-bold text-indigo-800 uppercase tracking-wide">Edición Masiva de Precios</h2>
+                <label class="flex items-center gap-1.5 ml-2 cursor-pointer select-none" title="Mostrar / ocultar columna Woo ID">
+                    <input type="checkbox" id="toggle-woo-id" class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    <span class="text-[10px] font-semibold text-indigo-700 uppercase tracking-wide">Woo ID</span>
+                </label>
             </div>
             <div class="text-xs text-slate-500">
                 Ordenado por <span class="font-semibold text-slate-700">Precio</span> (mayor a menor)
@@ -36,8 +40,8 @@
                         <input type="hidden" name="next" value="{% url 'produccion:edicion_masiva_precios' %}">
                         <div class="flex flex-wrap items-center gap-2">
                             {% for c in cat_rows %}
-                            <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" title="{{ c.display }}">
-                                <span class="text-xs font-bold text-slate-700">{{ c.display }}</span>
+                            <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" title="{{ c.letra }}{% if c.nombre %} — {{ c.nombre }}{% endif %}">
+                                <span class="text-xs font-bold text-slate-700">{{ c.letra }}{% if c.nombre %} — {{ c.nombre }}{% endif %}</span>
                                 <input type="text"
                                        inputmode="decimal"
                                        name="precio_{{ c.letra }}"
@@ -116,7 +120,7 @@
                             <thead class="bg-white border-b border-slate-200">
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
                                     <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
-                                    <th class="px-3 py-3 w-28">Woo ID</th>
+                                    <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
                                     <th class="px-3 py-3 w-44">Categoría</th>
                                     <th class="px-3 py-3 w-44">Precio</th>
                                     <th class="px-3 py-3 w-44">Costo</th>
@@ -139,7 +143,7 @@
                 <div class="rounded-2xl border border-slate-200 overflow-hidden">
                     <div class="px-4 py-3 bg-indigo-50 border-b border-indigo-200 flex items-center justify-between">
                         <div class="text-xs font-bold uppercase tracking-wide text-indigo-800">
-                            {{ cat.display_name }}
+                            {{ cat.letra }}{% if cat.nombre %} — {{ cat.nombre }}{% endif %}
                         </div>
                         <div class="text-xs text-slate-500">Cambian de tabla al cambiar la categoría</div>
                     </div>
@@ -148,7 +152,7 @@
                             <thead class="bg-white border-b border-slate-200">
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
                                     <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
-                                    <th class="px-3 py-3 w-28">Woo ID</th>
+                                    <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
                                     <th class="px-3 py-3 w-44">Categoría</th>
                                     <th class="px-3 py-3 w-44">Precio</th>
                                     <th class="px-3 py-3 w-44">Costo</th>
@@ -173,8 +177,21 @@
     </div>
 </div>
 
+<style>
+    .woo-id-col { display: none; }
+</style>
+
 <script>
 (() => {
+    // ── Toggle Woo ID column visibility ──
+    const toggleWooId = document.getElementById('toggle-woo-id');
+    if (toggleWooId) {
+        toggleWooId.addEventListener('change', () => {
+            const display = toggleWooId.checked ? '' : 'none';
+            document.querySelectorAll('.woo-id-col').forEach(el => el.style.display = display);
+        });
+    }
+
     const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
     const catPrices = Object.fromEntries(
         Array.from(document.querySelectorAll('form[action$="categorias-precio/"] input[name^="precio_"]'))
