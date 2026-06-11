@@ -187,7 +187,7 @@
     const toggleWooId = document.getElementById('toggle-woo-id');
     if (toggleWooId) {
         toggleWooId.addEventListener('change', () => {
-            const display = toggleWooId.checked ? '' : 'none';
+            const display = toggleWooId.checked ? 'table-cell' : 'none';
             document.querySelectorAll('.woo-id-col').forEach(el => el.style.display = display);
         });
     }
