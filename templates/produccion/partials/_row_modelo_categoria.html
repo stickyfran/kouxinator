@@ -30,11 +30,11 @@
                min="0">
     </td>
     <td class="px-3 py-3 align-middle">
-        <select class="w-full max-w-[7rem] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none categoria-select"
+        <select class="w-full max-w-[10rem] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none categoria-select"
                 data-pk="{{ r.pk }}">
-            <option value="">—</option>
-            {% for val, label in categoria_choices %}
-                <option value="{{ val }}" {% if r.categoria == val %}selected{% endif %}>{{ label }}</option>
+            <option value="">— Sin categoría</option>
+            {% for cat in categorias %}
+                <option value="{{ cat.letra }}" {% if r.categoria == cat.letra %}selected{% endif %}>{{ cat.display_name }}</option>
             {% endfor %}
         </select>
         <div class="text-[11px] text-slate-400 mt-1">Mueve y sincroniza</div>
@@ -49,4 +49,3 @@
         <span class="font-bold text-slate-800" data-role="margen">${{ r.margen|pesos }}</span>
     </td>
 </tr>
-

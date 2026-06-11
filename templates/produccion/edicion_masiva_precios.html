@@ -24,11 +24,11 @@
         </div>
 
         <div class="p-6 space-y-4">
-            <!-- Categorías (A–F) en la misma vista -->
+            <!-- Categorías dinámicas en la misma vista (compacto) -->
             <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
-                        <div class="text-sm font-bold text-slate-800">Categorías de precio (A–F)</div>
+                        <div class="text-sm font-bold text-slate-800">Categorías de precio</div>
                         <div class="text-xs text-slate-500">Al guardar, se sincronizan automáticamente los modelos que tengan categoría asignada.</div>
                     </div>
                     <form method="post" action="{% url 'produccion:categorias_precio' %}" class="flex items-center gap-2">
@@ -36,8 +36,8 @@
                         <input type="hidden" name="next" value="{% url 'produccion:edicion_masiva_precios' %}">
                         <div class="flex flex-wrap items-center gap-2">
                             {% for c in cat_rows %}
-                            <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
-                                <span class="text-xs font-bold text-slate-700">{{ c.letra }}</span>
+                            <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2" title="{{ c.display }}">
+                                <span class="text-xs font-bold text-slate-700">{{ c.display }}</span>
                                 <input type="text"
                                        inputmode="decimal"
                                        name="precio_{{ c.letra }}"
@@ -45,6 +45,11 @@
                                        class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
                             </label>
                             {% endfor %}
+                            <a href="{% url 'produccion:categorias_precio' %}"
+                               class="inline-flex items-center gap-1.5 bg-white border border-dashed border-indigo-300 text-indigo-600 font-semibold text-xs px-3 py-2 rounded-xl hover:bg-indigo-50 transition whitespace-nowrap"
+                               title="Agregar o gestionar categorías">
+                                <i class="fas fa-plus"></i> Nueva
+                            </a>
                         </div>
                         <button type="submit"
                                 class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-sm px-4 py-2 rounded-xl hover:bg-indigo-700 transition shadow-sm whitespace-nowrap">
@@ -96,7 +101,7 @@
                         <div class="text-xs font-bold uppercase tracking-wide text-slate-700">
                             Sin categoría
                         </div>
-                        <div class="text-xs text-slate-500">Asigná A–F para que tome precio de categoría</div>
+                        <div class="text-xs text-slate-500">Asigná una categoría para que tome precio de la misma</div>
                     </div>
                     <div class="overflow-auto">
                         <table class="min-w-full text-sm">
@@ -104,7 +109,7 @@
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
                                     <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
                                     <th class="px-3 py-3 w-28">Woo ID</th>
-                                    <th class="px-3 py-3 w-36">Categoría</th>
+                                    <th class="px-3 py-3 w-44">Categoría</th>
                                     <th class="px-3 py-3 w-44">Precio</th>
                                     <th class="px-3 py-3 w-44">Costo</th>
                                     <th class="px-3 py-3 w-44">Margen</th>
@@ -112,7 +117,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="tbody-uncat">
                                 {% for r in rows_uncat %}
-                                    {% include "produccion/partials/_row_modelo_categoria.html" with r=r categoria_choices=categoria_choices %}
+                                    {% include "produccion/partials/_row_modelo_categoria.html" with r=r categorias=categorias %}
                                 {% empty %}
                                 <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">No hay modelos sin categoría.</td></tr>
                                 {% endfor %}
@@ -122,10 +127,11 @@
                 </div>
 
                 {% for letra, lista in rows_by_cat.items %}
+                {% with cat=cat_by_letra|get_item:letra %}
                 <div class="rounded-2xl border border-slate-200 overflow-hidden">
                     <div class="px-4 py-3 bg-indigo-50 border-b border-indigo-200 flex items-center justify-between">
                         <div class="text-xs font-bold uppercase tracking-wide text-indigo-800">
-                            Categoría {{ letra }}
+                            {{ cat.display_name }}
                         </div>
                         <div class="text-xs text-slate-500">Cambian de tabla al cambiar la categoría</div>
                     </div>
@@ -135,7 +141,7 @@
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
                                     <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
                                     <th class="px-3 py-3 w-28">Woo ID</th>
-                                    <th class="px-3 py-3 w-36">Categoría</th>
+                                    <th class="px-3 py-3 w-44">Categoría</th>
                                     <th class="px-3 py-3 w-44">Precio</th>
                                     <th class="px-3 py-3 w-44">Costo</th>
                                     <th class="px-3 py-3 w-44">Margen</th>
@@ -143,7 +149,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="tbody-{{ letra }}">
                                 {% for r in lista %}
-                                    {% include "produccion/partials/_row_modelo_categoria.html" with r=r categoria_choices=categoria_choices %}
+                                    {% include "produccion/partials/_row_modelo_categoria.html" with r=r categorias=categorias %}
                                 {% empty %}
                                 <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">No hay modelos en esta categoría.</td></tr>
                                 {% endfor %}
@@ -151,6 +157,7 @@
                         </table>
                     </div>
                 </div>
+                {% endwith %}
                 {% endfor %}
             </div>
         </div>
@@ -209,7 +216,7 @@
 
         const rawCatPrice = catPrices[categoria];
         const p = categoria ? parsePrice(rawCatPrice) : null;
-        if (p == null) return; // if no category or can't parse, keep whatever is shown
+        if (p == null) return;
 
         priceCell.textContent = '$' + formatPeso(p);
         const m = p - costo;
@@ -268,4 +275,3 @@
 })();
 </script>
 {% endblock %}
-

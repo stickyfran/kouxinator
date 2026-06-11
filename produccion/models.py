@@ -576,15 +576,6 @@ class Modelo(SoftDeleteMixin):
     # Un solo registro por nombre+color (bolsos, carteras, etc.); no curva de talles.
     TALLE_ACCESORIOS = 'UNI'
 
-    CATEGORIA_PRECIO_CHOICES = [
-        ('A', 'A'),
-        ('B', 'B'),
-        ('C', 'C'),
-        ('D', 'D'),
-        ('E', 'E'),
-        ('F', 'F'),
-    ]
-
     nombre = models.CharField(max_length=100, help_text="Ej: Biker Pro")
     talle = models.CharField(max_length=10)
     color = models.CharField(max_length=50)
@@ -593,11 +584,11 @@ class Modelo(SoftDeleteMixin):
         verbose_name="Género"
     )
     categoria_precio = models.CharField(
-        max_length=1,
-        choices=CATEGORIA_PRECIO_CHOICES,
+        max_length=10,
         null=True,
         blank=True,
         verbose_name="Categoría de precio",
+        help_text="Código de categoría (A, B, CP, etc.). Se sincroniza automáticamente desde Precios por Categoría.",
     )
     precio_lista = models.DecimalField(
         max_digits=14, decimal_places=2, verbose_name="Precio de lista"
@@ -748,18 +739,18 @@ class ModeloInsumo(models.Model):
 
 
 class PrecioCategoria(models.Model):
-    """Tabla de precios por categoría (A–F)."""
+    """Tabla de precios por categoría. Cada categoría tiene un código corto (letra), nombre y precio."""
 
-    CATEGORIA_CHOICES = [
-        ('A', 'A'),
-        ('B', 'B'),
-        ('C', 'C'),
-        ('D', 'D'),
-        ('E', 'E'),
-        ('F', 'F'),
-    ]
-
-    letra = models.CharField(max_length=1, choices=CATEGORIA_CHOICES, unique=True)
+    letra = models.CharField(
+        max_length=10, unique=True,
+        verbose_name="Código",
+        help_text="Código corto único (ej. A, B, CP, H). Se usa como identificador interno.",
+    )
+    nombre = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name="Nombre",
+        help_text="Nombre descriptivo para mostrar (ej. 'Camperas masculinas'). Opcional.",
+    )
     precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Precio")
     actualizado_en = models.DateTimeField(auto_now=True)
 
@@ -769,7 +760,15 @@ class PrecioCategoria(models.Model):
         ordering = ['letra']
 
     def __str__(self):
+        if self.nombre:
+            return f'{self.letra}: {self.nombre} — ${self.precio}'
         return f'Categoría {self.letra} — ${self.precio}'
+
+    def display_name(self):
+        """Nombre para mostrar en listas: 'A: Camperas masculinas' o solo 'A' si no tiene nombre."""
+        if self.nombre:
+            return f'{self.letra}: {self.nombre}'
+        return self.letra
 
 
 class UnidadFisica(SoftDeleteMixin):

@@ -598,18 +598,21 @@ def edicion_masiva_precios(request):
 
     rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or Decimal('0')), reverse=True)
 
-    # Ensure categories A–F exist and pass them to the template
-    for letra in ['A', 'B', 'C', 'D', 'E', 'F']:
-        PrecioCategoria.objects.get_or_create(letra=letra, defaults={'precio': 0})
+    # Use all existing PrecioCategoria records dynamically (no hardcoded A–F)
+    categorias = list(PrecioCategoria.objects.all().order_by('letra'))
 
     rows_uncat = [r for r in rows if not r['categoria']]
-    rows_by_cat = {l: [r for r in rows if r['categoria'] == l] for l in ['A', 'B', 'C', 'D', 'E', 'F']}
+    rows_by_cat = {c.letra: [r for r in rows if r['categoria'] == c.letra] for c in categorias}
+
+    # Build a lookup dict for template: letra → display name
+    cat_by_letra = {c.letra: c for c in categorias}
 
     return render(request, 'produccion/edicion_masiva_precios.html', {
         'rows_uncat': rows_uncat,
         'rows_by_cat': rows_by_cat,
-        'categoria_choices': Modelo.CATEGORIA_PRECIO_CHOICES,
-        'cat_rows': [{'letra': c.letra, 'precio': c.precio} for c in PrecioCategoria.objects.all().order_by('letra')],
+        'categorias': categorias,
+        'cat_by_letra': cat_by_letra,
+        'cat_rows': [{'letra': c.letra, 'nombre': c.nombre, 'precio': c.precio, 'display': c.display_name()} for c in categorias],
     })
 
 
@@ -716,8 +719,9 @@ def set_categoria_precio(request):
     """Actualiza la categoría (y precio) de un grupo nombre+color, aplicando a todos los talles."""
     rep_pk = request.POST.get('rep_pk')
     categoria = (request.POST.get('categoria') or '').strip().upper()
-    if categoria not in ('A', 'B', 'C', 'D', 'E', 'F', ''):
-        return JsonResponse({'ok': False, 'msg': 'Categoría inválida.'}, status=400)
+    # Validate dynamically against existing PrecioCategoria records
+    if categoria and not PrecioCategoria.objects.filter(letra=categoria).exists():
+        return JsonResponse({'ok': False, 'msg': f'Categoría "{categoria}" no existe. Creala primero en la gestión de categorías.'}, status=400)
     try:
         rep_pk = int(rep_pk)
     except (TypeError, ValueError):
@@ -785,46 +789,89 @@ def set_woocommerce_product_id(request):
 @login_required
 @permiso_required('ajustes.editar')
 def categorias_precio(request):
-    """Tabla de precios por categoría (A–F). Al editar, sincroniza modelos automáticamente."""
-    letras = ['A', 'B', 'C', 'D', 'E', 'F']
-
+    """Gestión dinámica de categorías de precio. Soporta crear, editar (precio + nombre) y eliminar."""
     if request.method == 'POST':
         next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+        action = request.POST.get('action', 'save')
+
+        # ── DELETE: eliminar una categoría ──────────────────────────────
+        if action == 'delete':
+            letra = (request.POST.get('delete_letra') or '').strip().upper()
+            if not letra:
+                messages.error(request, 'Código de categoría no especificado para eliminar.')
+                return redirect(next_url or 'produccion:categorias_precio')
+
+            with transaction.atomic():
+                cat = PrecioCategoria.objects.filter(letra=letra).first()
+                if not cat:
+                    messages.error(request, f'Categoría "{letra}" no encontrada.')
+                    return redirect(next_url or 'produccion:categorias_precio')
+
+                # Clear categoria_precio on all modelos that had it
+                Modelo.objects.filter(categoria_precio=letra).update(categoria_precio=None)
+                cat.delete()
+
+            messages.success(request, f'Categoría "{letra}" eliminada. Los modelos que la tenían ahora están sin categoría.')
+            return redirect(next_url or 'produccion:categorias_precio')
+
+        # ── SAVE: crear/actualizar categorías ──────────────────────────
+        # Collect all submitted category codes (precio_{letra} and nombre_{letra})
+        precio_keys = {k.removeprefix('precio_'): v for k, v in request.POST.items() if k.startswith('precio_')}
+        nombre_keys = {k.removeprefix('nombre_'): v for k, v in request.POST.items() if k.startswith('nombre_')}
+        all_letras = set(precio_keys.keys()) | set(nombre_keys.keys())
+
         invalid = 0
         updates = {}
-        for letra in letras:
-            raw = (request.POST.get(f'precio_{letra}', '') or '').strip()
+        nombres = {}
+        for letra in all_letras:
+            if not letra.strip():
+                continue
+            raw = (precio_keys.get(letra, '') or '').strip()
             try:
                 normalized = raw.replace('.', '').replace(',', '.')
                 updates[letra] = Decimal(normalized)
             except Exception:
                 invalid += 1
+            nombres[letra] = (nombre_keys.get(letra, '') or '').strip()
 
         if invalid:
             messages.error(request, f'Hay {invalid} precio(s) inválido(s).')
             return redirect(next_url or 'produccion:categorias_precio')
 
-        with transaction.atomic():
-            # Ensure A–F exist (even if migrations/seed weren't run)
-            for letra in letras:
-                PrecioCategoria.objects.select_for_update().get_or_create(letra=letra, defaults={'precio': 0})
+        if not updates:
+            messages.warning(request, 'No hay categorías para guardar.')
+            return redirect(next_url or 'produccion:categorias_precio')
 
-            cats = {c.letra: c for c in PrecioCategoria.objects.select_for_update().all()}
+        with transaction.atomic():
+            existing = {c.letra: c for c in PrecioCategoria.objects.select_for_update().all()}
             cat_edits = []
+            cat_creates = []
             for letra, precio in updates.items():
-                c = cats.get(letra)
-                if not c:
-                    c = PrecioCategoria(letra=letra, precio=precio)
-                    c.save()
-                else:
+                c = existing.get(letra)
+                if c:
+                    changed = False
                     if c.precio != precio:
                         c.precio = precio
+                        changed = True
+                    if c.nombre != nombres.get(letra, ''):
+                        c.nombre = nombres.get(letra, '')
+                        changed = True
+                    if changed:
                         cat_edits.append(c)
-            if cat_edits:
-                PrecioCategoria.objects.bulk_update(cat_edits, ['precio', 'actualizado_en'])
+                else:
+                    cat_creates.append(
+                        PrecioCategoria(letra=letra, precio=precio, nombre=nombres.get(letra, ''))
+                    )
 
-            # Sync modelos that have these categories
-            modelos = list(Modelo.objects.select_for_update().filter(categoria_precio__in=letras))
+            if cat_creates:
+                PrecioCategoria.objects.bulk_create(cat_creates, ignore_conflicts=True)
+
+            if cat_edits:
+                PrecioCategoria.objects.bulk_update(cat_edits, ['precio', 'nombre', 'actualizado_en'])
+
+            # Sync modelos that have these categories (update precio_lista)
+            update_letras = list(updates.keys())
+            modelos = list(Modelo.objects.select_for_update().filter(categoria_precio__in=update_letras))
             edits = []
             for m in modelos:
                 target = updates.get(m.categoria_precio)
@@ -838,15 +885,11 @@ def categorias_precio(request):
                 bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista'])
                 audit_bulk_editar(request, edits)
 
-        messages.success(request, 'Precios de categorías actualizados y modelos sincronizados.')
+        messages.success(request, 'Categorías actualizadas y modelos sincronizados.')
         return redirect(next_url or 'produccion:categorias_precio')
 
-    # GET: ensure A–F exist so the user can edit them
-    for letra in letras:
-        PrecioCategoria.objects.get_or_create(letra=letra, defaults={'precio': 0})
-
-    cats = {c.letra: c for c in PrecioCategoria.objects.all()}
-    rows = [{'letra': l, 'precio': (cats.get(l).precio if cats.get(l) else Decimal('0'))} for l in letras]
+    # GET: list all existing categories
+    rows = PrecioCategoria.objects.all().order_by('letra')
     return render(request, 'produccion/categorias_precio.html', {'rows': rows})
 
 
