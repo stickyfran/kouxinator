@@ -3511,6 +3511,54 @@ def modelo_delete(request, pk):
 
 
 @login_required
+@permiso_required('modelos.crear')
+@require_POST
+def modelo_duplicate(request, pk):
+    """Duplica un modelo con nombre 'Copia de {original}', copiando campos,
+    imágenes, categoría de precio, costos, talleres e insumos.
+    NO copia: stock (UnidadFisica), WooCommerce IDs, ni flags de soft-delete."""
+    original = get_object_or_404(Modelo, pk=pk)
+    nuevo_nombre = f"Copia de {original.nombre}"
+
+    with transaction.atomic():
+        # Crear nuevo modelo con los datos del original
+        nuevo = Modelo(
+            nombre=nuevo_nombre,
+            talle=original.talle,
+            color=original.color,
+            genero=original.genero,
+            categoria_precio=original.categoria_precio,
+            precio_lista=original.precio_lista,
+            taller_corte=original.taller_corte,
+            costo_corte=original.costo_corte,
+            taller_confeccion=original.taller_confeccion,
+            costo_confeccion=original.costo_confeccion,
+            # Imágenes: copiar referencia al archivo existente
+            imagen=original.imagen,
+            imagen_produccion=original.imagen_produccion,
+            # NO copiar WooCommerce ni soft-delete
+        )
+        nuevo.save()
+
+        # Copiar insumos
+        insumos = list(
+            ModeloInsumo.objects.filter(modelo=original)
+            .values_list('insumo_id', 'cantidad')
+        )
+        if insumos:
+            ModeloInsumo.objects.bulk_create([
+                ModeloInsumo(modelo=nuevo, insumo_id=ins_id, cantidad=cant)
+                for ins_id, cant in insumos
+            ])
+
+        audit_crear(request, nuevo)
+
+    cache.delete('todos_modelos_list')
+    messages.success(request, f'Modelo duplicado: "{nuevo_nombre}".')
+    return redirect('produccion:modelo_edit', pk=nuevo.pk)
+
+
+@login_required
 @permiso_required('modelos.ver')
 def modelo_export(request):
     from .models import q_stock_disponible_local
