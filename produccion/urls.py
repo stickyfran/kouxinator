@@ -112,6 +112,7 @@ urlpatterns = [
     path('ajustes/edicion-masiva-precios/', views.edicion_masiva_precios, name='edicion_masiva_precios'),
     path('ajustes/edicion-masiva-precios/woo-push/', views.edicion_masiva_woo_push, name='edicion_masiva_woo_push'),
     path('ajustes/edicion-masiva-precios/set-categoria/', views.set_categoria_precio, name='set_categoria_precio'),
+    path('ajustes/edicion-masiva-precios/set-woocommerce-product-id/', views.set_woocommerce_product_id, name='set_woocommerce_product_id'),
     path('ajustes/categorias-precio/', views.categorias_precio, name='categorias_precio'),
 
     # Google Sheets Export

@@ -1,2 +1,9 @@
-"Get-Content" no se reconoce como un comando interno o externo,
-programa o archivo por lotes ejecutable.
+INFORMACION: no se pudo encontrar"python".
+INFORMACION: no se pudo encontrar";".
+INFORMACION: no se pudo encontrar"if".
+INFORMACION: no se pudo encontrar"($LASTEXITCODE".
+INFORMACION: no se pudo encontrar"-ne".
+INFORMACION: no se pudo encontrar"0)".
+INFORMACION: no se pudo encontrar"{".
+INFORMACION: no se pudo encontrar"python3".
+INFORMACION: no se pudo encontrar"}".

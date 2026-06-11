@@ -8,7 +8,9 @@
     {% else %}style="background-color: rgba(100, 116, 139, 0.04);"{% endif %}>
     <td class="px-3 py-3 align-middle">
         <div class="flex items-center gap-2">
-            <span class="font-semibold text-slate-800">{{ r.label }}</span>
+            <a href="{% url 'produccion:modelo_edit' r.pk %}" class="font-semibold text-slate-800 hover:text-indigo-600 hover:underline transition-colors">
+                {{ r.label }}
+            </a>
             <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 bg-white/70">
                 {{ r.genero_display }}
             </span>
@@ -18,6 +20,14 @@
             Talles: <span class="font-semibold text-slate-500">{{ r.talles|join:", " }}</span>
         </div>
         {% endif %}
+    </td>
+    <td class="px-3 py-3 align-middle">
+        <input type="number"
+               value="{{ r.woocommerce_product_id }}"
+               placeholder="Woo ID"
+               class="w-24 px-2 py-2 rounded-xl border border-slate-300 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none woocommerce-product-id"
+               data-pk="{{ r.pk }}"
+               min="0">
     </td>
     <td class="px-3 py-3 align-middle">
         <select class="w-full max-w-[7rem] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none categoria-select"

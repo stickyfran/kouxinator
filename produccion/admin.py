@@ -49,10 +49,39 @@ class ModeloAdmin(admin.ModelAdmin):
             )
         if res.get('missing_variation'):
             missing = res["missing_variation"]
-            messages.warning(request, f'Variaciones no encontradas: {len(missing) if isinstance(missing, (list, tuple, set)) else missing}')
+            if isinstance(missing, (list, tuple, set)):
+                missing_list = list(missing)
+                all_missing = ', '.join(str(x) for x in missing_list)
+                messages.warning(request, f'Variaciones no encontradas ({len(missing_list)}): {all_missing}')
+            else:
+                messages.warning(request, f'Variaciones no encontradas: {missing}')
         if res.get('not_found'):
             nf = res["not_found"]
-            messages.warning(request, f'Productos no encontrados: {len(nf) if isinstance(nf, (list, tuple, set)) else nf}')
+            if isinstance(nf, (list, tuple, set)):
+                nf_list = list(nf)
+                # Resolve product IDs to model names/colors
+                from .models import Modelo
+                nf_models = list(
+                    Modelo.objects.filter(
+                        woocommerce_product_id__in=nf_list, is_deleted=False
+                    ).values('nombre', 'color', 'woocommerce_product_id').distinct()
+                )
+                if nf_models:
+                    pid_to_models: dict[int, list[str]] = {}
+                    for m in nf_models:
+                        pid = m['woocommerce_product_id']
+                        pid_to_models.setdefault(pid, []).append(f"{m['nombre']} — {m['color']}")
+                    nf_labels = [f"ID:{pid} ({', '.join(models)})" for pid, models in pid_to_models.items()]
+                    matched_pids = set(m['woocommerce_product_id'] for m in nf_models)
+                    unmatched = [str(pid) for pid in nf_list if pid not in matched_pids]
+                    if unmatched:
+                        nf_labels.append(f"IDs sin modelo asociado: {', '.join(unmatched)}")
+                    all_nf = '; '.join(nf_labels)
+                else:
+                    all_nf = ', '.join(str(x) for x in nf_list)
+                messages.warning(request, f'Productos no encontrados ({len(nf_list)}): {all_nf}')
+            else:
+                messages.warning(request, f'Productos no encontrados: {nf}')
         if res.get('errors'):
             messages.warning(request, f'Errores: {len(res["errors"])}')
 

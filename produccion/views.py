@@ -593,6 +593,7 @@ def edicion_masiva_precios(request):
             'categoria': m.categoria_precio or '',
             'costo': costo_total,
             'margen': m.precio_lista - costo_total,
+            'woocommerce_product_id': m.woocommerce_product_id or '',
         })
 
     rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or Decimal('0')), reverse=True)
@@ -638,11 +639,10 @@ def edicion_masiva_woo_push(request):
     if not items:
         messages.warning(request, 'No hay modelos con WooCommerce Product ID para sincronizar.')
         if missing_id_labels:
-            preview = ', '.join(missing_id_labels[:15])
-            extra = '' if len(missing_id_labels) <= 15 else f' … (+{len(missing_id_labels) - 15} más)'
+            all_labels = ', '.join(missing_id_labels)
             messages.info(
                 request,
-                f'No enviados por faltar Product ID ({len(missing_id_labels)}): {preview}{extra}',
+                f'No enviados por faltar Product ID ({len(missing_id_labels)}): {all_labels}',
             )
         return redirect('produccion:edicion_masiva_precios')
 
@@ -652,11 +652,10 @@ def edicion_masiva_woo_push(request):
         f'{verb} WooCommerce OK. Actualizados={res.get("updated")} dry_run={res.get("dry_run")}',
     )
     if missing_id_labels:
-        preview = ', '.join(missing_id_labels[:15])
-        extra = '' if len(missing_id_labels) <= 15 else f' … (+{len(missing_id_labels) - 15} más)'
+        all_labels = ', '.join(missing_id_labels)
         messages.warning(
             request,
-            f'No enviados por faltar Product ID ({len(missing_id_labels)}): {preview}{extra}',
+            f'No enviados por faltar Product ID ({len(missing_id_labels)}): {all_labels}',
         )
     if conflicts:
         messages.warning(
@@ -668,18 +667,34 @@ def edicion_masiva_woo_push(request):
         mv = res['missing_variation']
         if isinstance(mv, (list, tuple, set)):
             mv_list = list(mv)
-            preview = ', '.join(str(x) for x in mv_list[:15])
-            extra = '' if len(mv_list) <= 15 else f' … (+{len(mv_list) - 15} más)'
-            messages.warning(request, f'Variaciones no encontradas ({len(mv_list)}): {preview}{extra}')
+            all_mv = ', '.join(str(x) for x in mv_list)
+            messages.warning(request, f'Variaciones no encontradas ({len(mv_list)}): {all_mv}')
         else:
             messages.warning(request, f'Variaciones no encontradas: {mv}')
     if res.get('not_found'):
         nf = res['not_found']
         if isinstance(nf, (list, tuple, set)):
             nf_list = list(nf)
-            preview = ', '.join(str(x) for x in nf_list[:15])
-            extra = '' if len(nf_list) <= 15 else f' … (+{len(nf_list) - 15} más)'
-            messages.warning(request, f'Productos no encontrados ({len(nf_list)}): {preview}{extra}')
+            # Resolve product IDs to model names/colors
+            nf_models = list(
+                Modelo.objects.filter(
+                    woocommerce_product_id__in=nf_list, is_deleted=False
+                ).values('nombre', 'color', 'woocommerce_product_id').distinct()
+            )
+            if nf_models:
+                pid_to_models: dict[int, list[str]] = {}
+                for m in nf_models:
+                    pid = m['woocommerce_product_id']
+                    pid_to_models.setdefault(pid, []).append(f"{m['nombre']} — {m['color']}")
+                nf_labels = [f"ID:{pid} ({', '.join(models)})" for pid, models in pid_to_models.items()]
+                matched_pids = set(m['woocommerce_product_id'] for m in nf_models)
+                unmatched = [str(pid) for pid in nf_list if pid not in matched_pids]
+                if unmatched:
+                    nf_labels.append(f"IDs sin modelo asociado: {', '.join(unmatched)}")
+                all_nf = '; '.join(nf_labels)
+            else:
+                all_nf = ', '.join(str(x) for x in nf_list)
+            messages.warning(request, f'Productos no encontrados ({len(nf_list)}): {all_nf}')
         else:
             messages.warning(request, f'Productos no encontrados: {nf}')
     if res.get('errors'):
@@ -726,6 +741,42 @@ def set_categoria_precio(request):
 
         if edits:
             bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista', 'categoria_precio'])
+            audit_bulk_editar(request, edits)
+
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def set_woocommerce_product_id(request):
+    """Actualiza el WooCommerce Product ID de un grupo nombre+color, aplicando a todos los talles."""
+    rep_pk = request.POST.get('rep_pk')
+    raw_id = (request.POST.get('product_id') or '').strip()
+    try:
+        rep_pk = int(rep_pk)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'ID inválido.'}, status=400)
+
+    try:
+        product_id = int(raw_id) if raw_id else None
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'Product ID inválido.'}, status=400)
+
+    with transaction.atomic():
+        rep = Modelo.objects.select_for_update().filter(pk=rep_pk).first()
+        if not rep:
+            return JsonResponse({'ok': False, 'msg': 'Modelo no encontrado.'}, status=404)
+
+        modelos = list(Modelo.objects.select_for_update().filter(nombre=rep.nombre, color=rep.color))
+        edits = []
+        for m in modelos:
+            antes = snapshot(m)
+            m.woocommerce_product_id = product_id
+            edits.append((m, antes))
+
+        if edits:
+            bulk_update_with_history([m for m, _ in edits], Modelo, ['woocommerce_product_id'])
             audit_bulk_editar(request, edits)
 
     return JsonResponse({'ok': True})
