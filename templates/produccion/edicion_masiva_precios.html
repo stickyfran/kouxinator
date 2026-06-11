@@ -60,7 +60,7 @@
             </div>
 
             <!-- WooCommerce: sincronización masiva de precios Tarjeta -->
-            <div class="rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
+            <div class="rounded-2xl border border-sky-200 bg-sky-50/50 p-4" id="woo-section">
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div>
                         <div class="text-sm font-bold text-sky-900">WooCommerce</div>
@@ -69,24 +69,32 @@
                             <span class="font-semibold">Product ID</span>. Sin cambiar precios en KouXinator; solo empuja a la tienda.
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <form method="post" action="{% url 'produccion:edicion_masiva_woo_push' %}" class="inline">
-                            {% csrf_token %}
-                            <input type="hidden" name="dry_run" value="1">
-                            <button type="submit"
-                                    class="inline-flex items-center gap-2 border border-sky-400 bg-white text-sky-800 font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-100 transition shadow-sm whitespace-nowrap">
-                                <i class="fas fa-vial"></i> Dry-run (simular)
-                            </button>
-                        </form>
-                        <form method="post" action="{% url 'produccion:edicion_masiva_woo_push' %}" class="inline">
-                            {% csrf_token %}
-                            <button type="submit"
-                                    class="inline-flex items-center gap-2 bg-sky-600 text-white font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-700 transition shadow-sm whitespace-nowrap">
-                                <i class="fas fa-cloud-upload-alt"></i> Sincronizar todo a Woo
-                            </button>
-                        </form>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0" id="woo-buttons">
+                        {% csrf_token %}
+                        <button type="button" id="woo-dry-run-btn"
+                                class="inline-flex items-center gap-2 border border-sky-400 bg-white text-sky-800 font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-100 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-vial"></i> Dry-run (simular)
+                        </button>
+                        <button type="button" id="woo-sync-btn"
+                                class="inline-flex items-center gap-2 bg-sky-600 text-white font-bold text-sm px-4 py-2 rounded-xl hover:bg-sky-700 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-cloud-upload-alt"></i> Sincronizar todo a Woo
+                        </button>
                     </div>
                 </div>
+
+                <!-- Progress bar — oculto por defecto -->
+                <div id="woo-progress-area" class="hidden mt-4 space-y-3">
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 bg-sky-100 rounded-full h-3 overflow-hidden shadow-inner">
+                            <div id="woo-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-sky-600 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                        </div>
+                        <span id="woo-progress-label" class="text-xs font-semibold text-sky-800 whitespace-nowrap shrink-0">0%</span>
+                    </div>
+                    <div id="woo-progress-status" class="text-xs text-slate-600 text-center">Iniciando…</div>
+                </div>
+
+                <!-- Resultados inline — oculto por defecto -->
+                <div id="woo-results" class="hidden mt-4 space-y-1 text-xs"></div>
             </div>
 
         <div class="space-y-4" id="catalogo">
@@ -272,6 +280,214 @@
             window.location.reload();
         }
     });
+
+    // ── WooCommerce Push: AJAX two-phase (pre-check → sync → results inline) ──
+    (() => {
+        const SECTION = document.getElementById('woo-section');
+        const BTN_DRY = document.getElementById('woo-dry-run-btn');
+        const BTN_SYNC = document.getElementById('woo-sync-btn');
+        const PROGRESS_AREA = document.getElementById('woo-progress-area');
+        const PROGRESS_BAR = document.getElementById('woo-progress-bar');
+        const PROGRESS_LABEL = document.getElementById('woo-progress-label');
+        const PROGRESS_STATUS = document.getElementById('woo-progress-status');
+        const RESULTS = document.getElementById('woo-results');
+        const WOO_URL = "{% url 'produccion:edicion_masiva_woo_push' %}";
+        const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+
+        function showProgress(show) {
+            PROGRESS_AREA.classList.toggle('hidden', !show);
+        }
+
+        function showResults(show) {
+            RESULTS.classList.toggle('hidden', !show);
+        }
+
+        function setProgress(pct, label, status) {
+            const p = Math.min(100, Math.max(0, pct));
+            PROGRESS_BAR.style.width = p + '%';
+            PROGRESS_LABEL.textContent = label || p + '%';
+            if (status != null) PROGRESS_STATUS.textContent = status;
+        }
+
+        function disableButtons(disabled) {
+            [BTN_DRY, BTN_SYNC].forEach(btn => {
+                btn.disabled = disabled;
+                btn.classList.toggle('opacity-50', disabled);
+                btn.classList.toggle('cursor-not-allowed', disabled);
+            });
+        }
+
+        function addResultLine(html, type) {
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-2 px-3 py-1.5 rounded-lg ' + (
+                type === 'success' ? 'text-emerald-800 bg-emerald-50' :
+                type === 'error' ? 'text-red-800 bg-red-50' :
+                type === 'warning' ? 'text-amber-800 bg-amber-50' :
+                'text-slate-700 bg-slate-50'
+            );
+            div.innerHTML = html;
+            RESULTS.appendChild(div);
+        }
+
+        async function runWooPush(dryRun) {
+            // Reset UI
+            showResults(false);
+            RESULTS.innerHTML = '';
+            disableButtons(true);
+            showProgress(true);
+            setProgress(0, '0%', 'Preparando…');
+
+            try {
+                // ── Phase 1: pre-check (GET) ──
+                setProgress(5, '5%', 'Consultando productos…');
+                const preResp = await fetch(WOO_URL, {
+                    method: 'GET',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!preResp.ok) throw new Error('Error al obtener información previa.');
+                const pre = await preResp.json();
+
+                const total = pre.total || 0;
+                const missingLabels = pre.missing_labels || [];
+
+                if (total === 0) {
+                    setProgress(100, '100%', 'Sin productos con WooCommerce Product ID');
+                    addResultLine('<i class="fas fa-info-circle mt-0.5"></i><span>No hay modelos con <strong>Product ID</strong> para sincronizar.</span>', 'warning');
+                    if (missingLabels.length) {
+                        const list = missingLabels.slice(0, 15).join(', ');
+                        const extra = missingLabels.length > 15 ? ` (+${missingLabels.length - 15} más)` : '';
+                        addResultLine('<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Sin Product ID: ' + list + extra + '</span>', 'warning');
+                    }
+                    showResults(true);
+                    disableButtons(false);
+                    return;
+                }
+
+                // ── Phase 2: sync (POST) ──
+                // Animate progress from 10% → 90% while waiting
+                setProgress(10, '10%', 'Sincronizando ' + total + ' productos…');
+                const startTime = Date.now();
+                const animInterval = setInterval(() => {
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    // Fake progress: 10% → 85% over ~30 seconds
+                    const fakePct = Math.min(85, 10 + (elapsed / 30) * 75);
+                    setProgress(fakePct, Math.round(fakePct) + '%', 'Sincronizando ' + total + ' productos…');
+                }, 300);
+
+                const formData = new FormData();
+                if (dryRun) formData.set('dry_run', '1');
+                const postResp = await fetch(WOO_URL, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': CSRF,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: formData,
+                });
+                clearInterval(animInterval);
+
+                // Fill to 100% on completion
+                setProgress(100, '100%', 'Completado');
+
+                if (!postResp.ok) {
+                    let errMsg = 'Error del servidor';
+                    try {
+                        const errData = await postResp.json();
+                        errMsg = errData.error_msg || errMsg;
+                    } catch (_) {}
+                    addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error:</strong> ' + errMsg + '</span>', 'error');
+                    showResults(true);
+                    disableButtons(false);
+                    return;
+                }
+
+                const data = await postResp.json();
+
+                // ── Render results ──
+                const verb = dryRun ? 'Simulación' : 'Sincronización';
+                if (data.error_msg) {
+                    addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error:</strong> ' + data.error_msg + '</span>', 'error');
+                } else if (data.ok) {
+                    if (data.updated != null) {
+                        addResultLine(
+                            '<i class="fas fa-check-circle mt-0.5"></i><span><strong>' + verb + ' WooCommerce OK.</strong> Actualizados: ' + data.updated +
+                            (data.dry_run ? ' (dry-run)' : '') + '</span>',
+                            'success'
+                        );
+                    } else {
+                        addResultLine('<i class="fas fa-info-circle mt-0.5"></i><span>No se enviaron productos (sin cambios).</span>', 'info');
+                    }
+                } else {
+                    addResultLine('<i class="fas fa-exclamation-circle mt-0.5"></i><span>No se pudo completar la sincronización.</span>', 'warning');
+                }
+
+                // Missing Product IDs
+                if (data.missing_id_labels && data.missing_id_labels.length) {
+                    const list = data.missing_id_labels.slice(0, 15).join(', ');
+                    const extra = data.missing_id_labels.length > 15 ? ' (+' + (data.missing_id_labels.length - 15) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>No enviados por faltar Product ID (' + data.missing_id_labels.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Conflicts
+                if (data.conflicts && Object.keys(data.conflicts).length) {
+                    const count = Object.keys(data.conflicts).length;
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Hay <strong>' + count + '</strong> product_id con precios tarjeta distintos entre modelos. Se envió un solo precio por product_id.</span>',
+                        'warning'
+                    );
+                }
+
+                // Missing variations
+                if (data.missing_variation) {
+                    const mv = Array.isArray(data.missing_variation) ? data.missing_variation : [data.missing_variation];
+                    const list = mv.slice(0, 10).join(', ');
+                    const extra = mv.length > 10 ? ' (+' + (mv.length - 10) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-search mt-0.5"></i><span>Variaciones no encontradas (' + mv.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Not found
+                if (data.not_found) {
+                    const nf = Array.isArray(data.not_found) ? data.not_found : [data.not_found];
+                    const list = nf.slice(0, 10).join(', ');
+                    const extra = nf.length > 10 ? ' (+' + (nf.length - 10) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Productos no encontrados en WooCommerce (' + nf.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Plugin errors
+                if (data.errors && data.errors.length) {
+                    const errs = Array.isArray(data.errors) ? data.errors : [data.errors];
+                    const preview = errs.slice(0, 5).join('; ');
+                    const extra = errs.length > 5 ? ' … (+' + (errs.length - 5) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-circle mt-0.5"></i><span>Errores reportados por el plugin (' + errs.length + '): ' + preview + extra + '</span>',
+                        'error'
+                    );
+                }
+
+                showResults(true);
+
+            } catch (err) {
+                setProgress(100, '100%', 'Error');
+                addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error de conexión:</strong> ' + (err.message || 'Error inesperado') + '</span>', 'error');
+                showResults(true);
+            } finally {
+                disableButtons(false);
+            }
+        }
+
+        // Bind buttons
+        BTN_DRY.addEventListener('click', () => runWooPush(true));
+        BTN_SYNC.addEventListener('click', () => runWooPush(false));
+    })();
 })();
 </script>
 {% endblock %}

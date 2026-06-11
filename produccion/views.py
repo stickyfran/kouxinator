@@ -618,11 +618,30 @@ def edicion_masiva_precios(request):
 
 @login_required
 @permiso_required('ajustes.editar')
-@require_POST
 def edicion_masiva_woo_push(request):
-    """Envío masivo de precio Tarjeta → WooCommerce (todos los modelos con WooCommerce Product ID)."""
-    dry_run = (request.POST.get('dry_run') or '').strip() == '1'
+    """Envío masivo de precio Tarjeta → WooCommerce (todos los modelos con WooCommerce Product ID).
+    
+    GET:  pre-check — devuelve JSON con total de modelos con Product ID y lista de faltantes.
+    POST: ejecuta push — si es AJAX devuelve JSON, si no redirige con mensajes Django.
+    """
     qs_all = Modelo.objects.filter(is_deleted=False)
+
+    # ── Pre-check (GET) ──────────────────────────────────────────
+    if request.method == 'GET':
+        missing_qs = qs_all.filter(Q(woocommerce_product_id__isnull=True) | Q(woocommerce_product_id=0))
+        missing_groups = list(missing_qs.values('nombre', 'color').distinct().order_by('nombre', 'color'))
+        missing_labels = [f"{g['nombre']} — {g['color']}" for g in missing_groups]
+        with_id_count = qs_all.exclude(woocommerce_product_id__isnull=True).exclude(woocommerce_product_id=0).count()
+        return JsonResponse({
+            'total': with_id_count,
+            'missing_count': len(missing_labels),
+            'missing_labels': missing_labels,
+        })
+
+    # ── POST: push de precios ────────────────────────────────────
+    dry_run = (request.POST.get('dry_run') or '').strip() == '1'
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
     missing_id_qs = qs_all.filter(Q(woocommerce_product_id__isnull=True) | Q(woocommerce_product_id=0))
     missing_id_groups = list(
         missing_id_qs.values('nombre', 'color').distinct().order_by('nombre', 'color')
@@ -630,16 +649,49 @@ def edicion_masiva_woo_push(request):
     missing_id_labels = [f"{g['nombre']} — {g['color']}" for g in missing_id_groups]
 
     qs = qs_all.exclude(woocommerce_product_id__isnull=True).exclude(woocommerce_product_id=0)
+
+    # Helper: build result dict for AJAX or populate messages for redirect
+    def _build_result():
+        return {
+            'ok': False,
+            'updated': None,
+            'dry_run': dry_run,
+            'skipped': 0,
+            'conflicts': None,
+            'missing_variation': None,
+            'not_found': None,
+            'errors': None,
+            'missing_id_labels': missing_id_labels,
+            'items_sent': 0,
+            'error_msg': None,
+        }
+
+    result = _build_result()
+
     try:
         res, items, skipped, conflicts = run_tarjeta_push_for_queryset(qs, dry_run=dry_run)
+        result.update({
+            'skipped': skipped,
+            'conflicts': conflicts,
+            'items_sent': len(items),
+        })
     except WooPushError as e:
+        result['error_msg'] = str(e)
+        if is_ajax:
+            return JsonResponse(result)
         messages.error(request, f'WooCommerce: {e}')
         return redirect('produccion:edicion_masiva_precios')
     except Exception as e:
+        result['error_msg'] = str(e)
+        if is_ajax:
+            return JsonResponse(result)
         messages.error(request, f'WooCommerce: {e}')
         return redirect('produccion:edicion_masiva_precios')
 
     if not items:
+        result['ok'] = True  # graceful: nothing to sync
+        if is_ajax:
+            return JsonResponse(result)
         messages.warning(request, 'No hay modelos con WooCommerce Product ID para sincronizar.')
         if missing_id_labels:
             all_labels = ', '.join(missing_id_labels)
@@ -649,6 +701,20 @@ def edicion_masiva_woo_push(request):
             )
         return redirect('produccion:edicion_masiva_precios')
 
+    # Populate result from res
+    result.update({
+        'ok': True,
+        'updated': res.get('updated'),
+        'dry_run': res.get('dry_run'),
+        'missing_variation': res.get('missing_variation'),
+        'not_found': res.get('not_found'),
+        'errors': res.get('errors'),
+    })
+
+    if is_ajax:
+        return JsonResponse(result)
+
+    # ── Non-AJAX: legacy redirect with messages ──────────────────
     verb = 'Simulación' if dry_run else 'Sincronización'
     messages.success(
         request,
@@ -678,7 +744,6 @@ def edicion_masiva_woo_push(request):
         nf = res['not_found']
         if isinstance(nf, (list, tuple, set)):
             nf_list = list(nf)
-            # Resolve product IDs to model names/colors
             nf_models = list(
                 Modelo.objects.filter(
                     woocommerce_product_id__in=nf_list, is_deleted=False
