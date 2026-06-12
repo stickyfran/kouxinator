@@ -95,6 +95,11 @@ def woocommerce_orders_list(request):
             continue
         first = (o.get('billing') or {}).get('first_name') or ''
         last = (o.get('billing') or {}).get('last_name') or ''
+        shipping = o.get('shipping') or {}
+        billing = o.get('billing') or {}
+        city = (shipping.get('city') or billing.get('city') or '').strip()
+        state = (shipping.get('state') or billing.get('state') or '').strip()
+        addr_parts = [p for p in [city, state] if p]
         rows.append({
             'id': oid,
             'status': o.get('status', ''),
@@ -102,6 +107,7 @@ def woocommerce_orders_list(request):
             'total': o.get('total', '0'),
             'currency': o.get('currency', 'ARS'),
             'customer': f'{first} {last}'.strip(),
+            'direction': ', '.join(addr_parts) if addr_parts else '—',
             'already_imported': already_imported,
         })
 

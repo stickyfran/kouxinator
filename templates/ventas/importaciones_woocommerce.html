@@ -44,6 +44,7 @@
                         <th class="px-4 py-3 text-left">ID</th>
                         <th class="px-4 py-3 text-left">Fecha</th>
                         <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-left">Dirección</th>
                         <th class="px-4 py-3 text-center">Estado</th>
                         <th class="px-4 py-3 text-right">Total</th>
                         <th class="px-4 py-3 text-right">Acciones</th>
@@ -66,16 +67,15 @@
                         </td>
                         <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ o.date|truncatechars:22 }}</td>
                         <td class="px-4 py-3 text-slate-700">{{ o.customer|default:"—" }}</td>
+                        <td class="px-4 py-3 text-slate-600 text-xs max-w-[140px] truncate" title="{{ o.direction }}">{{ o.direction }}</td>
                         <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status }}</span></td>
                         <td class="px-4 py-3 text-right font-semibold">{{ o.currency }} {{ o.total }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
                             {% if not o.already_imported %}
-                            <form method="post" action="{% url 'ventas:woocommerce_order_prefill' o.id %}" class="inline">
-                                {% csrf_token %}
-                                <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                                    <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
-                                </button>
-                            </form>
+                            <a href="#" onclick="importOrder('{{ o.id }}'); return false;"
+                               class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                            </a>
                             {% else %}
                             <span class="text-xs text-slate-400">—</span>
                             {% endif %}
@@ -140,6 +140,21 @@
             bulkBar.classList.add('hidden');
         }
     }
+
+    // ── Importar una orden vía POST sin anidar forms ──
+    window.importOrder = function(orderId) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/ventas/importaciones/woocommerce/' + orderId + '/prefill/';
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        const csrfToken = document.querySelector('#bulkForm input[name=csrfmiddlewaretoken]');
+        csrfInput.value = csrfToken ? csrfToken.value : '';
+        form.appendChild(csrfInput);
+        document.body.appendChild(form);
+        form.submit();
+    };
 
     // Select all / deselect all
     if (selectAll) {
