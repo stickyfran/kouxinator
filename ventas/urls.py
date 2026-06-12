@@ -69,6 +69,7 @@ urlpatterns = [
     # stock vs. "A producir" como en cualquier otra venta.
     path('importaciones/', import_views.importaciones_hub, name='importaciones_hub'),
     path('importaciones/woocommerce/', import_views.woocommerce_orders_list, name='woocommerce_orders'),
+    path('importaciones/woocommerce/bulk/', import_views.woocommerce_bulk_action, name='woocommerce_bulk_action'),
     path(
         'importaciones/woocommerce/<int:order_id>/prefill/',
         import_views.woocommerce_order_prefill,

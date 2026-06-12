@@ -11,69 +11,180 @@
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
     <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
         <h1 class="text-lg font-bold text-slate-800">Pedidos WooCommerce recientes</h1>
-        <form method="get" class="flex items-center gap-2 text-sm">
-            <label class="text-slate-600">Estado</label>
-            <select name="status" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="this.form.submit()">
-                <option value="">Cualquiera</option>
-                <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>processing</option>
-                <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>completed</option>
-                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>pending</option>
-                <option value="on-hold" {% if status_filter == 'on-hold' %}selected{% endif %}>on-hold</option>
-            </select>
-        </form>
+        <div class="flex items-center gap-3 text-sm">
+            <form method="get" class="flex items-center gap-2 text-sm" id="filterForm">
+                <label class="text-slate-600">Estado</label>
+                <select name="status" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="this.form.submit()">
+                    <option value="">Cualquiera</option>
+                    <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>processing</option>
+                    <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>completed</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>pending</option>
+                    <option value="on-hold" {% if status_filter == 'on-hold' %}selected{% endif %}>on-hold</option>
+                </select>
+                <input type="hidden" name="show_imported" value="{% if show_imported %}1{% endif %}" id="showImportedInput">
+            </form>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+                <input type="checkbox" id="toggleImported" {% if show_imported %}checked{% endif %}
+                       class="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                <span>Ya importados</span>
+            </label>
+        </div>
     </div>
 
     {% if orders %}
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
-                <tr>
-                    <th class="px-4 py-3 text-left">ID</th>
-                    <th class="px-4 py-3 text-left">Fecha</th>
-                    <th class="px-4 py-3 text-left">Cliente</th>
-                    <th class="px-4 py-3 text-center">Estado</th>
-                    <th class="px-4 py-3 text-right">Total</th>
-                    <th class="px-4 py-3 text-right">Acciones</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                {% for o in orders %}
-                <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 font-mono text-slate-700">#{{ o.id }}</td>
-                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ o.date|truncatechars:22 }}</td>
-                    <td class="px-4 py-3 text-slate-700">{{ o.customer|default:"—" }}</td>
-                    <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status }}</span></td>
-                    <td class="px-4 py-3 text-right font-semibold">{{ o.currency }} {{ o.total }}</td>
-                    <td class="px-4 py-3 text-right whitespace-nowrap">
-                        <form method="post" action="{% url 'ventas:woocommerce_order_prefill' o.id %}" class="inline">
-                            {% csrf_token %}
-                            <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <span>{{ total }} pedido(s)</span>
-        <div class="flex gap-2">
-            {% if prev_page %}
-            <a href="?page={{ prev_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
-            {% endif %}
-            {% if next_page %}
-            <a href="?page={{ next_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
-            {% endif %}
+    <form method="post" action="{% url 'ventas:woocommerce_bulk_action' %}" id="bulkForm">
+        {% csrf_token %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-3 py-3 text-center w-10">
+                            <input type="checkbox" id="selectAll" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                        </th>
+                        <th class="px-4 py-3 text-left">ID</th>
+                        <th class="px-4 py-3 text-left">Fecha</th>
+                        <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-center">Estado</th>
+                        <th class="px-4 py-3 text-right">Total</th>
+                        <th class="px-4 py-3 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for o in orders %}
+                    <tr class="hover:bg-slate-50 {% if o.already_imported %}bg-slate-50/60{% endif %}">
+                        <td class="px-3 py-3 text-center">
+                            {% if not o.already_imported %}
+                            <input type="checkbox" name="order_ids" value="{{ o.id }}"
+                                   class="order-check h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-mono text-slate-700">
+                            #{{ o.id }}
+                            {% if o.already_imported %}
+                            <span class="ml-1.5 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Ya importado</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ o.date|truncatechars:22 }}</td>
+                        <td class="px-4 py-3 text-slate-700">{{ o.customer|default:"—" }}</td>
+                        <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status }}</span></td>
+                        <td class="px-4 py-3 text-right font-semibold">{{ o.currency }} {{ o.total }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            {% if not o.already_imported %}
+                            <form method="post" action="{% url 'ventas:woocommerce_order_prefill' o.id %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                    <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    </div>
+        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span>{{ total }} pedido(s)</span>
+            <div class="flex gap-2">
+                {% if prev_page %}
+                <a href="?page={{ prev_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if show_imported %}&show_imported=1{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
+                {% endif %}
+                {% if next_page %}
+                <a href="?page={{ next_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if show_imported %}&show_imported=1{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
     {% else %}
     <div class="p-10 text-center text-slate-500 text-sm">No hay pedidos en esta página.</div>
     {% endif %}
 </div>
 
+<!-- Floating Bulk Action Bar -->
+<div id="bulkActionBar" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[9998] bg-white rounded-2xl shadow-2xl border border-slate-300 px-5 py-3 flex items-center gap-4 transition-all">
+    <span id="bulkCount" class="text-sm font-bold text-slate-700">0 seleccionados</span>
+    <button type="submit" form="bulkForm" onclick="return confirmBulkAction()"
+            class="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
+        <i class="fas fa-check-circle"></i> Marcar como Finalizado
+    </button>
+    <button type="button" onclick="clearBulkSelection()"
+            class="text-slate-400 hover:text-slate-600 text-sm transition">
+        <i class="fas fa-times"></i>
+    </button>
+</div>
+
 <p class="text-xs text-slate-500">
     <a href="{% url 'ventas:importaciones_hub' %}" class="text-indigo-600 hover:underline">← Importar</a>
 </p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.order-check');
+    const bulkBar = document.getElementById('bulkActionBar');
+    const bulkCount = document.getElementById('bulkCount');
+    const toggleImported = document.getElementById('toggleImported');
+    const showImportedInput = document.getElementById('showImportedInput');
+
+    function updateBulkBar() {
+        const checked = document.querySelectorAll('.order-check:checked');
+        const count = checked.length;
+        if (count > 0) {
+            bulkBar.classList.remove('hidden');
+            bulkCount.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
+        } else {
+            bulkBar.classList.add('hidden');
+        }
+    }
+
+    // Select all / deselect all
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checkboxes.forEach(cb => { cb.checked = this.checked; });
+            updateBulkBar();
+        });
+    }
+
+    // Individual checkbox changes
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
+            if (!this.checked && selectAll) selectAll.checked = false;
+            if (this.checked && document.querySelectorAll('.order-check:checked').length === checkboxes.length) {
+                if (selectAll) selectAll.checked = true;
+            }
+            updateBulkBar();
+        });
+    });
+
+    // Toggle "Mostrar ya importados"
+    if (toggleImported) {
+        toggleImported.addEventListener('change', function() {
+            showImportedInput.value = this.checked ? '1' : '';
+            document.getElementById('filterForm').submit();
+        });
+    }
+
+    // Clear selection
+    window.clearBulkSelection = function() {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        if (selectAll) selectAll.checked = false;
+        updateBulkBar();
+    };
+
+    // Confirm before bulk action
+    window.confirmBulkAction = function() {
+        const count = document.querySelectorAll('.order-check:checked').length;
+        if (count === 0) return false;
+        return confirm(
+            '¿Marcar ' + count + ' pedido(s) como Finalizado?\n\n' +
+            'Se crearán pedidos mínimos (sin items) para registrar que estas ventas ya ocurrieron. ' +
+            'No volverán a aparecer en esta lista.'
+        );
+    };
+})();
+</script>
 {% endblock %}

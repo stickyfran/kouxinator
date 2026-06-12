@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import secrets
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -32,8 +34,9 @@ from kouxinator.roles import permiso_required
 from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
     woo_order_to_prefill,
+    _resolve_canal_web,
 )
-from ventas.models import MercadoLibreToken
+from ventas.models import MercadoLibreToken, PedidoExternoVinculo, Pedido, EstadoPedido, MetodoPago
 
 
 @login_required
@@ -76,9 +79,20 @@ def woocommerce_orders_list(request):
     prev_page = page - 1 if page > 1 else None
     next_page = page + 1 if page < total_pages else None
 
+    # ── Buscar órdenes ya importadas o ignoradas ──
+    imported_ids = set(
+        PedidoExternoVinculo.objects.filter(source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE)
+        .values_list('external_id', flat=True)
+    )
+
+    show_imported = request.GET.get('show_imported') == '1'
+
     rows = []
     for o in orders:
         oid = str(o.get('id', ''))
+        already_imported = oid in imported_ids
+        if already_imported and not show_imported:
+            continue
         first = (o.get('billing') or {}).get('first_name') or ''
         last = (o.get('billing') or {}).get('last_name') or ''
         rows.append({
@@ -88,6 +102,7 @@ def woocommerce_orders_list(request):
             'total': o.get('total', '0'),
             'currency': o.get('currency', 'ARS'),
             'customer': f'{first} {last}'.strip(),
+            'already_imported': already_imported,
         })
 
     return render(request, 'ventas/importaciones_woocommerce.html', {
@@ -98,6 +113,7 @@ def woocommerce_orders_list(request):
         'status_filter': status or '',
         'prev_page': prev_page,
         'next_page': next_page,
+        'show_imported': show_imported,
     })
 
 
@@ -118,6 +134,105 @@ def woocommerce_order_prefill(request, order_id: int):
         'Datos del pedido WooCommerce cargados en Venta rápida. Agregá los items manualmente.',
     )
     return redirect('ventas:venta_rapida')
+
+
+@login_required
+@permiso_required('ventas.crear')
+@require_POST
+def woocommerce_bulk_action(request):
+    """Acción masiva: marca órdenes seleccionadas como Finalizado (ventas previas al sistema)."""
+    order_ids = request.POST.getlist('order_ids')
+    if not order_ids:
+        messages.warning(request, 'No seleccionaste ninguna orden.')
+        return redirect('ventas:woocommerce_orders')
+
+    try:
+        cfg = WooConfig.from_db()
+    except WooError as e:
+        messages.error(request, str(e))
+        return redirect('ventas:woocommerce_orders')
+
+    canal = _resolve_canal_web()
+    if not canal:
+        messages.error(request, 'No hay ningún canal de venta configurado.')
+        return redirect('ventas:woocommerce_orders')
+
+    estado, _ = EstadoPedido.objects.get_or_create(
+        nombre='Finalizado',
+        defaults={'color': '#22c55e', 'icono': 'fa-check-circle'},
+    )
+    metodo_pago = MetodoPago.objects.filter(activo=True).first()
+
+    creados = 0
+    omitidos = 0
+    errores = []
+
+    with transaction.atomic():
+        for oid in order_ids:
+            oid_str = str(oid).strip()
+            if not oid_str:
+                continue
+
+            # Verificar si ya existe un vínculo
+            if PedidoExternoVinculo.objects.filter(
+                source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE,
+                external_id=oid_str,
+            ).exists():
+                omitidos += 1
+                continue
+
+            # Obtener datos del pedido desde WooCommerce
+            try:
+                order = woo_get_order(cfg, int(oid_str))
+            except WooError as e:
+                errores.append(f'#{oid_str}: {e}')
+                continue
+
+            billing = order.get('billing') or {}
+            first = (billing.get('first_name') or '').strip()
+            last = (billing.get('last_name') or '').strip()
+            nombre_comprador = (first + ' ' + last).strip() or 'Cliente Woo'
+            moneda = 'USD' if (order.get('currency') or '').upper() == 'USD' else 'ARS'
+
+            # Crear Pedido mínimo (sin items)
+            pedido = Pedido.objects.create(
+                canal=canal,
+                estado_logistico=estado,
+                cliente=None,
+                nombre_comprador=nombre_comprador,
+                metodo_pago=metodo_pago,
+                moneda_pago=moneda,
+                monto_sena=Decimal('0'),
+                telefono_envio='',
+                direccion_envio='',
+                localidad_envio='',
+                notas=f'Venta previa al sistema — WooCommerce #{oid_str}',
+                requiere_envio=False,
+                estado_envio='',
+            )
+
+            # Crear vínculo para que no aparezca más en la lista
+            PedidoExternoVinculo.objects.create(
+                source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE,
+                external_id=oid_str,
+                pedido=pedido,
+            )
+            creados += 1
+
+    if creados:
+        messages.success(
+            request,
+            f'{creados} pedido(s) marcado(s) como Finalizado (ventas previas al sistema).',
+        )
+    if omitidos:
+        messages.info(request, f'{omitidos} pedido(s) ya estaban importados y se omitieron.')
+    if errores:
+        for err in errores[:5]:
+            messages.warning(request, err)
+        if len(errores) > 5:
+            messages.warning(request, f'…y {len(errores) - 5} error(es) más.')
+
+    return redirect('ventas:woocommerce_orders')
 
 
 @login_required

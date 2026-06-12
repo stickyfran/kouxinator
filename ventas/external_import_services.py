@@ -32,8 +32,42 @@ def _decimal(val: Any) -> Decimal:
         return Decimal('0')
 
 
+def _build_woo_order_notes(order: dict) -> str:
+    """Construye string de notas con el detalle completo del pedido original de WooCommerce."""
+    oid = str(order.get('id', ''))
+    lines = [f'Importado desde WooCommerce · #{oid}', '']
+    line_items = order.get('line_items') or []
+    if line_items:
+        lines.append('Pedido original:')
+        for line in line_items:
+            name = (line.get('name') or '—').strip()
+            qty = int(line.get('quantity') or 1)
+            total = line.get('total', '0')
+            try:
+                price = Decimal(str(total))
+                # Formato argentino: separador de miles '.' y decimal ','
+                price_str = f'${price:,.2f}'
+                # Convertir "1,234.56" → "1.234,56"
+                parts = price_str.replace('$', '').split('.')
+                int_part = parts[0].replace(',', '.')
+                dec_part = parts[1] if len(parts) > 1 else '00'
+                price_str = f'${int_part},{dec_part}'
+            except (InvalidOperation, ValueError):
+                price_str = f'${total}'
+            sku = (line.get('sku') or '').strip()
+            sku_part = f' [SKU: {sku}]' if sku else ''
+            lines.append(f'- {name}{sku_part}  ×{qty}  {price_str}')
+    else:
+        lines.append('Pedido original: (sin líneas)')
+    return '\n'.join(lines)
+
+
 def woo_order_to_prefill(order: dict) -> dict:
-    """Serializa un pedido Woo (JSON API) para venta rápida (session / JSON)."""
+    """Serializa un pedido Woo (JSON API) para venta rápida (session / JSON).
+
+    Incluye datos enriquecidos de cada ítem (nombre, talle, color, stock)
+    para que el JS de Venta Rápida pueda pre-seleccionar modelos en cascada.
+    """
     billing = order.get('billing') or {}
     shipping = order.get('shipping') or {}
     first = (billing.get('first_name') or '').strip()
@@ -48,7 +82,9 @@ def woo_order_to_prefill(order: dict) -> dict:
     direccion = ', '.join(p for p in addr_parts if p)
     localidad = (shipping.get('state') or billing.get('state') or '').strip()
 
-    items = []
+    # ── Primera pasada: resolver modelo_pk para cada línea ──
+    items_raw = []
+    matched_pks = []
     for line in order.get('line_items') or []:
         sku = (line.get('sku') or '').strip()
         qty = int(line.get('quantity') or 1)
@@ -68,13 +104,51 @@ def woo_order_to_prefill(order: dict) -> dict:
             m = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id)).first()
             if m:
                 modelo_pk = m.pk
-        items.append({
-            'modelo_pk': modelo_pk,
+        items_raw.append({
             'sku': sku,
+            'qty': qty,
+            'precio_unit': precio_unit,
             'product_id': product_id,
             'variation_id': variation_id,
-            'cantidad': qty,
-            'precio': str(precio_unit.quantize(Decimal('0.01'))),
+            'modelo_pk': modelo_pk,
+        })
+        if modelo_pk:
+            matched_pks.append(modelo_pk)
+
+    # ── Batch: obtener datos de modelos matcheados ──
+    modelos_bulk = {}
+    if matched_pks:
+        modelos_bulk = Modelo.objects.in_bulk(matched_pks)
+
+    # ── Batch: stock disponible para modelos matcheados ──
+    stock_disponible = {}
+    if matched_pks:
+        stock_disponible = dict(
+            UnidadFisica.objects.filter(q_stock_disponible_local())
+            .filter(modelo_id__in=matched_pks)
+            .values('modelo_id')
+            .annotate(cnt=Count('id'))
+            .values_list('modelo_id', 'cnt')
+        )
+
+    # ── Armar items finales con datos enriquecidos ──
+    items = []
+    for raw in items_raw:
+        mpk = raw['modelo_pk']
+        modelo_data = modelos_bulk.get(mpk) if mpk else None
+        stock_cnt = stock_disponible.get(mpk, 0) if mpk else 0
+        items.append({
+            'modelo_pk': mpk,
+            'sku': raw['sku'],
+            'product_id': raw['product_id'],
+            'variation_id': raw['variation_id'],
+            'cantidad': raw['qty'],
+            'precio': str(raw['precio_unit'].quantize(Decimal('0.01'))),
+            'modelo_nombre': modelo_data.nombre if modelo_data else None,
+            'modelo_talle': modelo_data.talle if modelo_data else None,
+            'modelo_color': modelo_data.color if modelo_data else None,
+            'modelo_genero': modelo_data.genero if modelo_data else None,
+            'stock_disponible': stock_cnt,
         })
 
     return {
@@ -84,7 +158,7 @@ def woo_order_to_prefill(order: dict) -> dict:
         'telefono_cliente': phone,
         'direccion_cliente': direccion,
         'localidad_cliente': localidad,
-        'notas': f"Prefill WooCommerce pedido #{order.get('id')}",
+        'notas': _build_woo_order_notes(order),
         'requiere_envio': bool(direccion),
         'items': items,
     }

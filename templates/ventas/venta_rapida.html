@@ -76,7 +76,7 @@
                         <th class="px-3 py-2 text-left">Producto en el pedido</th>
                         <th class="px-3 py-2 text-center w-16">Cantidad</th>
                         <th class="px-3 py-2 text-right w-24">Precio unit.</th>
-                        <th class="px-3 py-2 text-center w-24">Vinculado</th>
+                        <th class="px-3 py-2 text-center w-24">En catálogo</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-indigo-50">
@@ -296,6 +296,8 @@
     let itemIndex = 1;
     let customIndex = 0;
     let producirIndex = 0;
+    let prefillRefIdx = 0;  // índice para consumir items de referencia en pre-selección
+    const prefillReferenceItems = {{ prefill_reference_items_json|default:"[]"|safe }};
 
     // ── COLOR POR GENERO ────────────────────────────────────
     const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b', A: '#059669' };
@@ -719,6 +721,9 @@
             row.remove();
             recalcTotal();
         });
+
+        // ── Pre-seleccionar modelo desde el prefill si hay items de referencia pendientes ──
+        tryPrefillPreselect(idx);
     });
 
     // ── AGREGAR PEDIDO LIBRE ────────────────────────────────
@@ -1279,6 +1284,72 @@
         hideVentaRapidaBanner();
         clearStockRowHighlight();
     });
+
+    // ── PREFILL PRE-SELECT ──────────────────────────────────
+    // Cuando se agrega un item "Otro modelo" y hay datos de importación,
+    // intenta pre-seleccionar el primer modelo matcheado con stock disponible.
+    function tryPrefillPreselect(idx) {
+        if (!prefillReferenceItems || !prefillReferenceItems.length) return;
+
+        // Buscar el siguiente item de referencia no consumido que tenga modelo_pk y stock
+        const ref = prefillReferenceItems[prefillRefIdx];
+        if (!ref || !ref.matched || !ref.modelo_pk || ref.stock_disponible <= 0) {
+            // Avanzar si este item no sirve; probar el siguiente
+            prefillRefIdx++;
+            if (prefillRefIdx < prefillReferenceItems.length) {
+                tryPrefillPreselect(idx);
+            }
+            return;
+        }
+
+        const modeloSelect = document.getElementById('modeloSelect' + idx);
+        const colorSelect = document.getElementById('colorSelect' + idx);
+        const talleSelect = document.getElementById('talleSelect' + idx);
+
+        if (!modeloSelect) return;
+
+        // Construir la key del select: "nombre|genero"
+        const key = (ref.modelo_nombre || '') + '|' + (ref.modelo_genero || '');
+
+        // Verificar que exista esa opción en el select
+        const option = Array.from(modeloSelect.options).find(
+            opt => opt.value === key
+        );
+
+        if (option) {
+            modeloSelect.value = key;
+            modeloSelect.dispatchEvent(new Event('change'));
+
+            // Esperar a que updateColores termine de poblar el colorSelect
+            setTimeout(function() {
+                if (colorSelect && ref.modelo_color && !colorSelect.disabled) {
+                    const colorOpt = Array.from(colorSelect.options).find(
+                        opt => opt.value === ref.modelo_color
+                    );
+                    if (colorOpt) {
+                        colorSelect.value = ref.modelo_color;
+                        colorSelect.dispatchEvent(new Event('change'));
+
+                        // Esperar a que updateTalles termine
+                        setTimeout(function() {
+                            if (talleSelect && ref.modelo_talle && !talleSelect.disabled) {
+                                const talleOpt = Array.from(talleSelect.options).find(
+                                    opt => opt.value === ref.modelo_talle
+                                );
+                                if (talleOpt) {
+                                    talleSelect.value = ref.modelo_talle;
+                                    talleSelect.dispatchEvent(new Event('change'));
+                                }
+                            }
+                        }, 50);
+                    }
+                }
+            }, 50);
+        }
+
+        // Consumir este item de referencia
+        prefillRefIdx++;
+    }
 })();
 </script>
 {% endblock %}

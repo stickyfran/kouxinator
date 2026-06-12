@@ -2229,6 +2229,7 @@ def venta_rapida(request, modelo_pk=None):
     prefill_source_label = ''
     prefill_external_id = ''
     prefill_reference_items: list[dict] = []
+    prefill_reference_items_json = '[]'
 
     if request.method == 'GET':
         if modelo_pk:
@@ -2272,6 +2273,26 @@ def venta_rapida(request, modelo_pk=None):
                         'precio': str(it.get('precio') or '0'),
                         'matched': bool(modelo_ref),
                     })
+                # JSON para JS: datos enriquecidos del prefill (pre-selección en cascada)
+                prefill_reference_items_json = json.dumps([
+                    {
+                        'label': (lambda it: (
+                            f'{m.nombre} · {m.talle} · {m.color}' if (mpk := it.get('modelo_pk')) and (
+                                m := Modelo.objects.filter(pk=int(mpk), is_deleted=False).first()
+                            ) else (it.get('sku') or it.get('ml_item_id') or '—')
+                        ))(it),
+                        'cantidad': int(it.get('cantidad') or 1),
+                        'precio': str(it.get('precio') or '0'),
+                        'matched': bool(it.get('modelo_pk')),
+                        'modelo_pk': it.get('modelo_pk'),
+                        'modelo_nombre': it.get('modelo_nombre'),
+                        'modelo_talle': it.get('modelo_talle'),
+                        'modelo_color': it.get('modelo_color'),
+                        'modelo_genero': it.get('modelo_genero'),
+                        'stock_disponible': int(it.get('stock_disponible') or 0),
+                    }
+                    for it in raw.get('items') or []
+                ], cls=DjangoJSONEncoder)
                 has_venta_prefill = True
                 if not prefill_reference_items:
                     messages.warning(
@@ -2727,6 +2748,7 @@ def venta_rapida(request, modelo_pk=None):
         'prefill_source_label': prefill_source_label,
         'prefill_external_id': prefill_external_id,
         'prefill_reference_items': prefill_reference_items,
+        'prefill_reference_items_json': prefill_reference_items_json,
         'canal_modo_inicial': canal_modo_cliente(canal_inicial_nombre),
         'cliente_uruguay_pk': cu_vr.pk if cu_vr else '',
     })
