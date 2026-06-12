@@ -569,6 +569,31 @@ class PedidoExternoVinculo(models.Model):
         return f'{self.get_source_display()} #{self.external_id} → Pedido #{self.pedido_id}'
 
 
+class PedidoExternoIgnorado(models.Model):
+    """Órdenes externas marcadas como ignoradas/procesadas sin crear Pedido local.
+    Útil para limpiar la lista de importación de ventas previas al sistema."""
+    SOURCE_WOOCOMMERCE = 'woocommerce'
+    SOURCE_MERCADOLIBRE = 'mercadolibre'
+    SOURCE_CHOICES = [
+        (SOURCE_WOOCOMMERCE, 'WooCommerce'),
+        (SOURCE_MERCADOLIBRE, 'Mercado Libre'),
+    ]
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, verbose_name='Origen')
+    external_id = models.CharField(max_length=64, db_index=True, verbose_name='ID externo')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Pedido externo ignorado'
+        verbose_name_plural = 'Pedidos externos ignorados'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['source', 'external_id'], name='uniq_pedido_externo_ignorado_source_id'),
+        ]
+
+    def __str__(self):
+        return f'{self.get_source_display()} #{self.external_id} (ignorado)'
+
+
 class ModeloMercadoLibre(models.Model):
     """Mapea publicación ML (item_id) → Modelo de producción para importar ventas."""
     modelo = models.ForeignKey(
