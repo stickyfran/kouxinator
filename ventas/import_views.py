@@ -7,6 +7,7 @@ desde stock o produce, como en cualquier venta.
 """
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import timedelta
 
@@ -34,6 +35,58 @@ from ventas.external_import_services import (
     woo_order_to_prefill,
 )
 from ventas.models import MercadoLibreToken, PedidoExternoVinculo, PedidoExternoIgnorado
+
+
+# ── Argentina CP → Provincia matching ─────────────────────────
+# Rango de códigos postales por provincia (primeros 2-4 dígitos)
+_CP_PROVINCE_MAP: list[tuple[int, int, str, str]] = [
+    (1000, 1499, 'CABA', 'Ciudad Autónoma de Buenos Aires'),
+    (1600, 1899, 'B', 'Buenos Aires'),
+    (2700, 2999, 'B', 'Buenos Aires'),
+    (6000, 8599, 'B', 'Buenos Aires'),
+    (4700, 5399, 'K', 'Catamarca'),
+    (3500, 3799, 'H', 'Chaco'),
+    (9100, 9399, 'U', 'Chubut'),
+    (5000, 6299, 'X', 'Córdoba'),
+    (3400, 3499, 'W', 'Corrientes'),
+    (2800, 3299, 'E', 'Entre Ríos'),
+    (3600, 3699, 'P', 'Formosa'),
+    (4600, 4699, 'Y', 'Jujuy'),
+    (6300, 6599, 'L', 'La Pampa'),
+    (5300, 5399, 'F', 'La Rioja'),
+    (5500, 5699, 'M', 'Mendoza'),
+    (3300, 3399, 'N', 'Misiones'),
+    (8300, 8399, 'Q', 'Neuquén'),
+    (8300, 8599, 'R', 'Río Negro'),
+    (4400, 4599, 'A', 'Salta'),
+    (5400, 5499, 'J', 'San Juan'),
+    (5700, 5899, 'D', 'San Luis'),
+    (9000, 9499, 'Z', 'Santa Cruz'),
+    (2000, 3599, 'S', 'Santa Fe'),
+    (4200, 4399, 'G', 'Santiago del Estero'),
+    (9410, 9420, 'V', 'Tierra del Fuego'),
+    (4000, 4199, 'T', 'Tucumán'),
+]
+
+
+def _extract_cp(raw: str) -> int | None:
+    """Extrae el código postal numérico de una dirección.
+    Soportes: '1460', 'C1024CWN' → 1024, 'B1638ABC' → 1638, etc."""
+    if not raw:
+        return None
+    # Buscar 3-5 dígitos consecutivos
+    nums = re.findall(r'\d{3,5}', raw)
+    if nums:
+        return int(nums[0])
+    return None
+
+
+def _cp_to_province(cp: int) -> tuple[str, str] | None:
+    """Retorna (letra, nombre_provincia) para un código postal argentino."""
+    for lo, hi, letra, nombre in _CP_PROVINCE_MAP:
+        if lo <= cp <= hi:
+            return letra, nombre
+    return None
 
 
 @login_required
@@ -64,9 +117,8 @@ def woocommerce_orders_list(request):
         return redirect('ventas:importaciones_hub')
 
     page = max(1, int(request.GET.get('page') or 1))
-    status = (request.GET.get('status') or '').strip() or None
     try:
-        orders, hdr = list_orders(cfg, page=page, per_page=20, status=status, order='desc', orderby='date')
+        orders, hdr = list_orders(cfg, page=page, per_page=50, order='desc', orderby='date')
     except WooError as e:
         messages.error(request, f'WooCommerce: {e}')
         orders, hdr = [], {}
@@ -76,7 +128,7 @@ def woocommerce_orders_list(request):
     prev_page = page - 1 if page > 1 else None
     next_page = page + 1 if page < total_pages else None
 
-    # ── Buscar órdenes ya importadas o ignoradas (siempre filtrar) ──
+    # ── IDs ya procesados ──
     imported_ids = set(
         PedidoExternoVinculo.objects.filter(source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE)
         .values_list('external_id', flat=True)
@@ -88,25 +140,48 @@ def woocommerce_orders_list(request):
     imported_ids.update(ignored_ids)
 
     rows = []
+    badge_counts = {'pending': 0, 'processing': 0, 'completed': 0, 'imported': 0}
     for o in orders:
         oid = str(o.get('id', ''))
-        if oid in imported_ids:
-            continue
+        already = oid in imported_ids
+        status_w = (o.get('status') or '').strip().lower()
         first = (o.get('billing') or {}).get('first_name') or ''
         last = (o.get('billing') or {}).get('last_name') or ''
         shipping = o.get('shipping') or {}
         billing = o.get('billing') or {}
         city = (shipping.get('city') or billing.get('city') or '').strip()
         state = (shipping.get('state') or billing.get('state') or '').strip()
-        addr_parts = [p for p in [city, state] if p]
+
+        # ── Extraer CP → Provincia ──
+        postcode_raw = (shipping.get('postcode') or billing.get('postcode') or '').strip()
+        cp_num = _extract_cp(postcode_raw)
+        province_info = _cp_to_province(cp_num) if cp_num else None
+        province_label = province_info[1] if province_info else ''
+
+        # Badge group
+        if already:
+            badge_counts['imported'] += 1
+        elif status_w == 'completed':
+            badge_counts['completed'] += 1
+        elif status_w == 'processing':
+            badge_counts['processing'] += 1
+        else:
+            badge_counts['pending'] += 1
+
+        direction_parts = [p for p in [city, state] if p]
+        if province_label:
+            direction_parts.append(province_label)
+
         rows.append({
             'id': oid,
-            'status': o.get('status', ''),
+            'status': status_w,
             'date': o.get('date_created', ''),
             'total': o.get('total', '0'),
             'currency': o.get('currency', 'ARS'),
             'customer': f'{first} {last}'.strip(),
-            'direction': ', '.join(addr_parts) if addr_parts else '—',
+            'direction': ', '.join(direction_parts) if direction_parts else '—',
+            'already_imported': already,
+            'province_label': province_label,
         })
 
     return render(request, 'ventas/importaciones_woocommerce.html', {
@@ -114,9 +189,9 @@ def woocommerce_orders_list(request):
         'page': page,
         'total_pages': max(1, total_pages),
         'total': total,
-        'status_filter': status or '',
         'prev_page': prev_page,
         'next_page': next_page,
+        'badge_counts': badge_counts,
     })
 
 

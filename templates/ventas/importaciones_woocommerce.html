@@ -11,24 +11,35 @@
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
     <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
         <h1 class="text-lg font-bold text-slate-800">Pedidos WooCommerce recientes</h1>
-        <div class="flex items-center gap-3 text-sm">
-            <form method="get" class="flex items-center gap-2 text-sm" id="filterForm">
-                <label class="text-slate-600">Estado</label>
-                <select name="status" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="this.form.submit()">
-                    <option value="">Cualquiera</option>
-                    <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>processing</option>
-                    <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>completed</option>
-                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>pending</option>
-                    <option value="on-hold" {% if status_filter == 'on-hold' %}selected{% endif %}>on-hold</option>
-                </select>
-            </form>
+        <!-- Filter badges (client-side, no reload) -->
+        <div class="flex items-center gap-1.5 flex-wrap" id="filterBadges">
+            <button type="button" data-badge="pending"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
+                    style="background-color:#f59e0b;border-color:#f59e0b;">
+                <span class="text-[9px] font-bold">{{ badge_counts.pending }}</span> <i class="fas fa-clock mr-0.5"></i> Pendientes
+            </button>
+            <button type="button" data-badge="processing"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
+                    style="background-color:#3b82f6;border-color:#3b82f6;">
+                <span class="text-[9px] font-bold">{{ badge_counts.processing }}</span> <i class="fas fa-rotate mr-0.5"></i> En proceso
+            </button>
+            <button type="button" data-badge="completed"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
+                    style="color:#10b981;border-color:#10b981;">
+                <span class="text-[9px] font-bold">{{ badge_counts.completed }}</span> <i class="fas fa-check-circle mr-0.5"></i> Completados
+            </button>
+            <button type="button" data-badge="imported"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
+                    style="color:#64748b;border-color:#64748b;">
+                <span class="text-[9px] font-bold">{{ badge_counts.imported }}</span> <i class="fas fa-archive mr-0.5"></i> Ya importados
+            </button>
         </div>
     </div>
 
     {% if orders %}
     <form method="post" action="{% url 'ventas:woocommerce_bulk_action' %}" id="bulkForm">
         {% csrf_token %}
-        <!-- Bulk actions bar (en el header de la tabla, visible cuando hay checkboxes) -->
+        <!-- Bulk actions bar (visible when checkboxes are checked) -->
         <div id="bulkActionBar" class="hidden px-5 py-2.5 border-b border-slate-100 bg-indigo-50/60 flex items-center gap-3">
             <span id="bulkCount" class="text-sm font-bold text-indigo-700">0 seleccionados</span>
             <div class="h-4 w-px bg-indigo-200"></div>
@@ -43,7 +54,7 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table class="w-full text-sm" id="ordersTable">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
                         <th class="px-3 py-3 text-center w-10">
@@ -60,22 +71,40 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for o in orders %}
-                    <tr class="hover:bg-slate-50">
+                    <tr class="hover:bg-slate-50"
+                        data-status="{{ o.status }}"
+                        data-imported="{% if o.already_imported %}1{% else %}0{% endif %}">
                         <td class="px-3 py-3 text-center">
+                            {% if not o.already_imported %}
                             <input type="checkbox" name="order_ids" value="{{ o.id }}"
                                    class="order-check h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            {% endif %}
                         </td>
-                        <td class="px-4 py-3 font-mono text-slate-700">#{{ o.id }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-700">
+                            #{{ o.id }}
+                            {% if o.already_imported %}
+                            <span class="ml-1.5 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Ya importado</span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ o.date|truncatechars:22 }}</td>
                         <td class="px-4 py-3 text-slate-700">{{ o.customer|default:"—" }}</td>
-                        <td class="px-4 py-3 text-slate-600 text-xs max-w-[140px] truncate" title="{{ o.direction }}">{{ o.direction }}</td>
+                        <td class="px-4 py-3 text-slate-600 text-xs max-w-[180px] truncate" title="{{ o.direction }}">
+                            {{ o.direction }}
+                            {% if o.province_label %}
+                            <br><span class="text-[10px] font-bold text-indigo-500">{{ o.province_label }}</span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100">{{ o.status }}</span></td>
                         <td class="px-4 py-3 text-right font-semibold">{{ o.currency }} {{ o.total }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
+                            {% if not o.already_imported %}
                             <a href="#" onclick="importOrder('{{ o.id }}'); return false;"
                                class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
                                 <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
                             </a>
+                            {% else %}
+                            <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -86,10 +115,10 @@
             <span>{{ total }} pedido(s)</span>
             <div class="flex gap-2">
                 {% if prev_page %}
-                <a href="?page={{ prev_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
+                <a href="?page={{ prev_page }}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Anterior</a>
                 {% endif %}
                 {% if next_page %}
-                <a href="?page={{ next_page }}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
+                <a href="?page={{ next_page }}" class="px-2 py-1 rounded border border-slate-200 hover:bg-white">Siguiente</a>
                 {% endif %}
             </div>
         </div>
@@ -112,7 +141,75 @@
     const bulkBar = document.getElementById('bulkActionBar');
     const bulkCount = document.getElementById('bulkCount');
 
+    // ── BADGE FILTERS (client-side, no reload) ──
+    const badgeButtons = document.querySelectorAll('.badge-filter');
+    // Default active state: pending + processing ON, completed + imported OFF
+    const defaultActive = new Set(['pending', 'processing']);
+    const activeBadges = new Set(defaultActive);
+
+    function applyFilters() {
+        const rows = document.querySelectorAll('#ordersTable tbody tr');
+        rows.forEach(function(row) {
+            const status = row.getAttribute('data-status') || '';
+            const imported = row.getAttribute('data-imported') === '1';
+
+            // Determine which badge group this row belongs to
+            let group;
+            if (imported) {
+                group = 'imported';
+            } else if (status === 'completed') {
+                group = 'completed';
+            } else if (status === 'processing') {
+                group = 'processing';
+            } else {
+                group = 'pending';
+            }
+
+            // Show if the group's badge is active
+            const visible = activeBadges.has(group);
+            row.style.display = visible ? '' : 'none';
+        });
+    }
+
+    // Initialize badges: set active/inactive classes based on defaultActive
+    badgeButtons.forEach(function(btn) {
+        const badge = btn.getAttribute('data-badge');
+        if (defaultActive.has(badge)) {
+            // Active: filled background, white text
+            btn.classList.add('text-white');
+            btn.classList.remove('bg-white');
+        } else {
+            // Inactive: transparent background, colored text
+            btn.classList.remove('text-white');
+            btn.classList.add('bg-white');
+        }
+    });
+
+    badgeButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const badge = this.getAttribute('data-badge');
+            const isActive = activeBadges.has(badge);
+
+            if (isActive) {
+                activeBadges.delete(badge);
+                // Switch to inactive style
+                this.classList.remove('text-white');
+                this.classList.add('bg-white');
+            } else {
+                activeBadges.add(badge);
+                // Switch to active style
+                this.classList.add('text-white');
+                this.classList.remove('bg-white');
+            }
+
+            applyFilters();
+            updateBulkBar(); // re-check visible rows
+        });
+    });
+
+    // ── BULK SELECTION ──
     function updateBulkBar() {
+        // Only count visible, non-imported checkboxes
         const checked = document.querySelectorAll('.order-check:checked');
         const count = checked.length;
         if (count > 0) {
@@ -138,10 +235,17 @@
         form.submit();
     };
 
-    // Select all / deselect all
+    // Select all / deselect all (only visible checkboxes)
     if (selectAll) {
         selectAll.addEventListener('change', function() {
-            checkboxes.forEach(cb => { cb.checked = this.checked; });
+            document.querySelectorAll('.order-check:visible').forEach(cb => { cb.checked = this.checked; });
+            // Re-check only visible ones
+            document.querySelectorAll('.order-check').forEach(cb => {
+                const row = cb.closest('tr');
+                if (row && row.style.display !== 'none') {
+                    cb.checked = selectAll.checked;
+                }
+            });
             updateBulkBar();
         });
     }
@@ -150,8 +254,13 @@
     checkboxes.forEach(cb => {
         cb.addEventListener('change', function() {
             if (!this.checked && selectAll) selectAll.checked = false;
-            if (this.checked && document.querySelectorAll('.order-check:checked').length === checkboxes.length) {
-                if (selectAll) selectAll.checked = true;
+            if (selectAll) {
+                const allVisible = document.querySelectorAll('.order-check').length > 0;
+                const allChecked = document.querySelectorAll('.order-check:checked').length ===
+                    document.querySelectorAll('.order-check').length;
+                if (this.checked && allVisible && allChecked) {
+                    selectAll.checked = true;
+                }
             }
             updateBulkBar();
         });
@@ -174,6 +283,9 @@
             'No se creará ningún pedido en el sistema local.'
         );
     };
+
+    // Initial filter apply
+    applyFilters();
 })();
 </script>
 {% endblock %}

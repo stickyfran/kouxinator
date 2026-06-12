@@ -1,6 +1,7 @@
 """Importación de pedidos desde WooCommerce / Mercado Libre hacia Pedido local."""
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -21,6 +22,53 @@ from ventas.models import (
     ModeloMercadoLibre,
 )
 from ventas.pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
+
+
+# ── Argentina CP → Provincia matching ─────────────────────────
+_CP_PROVINCE_MAP: list[tuple[int, int, str, str]] = [
+    (1000, 1499, 'CABA', 'Ciudad Autónoma de Buenos Aires'),
+    (1600, 1899, 'B', 'Buenos Aires'),
+    (2700, 2999, 'B', 'Buenos Aires'),
+    (6000, 8599, 'B', 'Buenos Aires'),
+    (4700, 5399, 'K', 'Catamarca'),
+    (3500, 3799, 'H', 'Chaco'),
+    (9100, 9399, 'U', 'Chubut'),
+    (5000, 6299, 'X', 'Córdoba'),
+    (3400, 3499, 'W', 'Corrientes'),
+    (2800, 3299, 'E', 'Entre Ríos'),
+    (3600, 3699, 'P', 'Formosa'),
+    (4600, 4699, 'Y', 'Jujuy'),
+    (6300, 6599, 'L', 'La Pampa'),
+    (5300, 5399, 'F', 'La Rioja'),
+    (5500, 5699, 'M', 'Mendoza'),
+    (3300, 3399, 'N', 'Misiones'),
+    (8300, 8399, 'Q', 'Neuquén'),
+    (8300, 8599, 'R', 'Río Negro'),
+    (4400, 4599, 'A', 'Salta'),
+    (5400, 5499, 'J', 'San Juan'),
+    (5700, 5899, 'D', 'San Luis'),
+    (9000, 9499, 'Z', 'Santa Cruz'),
+    (2000, 3599, 'S', 'Santa Fe'),
+    (4200, 4399, 'G', 'Santiago del Estero'),
+    (9410, 9420, 'V', 'Tierra del Fuego'),
+    (4000, 4199, 'T', 'Tucumán'),
+]
+
+
+def _extract_cp(raw: str) -> int | None:
+    """Extrae el código postal numérico. Soportes: '1460', 'C1024CWN' → 1024."""
+    if not raw:
+        return None
+    nums = re.findall(r'\d{3,5}', raw)
+    return int(nums[0]) if nums else None
+
+
+def _cp_to_province(cp: int) -> tuple[str, str] | None:
+    """Retorna (letra_provincia, nombre_provincia) para un CP argentino."""
+    for lo, hi, letra, nombre in _CP_PROVINCE_MAP:
+        if lo <= cp <= hi:
+            return letra, nombre
+    return None
 
 
 def _decimal(val: Any) -> Decimal:
@@ -157,7 +205,11 @@ def woo_order_to_prefill(order: dict) -> dict:
         'nombre_cliente_rapido': nombre,
         'telefono_cliente': phone,
         'direccion_cliente': direccion,
-        'localidad_cliente': localidad,
+        'localidad_cliente': localidad or (
+            _cp_to_province(_extract_cp(
+                (order.get('shipping') or {}).get('postcode') or (order.get('billing') or {}).get('postcode') or ''
+            )) or ('', '')
+        )[1],
         'notas': _build_woo_order_notes(order),
         'requiere_envio': bool(direccion),
         'items': items,
