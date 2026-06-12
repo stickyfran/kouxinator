@@ -27,7 +27,7 @@ from integrations.mercadolibre import (
     get_order as ml_get_order,
     search_orders,
 )
-from integrations.woocommerce import WooConfig, WooError, get_order as woo_get_order, list_orders
+from integrations.woocommerce import WooConfig, WooError, get_order as woo_get_order, list_orders, update_order_status
 from kouxinator.roles import permiso_required
 from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
@@ -76,7 +76,7 @@ def woocommerce_orders_list(request):
     prev_page = page - 1 if page > 1 else None
     next_page = page + 1 if page < total_pages else None
 
-    # ── Buscar órdenes ya importadas o ignoradas ──
+    # ── Buscar órdenes ya importadas o ignoradas (siempre filtrar) ──
     imported_ids = set(
         PedidoExternoVinculo.objects.filter(source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE)
         .values_list('external_id', flat=True)
@@ -87,13 +87,10 @@ def woocommerce_orders_list(request):
     )
     imported_ids.update(ignored_ids)
 
-    show_imported = request.GET.get('show_imported') == '1'
-
     rows = []
     for o in orders:
         oid = str(o.get('id', ''))
-        already_imported = oid in imported_ids
-        if already_imported and not show_imported:
+        if oid in imported_ids:
             continue
         first = (o.get('billing') or {}).get('first_name') or ''
         last = (o.get('billing') or {}).get('last_name') or ''
@@ -110,7 +107,6 @@ def woocommerce_orders_list(request):
             'currency': o.get('currency', 'ARS'),
             'customer': f'{first} {last}'.strip(),
             'direction': ', '.join(addr_parts) if addr_parts else '—',
-            'already_imported': already_imported,
         })
 
     return render(request, 'ventas/importaciones_woocommerce.html', {
@@ -121,7 +117,6 @@ def woocommerce_orders_list(request):
         'status_filter': status or '',
         'prev_page': prev_page,
         'next_page': next_page,
-        'show_imported': show_imported,
     })
 
 
@@ -155,8 +150,15 @@ def woocommerce_bulk_action(request):
         messages.warning(request, 'No seleccionaste ninguna orden.')
         return redirect('ventas:woocommerce_orders')
 
-    creados = 0
+    try:
+        cfg = WooConfig.from_db()
+    except WooError as e:
+        messages.error(request, str(e))
+        return redirect('ventas:woocommerce_orders')
+
+    marcados = 0
     omitidos = 0
+    errores = []
 
     for oid in order_ids:
         oid_str = str(oid).strip()
@@ -178,19 +180,33 @@ def woocommerce_bulk_action(request):
             omitidos += 1
             continue
 
+        try:
+            # Marcar como completado en WooCommerce
+            update_order_status(cfg, int(oid_str), 'completed')
+        except WooError as e:
+            errores.append(f'#{oid_str}: {e}')
+            continue
+
+        # Ocultar de la lista local (sin crear Pedido)
         PedidoExternoIgnorado.objects.create(
             source=PedidoExternoIgnorado.SOURCE_WOOCOMMERCE,
             external_id=oid_str,
         )
-        creados += 1
+        marcados += 1
 
-    if creados:
+    if marcados:
         messages.success(
             request,
-            f'{creados} pedido(s) marcado(s) como ignorado(s). No aparecerán más en esta lista.',
+            f'{marcados} pedido(s) marcado(s) como Finalizado en WooCommerce. '
+            'No aparecerán más en esta lista.',
         )
     if omitidos:
         messages.info(request, f'{omitidos} pedido(s) ya estaban procesados y se omitieron.')
+    if errores:
+        for err in errores[:5]:
+            messages.warning(request, err)
+        if len(errores) > 5:
+            messages.warning(request, f'…y {len(errores) - 5} error(es) más.')
 
     return redirect('ventas:woocommerce_orders')
 

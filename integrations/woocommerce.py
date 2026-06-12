@@ -155,3 +155,13 @@ def get_order(cfg: WooConfig, order_id: int) -> dict:
         raise WooError(f"Error obteniendo pedido #{order_id}: HTTP {resp.status_code} {resp.text[:200]}")
     return resp.json()
 
+
+def update_order_status(cfg: WooConfig, order_id: int, status: str) -> dict:
+    """Actualiza el estado de un pedido en WooCommerce (ej: 'completed', 'processing')."""
+    url = _wc_url(cfg, f'/orders/{int(order_id)}')
+    payload = {'status': status}
+    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
+    if resp.status_code not in (200, 201):
+        raise WooError(f"Error actualizando pedido #{order_id} a '{status}': HTTP {resp.status_code} {resp.text[:200]}")
+    return resp.json()
+
