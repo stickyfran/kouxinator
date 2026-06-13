@@ -592,6 +592,34 @@ class Kouxinator_WC_Integration {
         return ['found' => true, 'data' => $data, 'error' => ''];
     }
 
+    /**
+     * Resuelve un pedido local de Django a su WooCommerce order ID.
+     * Útil cuando el usuario ingresa el ID local de Django ("Pedido #109")
+     * en lugar del WooCommerce order ID.
+     *
+     * @param int $pedido_id  ID local de Django (ventas_pedido.id)
+     * @return int|null  WooCommerce order ID, o null si no se encuentra
+     */
+    public static function resolve_order_by_pedido_id($pedido_id) {
+        $mysqli = self::db_connect();
+        if (!$mysqli) return null;
+
+        $result = self::db_query(
+            "SELECT external_id FROM ventas_pedidoexternovinculo
+             WHERE pedido_id = ? AND source = 'woocommerce'
+             LIMIT 1",
+            'i',
+            [$pedido_id]
+        );
+
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            return (int) $row['external_id'];
+        }
+
+        return null;
+    }
+
     // ─── Labels de estado de envío ───
     private static function estado_envio_label($key) {
         $map = [

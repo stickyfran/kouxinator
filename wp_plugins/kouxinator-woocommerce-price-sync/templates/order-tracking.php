@@ -15,27 +15,35 @@
 // Evitar acceso directo
 if (!defined('ABSPATH')) { exit; }
 
-$woo_order_id = (int) ($GLOBALS['koux_tracking_order_id'] ?? 0);
+$pedido_id = (int) ($GLOBALS['koux_tracking_order_id'] ?? 0);
 
-if ($woo_order_id <= 0) {
+if ($pedido_id <= 0) {
     status_header(404);
-    get_header();
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Pedido no encontrado</title></head><body>';
     echo '<div style="max-width:720px;margin:60px auto;padding:20px;text-align:center;font-family:sans-serif;">';
     echo '<h2>🔍 Pedido no encontrado</h2>';
     echo '<p>No se pudo identificar el número de pedido. Verificá el enlace o contactanos.</p>';
-    echo '<p><a href="' . esc_url(home_url('/')) . '">← Volver a la tienda</a></p>';
-    echo '</div>';
-    get_footer();
+    echo '</div></body></html>';
     return;
 }
 
-// ── 1. Obtener datos de WooCommerce ──
-$wc_order = function_exists('wc_get_order') ? wc_get_order($woo_order_id) : null;
-$wc_found = ($wc_order && $wc_order->get_id() > 0);
+// ── 1. Resolver: Django pedido_id → WooCommerce order ID ──
+$woo_order_id = 0;
+$wc_found = false;
+$wc_order = null;
+
+if (class_exists('Kouxinator_WC_Integration')) {
+    $woo_order_id = Kouxinator_WC_Integration::resolve_order_by_pedido_id($pedido_id);
+}
+
+if ($woo_order_id > 0 && function_exists('wc_get_order')) {
+    $wc_order = wc_get_order($woo_order_id);
+    $wc_found = ($wc_order && $wc_order->get_id() > 0);
+}
 
 // ── 2. Obtener datos de Django MySQL ──
 $django = ['found' => false, 'data' => null, 'error' => ''];
-if (class_exists('Kouxinator_WC_Integration')) {
+if ($woo_order_id > 0 && class_exists('Kouxinator_WC_Integration')) {
     $django = Kouxinator_WC_Integration::resolve_order($woo_order_id);
 }
 
@@ -337,14 +345,14 @@ function koux_fmt_datetime_ar($date_str) {
 
     <div class="koux-track-header">
         <h1>🧵 KouX — Seguimiento de tu Pedido</h1>
-        <p class="subtitle">Pedido <strong>#<?php echo (int) $woo_order_id; ?></strong></p>
+        <p class="subtitle">Pedido <strong>#<?php echo (int) $pedido_id; ?></strong></p>
     </div>
 
     <?php if (!$wc_found): ?>
-        <?php /* ── Caso: Pedido no existe en WooCommerce ── */ ?>
+        <?php /* ── Caso: Pedido no existe en Django/WooCommerce ── */ ?>
         <div class="koux-alert koux-alert-error">
             <span>🔍</span>
-            <span><strong>Pedido #<?php echo (int) $woo_order_id; ?> no encontrado.</strong><br>
+            <span><strong>Pedido #<?php echo (int) $pedido_id; ?> no encontrado.</strong><br>
             Verificá que el número de orden sea correcto. Si creés que es un error, contactanos.</span>
         </div>
         <p style="text-align:center;">
