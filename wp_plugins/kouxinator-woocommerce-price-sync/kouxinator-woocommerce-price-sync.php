@@ -100,6 +100,12 @@ class Kouxinator_WC_Integration {
     }
 
     public static function sanitize_options($opts) {
+        // 🔥 Merge with existing so each tab doesn't wipe the other's fields
+        $existing = get_option(self::OPT_KEY, []);
+        if (is_array($existing)) {
+            $opts = array_merge($existing, $opts);
+        }
+
         $clean = [];
         // Price sync
         $clean['api_key']          = sanitize_text_field(trim($opts['api_key'] ?? ''));
@@ -113,7 +119,7 @@ class Kouxinator_WC_Integration {
         if ($clean['db_port'] <= 0) $clean['db_port'] = 3306;
         $clean['db_name']     = sanitize_text_field(trim($opts['db_name'] ?? ''));
         $clean['db_user']     = sanitize_text_field(trim($opts['db_user'] ?? ''));
-        $clean['db_password'] = $opts['db_password'] ?? ''; // puede tener chars especiales
+        $clean['db_password'] = $opts['db_password'] ?? '';
 
         // Garantía
         $clean['garantia_anios']    = max(0, intval($opts['garantia_anios'] ?? 1));
@@ -763,8 +769,20 @@ class Kouxinator_WC_Integration {
                     </tr>
                     <tr>
                         <th scope="row"><label for="api_secret">API Secret</label></th>
-                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_secret]" id="api_secret"
-                                   value="<?php echo esc_attr($opts['api_secret'] ?? ''); ?>" class="regular-text" /></td>
+                        <td>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_secret]" id="api_secret"
+                                       type="password" value="<?php echo esc_attr($opts['api_secret'] ?? ''); ?>"
+                                       class="regular-text" autocomplete="off" />
+                                <button type="button" class="button button-secondary" id="koux-toggle-secret"
+                                        onclick="var el=document.getElementById('api_secret');el.type=el.type==='password'?'text':'password';this.textContent=el.type==='password'?'👁️ Mostrar':'🔒 Ocultar';">
+                                    👁️ Mostrar
+                                </button>
+                            </div>
+                            <?php if (!empty($opts['api_secret'])): ?>
+                            <p class="description">✅ Credenciales configuradas. Copialas desde la tabla de abajo.</p>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="max_skew_seconds">Ventana timestamp (seg)</label></th>
@@ -776,12 +794,32 @@ class Kouxinator_WC_Integration {
             </form>
 
             <hr />
-            <h2>Credenciales y endpoint</h2>
-            <p><strong>Endpoint:</strong> <code><?php echo esc_html(rest_url(self::REST_NS . '/prices')); ?></code></p>
-            <p>Usá esta API Key/Secret en KouXinator para firmar requests (HMAC). Si las cambiás, KouXinator debe actualizarse.</p>
-            <form method="post">
+            <h2>Credenciales actuales</h2>
+            <p>Copiá estos datos en KouXinator (Configuración → Integraciones → WooCommerce):</p>
+
+            <?php if (!empty($opts['api_key'])): ?>
+            <table class="widefat striped" style="max-width:650px;">
+                <thead><tr><th style="width:140px;">Campo</th><th>Valor</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>URL / Endpoint</strong></td><td><code><?php echo esc_html(rest_url(self::REST_NS . '/prices')); ?></code></td></tr>
+                    <tr><td><strong>API Key</strong></td><td><code><?php echo esc_html($opts['api_key']); ?></code></td></tr>
+                    <tr><td><strong>API Secret</strong></td>
+                        <td>
+                            <code id="koux-secret-display" style="user-select:all;">
+                                <?php echo esc_html($opts['api_secret']); ?>
+                            </code>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <?php else: ?>
+            <p>No hay credenciales generadas. Usá el botón de abajo o completá los campos manualmente.</p>
+            <?php endif; ?>
+
+            <form method="post" style="margin-top:14px;">
                 <?php wp_nonce_field('koux_sync_generate', 'koux_sync_nonce'); ?>
-                <?php submit_button('Generar nuevas credenciales', 'secondary', 'koux_generate_creds'); ?>
+                <?php submit_button('🔄 Generar nuevas credenciales', 'secondary', 'koux_generate_creds'); ?>
+                <p class="description">Al generar nuevas, las anteriores dejarán de funcionar. Actualizá KouXinator con las nuevas.</p>
             </form>
         </div>
         <?php
