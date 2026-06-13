@@ -45,13 +45,8 @@ class Kouxinator_WC_Integration {
         // REST API (precios)
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
 
-        // ── Tracking público ──
-        add_action('init', [__CLASS__, 'register_rewrite_rules']);
-        add_filter('query_vars', [__CLASS__, 'add_query_vars']);
-        add_filter('template_include', [__CLASS__, 'intercept_template']);
-        // Flush rules on plugin activation
-        register_activation_hook(__FILE__, [__CLASS__, 'flush_rewrite']);
-        register_deactivation_hook(__FILE__, [__CLASS__, 'flush_rewrite']);
+        // ── Tracking público (direct URL match, sin rewrite rules) ──
+        add_action('template_redirect', [__CLASS__, 'tracking_redirect']);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -400,45 +395,34 @@ class Kouxinator_WC_Integration {
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  REWRITE RULES – TRACKING PÚBLICO
+    //  TRACKING PÚBLICO – URL DIRECT MATCH (sin rewrite rules)
     // ═══════════════════════════════════════════════════════════
+    //
+    // No usamos add_rewrite_rule porque depende de flush de
+    // permalinks que a veces falla en ciertos hosts.
+    // En vez, interceptamos template_redirect y matcheamos la
+    // URL directamente contra el patrón /pedidos/AA{nro}/
 
-    public static function register_rewrite_rules() {
-        // Pattern: /pedidos/AA{nro}   ej: /pedidos/26130
-        add_rewrite_rule(
-            '^pedidos/(\d{2})(\d+)/?$',
-            'index.php?' . self::QV_YEAR . '=$matches[1]&' . self::QV_ORDER . '=$matches[2]',
-            'top'
-        );
-    }
+    public static function tracking_redirect() {
+        $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        if (preg_match('#^/pedidos/(\d{2})(\d+)/?$#', $request_uri, $matches)) {
+            $year_code = (int) $matches[1];
+            $order_id  = (int) $matches[2];
 
-    public static function add_query_vars($vars) {
-        $vars[] = self::QV_YEAR;
-        $vars[] = self::QV_ORDER;
-        return $vars;
+            $GLOBALS['koux_tracking_order_id'] = $order_id;
+            $GLOBALS['koux_tracking_year']     = $year_code;
+
+            $template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
+            if (file_exists($template)) {
+                status_header(200);
+                require $template;
+                exit;
+            }
+        }
     }
 
     public static function flush_rewrite() {
-        self::register_rewrite_rules();
-        flush_rewrite_rules();
-    }
-
-    public static function intercept_template($template) {
-        $order_id = get_query_var(self::QV_ORDER);
-        if (empty($order_id)) {
-            return $template;
-        }
-
-        // Cargar nuestro template
-        $our_template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
-        if (file_exists($our_template)) {
-            // Pasar datos al template vía global
-            $GLOBALS['koux_tracking_order_id'] = (int) $order_id;
-            $GLOBALS['koux_tracking_year']     = (int) get_query_var(self::QV_YEAR);
-            return $our_template;
-        }
-
-        return $template;
+        // No-op: ya no usamos rewrite rules
     }
 
     // ═══════════════════════════════════════════════════════════
