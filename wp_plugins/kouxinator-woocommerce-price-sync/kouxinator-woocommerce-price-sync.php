@@ -166,21 +166,17 @@ class Kouxinator_WC_Integration {
 
         $host = $opts['db_host'];
         $port = (int) $opts['db_port'];
-        // Agregar timeout de conexión
-        if (defined('MYSQLI_OPT_CONNECT_TIMEOUT')) {
-            $flags = 0;
-        } else {
-            $flags = 0;
-        }
 
-        $mysqli = @new mysqli($host, $opts['db_user'], $opts['db_password'], $opts['db_name'], $port);
+        $mysqli = @new mysqli();
+        if (defined('MYSQLI_OPT_CONNECT_TIMEOUT')) {
+            $mysqli->options(MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+        }
+        $mysqli->real_connect($host, $opts['db_user'], $opts['db_password'], $opts['db_name'], $port);
         if ($mysqli->connect_error) {
             self::$mysqli_error = 'Error de conexión MySQL: ' . $mysqli->connect_error;
             return null;
         }
 
-        // Timeout de lectura 5s
-        $mysqli->options(MYSQLI_OPT_CONNECT_TIMEOUT, 5);
         $mysqli->set_charset('utf8mb4');
         self::$mysqli = $mysqli;
         return $mysqli;
@@ -229,11 +225,11 @@ class Kouxinator_WC_Integration {
 
     public static function ajax_test_db_connection() {
         if (!current_user_can('manage_woocommerce')) {
-            wp_die('No autorizado.');
+            wp_send_json_error('No autorizado.');
+            return;
         }
         check_admin_referer('koux_test_db_nonce', 'koux_test_db_nonce');
 
-        // Re-leer los settings del POST por si se están guardando
         $host = sanitize_text_field($_POST['db_host'] ?? '');
         $port = intval($_POST['db_port'] ?? 3306);
         $name = sanitize_text_field($_POST['db_name'] ?? '');
@@ -241,15 +237,17 @@ class Kouxinator_WC_Integration {
         $pass = $_POST['db_password'] ?? '';
 
         if (!$host || !$name || !$user) {
-            wp_die('❌ Faltan datos de conexión.');
+            wp_send_json_error('Faltan datos de conexión.');
+            return;
         }
 
         $mysqli = @new mysqli($host, $user, $pass, $name, $port);
         if ($mysqli->connect_error) {
-            wp_die('❌ Error: ' . esc_html($mysqli->connect_error));
+            wp_send_json_error('Error: ' . $mysqli->connect_error);
+            return;
         }
         $mysqli->close();
-        wp_die('✅ Conexión exitosa a ' . esc_html($name) . '@' . esc_html($host));
+        wp_send_json_success('Conexión exitosa a ' . $name . '@' . $host);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -473,7 +471,6 @@ class Kouxinator_WC_Integration {
                 p.monto_total,
                 p.monto_sena,
                 p.moneda_pago,
-                p.fecha_entrega_estimada,
                 p.nombre_comprador,
                 ep.nombre AS estado_logistico_nombre,
                 ep.color AS estado_logistico_color,
@@ -601,7 +598,6 @@ class Kouxinator_WC_Integration {
             'monto_sena'               => $row['monto_sena'],
             'moneda_pago'              => $row['moneda_pago'],
             'nombre_comprador'         => $row['nombre_comprador'],
-            'fecha_entrega_estimada'   => $row['fecha_entrega_estimada'],
             'items'                    => $items,
             'tracking'                 => $tracking,
             'pagos'                    => $pagos,
@@ -831,112 +827,79 @@ class Kouxinator_WC_Integration {
             <p>Página pública donde los clientes pueden consultar el estado de su pedido, producción, envío y garantía.</p>
             <p><strong>URL de ejemplo:</strong> <code><?php echo esc_html(home_url('/pedidos/26130/')); ?></code> (año 2026, orden WooCommerce #130)</p>
 
-            <h2>Conexión a Base de Datos (Django/MySQL)</h2>
-            <p>El plugin se conecta directamente a la base de datos MySQL donde corre Django para obtener datos enriquecidos de producción, tracking y garantía.</p>
-
-            <table class="form-table" role="presentation">
-                <tr>
-                    <th scope="row"><label for="db_host">MySQL Host</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_host]" id="db_host"
-                               value="<?php echo esc_attr($opts['db_host'] ?? ''); ?>" class="regular-text"
-                               placeholder="ej: mysql.koux.com.ar" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="db_port">Puerto</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_port]" id="db_port"
-                               value="<?php echo esc_attr($opts['db_port'] ?? '3306'); ?>" class="small-text" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="db_name">Base de Datos</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_name]" id="db_name"
-                               value="<?php echo esc_attr($opts['db_name'] ?? ''); ?>" class="regular-text"
-                               placeholder="ej: u195825958_kouxinator" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="db_user">Usuario</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_user]" id="db_user"
-                               value="<?php echo esc_attr($opts['db_user'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="db_password">Contraseña</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_password]" id="db_password"
-                               type="password" value="<?php echo esc_attr($opts['db_password'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
-                </tr>
-            </table>
-
-            <p>
-                <button type="button" id="koux-test-db-btn" class="button button-secondary">
-                    🔌 Probar Conexión MySQL
-                </button>
-                <span id="koux-test-db-result" style="margin-left: 10px; font-weight: 600;"></span>
-            </p>
-
-            <script>
-            (function() {
-                var btn = document.getElementById('koux-test-db-btn');
-                var res = document.getElementById('koux-test-db-result');
-                if (!btn || !res) return;
-                btn.addEventListener('click', function() {
-                    res.textContent = '⏳ Probando...';
-                    res.style.color = '#6b7280';
-                    var formData = new FormData();
-                    formData.append('action', 'koux_test_db');
-                    formData.append('koux_test_db_nonce', '<?php echo wp_create_nonce("koux_test_db_nonce"); ?>');
-                    formData.append('db_host', document.getElementById('db_host').value);
-                    formData.append('db_port', document.getElementById('db_port').value);
-                    formData.append('db_name', document.getElementById('db_name').value);
-                    formData.append('db_user', document.getElementById('db_user').value);
-                    formData.append('db_password', document.getElementById('db_password').value);
-
-                    fetch('<?php echo esc_js(admin_url("admin-post.php")); ?>', {
-                        method: 'POST',
-                        body: formData
-                    })
-                    .then(function(r) { return r.text(); })
-                    .then(function(txt) {
-                        res.textContent = txt;
-                        res.style.color = txt.indexOf('✅') === 0 ? '#16a34a' : '#dc2626';
-                    })
-                    .catch(function() {
-                        res.textContent = '❌ Error de red al probar conexión.';
-                        res.style.color = '#dc2626';
-                    });
-                });
-            })();
-            </script>
-
-            <hr />
-
-            <h2>Garantía</h2>
-            <table class="form-table" role="presentation">
-                <tr>
-                    <th scope="row"><label for="garantia_anios">Duración de garantía (años)</label></th>
-                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[garantia_anios]" id="garantia_anios"
-                               type="number" min="0" max="10" step="1"
-                               value="<?php echo esc_attr($opts['garantia_anios'] ?? 1); ?>" class="small-text" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="garantia_terminos">Bases y Condiciones de Garantía</label></th>
-                    <td>
-                        <?php
-                        wp_editor(
-                            $opts['garantia_terminos'] ?? '',
-                            'garantia_terminos',
-                            [
-                                'textarea_name' => self::OPT_KEY . '[garantia_terminos]',
-                                'textarea_rows' => 10,
-                                'media_buttons' => false,
-                                'teeny'         => true,
-                            ]
-                        );
-                        ?>
-                        <p class="description">Este texto se mostrará en la página de seguimiento cuando el cliente expanda "Ver bases y condiciones".</p>
-                    </td>
-                </tr>
-            </table>
-
             <form method="post" action="options.php">
                 <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h2>Conexión a Base de Datos (Django/MySQL)</h2>
+                <p>El plugin se conecta directamente a la base de datos MySQL donde corre Django para obtener datos enriquecidos de producción, tracking y garantía.</p>
+
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="db_host">MySQL Host</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_host]" id="db_host"
+                                   value="<?php echo esc_attr($opts['db_host'] ?? ''); ?>" class="regular-text"
+                                   placeholder="ej: mysql.koux.com.ar" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="db_port">Puerto</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_port]" id="db_port"
+                                   value="<?php echo esc_attr($opts['db_port'] ?? '3306'); ?>" class="small-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="db_name">Base de Datos</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_name]" id="db_name"
+                                   value="<?php echo esc_attr($opts['db_name'] ?? ''); ?>" class="regular-text"
+                                   placeholder="ej: u195825958_kouxinator" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="db_user">Usuario</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_user]" id="db_user"
+                                   value="<?php echo esc_attr($opts['db_user'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="db_password">Contraseña</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_password]" id="db_password"
+                                   type="password" value="<?php echo esc_attr($opts['db_password'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
+                    </tr>
+                </table>
+
+                <p>
+                    <button type="button" id="koux-test-db-btn" class="button button-secondary">
+                        🔌 Probar Conexión MySQL
+                    </button>
+                    <span id="koux-test-db-result" style="margin-left: 10px; font-weight: 600;"></span>
+                </p>
+
+                <hr />
+
+                <h2>Garantía</h2>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="garantia_anios">Duración de garantía (años)</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[garantia_anios]" id="garantia_anios"
+                                   type="number" min="0" max="10" step="1"
+                                   value="<?php echo esc_attr($opts['garantia_anios'] ?? 1); ?>" class="small-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="garantia_terminos">Bases y Condiciones de Garantía</label></th>
+                        <td>
+                            <?php
+                            wp_editor(
+                                $opts['garantia_terminos'] ?? '',
+                                'garantia_terminos',
+                                [
+                                    'textarea_name' => self::OPT_KEY . '[garantia_terminos]',
+                                    'textarea_rows' => 10,
+                                    'media_buttons' => false,
+                                    'teeny'         => true,
+                                ]
+                            );
+                            ?>
+                            <p class="description">Este texto se mostrará en la página de seguimiento cuando el cliente expanda "Ver bases y condiciones".</p>
+                        </td>
+                    </tr>
+                </table>
+
                 <?php submit_button('Guardar configuración de Seguimiento'); ?>
             </form>
 
@@ -952,6 +915,44 @@ class Kouxinator_WC_Integration {
             </ul>
             <p><em>Nota: El año se usa como prefijo opcional para organización visual. El plugin usa principalmente el número de orden.</em></p>
         </div>
+        <script>
+        (function() {
+            var btn = document.getElementById('koux-test-db-btn');
+            var res = document.getElementById('koux-test-db-result');
+            if (!btn || !res) return;
+            btn.addEventListener('click', function() {
+                res.textContent = '⏳ Probando...';
+                res.style.color = '#6b7280';
+                var formData = new FormData();
+                formData.append('action', 'koux_test_db');
+                formData.append('koux_test_db_nonce', '<?php echo wp_create_nonce("koux_test_db_nonce"); ?>');
+                formData.append('db_host', document.getElementById('db_host').value);
+                formData.append('db_port', document.getElementById('db_port').value);
+                formData.append('db_name', document.getElementById('db_name').value);
+                formData.append('db_user', document.getElementById('db_user').value);
+                formData.append('db_password', document.getElementById('db_password').value);
+
+                fetch('<?php echo esc_js(admin_url("admin-post.php")); ?>', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                    if (j.success) {
+                        res.textContent = '✅ ' + j.data;
+                        res.style.color = '#16a34a';
+                    } else {
+                        res.textContent = '❌ ' + j.data;
+                        res.style.color = '#dc2626';
+                    }
+                })
+                .catch(function() {
+                    res.textContent = '❌ Error de red al probar conexión.';
+                    res.style.color = '#dc2626';
+                });
+            });
+        })();
+        </script>
         <?php
     }
 }

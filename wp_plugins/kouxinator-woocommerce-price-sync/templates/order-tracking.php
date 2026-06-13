@@ -366,7 +366,7 @@ get_header();
         <?php endif; ?>
 
         <?php
-        $d = $django['data'];
+        $d = $django['data'] ?? [];
         $cliente_nombre = $d['nombre_comprador'] ?? '';
         if (empty($cliente_nombre)) {
             $cliente_nombre = $wc_order->get_billing_first_name() . ' ' . $wc_order->get_billing_last_name();
@@ -406,12 +406,6 @@ get_header();
                 <div class="koux-summary-item">
                     <div class="label">Envío</div>
                     <div class="value" style="font-size:0.85rem;"><?php echo esc_html($d['estado_envio_label']); ?></div>
-                </div>
-                <?php endif; ?>
-                <?php if (!empty($d['fecha_entrega_estimada'])): ?>
-                <div class="koux-summary-item">
-                    <div class="label">Entrega Est.</div>
-                    <div class="value" style="font-size:0.9rem;"><?php echo esc_html(koux_fmt_date_ar($d['fecha_entrega_estimada'])); ?></div>
                 </div>
                 <?php endif; ?>
             </div>
