@@ -27,13 +27,13 @@ if ($pedido_id <= 0) {
     return;
 }
 
-// ── 1. Resolver: Django pedido_id → WooCommerce order ID ──
+// ── 1. Intentar resolver vía WooCommerce (pedidos importados) ──
 $woo_order_id = 0;
 $wc_found = false;
 $wc_order = null;
 
 if (class_exists('Kouxinator_WC_Integration')) {
-    $woo_order_id = Kouxinator_WC_Integration::resolve_order_by_pedido_id($pedido_id);
+    $woo_order_id = Kouxinator_WC_Integration::resolve_woo_id_from_pedido($pedido_id);
 }
 
 if ($woo_order_id > 0 && function_exists('wc_get_order')) {
@@ -41,10 +41,16 @@ if ($woo_order_id > 0 && function_exists('wc_get_order')) {
     $wc_found = ($wc_order && $wc_order->get_id() > 0);
 }
 
-// ── 2. Obtener datos de Django MySQL ──
+// ── 2. Obtener datos enriquecidos de Django ──
 $django = ['found' => false, 'data' => null, 'error' => ''];
-if ($woo_order_id > 0 && class_exists('Kouxinator_WC_Integration')) {
-    $django = Kouxinator_WC_Integration::resolve_order($woo_order_id);
+if (class_exists('Kouxinator_WC_Integration')) {
+    if ($woo_order_id > 0) {
+        // Pedido importado: resolver por WooCommerce ID
+        $django = Kouxinator_WC_Integration::resolve_order($woo_order_id);
+    } else {
+        // Pedido local sin vínculo WooCommerce: resolver directamente
+        $django = Kouxinator_WC_Integration::resolve_order_by_pedido_direct($pedido_id);
+    }
 }
 
 // ── 3. Garantía ──
@@ -348,7 +354,7 @@ function koux_fmt_datetime_ar($date_str) {
         <p class="subtitle">Pedido <strong>#<?php echo (int) $pedido_id; ?></strong></p>
     </div>
 
-    <?php if (!$wc_found): ?>
+    <?php if (!$wc_found && !$django['found']): ?>
         <?php /* ── Caso: Pedido no existe en Django/WooCommerce ── */ ?>
         <div class="koux-alert koux-alert-error">
             <span>🔍</span>

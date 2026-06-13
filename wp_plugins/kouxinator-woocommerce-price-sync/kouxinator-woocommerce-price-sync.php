@@ -594,13 +594,11 @@ class Kouxinator_WC_Integration {
 
     /**
      * Resuelve un pedido local de Django a su WooCommerce order ID.
-     * Útil cuando el usuario ingresa el ID local de Django ("Pedido #109")
-     * en lugar del WooCommerce order ID.
      *
      * @param int $pedido_id  ID local de Django (ventas_pedido.id)
-     * @return int|null  WooCommerce order ID, o null si no se encuentra
+     * @return int|null  WooCommerce order ID, o null si no hay vínculo
      */
-    public static function resolve_order_by_pedido_id($pedido_id) {
+    public static function resolve_woo_id_from_pedido($pedido_id) {
         $mysqli = self::db_connect();
         if (!$mysqli) return null;
 
@@ -616,8 +614,133 @@ class Kouxinator_WC_Integration {
             $row = $result->fetch_assoc();
             return (int) $row['external_id'];
         }
-
         return null;
+    }
+
+    /**
+     * Resuelve un pedido directamente por su ID local de Django
+     * (sin necesidad de vínculo WooCommerce).
+     * Se usa para pedidos creados manualmente en Django que no fueron importados.
+     *
+     * @param int $pedido_id  ID local de Django (ventas_pedido.id)
+     * @return array  ['found' => bool, 'data' => array|null, 'error' => string]
+     */
+    public static function resolve_order_by_pedido_direct($pedido_id) {
+        $mysqli = self::db_connect();
+        if (!$mysqli) {
+            return ['found' => false, 'data' => null, 'error' => self::$mysqli_error];
+        }
+
+        // ── 1. Pedido + Estado ──
+        $result = self::db_query(
+            "SELECT
+                p.id AS pedido_id,
+                p.fecha_creacion,
+                p.estado_envio,
+                p.requiere_envio,
+                p.direccion_envio,
+                p.localidad_envio,
+                p.telefono_envio,
+                p.notas,
+                p.monto_total,
+                p.monto_sena,
+                p.moneda_pago,
+                p.nombre_comprador,
+                ep.nombre AS estado_logistico_nombre,
+                ep.color AS estado_logistico_color,
+                ep.icono AS estado_logistico_icono
+            FROM ventas_pedido p
+            LEFT JOIN ventas_estadopedido ep ON ep.id = p.estado_logistico_id
+            WHERE p.id = ? AND p.is_deleted = 0
+            LIMIT 1",
+            'i',
+            [$pedido_id]
+        );
+
+        if (!$result || $result->num_rows === 0) {
+            return ['found' => false, 'data' => null, 'error' => ''];
+        }
+
+        $row = $result->fetch_assoc();
+
+        // ── 2. Items ──
+        $items_result = self::db_query(
+            "SELECT
+                d.id, d.precio_final_cobrado, d.descripcion,
+                uf.estado_produccion, uf.notas_produccion, uf.es_personalizada,
+                m.nombre AS modelo_nombre, m.talle AS modelo_talle,
+                m.color AS modelo_color, m.genero AS modelo_genero
+            FROM ventas_detallepedido d
+            LEFT JOIN produccion_unidadfisica uf ON uf.id = d.unidad_fisica_id AND uf.is_deleted = 0
+            LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id
+            WHERE d.pedido_id = ? AND d.is_deleted = 0",
+            'i', [$pedido_id]
+        );
+
+        $items = [];
+        if ($items_result) {
+            while ($it = $items_result->fetch_assoc()) { $items[] = $it; }
+        }
+
+        // ── 3. Tracking ──
+        $tracking_result = self::db_query(
+            "SELECT estado, tramo, costo, numero_seguimiento, notas, fecha,
+                    correo_estado, correo_eventos_json, correo_consultado_en
+             FROM ventas_movimientoenvio
+             WHERE pedido_id = ? ORDER BY fecha ASC",
+            'i', [$pedido_id]
+        );
+        $tracking = [];
+        if ($tracking_result) {
+            while ($t = $tracking_result->fetch_assoc()) { $tracking[] = $t; }
+        }
+
+        // ── 4. Pagos ──
+        $pagos_result = self::db_query(
+            "SELECT pp.monto, pp.notas, pp.fecha, mp.nombre AS metodo_pago
+             FROM ventas_pagopedido pp
+             LEFT JOIN ventas_metodopago mp ON mp.id = pp.metodo_pago_id
+             WHERE pp.pedido_id = ? ORDER BY pp.fecha ASC",
+            'i', [$pedido_id]
+        );
+        $pagos = [];
+        if ($pagos_result) {
+            while ($p = $pagos_result->fetch_assoc()) { $pagos[] = $p; }
+        }
+
+        // Mapear labels
+        $estado_envio_label = self::estado_envio_label($row['estado_envio']);
+        foreach ($items as &$it) {
+            $it['estado_produccion_label'] = self::estado_produccion_label($it['estado_produccion'] ?? '');
+            $it['estado_produccion_icon']  = self::estado_produccion_icon($it['estado_produccion'] ?? '');
+            $it['estado_produccion_color'] = self::estado_produccion_color($it['estado_produccion'] ?? '');
+        }
+        unset($it);
+
+        $data = [
+            'woo_order_id'            => 0,
+            'pedido_id'               => $pedido_id,
+            'fecha_creacion'          => $row['fecha_creacion'],
+            'estado_logistico_nombre'  => $row['estado_logistico_nombre'],
+            'estado_logistico_color'   => $row['estado_logistico_color'],
+            'estado_logistico_icono'   => $row['estado_logistico_icono'],
+            'estado_envio'             => $row['estado_envio'],
+            'estado_envio_label'       => $estado_envio_label,
+            'requiere_envio'           => (bool) $row['requiere_envio'],
+            'direccion_envio'          => $row['direccion_envio'],
+            'localidad_envio'          => $row['localidad_envio'],
+            'telefono_envio'           => $row['telefono_envio'],
+            'notas'                    => $row['notas'],
+            'monto_total'              => $row['monto_total'],
+            'monto_sena'               => $row['monto_sena'],
+            'moneda_pago'              => $row['moneda_pago'],
+            'nombre_comprador'         => $row['nombre_comprador'],
+            'items'                    => $items,
+            'tracking'                 => $tracking,
+            'pagos'                    => $pagos,
+        ];
+
+        return ['found' => true, 'data' => $data, 'error' => ''];
     }
 
     // ─── Labels de estado de envío ───
