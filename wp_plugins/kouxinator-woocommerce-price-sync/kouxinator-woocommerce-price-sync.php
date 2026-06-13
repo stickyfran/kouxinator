@@ -1,33 +1,62 @@
 <?php
 /**
- * Plugin Name: KouXinator WooCommerce Price Sync
- * Description: Recibe pushes de precios desde KouXinator y actualiza productos/variaciones en WooCommerce.
- * Version: 0.1.0
+ * Plugin Name: KouXinator WooCommerce Integration
+ * Description: Sincronización de precios desde KouXinator + Seguimiento público de pedidos para clientes.
+ * Version: 0.2.0
  * Author: KouX
  *
- * Requisitos:
- * - WooCommerce activo
- * - Si no hay SKU, puede actualizar TODAS las variaciones de un product_id.
+ * Funcionalidades:
+ * 1. Recibe pushes de precios desde KouXinator y actualiza productos/variaciones en WooCommerce.
+ * 2. Página pública /pedidos/AA{nro} para que los clientes vean el estado de su pedido,
+ *    estado de producción, tracking de envío, garantía, etc.
  *
- * Seguridad/handshake:
+ * Seguridad/handshake (precios):
  * - KouXinator llama al plugin con headers:
  *   X-Koux-ApiKey: <api_key>
  *   X-Koux-Timestamp: <unix seconds>
- *   X-Koux-Signature: <hex hmac_sha256(timestamp + "\\n" + body, api_secret)>
+ *   X-Koux-Signature: <hex hmac_sha256(timestamp + "\n" + body, api_secret)>
  */
 
 if (!defined('ABSPATH')) { exit; }
 
-class Kouxinator_WC_Price_Sync {
+class Kouxinator_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
     const OPT_KEY = 'koux_wc_sync_options';
     const REST_NS = 'koux-sync/v1';
 
+    // ─── Query vars para tracking público ───
+    const QV_YEAR = 'koux_order_year';
+    const QV_ORDER = 'koux_order_id';
+
+    // ─── Conexión MySQL (lazy, una por request) ───
+    private static $mysqli = null;
+    private static $mysqli_error = '';
+
+    // ═══════════════════════════════════════════════════════════
+    //  INIT & HOOKS
+    // ═══════════════════════════════════════════════════════════
+
     public static function init() {
+        // Admin
         add_action('admin_menu', [__CLASS__, 'admin_menu']);
         add_action('admin_init', [__CLASS__, 'register_settings']);
+        add_action('admin_post_koux_test_db', [__CLASS__, 'ajax_test_db_connection']);
+
+        // REST API (precios)
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
+
+        // ── Tracking público ──
+        add_action('init', [__CLASS__, 'register_rewrite_rules']);
+        add_filter('query_vars', [__CLASS__, 'add_query_vars']);
+        add_filter('template_include', [__CLASS__, 'intercept_template']);
+        // Flush rules on plugin activation
+        register_activation_hook(__FILE__, [__CLASS__, 'flush_rewrite']);
+        register_deactivation_hook(__FILE__, [__CLASS__, 'flush_rewrite']);
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN MENU
+    // ═══════════════════════════════════════════════════════════
 
     public static function admin_menu() {
         add_submenu_page(
@@ -40,34 +69,71 @@ class Kouxinator_WC_Price_Sync {
         );
     }
 
+    // ═══════════════════════════════════════════════════════════
+    //  SETTINGS
+    // ═══════════════════════════════════════════════════════════
+
     public static function register_settings() {
         register_setting(self::OPT_GROUP, self::OPT_KEY, [
             'type' => 'array',
             'sanitize_callback' => [__CLASS__, 'sanitize_options'],
-            'default' => [
-                'api_key' => '',
-                'api_secret' => '',
-                'max_skew_seconds' => 300,
-            ],
+            'default' => self::default_options(),
         ]);
+    }
+
+    private static function default_options() {
+        return [
+            // Price sync
+            'api_key'              => '',
+            'api_secret'           => '',
+            'max_skew_seconds'     => 300,
+            // MySQL conexión remota (Django)
+            'db_host'              => '',
+            'db_port'              => '3306',
+            'db_name'              => '',
+            'db_user'              => '',
+            'db_password'          => '',
+            // Garantía
+            'garantia_anios'       => 1,
+            'garantia_terminos'    => '',
+        ];
     }
 
     public static function sanitize_options($opts) {
         $clean = [];
-        $clean['api_key'] = sanitize_text_field(trim($opts['api_key'] ?? ''));
-        $clean['api_secret'] = sanitize_text_field(trim($opts['api_secret'] ?? ''));
+        // Price sync
+        $clean['api_key']          = sanitize_text_field(trim($opts['api_key'] ?? ''));
+        $clean['api_secret']       = sanitize_text_field(trim($opts['api_secret'] ?? ''));
         $clean['max_skew_seconds'] = intval($opts['max_skew_seconds'] ?? 300);
         if ($clean['max_skew_seconds'] <= 0) $clean['max_skew_seconds'] = 300;
+
+        // MySQL
+        $clean['db_host']     = sanitize_text_field(trim($opts['db_host'] ?? ''));
+        $clean['db_port']     = intval($opts['db_port'] ?? 3306);
+        if ($clean['db_port'] <= 0) $clean['db_port'] = 3306;
+        $clean['db_name']     = sanitize_text_field(trim($opts['db_name'] ?? ''));
+        $clean['db_user']     = sanitize_text_field(trim($opts['db_user'] ?? ''));
+        $clean['db_password'] = $opts['db_password'] ?? ''; // puede tener chars especiales
+
+        // Garantía
+        $clean['garantia_anios']    = max(0, intval($opts['garantia_anios'] ?? 1));
+        $clean['garantia_terminos'] = wp_kses_post($opts['garantia_terminos'] ?? '');
+
         return $clean;
     }
 
     private static function get_options() {
-        return get_option(self::OPT_KEY, []);
+        $opts = get_option(self::OPT_KEY, []);
+        return wp_parse_args($opts, self::default_options());
     }
 
     private static function admin_notice($type, $msg) {
         printf('<div class="notice notice-%s"><p>%s</p></div>', esc_attr($type), wp_kses_post($msg));
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  HELPERS
+    // ═══════════════════════════════════════════════════════════
 
     private static function hmac_signature($timestamp, $body, $secret) {
         $data = $timestamp . "\n" . $body;
@@ -78,11 +144,117 @@ class Kouxinator_WC_Price_Sync {
         return bin2hex(random_bytes($bytes));
     }
 
+    // ═══════════════════════════════════════════════════════════
+    //  MYSQL CONNECTION (Lazy, singleton per request)
+    // ═══════════════════════════════════════════════════════════
+
+    private static function db_connect() {
+        if (self::$mysqli !== null) {
+            return self::$mysqli;
+        }
+        $opts = self::get_options();
+        if (empty($opts['db_host']) || empty($opts['db_name']) || empty($opts['db_user'])) {
+            self::$mysqli_error = 'Faltan datos de conexión a la base de datos.';
+            return null;
+        }
+
+        $host = $opts['db_host'];
+        $port = (int) $opts['db_port'];
+        // Agregar timeout de conexión
+        if (defined('MYSQLI_OPT_CONNECT_TIMEOUT')) {
+            $flags = 0;
+        } else {
+            $flags = 0;
+        }
+
+        $mysqli = @new mysqli($host, $opts['db_user'], $opts['db_password'], $opts['db_name'], $port);
+        if ($mysqli->connect_error) {
+            self::$mysqli_error = 'Error de conexión MySQL: ' . $mysqli->connect_error;
+            return null;
+        }
+
+        // Timeout de lectura 5s
+        $mysqli->options(MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+        $mysqli->set_charset('utf8mb4');
+        self::$mysqli = $mysqli;
+        return $mysqli;
+    }
+
+    private static function db_query($sql, $types = '', $params = []) {
+        $mysqli = self::db_connect();
+        if (!$mysqli) return null;
+
+        $stmt = $mysqli->prepare($sql);
+        if (!$stmt) {
+            self::$mysqli_error = 'Query prepare error: ' . $mysqli->error;
+            return null;
+        }
+
+        if ($types && $params) {
+            $stmt->bind_param($types, ...$params);
+        }
+
+        if (!$stmt->execute()) {
+            self::$mysqli_error = 'Query execute error: ' . $stmt->error;
+            $stmt->close();
+            return null;
+        }
+
+        $result = $stmt->get_result();
+        $stmt->close();
+        return $result;
+    }
+
+    private static function db_disconnect() {
+        if (self::$mysqli) {
+            self::$mysqli->close();
+            self::$mysqli = null;
+        }
+        self::$mysqli_error = '';
+    }
+
+    public static function test_db_connection() {
+        $mysqli = self::db_connect();
+        if (!$mysqli) {
+            return [false, self::$mysqli_error];
+        }
+        return [true, 'Conexión exitosa a ' . self::get_options()['db_name'] . '@' . self::get_options()['db_host']];
+    }
+
+    public static function ajax_test_db_connection() {
+        if (!current_user_can('manage_woocommerce')) {
+            wp_die('No autorizado.');
+        }
+        check_admin_referer('koux_test_db_nonce', 'koux_test_db_nonce');
+
+        // Re-leer los settings del POST por si se están guardando
+        $host = sanitize_text_field($_POST['db_host'] ?? '');
+        $port = intval($_POST['db_port'] ?? 3306);
+        $name = sanitize_text_field($_POST['db_name'] ?? '');
+        $user = sanitize_text_field($_POST['db_user'] ?? '');
+        $pass = $_POST['db_password'] ?? '';
+
+        if (!$host || !$name || !$user) {
+            wp_die('❌ Faltan datos de conexión.');
+        }
+
+        $mysqli = @new mysqli($host, $user, $pass, $name, $port);
+        if ($mysqli->connect_error) {
+            wp_die('❌ Error: ' . esc_html($mysqli->connect_error));
+        }
+        $mysqli->close();
+        wp_die('✅ Conexión exitosa a ' . esc_html($name) . '@' . esc_html($host));
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – PRICE SYNC
+    // ═══════════════════════════════════════════════════════════
+
     public static function register_rest_routes() {
         register_rest_route(self::REST_NS, '/prices', [
-            'methods' => 'POST',
-            'callback' => [__CLASS__, 'rest_prices'],
-            'permission_callback' => '__return_true', // auth via HMAC in handler
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_prices'],
+            'permission_callback' => '__return_true',
         ]);
     }
 
@@ -96,7 +268,7 @@ class Kouxinator_WC_Price_Sync {
         }
 
         $hdr_key = $request->get_header('x-koux-apikey');
-        $hdr_ts = $request->get_header('x-koux-timestamp');
+        $hdr_ts  = $request->get_header('x-koux-timestamp');
         $hdr_sig = $request->get_header('x-koux-signature');
         if (!$hdr_key || !$hdr_ts || !$hdr_sig) {
             return new WP_Error('koux_sync_auth', 'Faltan headers de autenticación.', ['status' => 401]);
@@ -148,7 +320,6 @@ class Kouxinator_WC_Price_Sync {
             $product_id = intval($it['product_id'] ?? 0);
             $sku = trim(strval($it['sku'] ?? ''));
             $price = strval($it['regular_price'] ?? '');
-            // sku es opcional: si falta, se aplica a TODAS las variaciones del producto variable.
             if ($product_id <= 0 || $price === '') {
                 $errors[] = ['item' => $it, 'error' => 'Faltan product_id/regular_price'];
                 continue;
@@ -183,7 +354,6 @@ class Kouxinator_WC_Price_Sync {
                     }
                     $updated++;
                 } else {
-                    // No SKU: aplicar a TODAS las variaciones
                     if (!$variation_ids) {
                         $missing_variation[] = ['product_id' => $product_id, 'sku' => ''];
                         continue;
@@ -198,12 +368,10 @@ class Kouxinator_WC_Price_Sync {
                         }
                         wc_delete_product_transients($product_id);
                     } else {
-                        // dry-run: contar cuántas se tocarían
                         $updated += count($variation_ids);
                     }
                 }
             } elseif ($type === 'simple') {
-                // Fallback: si el SKU apunta a producto simple, el sku no se usa para lookup
                 if (!$dry) {
                     $product->set_regular_price($price);
                     $product->save();
@@ -216,23 +384,333 @@ class Kouxinator_WC_Price_Sync {
         }
 
         return [
-            'ok' => true,
-            'dry_run' => $dry,
-            'updated' => $updated,
-            'not_found' => array_values(array_unique($not_found)),
-            'not_variable' => $not_variable,
-            'missing_sku' => $missing_sku,
+            'ok'                => true,
+            'dry_run'           => $dry,
+            'updated'           => $updated,
+            'not_found'         => array_values(array_unique($not_found)),
+            'not_variable'      => $not_variable,
+            'missing_sku'       => $missing_sku,
             'missing_variation' => $missing_variation,
-            'errors' => $errors,
+            'errors'            => $errors,
         ];
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REWRITE RULES – TRACKING PÚBLICO
+    // ═══════════════════════════════════════════════════════════
+
+    public static function register_rewrite_rules() {
+        // Pattern: /pedidos/AA{nro}   ej: /pedidos/26130
+        add_rewrite_rule(
+            '^pedidos/(\d{2})(\d+)/?$',
+            'index.php?' . self::QV_YEAR . '=$matches[1]&' . self::QV_ORDER . '=$matches[2]',
+            'top'
+        );
+    }
+
+    public static function add_query_vars($vars) {
+        $vars[] = self::QV_YEAR;
+        $vars[] = self::QV_ORDER;
+        return $vars;
+    }
+
+    public static function flush_rewrite() {
+        self::register_rewrite_rules();
+        flush_rewrite_rules();
+    }
+
+    public static function intercept_template($template) {
+        $order_id = get_query_var(self::QV_ORDER);
+        if (empty($order_id)) {
+            return $template;
+        }
+
+        // Cargar nuestro template
+        $our_template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
+        if (file_exists($our_template)) {
+            // Pasar datos al template vía global
+            $GLOBALS['koux_tracking_order_id'] = (int) $order_id;
+            $GLOBALS['koux_tracking_year']     = (int) get_query_var(self::QV_YEAR);
+            return $our_template;
+        }
+
+        return $template;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ORDER RESOLVER – Consulta datos desde Django MySQL
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Resuelve un pedido WooCommerce a sus datos completos desde Django.
+     *
+     * @param int $woo_order_id  El ID de la orden en WooCommerce
+     * @return array  [ 'found' => bool, 'data' => array, 'error' => string ]
+     */
+    public static function resolve_order($woo_order_id) {
+        $mysqli = self::db_connect();
+        if (!$mysqli) {
+            return ['found' => false, 'data' => null, 'error' => self::$mysqli_error];
+        }
+
+        // ── 1. Buscar PedidoExternoVinculo → Pedido + Estado ──
+        $result = self::db_query(
+            "SELECT
+                pev.pedido_id,
+                p.fecha_creacion,
+                p.estado_envio,
+                p.requiere_envio,
+                p.direccion_envio,
+                p.localidad_envio,
+                p.telefono_envio,
+                p.notas,
+                p.monto_total,
+                p.monto_sena,
+                p.moneda_pago,
+                p.fecha_entrega_estimada,
+                p.nombre_comprador,
+                ep.nombre AS estado_logistico_nombre,
+                ep.color AS estado_logistico_color,
+                ep.icono AS estado_logistico_icono
+            FROM ventas_pedidoexternovinculo pev
+            JOIN ventas_pedido p ON p.id = pev.pedido_id AND p.is_deleted = 0
+            LEFT JOIN ventas_estadopedido ep ON ep.id = p.estado_logistico_id
+            WHERE pev.source = 'woocommerce'
+              AND pev.external_id = ?
+            LIMIT 1",
+            's',
+            [(string) $woo_order_id]
+        );
+
+        if (!$result || $result->num_rows === 0) {
+            return ['found' => false, 'data' => null, 'error' => ''];
+        }
+
+        $row = $result->fetch_assoc();
+        $pedido_id = (int) $row['pedido_id'];
+
+        // ── 2. Items (DetallePedido → UnidadFisica → Modelo) ──
+        $items_result = self::db_query(
+            "SELECT
+                d.id,
+                d.precio_final_cobrado,
+                d.descripcion,
+                uf.estado_produccion,
+                uf.notas_produccion,
+                uf.es_personalizada,
+                m.nombre AS modelo_nombre,
+                m.talle AS modelo_talle,
+                m.color AS modelo_color,
+                m.genero AS modelo_genero
+            FROM ventas_detallepedido d
+            LEFT JOIN produccion_unidadfisica uf ON uf.id = d.unidad_fisica_id AND uf.is_deleted = 0
+            LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id
+            WHERE d.pedido_id = ?
+              AND d.is_deleted = 0",
+            'i',
+            [$pedido_id]
+        );
+
+        $items = [];
+        if ($items_result) {
+            while ($item = $items_result->fetch_assoc()) {
+                $items[] = $item;
+            }
+        }
+
+        // ── 3. Tracking (MovimientoEnvio) ──
+        $tracking_result = self::db_query(
+            "SELECT
+                me.estado,
+                me.tramo,
+                me.costo,
+                me.numero_seguimiento,
+                me.notas,
+                me.fecha,
+                me.correo_estado,
+                me.correo_eventos_json,
+                me.correo_consultado_en
+            FROM ventas_movimientoenvio me
+            WHERE me.pedido_id = ?
+            ORDER BY me.fecha ASC",
+            'i',
+            [$pedido_id]
+        );
+
+        $tracking = [];
+        if ($tracking_result) {
+            while ($t = $tracking_result->fetch_assoc()) {
+                $tracking[] = $t;
+            }
+        }
+
+        // ── 4. Pagos (PagoPedido) ──
+        $pagos_result = self::db_query(
+            "SELECT
+                pp.monto,
+                pp.notas,
+                pp.fecha,
+                mp.nombre AS metodo_pago
+            FROM ventas_pagopedido pp
+            LEFT JOIN ventas_metodopago mp ON mp.id = pp.metodo_pago_id
+            WHERE pp.pedido_id = ?
+            ORDER BY pp.fecha ASC",
+            'i',
+            [$pedido_id]
+        );
+
+        $pagos = [];
+        if ($pagos_result) {
+            while ($p = $pagos_result->fetch_assoc()) {
+                $pagos[] = $p;
+            }
+        }
+
+        // ── 5. Mapear labels de estado de envío ──
+        $estado_envio_label = self::estado_envio_label($row['estado_envio']);
+
+        // ── 6. Mapear labels de estado de producción ──
+        foreach ($items as &$it) {
+            $it['estado_produccion_label'] = self::estado_produccion_label($it['estado_produccion'] ?? '');
+            $it['estado_produccion_icon']  = self::estado_produccion_icon($it['estado_produccion'] ?? '');
+            $it['estado_produccion_color'] = self::estado_produccion_color($it['estado_produccion'] ?? '');
+        }
+        unset($it);
+
+        $data = [
+            'woo_order_id'            => $woo_order_id,
+            'pedido_id'               => $pedido_id,
+            'fecha_creacion'          => $row['fecha_creacion'],
+            'estado_logistico_nombre'  => $row['estado_logistico_nombre'],
+            'estado_logistico_color'   => $row['estado_logistico_color'],
+            'estado_logistico_icono'   => $row['estado_logistico_icono'],
+            'estado_envio'             => $row['estado_envio'],
+            'estado_envio_label'       => $estado_envio_label,
+            'requiere_envio'           => (bool) $row['requiere_envio'],
+            'direccion_envio'          => $row['direccion_envio'],
+            'localidad_envio'          => $row['localidad_envio'],
+            'telefono_envio'           => $row['telefono_envio'],
+            'notas'                    => $row['notas'],
+            'monto_total'              => $row['monto_total'],
+            'monto_sena'               => $row['monto_sena'],
+            'moneda_pago'              => $row['moneda_pago'],
+            'nombre_comprador'         => $row['nombre_comprador'],
+            'fecha_entrega_estimada'   => $row['fecha_entrega_estimada'],
+            'items'                    => $items,
+            'tracking'                 => $tracking,
+            'pagos'                    => $pagos,
+        ];
+
+        return ['found' => true, 'data' => $data, 'error' => ''];
+    }
+
+    // ─── Labels de estado de envío ───
+    private static function estado_envio_label($key) {
+        $map = [
+            'ENVIAR'            => 'Empaquetar',
+            'EN_CAMINO'         => 'En Camino',
+            'ENTREGADO'         => 'Entregado',
+            'DEVOLUCION'        => 'Devolución',
+            'CAMBIO'            => 'Cambio',
+            'ENVIO_KOUX'        => 'Envío hacia Koux',
+            'RECIBIDO_KOUX'     => 'Recibido en Koux',
+            'CAMBIO_ENVIAR'     => 'Enviar Cambio',
+            'CAMBIO_EN_CAMINO'  => 'Cambio en Camino',
+            'CAMBIO_ENTREGADO'  => 'Cambio Entregado',
+        ];
+        return $map[$key] ?? $key;
+    }
+
+    // ─── Labels de estado de producción ───
+    private static function estado_produccion_label($key) {
+        $map = [
+            'PENDIENTE'      => 'Pendiente de Inicio',
+            'CORTE'          => 'En Taller de Corte',
+            'CORTE_LISTO'    => 'Corte Listo',
+            'CONFECCION'     => 'En Confección',
+            'STOCK'          => 'En Stock',
+            'VENDIDO'        => 'Vendido / Entregado',
+            'PERSONALIZADA'  => 'Personalizada',
+        ];
+        return $map[$key] ?? ($key ?: '—');
+    }
+
+    private static function estado_produccion_icon($key) {
+        $map = [
+            'PENDIENTE'      => '⏳',
+            'CORTE'          => '✂️',
+            'CORTE_LISTO'    => '✅',
+            'CONFECCION'     => '🪡',
+            'STOCK'          => '📦',
+            'VENDIDO'        => '🏁',
+            'PERSONALIZADA'  => '📐',
+        ];
+        return $map[$key] ?? '📋';
+    }
+
+    private static function estado_produccion_color($key) {
+        $map = [
+            'PENDIENTE'      => '#6b7280',
+            'CORTE'          => '#f59e0b',
+            'CORTE_LISTO'    => '#10b981',
+            'CONFECCION'     => '#3b82f6',
+            'STOCK'          => '#22c55e',
+            'VENDIDO'        => '#16a34a',
+            'PERSONALIZADA'  => '#8b5cf6',
+        ];
+        return $map[$key] ?? '#6b7280';
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  GARANTÍA
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Calcula datos de garantía a partir de la fecha de creación del pedido.
+     */
+    public static function calcular_garantia($fecha_creacion) {
+        $opts = self::get_options();
+        $anios = (int) ($opts['garantia_anios'] ?? 1);
+
+        try {
+            $fecha_compra = new DateTime($fecha_creacion);
+        } catch (\Exception $e) {
+            return [
+                'fecha_compra'      => '',
+                'fecha_vencimiento'  => '',
+                'dias_restantes'     => 0,
+                'vigente'           => false,
+                'duracion_anios'    => $anios,
+            ];
+        }
+
+        $fecha_vencimiento = (clone $fecha_compra)->modify("+{$anios} years");
+        $ahora = new DateTime();
+        $vigente = $ahora <= $fecha_vencimiento;
+        $dias_restantes = 0;
+        if ($vigente) {
+            $dias_restantes = (int) $ahora->diff($fecha_vencimiento)->days;
+        }
+
+        return [
+            'fecha_compra'      => $fecha_compra->format('d/m/Y'),
+            'fecha_vencimiento'  => $fecha_vencimiento->format('d/m/Y'),
+            'dias_restantes'     => $dias_restantes,
+            'vigente'           => $vigente,
+            'duracion_anios'    => $anios,
+        ];
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN PAGE RENDER
+    // ═══════════════════════════════════════════════════════════
 
     public static function render_page() {
         if (!current_user_can('manage_woocommerce')) {
             wp_die('No autorizado.');
         }
 
-        // Generate credentials (one-click)
+        // ── Acción POST: generar nuevas credenciales ──
         if (isset($_POST['koux_generate_creds'])) {
             check_admin_referer('koux_sync_generate', 'koux_sync_nonce');
             $opts = self::get_options();
@@ -243,27 +721,55 @@ class Kouxinator_WC_Price_Sync {
         }
 
         $opts = self::get_options();
+        $active_tab = sanitize_text_field($_GET['tab'] ?? 'sync');
+
         ?>
         <div class="wrap">
-            <h1>KouXinator → WooCommerce: Push de precios</h1>
+            <h1>KouXinator → WooCommerce</h1>
+
+            <nav class="nav-tab-wrapper">
+                <a href="?page=kouxinator-sync&tab=sync"
+                   class="nav-tab <?php echo $active_tab === 'sync' ? 'nav-tab-active' : ''; ?>">
+                   🔄 Sincronización de Precios
+                </a>
+                <a href="?page=kouxinator-sync&tab=tracking"
+                   class="nav-tab <?php echo $active_tab === 'tracking' ? 'nav-tab-active' : ''; ?>">
+                   📦 Seguimiento de Pedidos
+                </a>
+            </nav>
+
+            <?php if ($active_tab === 'sync'): ?>
+                <?php self::render_sync_tab($opts); ?>
+            <?php else: ?>
+                <?php self::render_tracking_tab($opts); ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    private static function render_sync_tab($opts) {
+        ?>
+        <div style="margin-top: 16px;">
             <p>KouXinator envía a este sitio los precios calculados y el plugin actualiza el <strong>regular_price</strong> de productos/variaciones por SKU.</p>
 
             <h2>Configuración</h2>
             <form method="post" action="options.php">
                 <?php settings_fields(self::OPT_GROUP); ?>
-                <?php $o = $opts; ?>
                 <table class="form-table" role="presentation">
                     <tr>
                         <th scope="row"><label for="api_key">API Key</label></th>
-                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_key]" id="api_key" value="<?php echo esc_attr($o['api_key'] ?? ''); ?>" class="regular-text" /></td>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_key]" id="api_key"
+                                   value="<?php echo esc_attr($opts['api_key'] ?? ''); ?>" class="regular-text" /></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="api_secret">API Secret</label></th>
-                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_secret]" id="api_secret" value="<?php echo esc_attr($o['api_secret'] ?? ''); ?>" class="regular-text" /></td>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_secret]" id="api_secret"
+                                   value="<?php echo esc_attr($opts['api_secret'] ?? ''); ?>" class="regular-text" /></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="max_skew_seconds">Ventana timestamp (seg)</label></th>
-                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[max_skew_seconds]" id="max_skew_seconds" value="<?php echo esc_attr($o['max_skew_seconds'] ?? 300); ?>" class="small-text" /></td>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[max_skew_seconds]" id="max_skew_seconds"
+                                   value="<?php echo esc_attr($opts['max_skew_seconds'] ?? 300); ?>" class="small-text" /></td>
                     </tr>
                 </table>
                 <?php submit_button('Guardar configuración'); ?>
@@ -280,7 +786,136 @@ class Kouxinator_WC_Price_Sync {
         </div>
         <?php
     }
+
+    private static function render_tracking_tab($opts) {
+        ?>
+        <div style="margin-top: 16px;">
+            <p>Página pública donde los clientes pueden consultar el estado de su pedido, producción, envío y garantía.</p>
+            <p><strong>URL de ejemplo:</strong> <code><?php echo esc_html(home_url('/pedidos/26130/')); ?></code> (año 2026, orden WooCommerce #130)</p>
+
+            <h2>Conexión a Base de Datos (Django/MySQL)</h2>
+            <p>El plugin se conecta directamente a la base de datos MySQL donde corre Django para obtener datos enriquecidos de producción, tracking y garantía.</p>
+
+            <table class="form-table" role="presentation">
+                <tr>
+                    <th scope="row"><label for="db_host">MySQL Host</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_host]" id="db_host"
+                               value="<?php echo esc_attr($opts['db_host'] ?? ''); ?>" class="regular-text"
+                               placeholder="ej: mysql.koux.com.ar" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="db_port">Puerto</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_port]" id="db_port"
+                               value="<?php echo esc_attr($opts['db_port'] ?? '3306'); ?>" class="small-text" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="db_name">Base de Datos</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_name]" id="db_name"
+                               value="<?php echo esc_attr($opts['db_name'] ?? ''); ?>" class="regular-text"
+                               placeholder="ej: u195825958_kouxinator" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="db_user">Usuario</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_user]" id="db_user"
+                               value="<?php echo esc_attr($opts['db_user'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="db_password">Contraseña</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[db_password]" id="db_password"
+                               type="password" value="<?php echo esc_attr($opts['db_password'] ?? ''); ?>" class="regular-text" autocomplete="off" /></td>
+                </tr>
+            </table>
+
+            <p>
+                <button type="button" id="koux-test-db-btn" class="button button-secondary">
+                    🔌 Probar Conexión MySQL
+                </button>
+                <span id="koux-test-db-result" style="margin-left: 10px; font-weight: 600;"></span>
+            </p>
+
+            <script>
+            (function() {
+                var btn = document.getElementById('koux-test-db-btn');
+                var res = document.getElementById('koux-test-db-result');
+                if (!btn || !res) return;
+                btn.addEventListener('click', function() {
+                    res.textContent = '⏳ Probando...';
+                    res.style.color = '#6b7280';
+                    var formData = new FormData();
+                    formData.append('action', 'koux_test_db');
+                    formData.append('koux_test_db_nonce', '<?php echo wp_create_nonce("koux_test_db_nonce"); ?>');
+                    formData.append('db_host', document.getElementById('db_host').value);
+                    formData.append('db_port', document.getElementById('db_port').value);
+                    formData.append('db_name', document.getElementById('db_name').value);
+                    formData.append('db_user', document.getElementById('db_user').value);
+                    formData.append('db_password', document.getElementById('db_password').value);
+
+                    fetch('<?php echo esc_js(admin_url("admin-post.php")); ?>', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(function(r) { return r.text(); })
+                    .then(function(txt) {
+                        res.textContent = txt;
+                        res.style.color = txt.indexOf('✅') === 0 ? '#16a34a' : '#dc2626';
+                    })
+                    .catch(function() {
+                        res.textContent = '❌ Error de red al probar conexión.';
+                        res.style.color = '#dc2626';
+                    });
+                });
+            })();
+            </script>
+
+            <hr />
+
+            <h2>Garantía</h2>
+            <table class="form-table" role="presentation">
+                <tr>
+                    <th scope="row"><label for="garantia_anios">Duración de garantía (años)</label></th>
+                    <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[garantia_anios]" id="garantia_anios"
+                               type="number" min="0" max="10" step="1"
+                               value="<?php echo esc_attr($opts['garantia_anios'] ?? 1); ?>" class="small-text" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="garantia_terminos">Bases y Condiciones de Garantía</label></th>
+                    <td>
+                        <?php
+                        wp_editor(
+                            $opts['garantia_terminos'] ?? '',
+                            'garantia_terminos',
+                            [
+                                'textarea_name' => self::OPT_KEY . '[garantia_terminos]',
+                                'textarea_rows' => 10,
+                                'media_buttons' => false,
+                                'teeny'         => true,
+                            ]
+                        );
+                        ?>
+                        <p class="description">Este texto se mostrará en la página de seguimiento cuando el cliente expanda "Ver bases y condiciones".</p>
+                    </td>
+                </tr>
+            </table>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+                <?php submit_button('Guardar configuración de Seguimiento'); ?>
+            </form>
+
+            <hr />
+
+            <h2>Cómo compartir el enlace con tus clientes</h2>
+            <p>El formato es: <code><?php echo esc_html(home_url('/pedidos/AA')); ?>{número_de_orden}</code></p>
+            <p>Donde <strong>AA</strong> son los últimos 2 dígitos del año (ej: 26 para 2026) y <strong>{número_de_orden}</strong> es el ID de la orden en WooCommerce.</p>
+            <p>Ejemplos:</p>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li>Orden #130 del 2026 → <a href="<?php echo esc_attr(home_url('/pedidos/26130/')); ?>" target="_blank"><?php echo esc_html(home_url('/pedidos/26130/')); ?></a></li>
+                <li>Orden #487 del 2025 → <a href="<?php echo esc_attr(home_url('/pedidos/25487/')); ?>" target="_blank"><?php echo esc_html(home_url('/pedidos/25487/')); ?></a></li>
+            </ul>
+            <p><em>Nota: El año se usa como prefijo opcional para organización visual. El plugin usa principalmente el número de orden.</em></p>
+        </div>
+        <?php
+    }
 }
 
-Kouxinator_WC_Price_Sync::init();
-
+Kouxinator_WC_Integration::init();
