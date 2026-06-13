@@ -1135,6 +1135,62 @@ document.addEventListener('DOMContentLoaded', function() {
             alert('Por favor seleccioná modelo, talle y color.');
         }
     });
+
+    // ─── Botón flotante WooCommerce ─────────────────────────
+    // Aparece cuando hay pedidos pendientes en WooCommerce.
+    // Re-chequea cada 30 minutos sin bloquear la UI.
+    (function() {
+        const POLL_INTERVAL_MS = 30 * 60 * 1000; // 30 min
+        var wooBtn = document.getElementById('woo-floating-btn');
+
+        async function checkWooPending() {
+            try {
+                var resp = await fetch('/ventas/api/woo-pending-count/');
+                var data = await resp.json();
+                var badge = document.getElementById('woo-floating-badge');
+                if (data.has_unprocessed && data.count > 0) {
+                    badge.textContent = data.count;
+                    wooBtn.style.display = 'flex';
+                } else {
+                    wooBtn.style.display = 'none';
+                }
+            } catch(e) {
+                // Silencio total — si falla la API, no mostramos el botón
+                wooBtn.style.display = 'none';
+            }
+        }
+
+        if (wooBtn) {
+            checkWooPending();
+            setInterval(checkWooPending, POLL_INTERVAL_MS);
+        }
+    })();
 });
 </script>
+
+<!-- Botón flotante WooCommerce (esquina inferior derecha) -->
+<a id="woo-floating-btn"
+   href="{% url 'ventas:woocommerce_orders' %}"
+   style="display:none; position:fixed; bottom:24px; right:24px; z-index:50;
+          align-items:center; gap:10px; padding:12px 20px;
+          background:linear-gradient(135deg,#7c3aed,#6d28d9);
+          color:#fff; border-radius:9999px; font-size:14px; font-weight:700;
+          box-shadow:0 4px 12px rgba(124,58,237,0.5);
+          text-decoration:none; transition:transform 0.15s, box-shadow 0.15s;
+          animation:woo-pulse 2s ease-in-out infinite;"
+   onmouseover="this.style.transform='scale(1.05)';this.style.boxShadow='0 6px 20px rgba(124,58,237,0.7)';"
+   onmouseout="this.style.transform='';this.style.boxShadow='';">
+    <i class="fab fa-wordpress text-lg"></i>
+    <span class="text-xs opacity-80">WooCommerce</span>
+    <span id="woo-floating-badge"
+          class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full
+                 bg-white text-purple-700 text-xs font-bold">0</span>
+</a>
+
+<style>
+@keyframes woo-pulse {
+    0%, 100% { box-shadow: 0 4px 12px rgba(124,58,237,0.5); }
+    50% { box-shadow: 0 4px 24px rgba(124,58,237,0.8); }
+}
+</style>
 {% endblock %}

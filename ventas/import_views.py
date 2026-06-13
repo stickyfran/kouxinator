@@ -13,7 +13,8 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseBadRequest
+from django.core.cache import cache
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -411,3 +412,38 @@ def mercadolibre_order_prefill(request, order_id: int):
         'Datos del pedido de Mercado Libre cargados en Venta rápida. Agregá los items manualmente.',
     )
     return redirect('ventas:venta_rapida')
+
+
+# ─── API: conteo de pedidos WooCommerce sin procesar ────────────
+@login_required
+def woo_pending_count_api(request):
+    """
+    API lightweight (GET). Retorna JSON con la cantidad de pedidos
+    pendientes/procesando en WooCommerce.
+
+    Usa cache de 5 minutos para no golpear la API de WooCommerce
+    en cada request. Solo pide 1 resultado por página (lee header
+    X-WP-Total) para minimizar transferencia/tiempo.
+    """
+    cached = cache.get('woo_pending_count')
+    if cached is not None:
+        return JsonResponse(cached)
+
+    try:
+        cfg = WooConfig.from_db()
+    except WooError:
+        result = {'count': 0, 'has_unprocessed': False, 'error': 'not_configured'}
+        cache.set('woo_pending_count', result, 300)
+        return JsonResponse(result)
+
+    total = 0
+    for status in ('pending', 'processing'):
+        try:
+            orders, hdr = list_orders(cfg, status=status, per_page=1, order='desc')
+            total += int(hdr.get('X-WP-Total') or 0)
+        except WooError:
+            pass  # Silently skip on API errors
+
+    result = {'count': total, 'has_unprocessed': total > 0}
+    cache.set('woo_pending_count', result, 300)  # 5 min TTL
+    return JsonResponse(result)

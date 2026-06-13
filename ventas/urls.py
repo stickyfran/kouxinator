@@ -63,6 +63,9 @@ urlpatterns = [
     path('venta-rapida/', views.venta_rapida, name='venta_rapida'),
     path('venta-rapida/<int:modelo_pk>/', views.venta_rapida, name='venta_rapida_modelo'),
 
+    # API: conteo de pedidos WooCommerce sin procesar (ligero, cacheado)
+    path('api/woo-pending-count/', import_views.woo_pending_count_api, name='woo_pending_count_api'),
+
     # Importaciones (WooCommerce / Mercado Libre)
     # NOTA: solo se exponen flujos de prefill (cargar datos en Venta rápida).
     # No hay creación automática de Pedido — el usuario decide manualmente
