@@ -81,10 +81,15 @@ function koux_fmt_datetime_ar($date_str) {
     }
 }
 
-// ── 5. Render ──
-get_header();
 ?>
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title><?php echo esc_html('KouX — Pedido #' . $woo_order_id); ?></title>
 <style>
 /* ── KouX Order Tracking CSS ── */
 :root {
@@ -647,5 +652,6 @@ get_header();
 
 </div>
 
+</body>
+</html>
 <?php
-get_footer();

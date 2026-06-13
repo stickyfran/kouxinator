@@ -45,8 +45,8 @@ class Kouxinator_WC_Integration {
         // REST API (precios)
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
 
-        // ── Tracking público (direct URL match, sin rewrite rules) ──
-        add_action('template_redirect', [__CLASS__, 'tracking_redirect']);
+        // ── Tracking público (muy temprano: parse_request, antes de redirects) ──
+        add_action('parse_request', [__CLASS__, 'tracking_redirect'], 0);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -395,34 +395,36 @@ class Kouxinator_WC_Integration {
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  TRACKING PÚBLICO – URL DIRECT MATCH (sin rewrite rules)
+    //  TRACKING PÚBLICO – URL DIRECT MATCH
     // ═══════════════════════════════════════════════════════════
     //
-    // No usamos add_rewrite_rule porque depende de flush de
-    // permalinks que a veces falla en ciertos hosts.
-    // En vez, interceptamos template_redirect y matcheamos la
-    // URL directamente contra el patrón /pedidos/AA{nro}/
+    // Interceptamos parse_request (MUY temprano, antes de
+    // cualquier redirección canónica de WordPress o plugins).
+    // Matcheamos URL directamente contra /pedidos/AA{nro}/
 
-    public static function tracking_redirect() {
+    public static function tracking_redirect($wp) {
         $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-        if (preg_match('#^/pedidos/(\d{2})(\d+)/?$#', $request_uri, $matches)) {
-            $year_code = (int) $matches[1];
-            $order_id  = (int) $matches[2];
+        if (!preg_match('#^/pedidos/(\d{2})(\d+)/?$#', $request_uri, $matches)) {
+            return;
+        }
 
-            $GLOBALS['koux_tracking_order_id'] = $order_id;
-            $GLOBALS['koux_tracking_year']     = $year_code;
+        $GLOBALS['koux_tracking_order_id'] = (int) $matches[2];
+        $GLOBALS['koux_tracking_year']     = (int) $matches[1];
 
-            $template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
-            if (file_exists($template)) {
-                status_header(200);
-                require $template;
-                exit;
-            }
+        // Forzar 200 y evitar caché
+        $wp->query_vars = ['pagename' => 'koux-tracking'];
+        status_header(200);
+        nocache_headers();
+
+        $template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
+        if (file_exists($template)) {
+            require $template;
+            exit;
         }
     }
 
     public static function flush_rewrite() {
-        // No-op: ya no usamos rewrite rules
+        // No-op: usamos parse_request directo, no rewrite rules
     }
 
     // ═══════════════════════════════════════════════════════════
