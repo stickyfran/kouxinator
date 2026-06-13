@@ -95,15 +95,19 @@ def importaciones_hub(request):
     """Índice de importaciones externas."""
     cfg = WooConfig.from_db()
     woo_ok = bool((cfg.base_url or '').strip() and (cfg.consumer_key or (cfg.username and cfg.app_password)))
-    ml_ok = False
+    ml_config_ok = False
+    ml_token_ok = False
     try:
         MercadoLibreConfig.from_db()
-        ml_ok = MercadoLibreToken.objects.exclude(access_token='').exists()
+        ml_config_ok = True
+        ml_token_ok = MercadoLibreToken.objects.exclude(access_token='').exists()
     except MercadoLibreError:
         pass
     return render(request, 'ventas/importaciones_hub.html', {
         'woo_configured': woo_ok,
-        'ml_configured': ml_ok,
+        'ml_configured': ml_token_ok,
+        'ml_config_ok': ml_config_ok,
+        'ml_token_ok': ml_token_ok,
     })
 
 

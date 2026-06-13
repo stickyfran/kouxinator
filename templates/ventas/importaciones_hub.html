@@ -25,17 +25,29 @@
                 {% endif %}
             </a>
 
-            <a href="{% url 'ventas:mercadolibre_orders' %}"
-               class="block rounded-xl border border-slate-200 p-5 hover:border-yellow-400 hover:bg-yellow-50/50 transition {% if not ml_configured %}opacity-60{% endif %}">
+            <div class="block rounded-xl border border-slate-200 p-5 transition {% if ml_configured %}hover:border-yellow-400 hover:bg-yellow-50/50{% else %}opacity-60{% endif %}">
                 <div class="flex items-center gap-3 mb-2">
                     <span class="text-2xl text-yellow-500"><i class="fas fa-handshake"></i></span>
                     <span class="font-bold text-slate-800">Mercado Libre</span>
                 </div>
                 <p class="text-xs text-slate-600">OAuth del vendedor y listado de órdenes. Mapeá publicaciones en Admin → Publicaciones ML.</p>
-                {% if not ml_configured %}
-                <p class="text-xs text-amber-700 mt-2 font-semibold">Conectá la cuenta (OAuth) o configurá ML_APP_ID / ML_CLIENT_SECRET / ML_REDIRECT_URI.</p>
+                {% if ml_configured %}
+                <a href="{% url 'ventas:mercadolibre_orders' %}"
+                   class="inline-flex items-center gap-2 text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5 mt-3">
+                    <i class="fas fa-list mr-1"></i>Ver pedidos
+                </a>
+                {% elif ml_config_ok and not ml_token_ok %}
+                <div class="mt-3">
+                    <a href="{% url 'ventas:mercadolibre_oauth_start' %}"
+                       class="inline-flex items-center gap-2 text-xs font-bold text-white bg-yellow-500 hover:bg-yellow-600 rounded-lg px-4 py-2 transition">
+                        <i class="fas fa-link"></i>Conectar Mercado Libre
+                    </a>
+                    <p class="text-xs text-amber-700 mt-2">Hacé clic en <strong>Conectar</strong> para autorizar a Kouxinator a leer tus pedidos de Mercado Libre.</p>
+                </div>
+                {% else %}
+                <p class="text-xs text-amber-700 mt-2 font-semibold">Configurá ML App ID, ML Client Secret y ML Redirect URI en Ajustes → Integraciones.</p>
                 {% endif %}
-            </a>
+            </div>
         </div>
     </div>
 
