@@ -1233,33 +1233,6 @@ class ConfiguracionIntegraciones(models.Model):
     Reemplaza las variables de entorno; se edita desde /produccion/ajustes/.
     """
 
-    # ── Mercado Libre ──────────────────────────────────────────
-    ml_app_id = models.CharField(
-        max_length=100, blank=True, default='',
-        verbose_name='ML App ID',
-        help_text='App ID de la aplicación de Mercado Libre.',
-    )
-    ml_client_secret = models.CharField(
-        max_length=200, blank=True, default='',
-        verbose_name='ML Client Secret',
-        help_text='Client Secret de la aplicación de Mercado Libre.',
-    )
-    ml_redirect_uri = models.CharField(
-        max_length=300, blank=True, default='',
-        verbose_name='ML Redirect URI',
-        help_text='URL de redirección OAuth (ej. https://localhost:8000/ventas/importaciones/mercadolibre/callback/)',
-    )
-    ml_site_id = models.CharField(
-        max_length=10, blank=True, default='MLA',
-        verbose_name='ML Site ID',
-        help_text='Código de país (MLA = Argentina).',
-    )
-    ml_timeout_s = models.PositiveSmallIntegerField(
-        default=25,
-        verbose_name='ML Timeout (s)',
-        help_text='Timeout en segundos para llamadas a la API de ML.',
-    )
-
     # ── WooCommerce (importación de pedidos) ───────────────────
     woo_base_url = models.CharField(
         max_length=300, blank=True, default='',
@@ -1315,6 +1288,9 @@ class ConfiguracionIntegraciones(models.Model):
     )
 
     # ── WooCommerce Push — cálculo de precios ──────────────────
+    # NOTA: Los campos ml_app_id, ml_client_secret, ml_redirect_uri,
+    # ml_site_id y ml_timeout_s fueron eliminados porque el OAuth de
+    # Mercado Libre ahora se maneja desde el plugin de WordPress.
     woo_sync_canal = models.CharField(
         max_length=100, blank=True, default='Web',
         verbose_name='Woo Sync Canal',
@@ -1346,6 +1322,28 @@ class ConfiguracionIntegraciones(models.Model):
         default=25,
         verbose_name='ML Pull Timeout (s)',
         help_text='Timeout en segundos para consultas al plugin WP para ML pull.',
+    )
+
+    # ── Correo Argentino (consulta de tracking) ─────────────────
+    correo_tracking_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='URL de consulta de tracking',
+        help_text='URL del endpoint de consulta de Correo Argentino (default: https://www.correoargentino.com.ar/formularios/ondnc)',
+    )
+    correo_tracking_preload_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='URL de precarga',
+        help_text='URL para precarga/cookies del formulario de Correo Argentino (default: https://www.correoargentino.com.ar/formularios/oer)',
+    )
+    correo_tracking_timeout_s = models.PositiveSmallIntegerField(
+        default=12,
+        verbose_name='Timeout de consulta (s)',
+        help_text='Timeout en segundos para la consulta a Correo Argentino.',
+    )
+    correo_tracking_user_agent = models.CharField(
+        max_length=255, blank=True, default='',
+        verbose_name='User-Agent',
+        help_text='User-Agent para la consulta a Correo Argentino (default: Chrome/Kouxinator)',
     )
 
     class Meta:

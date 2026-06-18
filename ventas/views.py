@@ -1802,11 +1802,15 @@ def pedido_delete(request, pk):
                 if (u.pedido_id == pedido.pk) and (u.estado_produccion not in ('CORTE_LISTO', 'CONFECCION', 'STOCK', 'VENDIDO')):
                     u.soft_delete(user=request.user)
                 else:
+                    # Restaurar a STOCK y desvincular del pedido/depósito para que
+                    # la unidad vuelva a ser visible en q_stock_disponible_local()
                     u.estado_produccion = detalle.estado_previo or 'STOCK'
+                    u.pedido = None
+                    u.deposito = None
                     unidades_to_update.append(u)
             detalle.soft_delete(user=request.user)
         if unidades_to_update:
-            UnidadFisica.objects.bulk_update(unidades_to_update, ['estado_produccion'])
+            UnidadFisica.objects.bulk_update(unidades_to_update, ['estado_produccion', 'pedido', 'deposito'])
         audit_eliminar(request, pedido)
         pedido.soft_delete(user=request.user)
         return _ajax_or_redirect(request, 'Pedido eliminado.', 'ventas:dashboard')
@@ -2987,6 +2991,8 @@ def envio_avanzar(request, pk):
                 antes_u = snapshot(unidad)
                 unidad.estado_produccion = 'STOCK'
                 unidad.fecha_vendido = None
+                unidad.pedido = None      # Desvincular para que vuelva a stock disponible
+                unidad.deposito = None    # Sacar de depósito reservado
                 unidad.save()
                 audit_editar(request, unidad, antes_u)
             # Soft-delete el detalle para liberar la unidad (previene IntegrityError futuro)
@@ -3007,6 +3013,8 @@ def envio_avanzar(request, pk):
                     antes_u = snapshot(unidad)
                     unidad.estado_produccion = 'STOCK'
                     unidad.fecha_vendido = None
+                    unidad.pedido = None      # Desvincular para que vuelva a stock disponible
+                    unidad.deposito = None    # Sacar de depósito reservado
                     unidad.save()
                     audit_editar(request, unidad, antes_u)
                 antes_d = snapshot(detalle)
@@ -3215,6 +3223,59 @@ def movimiento_correo_refresh(request, mov_pk):
         request.POST.get('next', ''),
         ('ventas:pedido_detail', pedido_pk),
     )
+
+
+# ─── Refresh masivo de Correo Argentino (todos los trackings del pedido) ──
+@login_required
+@permiso_required('envios.gestionar')
+def pedido_correo_refresh_all(request, pk):
+    """
+    Refresca en lote todos los tracking numbers de Correo Argentino
+    de un pedido. Devuelve JSON para actualización inline vía AJAX.
+
+    NO toca `pedido.estado_envio` — es 100% consulta informativa.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Método no permitido'}, status=405)
+
+    pedido = get_object_or_404(Pedido, pk=pk)
+    movimientos = list(
+        MovimientoEnvio.objects.filter(
+            pedido=pedido,
+            numero_seguimiento__gt='',
+        )
+    )
+
+    if not movimientos:
+        return JsonResponse({
+            'ok': False,
+            'error': 'Este pedido no tiene números de seguimiento para consultar.',
+        })
+
+    from .correo_argentino_service import consultar_estado
+
+    resultados = []
+    for mov in movimientos:
+        resultado = consultar_estado(mov.numero_seguimiento)
+        mov.correo_estado = (resultado.get('estado') or '')[:120]
+        mov.correo_eventos_json = resultado.get('eventos') or []
+        mov.correo_consultado_en = resultado.get('consultado_en')
+        mov.correo_error = (resultado.get('error') or '')[:255]
+        mov.save(update_fields=[
+            'correo_estado',
+            'correo_eventos_json',
+            'correo_consultado_en',
+            'correo_error',
+        ])
+        resultados.append({
+            'movimiento_id': mov.pk,
+            'estado': mov.correo_estado,
+            'eventos': mov.correo_eventos_json,
+            'consultado_en': mov.correo_consultado_en.isoformat() if mov.correo_consultado_en else None,
+            'error': mov.correo_error,
+        })
+
+    return JsonResponse({'ok': True, 'resultados': resultados})
 
 
 # ─── Panel de Envíos ─────────────────────────────────────────

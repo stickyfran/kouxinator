@@ -2025,7 +2025,8 @@ class Kouxinator_WC_Integration {
         $seller_id = $opts['ml_seller_id'] ?? '';
         $expires_at = intval($opts['ml_expires_at'] ?? 0);
         $remaining = max(0, $expires_at - time());
-        $oauth_callback_url = rest_url(self::REST_NS . '/ml/oauth/callback');
+        $oauth_callback_url  = rest_url(self::REST_NS . '/ml/oauth/callback');
+        $webhook_callback_url = rest_url(self::REST_NS . '/ml/webhooks');
         ?>
         <div style="margin-top: 16px;">
             <h2>Integración con Mercado Libre</h2>
@@ -2049,8 +2050,22 @@ class Kouxinator_WC_Integration {
             <?php endif; ?>
 
             <h3>Configuración de la App de Mercado Libre</h3>
-            <p>Creá una aplicación en <a href="https://developers.mercadolibre.com.ar/" target="_blank">developers.mercadolibre.com.ar</a> y usá esta URL de redirección:</p>
-            <p><code><strong><?php echo esc_html($oauth_callback_url); ?></strong></code></p>
+            <p>Creá una aplicación en <a href="https://developers.mercadolibre.com.ar/" target="_blank">developers.mercadolibre.com.ar</a> y configurá estas dos URLs:</p>
+            <table class="widefat striped" style="max-width:700px;">
+                <thead><tr><th style="width:180px;">Campo en ML</th><th>Valor</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Redirect URI</strong></td>
+                        <td><code><?php echo esc_html($oauth_callback_url); ?></code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Notifications URL</strong></td>
+                        <td><code><?php echo esc_html($webhook_callback_url); ?></code></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="description">📌 <strong>Redirect URI:</strong> Para el flujo OAuth (inicio de sesión con ML).<br>
+            📌 <strong>Notifications URL:</strong> Para que ML envíe notificaciones de eventos (órdenes nuevas, cambios de estado, reclamos).</p>
 
             <form method="post" action="options.php">
                 <?php settings_fields(self::OPT_GROUP); ?>
@@ -2085,9 +2100,39 @@ class Kouxinator_WC_Integration {
 
             <h3>Autorizar Aplicación</h3>
             <p>Después de guardar App ID y Client Secret, hacé clic en "Conectar" para autorizar el acceso a Mercado Libre.</p>
-            <a href="<?php echo esc_url(rest_url(self::REST_NS . '/ml/oauth/start')); ?>" class="button button-primary" target="_blank">
+            <button id="koux-ml-connect-btn" class="button button-primary">
                 🔗 Conectar Mercado Libre
-            </a>
+            </button>
+            <span id="koux-ml-connect-status" style="margin-left: 10px; font-weight: 600;"></span>
+            <script>
+            (function() {
+                var btn = document.getElementById('koux-ml-connect-btn');
+                var status = document.getElementById('koux-ml-connect-status');
+                if (!btn) return;
+                btn.addEventListener('click', function() {
+                    status.textContent = '⏳ Conectando...';
+                    status.style.color = '#6b7280';
+                    btn.disabled = true;
+                    fetch('<?php echo esc_js(rest_url(self::REST_NS . '/ml/oauth/start')); ?>')
+                        .then(function(r) { return r.json(); })
+                        .then(function(j) {
+                            if (j.ok && j.auth_url) {
+                                status.textContent = '';
+                                window.open(j.auth_url, '_blank');
+                            } else {
+                                status.textContent = '❌ Error: no se pudo obtener la URL de autorización.';
+                                status.style.color = '#dc2626';
+                                btn.disabled = false;
+                            }
+                        })
+                        .catch(function(err) {
+                            status.textContent = '❌ Error de red: ' + err.message;
+                            status.style.color = '#dc2626';
+                            btn.disabled = false;
+                        });
+                });
+            })();
+            </script>
 
             <hr />
 

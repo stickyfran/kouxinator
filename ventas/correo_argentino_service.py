@@ -5,10 +5,9 @@ Diseño:
 - Consulta es siempre **a pedido** (no hay workers/cron).
 - Resultado se cachea sólo en el `MovimientoEnvio` que la disparó.
 - NO modifica `pedido.estado_envio` ni el flujo manual.
-- Endpoint configurable por env var `CORREO_TRACKING_URL`. El default apunta
-  al endpoint público que utiliza el formulario de seguimiento de Correo
-  Argentino. Si Correo Argentino cambiase su backend, basta con setear la
-  nueva URL en `.env`.
+- La configuración (URL, timeout, etc.) se lee desde
+  `ConfiguracionIntegraciones`, configurable desde Ajustes → Integraciones.
+  Si no hay configuración, se usan valores por defecto.
 
 Resultado:
     {
@@ -23,7 +22,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 from datetime import datetime
 from html.parser import HTMLParser
@@ -35,7 +33,7 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
-# ─────────────── Configuración ───────────────
+# ─────────────── Defaults ───────────────
 
 DEFAULT_TRACKING_URL = (
     'https://www.correoargentino.com.ar/formularios/ondnc'
@@ -50,8 +48,16 @@ DEFAULT_USER_AGENT = (
 )
 
 
-def _get_setting(name: str, default: str) -> str:
-    return os.environ.get(name, default)
+def _get_config():
+    """Lee la configuración desde ConfiguracionIntegraciones (singleton)."""
+    from produccion.models import ConfiguracionIntegraciones
+    cfg = ConfiguracionIntegraciones.get_solo()
+    return {
+        'track_url': cfg.correo_tracking_url.strip() or DEFAULT_TRACKING_URL,
+        'preload_url': cfg.correo_tracking_preload_url.strip() or DEFAULT_PRELOAD_URL,
+        'timeout': cfg.correo_tracking_timeout_s or DEFAULT_TIMEOUT_S,
+        'user_agent': cfg.correo_tracking_user_agent.strip() or DEFAULT_USER_AGENT,
+    }
 
 
 # ─────────────── Parsers ───────────────
@@ -209,6 +215,9 @@ def consultar_estado(numero_seguimiento: str) -> dict:
     """
     Consulta el estado de un envío a Correo Argentino.
 
+    La configuración (URL, timeout, User-Agent) se lee desde
+    ConfiguracionIntegraciones, configurable desde Ajustes → Integraciones.
+
     Devuelve siempre la misma estructura de dict, incluso ante errores. El
     llamador es responsable de persistir el resultado donde corresponda.
     """
@@ -223,15 +232,13 @@ def consultar_estado(numero_seguimiento: str) -> dict:
             'error': 'Sin número de seguimiento',
         }
 
-    track_url = _get_setting('CORREO_TRACKING_URL', DEFAULT_TRACKING_URL)
-    preload_url = _get_setting('CORREO_TRACKING_PRELOAD_URL', DEFAULT_PRELOAD_URL)
-    try:
-        timeout = int(_get_setting('CORREO_TRACKING_TIMEOUT_S', str(DEFAULT_TIMEOUT_S)))
-    except ValueError:
-        timeout = DEFAULT_TIMEOUT_S
+    cfg = _get_config()
+    track_url = cfg['track_url']
+    preload_url = cfg['preload_url']
+    timeout = cfg['timeout']
 
     headers = {
-        'User-Agent': _get_setting('CORREO_TRACKING_USER_AGENT', DEFAULT_USER_AGENT),
+        'User-Agent': cfg['user_agent'],
         'Accept': 'text/html,application/xhtml+xml,application/json,*/*;q=0.9',
         'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8',
         'Origin': 'https://www.correoargentino.com.ar',

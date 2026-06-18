@@ -65,6 +65,8 @@ urlpatterns = [
 
     # API: conteo de pedidos WooCommerce sin procesar (ligero, cacheado)
     path('api/woo-pending-count/', import_views.woo_pending_count_api, name='woo_pending_count_api'),
+    # API: conteo de items pendientes / reclamos abiertos de ML (local, cacheado)
+    path('api/ml-pending-count/', import_views.ml_pending_count_api, name='ml_pending_count_api'),
 
     # Importaciones (WooCommerce / Mercado Libre)
     # NOTA: solo se exponen flujos de prefill (cargar datos en Venta rápida).
@@ -77,12 +79,6 @@ urlpatterns = [
         'importaciones/woocommerce/<int:order_id>/prefill/',
         import_views.woocommerce_order_prefill,
         name='woocommerce_order_prefill',
-    ),
-    path('importaciones/mercadolibre/oauth/', import_views.mercadolibre_oauth_start, name='mercadolibre_oauth_start'),
-    path(
-        'importaciones/mercadolibre/callback/',
-        import_views.mercadolibre_oauth_callback,
-        name='mercadolibre_oauth_callback',
     ),
     path(
         'importaciones/mercadolibre/<int:order_id>/prefill/',
@@ -117,6 +113,11 @@ urlpatterns = [
         'envios/movimientos/<int:mov_pk>/correo-refresh/',
         views.movimiento_correo_refresh,
         name='movimiento_correo_refresh',
+    ),
+    path(
+        'pedidos/<int:pk>/correo-refresh-all/',
+        views.pedido_correo_refresh_all,
+        name='pedido_correo_refresh_all',
     ),
 
     # Reportes

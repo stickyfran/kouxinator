@@ -69,7 +69,13 @@ def auditoria_list(request):
 @permiso_required('auditoria.ver')
 def auditoria_detail(request, pk):
     registro = get_object_or_404(RegistroAuditoria.objects.select_related('usuario'), pk=pk)
-    return render(request, 'auditoria/auditoria_detail.html', {'registro': registro})
+    contexto = registro.contexto
+    relacionados = registro.registros_relacionados()
+    return render(request, 'auditoria/auditoria_detail.html', {
+        'registro': registro,
+        'contexto': contexto,
+        'relacionados': relacionados,
+    })
 
 
 @login_required

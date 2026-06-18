@@ -47,6 +47,25 @@ Copiá estas credenciales en KouXinator (Configuración → Integraciones).
 - **Garantía**: Duración en años (default: 1) y Bases y Condiciones (editor HTML).
 - **URLs de ejemplo**: Se muestran ejemplos del formato `/pedidos/AA{nro}`.
 
+### Pestaña "Mercado Libre"
+El plugin actúa como proxy entre Mercado Libre y KouXinator (Django). Para conectarlo:
+
+1. Creá una aplicación en [developers.mercadolibre.com.ar](https://developers.mercadolibre.com.ar/)
+2. Configurá estas dos **URLs exactas** en tu aplicación:
+
+   | Campo en ML | URL |
+   |-------------|-----|
+   | **Redirect URI** | `https://www.koux.com.ar/wp-json/koux-sync/v1/ml/oauth/callback` |
+   | **Notifications URL** | `https://www.koux.com.ar/wp-json/koux-sync/v1/ml/webhooks` |
+
+   - **Redirect URI**: Para el flujo OAuth (autorizar la app).
+   - **Notifications URL**: Para que ML envíe notificaciones de eventos (órdenes nuevas, cambios de estado, reclamos).
+
+3. En WooCommerce → KouXinator Sync → Mercado Libre, ingresá el **App ID** y **Client Secret** de tu app.
+4. Hacé clic en **"Conectar Mercado Libre"** para autorizar el acceso.
+
+> ⚠️ ML requiere **HTTPS** para entornos productivos. Asegurate de que `koux.com.ar` tenga SSL activo.
+
 ## Requisitos
 
 - WordPress 5.0+

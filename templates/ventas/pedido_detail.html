@@ -583,14 +583,14 @@
 
         <!-- Seguimiento Correo Argentino (consulta manual a pedido) -->
         {% if movimientos_con_seguimiento %}
-        <div class="border-t border-slate-200 pt-5 mb-5">
+        <div id="correo-seguimiento-section" class="border-t border-slate-200 pt-5 mb-5">
             <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <i class="fas fa-mail-bulk text-amber-500"></i> Seguimiento Correo Argentino
                 <span class="text-[10px] font-normal text-slate-400">(consulta manual)</span>
             </h3>
             <div class="space-y-3">
                 {% for m in movimientos_con_seguimiento %}
-                <div class="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+                <div class="rounded-xl border border-slate-200 bg-slate-50/40 p-4 correo-movimiento-card" data-movimiento-id="{{ m.pk }}">
                     <div class="flex items-start justify-between gap-3 flex-wrap">
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">{{ m.get_estado_display }} · {{ m.fecha|date:"d/m/y H:i" }}</div>
@@ -600,34 +600,37 @@
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-envio">
                                     <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg px-3 py-1.5 transition">
-                                        <i class="fas fa-sync-alt"></i> Refrescar estado
+                                        <i class="fas fa-sync-alt"></i> Refrescar individual
                                     </button>
                                 </form>
                             </div>
-                            {% if m.correo_consultado_en %}
-                            <p class="mt-1.5 text-[11px] text-slate-500">
+                            <p class="mt-1.5 text-[11px] text-slate-500 correo-consulta-display">
+                                {% if m.correo_consultado_en %}
                                 Última consulta: <span class="font-semibold text-slate-700">{{ m.correo_consultado_en|date:"d/m/Y H:i" }}</span>
+                                {% else %}
+                                <span class="italic text-slate-400">Aún no se consultó el estado en Correo Argentino.</span>
+                                {% endif %}
                             </p>
-                            {% else %}
-                            <p class="mt-1.5 text-[11px] text-slate-400 italic">Aún no se consultó el estado en Correo Argentino.</p>
-                            {% endif %}
                         </div>
-                        {% if m.correo_estado %}
-                        <div class="text-right">
+                        <div class="correo-estado-display text-right">
+                            {% if m.correo_estado %}
                             <div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Último estado</div>
                             <div class="text-sm font-bold text-emerald-700 max-w-[16rem]">{{ m.correo_estado }}</div>
+                            {% endif %}
                         </div>
-                        {% endif %}
                     </div>
 
+                    <div class="correo-error-display">
                     {% if m.correo_error %}
                     <div class="mt-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
                         <i class="fas fa-exclamation-triangle mr-1"></i> {{ m.correo_error }}
                     </div>
                     {% endif %}
+                    </div>
 
+                    <div class="correo-eventos-display mt-3">
                     {% if m.correo_eventos_json %}
-                    <details class="mt-3">
+                    <details>
                         <summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800">
                             <i class="fas fa-list-ul mr-1"></i> Ver eventos ({{ m.correo_eventos_json|length }})
                         </summary>
@@ -653,6 +656,9 @@
                         </div>
                     </details>
                     {% endif %}
+                    </div>
+
+                    <div class="correo-acciones-display"></div>
 
                     <p class="mt-2 text-[10px] text-slate-400 italic">
                         El estado del pedido sigue siendo manual: esta consulta sólo informa lo que reporta Correo Argentino.
@@ -1013,6 +1019,40 @@
 #pedido-edit button[type="submit"][form="pedidoEditForm"]:hover {
     filter: brightness(1.05);
 }
+{% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento %}
+#correo-refresh-fab {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9998 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+    border-radius: 0.75rem;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
+    transition: filter 0.15s, opacity 0.15s;
+}
+#correo-refresh-fab:hover {
+    filter: brightness(1.05);
+}
+#correo-refresh-fab.refreshing {
+    pointer-events: none;
+    opacity: 0.8;
+}
+/* Apilar arriba del botón Guardar si ambos existen */
+{% if 'ventas.editar' in user_permisos %}
+#correo-refresh-fab {
+    bottom: 100px !important;
+}
+{% endif %}
+{% endif %}
 @media (max-width: 768px) {
     #pedido-edit button[type="submit"][form="pedidoEditForm"] {
         bottom: 16px !important;
@@ -1020,6 +1060,19 @@
         padding: 0.75rem 1.25rem;
         font-size: 0.875rem;
     }
+    {% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento %}
+    #correo-refresh-fab {
+        bottom: 16px !important;
+        right: 16px !important;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.75rem;
+    }
+    {% if 'ventas.editar' in user_permisos %}
+    #correo-refresh-fab {
+        bottom: 80px !important;
+    }
+    {% endif %}
+    {% endif %}
 }
 </style>
 {% if 'ventas.editar' in user_permisos %}
@@ -1029,6 +1082,213 @@
     </button>
 </div>
 {% endif %}
+
+{% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento %}
+<button type="button" id="correo-refresh-fab" onclick="refreshAllCorreo()">
+    <i class="fas fa-sync-alt" id="correo-fab-icon"></i>
+    <span>Refrescar Correo Argentino</span>
+</button>
+{% endif %}
+
+<script>
+{% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento %}
+function getCookie(name) {
+    var cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+function showCorreoToast(msg, type) {
+    var toast = document.createElement('div');
+    var bg = type === 'error' ? 'bg-rose-600' : 'bg-emerald-600';
+    toast.className = bg + ' text-white text-sm font-bold px-5 py-3 rounded-xl shadow-lg';
+    toast.textContent = msg;
+    toast.style.cssText = 'position:fixed; bottom:180px; right:24px; z-index:10000; animation:fadeInUp 0.3s ease-out;';
+    document.body.appendChild(toast);
+    setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 3000);
+}
+
+/**
+ * Sugiere una acción de avance de estado_envio basada en el texto del tracking.
+ * Devuelve {accion, estado_key, label} o null si no hay sugerencia.
+ */
+function sugerirAccionTracking(estado) {
+    if (!estado) return null;
+    var text = estado.toLowerCase();
+
+    // Entregado
+    if (text.indexOf('entreg') !== -1) {
+        return {accion: 'entregar', estado_key: 'ENTREGADO', label: 'Marcar como Entregado', color: 'green'};
+    }
+    // En distribución / en camino al destino
+    if (text.indexOf('distribuc') !== -1 || text.indexOf('camino') !== -1 || text.indexOf('viaj') !== -1) {
+        return {accion: 'encamino', estado_key: 'EN_CAMINO', label: 'Marcar en Camino', color: 'blue'};
+    }
+    // Disponible para retirar en sucursal
+    if (text.indexOf('retir') !== -1 || text.indexOf('sucursal') !== -1 || text.indexOf('dispon') !== -1) {
+        return {accion: 'retirar', estado_key: 'EN_CAMINO', label: 'Disponible (avanzar a En Camino)', color: 'blue'};
+    }
+
+    return null;
+}
+
+async function refreshAllCorreo() {
+    var btn = document.getElementById('correo-refresh-fab');
+    var icon = document.getElementById('correo-fab-icon');
+    if (!btn) return;
+
+    btn.classList.add('refreshing');
+    icon.className = 'fas fa-spinner fa-spin';
+
+    try {
+        var resp = await fetch('{% url "ventas:pedido_correo_refresh_all" pedido.pk %}', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+        });
+        var data = await resp.json();
+
+        if (!data.ok) {
+            showCorreoToast(data.error || 'Error al consultar Correo Argentino.', 'error');
+            return;
+        }
+
+        var haySugerencias = false;
+
+        for (var i = 0; i < data.resultados.length; i++) {
+            var r = data.resultados[i];
+            var card = document.querySelector('.correo-movimiento-card[data-movimiento-id="' + r.movimiento_id + '"]');
+            if (!card) continue;
+
+            // Update estado display
+            var estadoEl = card.querySelector('.correo-estado-display');
+            if (estadoEl) {
+                if (r.estado) {
+                    estadoEl.innerHTML = '<div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Último estado</div>' +
+                        '<div class="text-sm font-bold text-emerald-700 max-w-[16rem]">' + escapeHtml(r.estado) + '</div>';
+                } else {
+                    estadoEl.innerHTML = '';
+                }
+            }
+
+            // Update consulta display
+            var consultaEl = card.querySelector('.correo-consulta-display');
+            if (consultaEl) {
+                if (r.consultado_en) {
+                    var d = new Date(r.consultado_en);
+                    var pad = function(n) { return n < 10 ? '0' + n : n; };
+                    var formatted = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() +
+                        ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+                    consultaEl.innerHTML = 'Última consulta: <span class="font-semibold text-slate-700">' + formatted + '</span>';
+                } else {
+                    consultaEl.innerHTML = '<span class="italic text-slate-400">Aún no se consultó el estado en Correo Argentino.</span>';
+                }
+            }
+
+            // Update error display
+            var errorEl = card.querySelector('.correo-error-display');
+            if (errorEl) {
+                if (r.error) {
+                    errorEl.innerHTML = '<div class="mt-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">' +
+                        '<i class="fas fa-exclamation-triangle mr-1"></i> ' + escapeHtml(r.error) + '</div>';
+                } else {
+                    errorEl.innerHTML = '';
+                }
+            }
+
+            // Update eventos display
+            var eventosEl = card.querySelector('.correo-eventos-display');
+            if (eventosEl) {
+                if (r.eventos && r.eventos.length > 0) {
+                    var rows = '';
+                    for (var j = 0; j < r.eventos.length; j++) {
+                        var ev = r.eventos[j];
+                        rows += '<tr>' +
+                            '<td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">' + escapeHtml(ev.fecha || '—') + '</td>' +
+                            '<td class="px-3 py-1.5 text-slate-800 font-semibold">' + escapeHtml(ev.estado || '—') + '</td>' +
+                            '<td class="px-3 py-1.5 text-slate-500">' + escapeHtml(ev.sucursal || '—') + '</td>' +
+                        '</tr>';
+                    }
+                    eventosEl.innerHTML = '<details>' +
+                        '<summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800">' +
+                            '<i class="fas fa-list-ul mr-1"></i> Ver eventos (' + r.eventos.length + ')' +
+                        '</summary>' +
+                        '<div class="mt-2 overflow-hidden rounded-lg border border-slate-200">' +
+                            '<table class="w-full text-xs">' +
+                                '<thead class="bg-slate-100 text-[10px] uppercase text-slate-500">' +
+                                    '<tr><th class="px-3 py-2 text-left">Fecha</th><th class="px-3 py-2 text-left">Estado</th><th class="px-3 py-2 text-left">Sucursal / Ubicación</th></tr>' +
+                                '</thead>' +
+                                '<tbody class="divide-y divide-slate-100 bg-white">' + rows + '</tbody>' +
+                            '</table>' +
+                        '</div>' +
+                    '</details>';
+                } else {
+                    eventosEl.innerHTML = '';
+                }
+            }
+
+            // ✨ Suggested actions based on tracking status
+            var accionesEl = card.querySelector('.correo-acciones-display');
+            if (accionesEl) {
+                var sugerencia = sugerirAccionTracking(r.estado);
+                if (sugerencia && !r.error) {
+                    haySugerencias = true;
+                    var colorMap = {green: 'emerald', blue: 'blue'};
+                    var c = colorMap[sugerencia.color] || 'slate';
+                    accionesEl.innerHTML =
+                        '<div class="mt-3 pt-3 border-t border-slate-200">' +
+                            '<div class="flex items-center gap-2 flex-wrap">' +
+                                '<span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">Acción sugerida</span>' +
+                                '<a href="{% url "ventas:pedido_detail" pedido.pk %}#pedido-envio" ' +
+                                   'class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg transition shadow-sm ' +
+                                   'bg-' + c + '-600 text-white hover:bg-' + c + '-700">' +
+                                    '<i class="fas fa-arrow-right"></i> ' + escapeHtml(sugerencia.label) +
+                                '</a>' +
+                                '<span class="text-[10px] text-slate-400 italic">(avanzar en sección de envío)</span>' +
+                            '</div>' +
+                        '</div>';
+                } else {
+                    accionesEl.innerHTML = '';
+                }
+            }
+        }
+
+        var msg = 'Estados de Correo Argentino actualizados.';
+        if (haySugerencias) {
+            msg += ' Revisá las acciones sugeridas en cada tracking.';
+        }
+        showCorreoToast(msg, 'success');
+    } catch(e) {
+        showCorreoToast('Error de red al consultar Correo Argentino.', 'error');
+    } finally {
+        btn.classList.remove('refreshing');
+        icon.className = 'fas fa-sync-alt';
+    }
+}
+{% endif %}
+</script>
 
 <!-- ═══ MODALES (fuera del section para evitar el contain:paint de #app-main > section) ═══ -->
 

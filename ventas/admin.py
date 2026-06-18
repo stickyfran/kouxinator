@@ -12,7 +12,6 @@ from .models import (
     DetalleRemito,
     PedidoExternoVinculo,
     ModeloMercadoLibre,
-    MercadoLibreToken,
 )
 
 
@@ -86,9 +85,3 @@ class ModeloMercadoLibreAdmin(admin.ModelAdmin):
     list_display = ['ml_item_id', 'modelo', 'notas']
     search_fields = ['ml_item_id', 'modelo__nombre']
     autocomplete_fields = ['modelo']
-
-
-@admin.register(MercadoLibreToken)
-class MercadoLibreTokenAdmin(admin.ModelAdmin):
-    list_display = ['pk', 'seller_id', 'expires_at', 'updated_at']
-    readonly_fields = ['updated_at']

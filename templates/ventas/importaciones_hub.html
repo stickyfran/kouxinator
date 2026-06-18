@@ -25,7 +25,12 @@
                 {% endif %}
             </a>
 
-            <div class="block rounded-xl border border-slate-200 p-5 transition {% if ml_configured %}hover:border-yellow-400 hover:bg-yellow-50/50{% else %}opacity-60{% endif %}">
+            {% if ml_configured %}
+            <a href="{% url 'ventas:mercadolibre_orders' %}"
+               class="block rounded-xl border border-slate-200 p-5 hover:border-yellow-400 hover:bg-yellow-50/50 transition">
+            {% else %}
+            <div class="block rounded-xl border border-slate-200 p-5 opacity-60">
+            {% endif %}
                 <div class="flex items-center gap-3 mb-2">
                     <span class="text-2xl text-yellow-500"><i class="fas fa-handshake"></i></span>
                     <span class="font-bold text-slate-800">Mercado Libre</span>
@@ -39,28 +44,26 @@
                 {% if ml_configured %}
                 <div class="flex flex-wrap gap-2 mt-3">
                 <a href="{% url 'ventas:mercadolibre_orders' %}"
-                   class="inline-flex items-center gap-2 text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5">
+                   class="inline-flex items-center gap-2 text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5"
+                   onclick="event.stopPropagation()">
                     <i class="fas fa-list mr-1"></i>Ver pedidos
                 </a>
                 {% if ml_pending_count %}
                 <a href="{% url 'ventas:mercadolibre_pending_items' %}"
-                   class="inline-flex items-center gap-2 text-xs font-bold text-red-700 hover:text-red-900 border border-red-300 rounded-lg px-3 py-1.5">
+                   class="inline-flex items-center gap-2 text-xs font-bold text-red-700 hover:text-red-900 border border-red-300 rounded-lg px-3 py-1.5"
+                   onclick="event.stopPropagation()">
                     <i class="fas fa-link mr-1"></i>Items pendientes ({{ ml_pending_count }})
                 </a>
                 {% endif %}
                 </div>
-                {% elif ml_config_ok and not ml_token_ok %}
-                <div class="mt-3">
-                    <a href="{% url 'ventas:mercadolibre_oauth_start' %}"
-                       class="inline-flex items-center gap-2 text-xs font-bold text-white bg-yellow-500 hover:bg-yellow-600 rounded-lg px-4 py-2 transition">
-                        <i class="fas fa-link"></i>Conectar Mercado Libre
-                    </a>
-                    <p class="text-xs text-amber-700 mt-2">Hacé clic en <strong>Conectar</strong> para autorizar a Kouxinator a leer tus pedidos de Mercado Libre.</p>
-                </div>
                 {% else %}
-                <p class="text-xs text-amber-700 mt-2 font-semibold">Configurá ML App ID, ML Client Secret y ML Redirect URI en Ajustes → Integraciones.</p>
+                <p class="text-xs text-amber-700 mt-2 font-semibold">Configurá ML Pull URL y credenciales en Ajustes → Integraciones.</p>
                 {% endif %}
+            {% if ml_configured %}
+            </a>
+            {% else %}
             </div>
+            {% endif %}
         </div>
     </div>
 

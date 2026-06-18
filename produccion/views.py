@@ -505,15 +505,18 @@ def ajustes(request):
     # ── Integraciones externas (Zona de Peligro) ────────────────
     intcfg = ConfiguracionIntegraciones.get_solo()
     if request.method == 'POST' and 'save_integraciones' in request.POST:
-        # MercadoLibre
-        intcfg.ml_app_id = request.POST.get('ml_app_id', '').strip()[:100]
-        intcfg.ml_client_secret = request.POST.get('ml_client_secret', '').strip()[:200]
-        intcfg.ml_redirect_uri = request.POST.get('ml_redirect_uri', '').strip()[:300]
-        intcfg.ml_site_id = request.POST.get('ml_site_id', '').strip()[:10] or 'MLA'
+        # NOTA: Los campos ML OAuth (ml_app_id, ml_client_secret, etc.)
+        # fueron eliminados. El OAuth de Mercado Libre ahora se maneja
+        # desde el plugin de WordPress.
+
+        # Mercado Libre Pull (proxy via WordPress)
+        intcfg.ml_pull_url = request.POST.get('ml_pull_url', '').strip().rstrip('/')[:300]
+        intcfg.ml_pull_api_key = request.POST.get('ml_pull_api_key', '').strip()[:200]
+        intcfg.ml_pull_api_secret = request.POST.get('ml_pull_api_secret', '').strip()[:200]
         try:
-            intcfg.ml_timeout_s = int(request.POST.get('ml_timeout_s', '25'))
+            intcfg.ml_pull_timeout_s = int(request.POST.get('ml_pull_timeout_s', '25'))
         except (ValueError, TypeError):
-            intcfg.ml_timeout_s = 25
+            intcfg.ml_pull_timeout_s = 25
 
         # WooCommerce (importación)
         intcfg.woo_base_url = request.POST.get('woo_base_url', '').strip().rstrip('/')[:300]
@@ -538,6 +541,15 @@ def ajustes(request):
         # WooCommerce Push — cálculo
         intcfg.woo_sync_canal = request.POST.get('woo_sync_canal', '').strip()[:100] or 'Web'
         intcfg.woo_sync_metodo_pago = request.POST.get('woo_sync_metodo_pago', '').strip()[:100] or 'Tarjeta'
+
+        # Correo Argentino
+        intcfg.correo_tracking_url = request.POST.get('correo_tracking_url', '').strip()[:300]
+        intcfg.correo_tracking_preload_url = request.POST.get('correo_tracking_preload_url', '').strip()[:300]
+        try:
+            intcfg.correo_tracking_timeout_s = int(request.POST.get('correo_tracking_timeout_s', '12'))
+        except (ValueError, TypeError):
+            intcfg.correo_tracking_timeout_s = 12
+        intcfg.correo_tracking_user_agent = request.POST.get('correo_tracking_user_agent', '').strip()[:255]
 
         intcfg.save()
         messages.success(request, 'Configuración de integraciones externas actualizada.')

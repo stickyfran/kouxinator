@@ -621,22 +621,6 @@ class ModeloMercadoLibre(models.Model):
         return f'{self.ml_item_id} → {self.modelo}'
 
 
-class MercadoLibreToken(models.Model):
-    """Tokens OAuth (tabla singleton: usar solo id=1 o get_or_create)."""
-    seller_id = models.CharField(max_length=32, blank=True, default='')
-    access_token = models.TextField(blank=True, default='')
-    refresh_token = models.TextField(blank=True, default='')
-    expires_at = models.DateTimeField(null=True, blank=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        verbose_name = 'Token Mercado Libre'
-        verbose_name_plural = 'Tokens Mercado Libre'
-
-    def __str__(self):
-        return f'ML token seller={self.seller_id or "?"}'
-
-
 class MLPendingItem(models.Model):
     """Items de ML que no pudieron vincularse automaticamente a un Modelo local."""
     ml_order_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Order ID')

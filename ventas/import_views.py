@@ -36,7 +36,7 @@ from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
     woo_order_to_prefill,
 )
-from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado
+from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado, MLPendingItem, MLOrderClaim
 
 
 # ── Argentina CP → Provincia matching ─────────────────────────
@@ -115,8 +115,6 @@ def importaciones_hub(request):
     return render(request, 'ventas/importaciones_hub.html', {
         'woo_configured': woo_ok,
         'ml_configured': ml_configured,
-        'ml_config_ok': ml_configured,
-        'ml_token_ok': ml_configured,
         'ml_pending_count': ml_pending_count,
     })
 
@@ -302,29 +300,8 @@ def woocommerce_bulk_action(request):
 
 @login_required
 @permiso_required('ventas.crear')
-def mercadolibre_oauth_start(request):
-    """DEPRECATED: El OAuth de ML ahora se maneja desde el plugin de WordPress.
-    Redirigir al usuario al admin de WordPress para configurar."""
-    messages.warning(
-        request,
-        'La integración con Mercado Libre ahora se configura desde WordPress. '
-        'Andá a WooCommerce → KouXinator Sync → Mercado Libre en koux.com.ar para conectar.',
-    )
-    return redirect('ventas:importaciones_hub')
-
-
-@login_required
-@permiso_required('ventas.crear')
-def mercadolibre_oauth_callback(request):
-    """DEPRECATED: El OAuth de ML ahora se maneja desde el plugin de WordPress."""
-    messages.warning(request, 'El OAuth de Mercado Libre ahora se maneja desde WordPress (koux.com.ar).')
-    return redirect('ventas:importaciones_hub')
-
-
-@login_required
-@permiso_required('ventas.crear')
 def mercadolibre_orders_list(request):
-    """Lista órdenes ML desde el plugin WP (pull)."""
+    """Lista órdenes ML desde el plugin WP (pull) con datos enriquecidos."""
     try:
         cfg = MLPullConfig.from_db()
     except MLPullError as e:
@@ -344,16 +321,55 @@ def mercadolibre_orders_list(request):
     prev_offset = offset - limit if offset >= limit else None
     next_offset = offset + limit if offset + len(orders) < total else None
 
+    # Collect all ML order IDs to batch-fetch claims & vinculaciones
+    ml_order_ids = [r.get('ml_order_id', '') for r in orders if r.get('ml_order_id')]
+
+    # Fetch claims for these orders
+    from .models import MLOrderClaim, PedidoExternoVinculo
+    claims_qs = MLOrderClaim.objects.filter(ml_order_id__in=ml_order_ids)
+    claims_by_order: dict[str, list] = {}
+    for c in claims_qs:
+        claims_by_order.setdefault(c.ml_order_id, []).append(c)
+
+    # Fetch already-imported vinculaciones
+    imported_ids = set(
+        PedidoExternoVinculo.objects.filter(
+            source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+            external_id__in=ml_order_ids,
+        ).values_list('external_id', flat=True)
+    )
+
     rows = []
     for r in orders:
         oid = r.get('ml_order_id', '')
         total_amount = r.get('total_amount')
         if total_amount is None:
             total_amount = 0
+        buyer = r.get('buyer') or {}
+        items = r.get('items') or []
+        raw_json = r.get('raw_json') or {}
+
+        # Try to get date from raw_json, fallback to top-level
+        date_created = r.get('date_created', '')
+        if not date_created and raw_json:
+            date_created = raw_json.get('date_created', '')
+
+        # Count pending claims
+        order_claims = claims_by_order.get(oid, [])
+        open_claims = [c for c in order_claims if c.status in ('open', 'under_review')]
+
         rows.append({
             'id': oid,
             'status': r.get('status', ''),
             'total': total_amount,
+            'currency_id': r.get('currency_id', 'ARS'),
+            'buyer_nickname': buyer.get('nickname', ''),
+            'buyer_name': f"{buyer.get('first_name', '')} {buyer.get('last_name', '')}".strip(),
+            'date_created': date_created,
+            'items_count': len(items),
+            'already_imported': oid in imported_ids,
+            'open_claims_count': len(open_claims),
+            'total_claims_count': len(order_claims),
         })
 
     return render(request, 'ventas/importaciones_mercadolibre.html', {
@@ -517,4 +533,52 @@ def woo_pending_count_api(request):
 
     result = {'count': total, 'has_unprocessed': total > 0}
     cache.set('woo_pending_count', result, 300)  # 5 min TTL
+    return JsonResponse(result)
+
+
+# ─── API: conteo de items pendientes / reclamos abiertos de ML ──
+@login_required
+def ml_pending_count_api(request):
+    """
+    API lightweight (GET). Retorna JSON con la cantidad de items
+    pendientes de vínculo + reclamos abiertos en Mercado Libre.
+
+    Solo consulta DB local (no golpea el plugin WP). Cachea 5 min.
+    """
+    cached = cache.get('ml_pending_count')
+    if cached is not None:
+        return JsonResponse(cached)
+
+    # Check if ML is configured
+    try:
+        MLPullConfig.from_db()
+    except MLPullError:
+        result = {'count': 0, 'has_pending': False, 'error': 'not_configured'}
+        cache.set('ml_pending_count', result, 300)
+        return JsonResponse(result)
+
+    pending_items_count = 0
+    open_claims_count = 0
+
+    try:
+        pending_items_count = MLPendingItem.objects.filter(resolved=False).count()
+    except Exception:
+        pass
+
+    try:
+        open_claims_count = MLOrderClaim.objects.filter(
+            status__in=['open', 'under_review']
+        ).count()
+    except Exception:
+        pass
+
+    total = pending_items_count + open_claims_count
+
+    result = {
+        'count': total,
+        'has_pending': total > 0,
+        'pending_items_count': pending_items_count,
+        'open_claims_count': open_claims_count,
+    }
+    cache.set('ml_pending_count', result, 300)  # 5 min TTL
     return JsonResponse(result)
