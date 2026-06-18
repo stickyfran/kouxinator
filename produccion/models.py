@@ -1326,6 +1326,28 @@ class ConfiguracionIntegraciones(models.Model):
         help_text='Nombre del método de pago para calcular precio tarjeta.',
     )
 
+    # ── Mercado Libre Pull (proxy via WordPress) ────────────────
+    ml_pull_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='ML Pull URL',
+        help_text='URL del plugin WP para pull de órdenes ML (ej. https://www.koux.com.ar/wp-json/koux-sync/v1/ml).',
+    )
+    ml_pull_api_key = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='ML Pull API Key',
+        help_text='API Key del plugin Koux Sync para pull de ML (mismas creds que Woo Push).',
+    )
+    ml_pull_api_secret = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='ML Pull API Secret',
+        help_text='API Secret del plugin Koux Sync para pull de ML.',
+    )
+    ml_pull_timeout_s = models.PositiveSmallIntegerField(
+        default=25,
+        verbose_name='ML Pull Timeout (s)',
+        help_text='Timeout en segundos para consultas al plugin WP para ML pull.',
+    )
+
     class Meta:
         verbose_name = 'Configuración de Integraciones'
         verbose_name_plural = 'Configuración de Integraciones'

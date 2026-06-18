@@ -90,6 +90,16 @@ urlpatterns = [
         name='mercadolibre_order_prefill',
     ),
     path('importaciones/mercadolibre/', import_views.mercadolibre_orders_list, name='mercadolibre_orders'),
+    path(
+        'importaciones/mercadolibre/pending-items/',
+        import_views.mercadolibre_pending_items,
+        name='mercadolibre_pending_items',
+    ),
+    path(
+        'importaciones/mercadolibre/retry/',
+        import_views.mercadolibre_retry_import,
+        name='mercadolibre_retry_import',
+    ),
 
     # Pedidos en Producción
     path('pedidos-produccion/', views.pedidos_produccion, name='pedidos_produccion'),

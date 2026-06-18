@@ -1338,6 +1338,9 @@ def pedido_detail(request, pk):
     )
     cu = cliente_mayorista_uruguay()
 
+    # ── ML Claims ──
+    ml_claims = pedido.ml_claims.all()[:10]
+
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
         'detalles': detalles,
@@ -1366,6 +1369,7 @@ def pedido_detail(request, pk):
                 'pk', 'nombre', 'precio_estandar_confeccion',
             ).order_by('nombre')
         ),
+        'ml_claims': ml_claims,
     })
 
 

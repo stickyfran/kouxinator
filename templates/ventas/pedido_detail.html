@@ -954,6 +954,40 @@
     </div>
 </div>
 
+<!-- ML Claims section -->
+{% if ml_claims %}
+<div class="bg-white rounded-2xl shadow-sm border-2 border-amber-200 p-6 mb-6">
+    <div class="flex items-center gap-2 mb-4">
+        <i class="fas fa-exclamation-triangle text-amber-500 text-xl"></i>
+        <h3 class="text-lg font-bold text-amber-800">Reclamos de Mercado Libre</h3>
+    </div>
+    <div class="space-y-3">
+        {% for claim in ml_claims %}
+        <div class="flex items-center justify-between bg-amber-50 rounded-lg px-4 py-3 border border-amber-200">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold
+                    {% if claim.status == 'open' or claim.status == 'under_review' %}bg-red-100 text-red-700
+                    {% elif claim.status == 'resolved' %}bg-green-100 text-green-700
+                    {% else %}bg-slate-100 text-slate-700{% endif %}">
+                    {{ claim.get_status_display|default:claim.status }}
+                </span>
+                <span class="text-sm font-medium text-slate-800">
+                    {% if claim.claim_type == 'cancel_order' %}Cancelaci&oacute;n
+                    {% elif claim.claim_type == 'return' %}Devoluci&oacute;n
+                    {% elif claim.claim_type == 'exchange' %}Cambio
+                    {% elif claim.claim_type == 'complain' %}Queja
+                    {% else %}{{ claim.claim_type }}{% endif %}
+                </span>
+            </div>
+            <div class="text-xs text-slate-500">
+                ML Claim #{{ claim.ml_claim_id }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 {% endblock %}
 
 {% block floating_buttons %}

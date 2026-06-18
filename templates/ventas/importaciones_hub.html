@@ -29,13 +29,26 @@
                 <div class="flex items-center gap-3 mb-2">
                     <span class="text-2xl text-yellow-500"><i class="fas fa-handshake"></i></span>
                     <span class="font-bold text-slate-800">Mercado Libre</span>
+                    {% if ml_pending_count %}
+                    <span class="inline-flex items-center rounded-full bg-red-100 text-red-700 px-2 py-0.5 text-[10px] font-bold">
+                        {{ ml_pending_count }} pendiente{{ ml_pending_count|pluralize }}
+                    </span>
+                    {% endif %}
                 </div>
                 <p class="text-xs text-slate-600">OAuth del vendedor y listado de órdenes. Mapeá publicaciones en Admin → Publicaciones ML.</p>
                 {% if ml_configured %}
+                <div class="flex flex-wrap gap-2 mt-3">
                 <a href="{% url 'ventas:mercadolibre_orders' %}"
-                   class="inline-flex items-center gap-2 text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5 mt-3">
+                   class="inline-flex items-center gap-2 text-xs font-bold text-yellow-700 hover:text-yellow-900 border border-yellow-300 rounded-lg px-3 py-1.5">
                     <i class="fas fa-list mr-1"></i>Ver pedidos
                 </a>
+                {% if ml_pending_count %}
+                <a href="{% url 'ventas:mercadolibre_pending_items' %}"
+                   class="inline-flex items-center gap-2 text-xs font-bold text-red-700 hover:text-red-900 border border-red-300 rounded-lg px-3 py-1.5">
+                    <i class="fas fa-link mr-1"></i>Items pendientes ({{ ml_pending_count }})
+                </a>
+                {% endif %}
+                </div>
                 {% elif ml_config_ok and not ml_token_ok %}
                 <div class="mt-3">
                     <a href="{% url 'ventas:mercadolibre_oauth_start' %}"

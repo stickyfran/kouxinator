@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # MySQL driver: prefer mysqlclient (C, rápido), fallback a PyMySQL (puro Python)
@@ -30,6 +32,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
+# Verificar que DJANGO_SECRET_KEY esté definida (con mensaje claro si falta)
+if 'DJANGO_SECRET_KEY' not in os.environ:
+    env_path = BASE_DIR / '.env'
+    msg = (
+        'DJANGO_SECRET_KEY no está definida. '
+        f'Copia .env.example a {env_path} y asegúrate '
+        'de que contenga DJANGO_SECRET_KEY=...'
+    )
+    if not env_path.exists():
+        msg += f'\n(El archivo {env_path} no existe)'
+    raise ImproperlyConfigured(msg)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/

@@ -1,0 +1,304 @@
+"""Cliente para hacer pull de órdenes de Mercado Libre desde el plugin de WordPress.
+
+El plugin WP es el que mantiene la conexión OAuth con ML y sincroniza
+las órdenes periódicamente. Django consulta (pull) las órdenes desde
+los endpoints REST del plugin.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import time
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import requests
+
+
+class MLPullError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class MLPullConfig:
+    base_url: str
+    api_key: str
+    api_secret: str
+    timeout_s: int = 25
+
+    @staticmethod
+    def from_env() -> "MLPullConfig":
+        base_url = (os.getenv("ML_PULL_URL") or "").strip().rstrip("/")
+        api_key = (os.getenv("ML_PULL_API_KEY") or "").strip()
+        api_secret = (os.getenv("ML_PULL_API_SECRET") or "").strip()
+        if not base_url:
+            raise MLPullError("Falta ML_PULL_URL (ej. https://www.koux.com.ar/wp-json/koux-sync/v1/ml)")
+        if not api_key or not api_secret:
+            raise MLPullError("Faltan ML_PULL_API_KEY / ML_PULL_API_SECRET (generadas en el plugin WP).")
+        return MLPullConfig(
+            base_url=base_url,
+            api_key=api_key,
+            api_secret=api_secret,
+            timeout_s=int(os.getenv("ML_PULL_TIMEOUT_S") or "25"),
+        )
+
+    @staticmethod
+    def from_db() -> "MLPullConfig":
+        """Lee configuración desde la DB (ConfiguracionIntegraciones)."""
+        from produccion.models import ConfiguracionIntegraciones
+
+        cfg = ConfiguracionIntegraciones.get_solo()
+        base_url = (cfg.ml_pull_url or "").strip().rstrip("/")
+        api_key = (cfg.ml_pull_api_key or "").strip()
+        api_secret = (cfg.ml_pull_api_secret or "").strip()
+        if not base_url:
+            raise MLPullError(
+                "Falta ML Pull URL en Configuración de Integraciones. "
+                "Configurala en Admin → Producción → Configuración de Integraciones."
+            )
+        if not api_key or not api_secret:
+            raise MLPullError(
+                "Faltan ML Pull API Key / Secret en Configuración de Integraciones. "
+                "Generá credenciales en el plugin WP (WooCommerce → KouXinator Sync) "
+                "y copialas en Admin → Producción → Configuración de Integraciones."
+            )
+        return MLPullConfig(
+            base_url=base_url,
+            api_key=api_key,
+            api_secret=api_secret,
+            timeout_s=cfg.ml_pull_timeout_s or 25,
+        )
+
+
+def _sign(ts: int, body: str, secret: str) -> str:
+    msg = f"{ts}\n{body}".encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+
+def _headers(cfg: MLPullConfig, body: str = "") -> dict:
+    ts = int(time.time())
+    sig = _sign(ts, body, cfg.api_secret)
+    return {
+        "X-Koux-ApiKey": cfg.api_key,
+        "X-Koux-Timestamp": str(ts),
+        "X-Koux-Signature": sig,
+    }
+
+
+def _maybe_raise(resp: requests.Response, context: str = ""):
+    if resp.status_code < 200 or resp.status_code >= 300:
+        raise MLPullError(
+            f"WP plugin respondió HTTP {resp.status_code}{f' ({context})' if context else ''}: {resp.text[:300]}"
+        )
+
+
+def _url(cfg: MLPullConfig, path: str) -> str:
+    return f"{cfg.base_url}{path}"
+
+
+def pull_orders(
+    cfg: MLPullConfig,
+    *,
+    offset: int = 0,
+    limit: int = 50,
+) -> dict:
+    """Obtiene lista de órdenes ML pendientes desde el plugin WP.
+
+    Returns:
+        dict con keys: ok, total, offset, limit, orders[]
+    """
+    resp = requests.get(
+        _url(cfg, "/orders"),
+        params={"offset": max(0, offset), "limit": min(100, max(1, limit))},
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "pull_orders")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en pull_orders.")
+
+
+def pull_order_detail(cfg: MLPullConfig, ml_order_id: str) -> dict:
+    """Obtiene detalle completo de una orden ML específica."""
+    resp = requests.get(
+        _url(cfg, f"/orders/{ml_order_id}"),
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"pull_order_detail/{ml_order_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido en order/{ml_order_id}.")
+
+
+def mark_processed(cfg: MLPullConfig, ml_order_id: str) -> bool:
+    """Marca una orden como procesada en el plugin WP."""
+    body = '{}'
+    resp = requests.post(
+        _url(cfg, f"/orders/{ml_order_id}/processed"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"mark_processed/{ml_order_id}")
+    try:
+        data = resp.json()
+        return bool(data.get("ok"))
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido en mark_processed/{ml_order_id}.")
+
+
+def trigger_sync(cfg: MLPullConfig) -> dict:
+    """Dispara sincronización manual en el plugin WP."""
+    body = '{}'
+    resp = requests.post(
+        _url(cfg, "/sync"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "trigger_sync")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en trigger_sync.")
+
+
+def pull_claims(
+    cfg: MLPullConfig,
+    *,
+    ml_order_id: str | None = None,
+    limit: int = 50,
+) -> dict:
+    """Obtiene claims no procesados desde el plugin WP.
+
+    Args:
+        ml_order_id: Filtrar por orden específica (opcional).
+
+    Returns:
+        dict con keys: ok, total, offset, limit, claims[]
+    """
+    params = {"limit": min(100, max(1, limit))}
+    if ml_order_id:
+        params["ml_order_id"] = ml_order_id
+    resp = requests.get(
+        _url(cfg, "/claims"),
+        params=params,
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "pull_claims")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en claims.")
+
+
+def mark_claim_processed(cfg: MLPullConfig, ml_claim_id: str) -> bool:
+    """Marca un claim como procesado en el plugin WP."""
+    body = '{}'
+    resp = requests.post(
+        _url(cfg, f"/claims/{ml_claim_id}/processed"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"mark_claim_processed/{ml_claim_id}")
+    try:
+        data = resp.json()
+        return bool(data.get("ok"))
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido en mark_claim_processed/{ml_claim_id}.")
+
+
+def oauth_status(cfg: MLPullConfig) -> dict:
+    """Obtiene estado de la conexión OAuth con ML desde el plugin WP."""
+    resp = requests.get(
+        _url(cfg, "/oauth/status"),
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "oauth_status")
+    return resp.json()
+
+
+def pull_status_updates(
+    cfg: MLPullConfig,
+    *,
+    since: str | None = None,
+    limit: int = 50,
+) -> dict:
+    """Obtiene cambios de status de órdenes ML desde el plugin WP.
+
+    Args:
+        since: ISO datetime string (ej: '2026-06-18 00:00:00').
+               Si None, devuelve todas las órdenes con cambios.
+
+    Returns:
+        dict con keys: ok, total, since, limit, updates[]
+    """
+    params = {"limit": min(100, max(1, limit))}
+    if since:
+        params["since"] = since
+    resp = requests.get(
+        _url(cfg, "/orders/status-updates"),
+        params=params,
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "pull_status_updates")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en status-updates.")
+
+
+def update_shipment_tracking(
+    cfg: MLPullConfig,
+    shipment_id: str,
+    tracking_number: str,
+    carrier: str = "correo_argentino",
+) -> dict:
+    """Actualiza el tracking number de un envío en Mercado Libre via WP plugin.
+
+    Args:
+        cfg: Configuración de conexión al plugin WP.
+        shipment_id: ID del shipment en Mercado Libre.
+        tracking_number: Número de seguimiento.
+        carrier: Transportista (default: correo_argentino).
+
+    Returns:
+        dict con la respuesta de ML.
+    """
+    body = json.dumps({
+        "tracking_number": tracking_number,
+        "carrier": carrier,
+    })
+    resp = requests.post(
+        _url(cfg, f"/shipments/{shipment_id}/tracking"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"update_shipment_tracking/{shipment_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido en shipment/{shipment_id}/tracking.")

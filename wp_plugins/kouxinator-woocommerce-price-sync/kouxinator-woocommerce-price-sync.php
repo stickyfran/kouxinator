@@ -1,16 +1,17 @@
 <?php
 /**
  * Plugin Name: KouXinator WooCommerce Integration
- * Description: Sincronización de precios desde KouXinator + Seguimiento público de pedidos para clientes.
- * Version: 0.2.0
+ * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos.
+ * Version: 0.3.0
  * Author: KouX
  *
  * Funcionalidades:
  * 1. Recibe pushes de precios desde KouXinator y actualiza productos/variaciones en WooCommerce.
- * 2. Página pública /pedidos/AA{nro} para que los clientes vean el estado de su pedido,
+ * 2. Integración con Mercado Libre (OAuth, fetch de órdenes) → expone REST para Django.
+ * 3. Página pública /pedidos/AA{nro} para que los clientes vean el estado de su pedido,
  *    estado de producción, tracking de envío, garantía, etc.
  *
- * Seguridad/handshake (precios):
+ * Seguridad/handshake (precios y ML pull):
  * - KouXinator llama al plugin con headers:
  *   X-Koux-ApiKey: <api_key>
  *   X-Koux-Timestamp: <unix seconds>
@@ -32,22 +33,136 @@ class Kouxinator_WC_Integration {
     private static $mysqli = null;
     private static $mysqli_error = '';
 
+    // ─── Mercado Libre API endpoints ───
+    const ML_AUTH_URL = 'https://auth.mercadolibre.com.ar/authorization';
+    const ML_TOKEN_URL = 'https://api.mercadolibre.com/oauth/token';
+    const ML_API = 'https://api.mercadolibre.com';
+
     // ═══════════════════════════════════════════════════════════
     //  INIT & HOOKS
     // ═══════════════════════════════════════════════════════════
 
     public static function init() {
+        // Activation / deactivation
+        register_activation_hook(__FILE__, [__CLASS__, 'plugin_activate']);
+        register_deactivation_hook(__FILE__, [__CLASS__, 'plugin_deactivate']);
+
         // Admin
         add_action('admin_menu', [__CLASS__, 'admin_menu']);
         add_action('admin_init', [__CLASS__, 'register_settings']);
         add_action('admin_post_koux_test_db', [__CLASS__, 'ajax_test_db_connection']);
 
-        // REST API (precios)
+        // REST API
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
 
         // ── Tracking público (muy temprano: parse_request, antes de redirects) ──
         add_action('parse_request', [__CLASS__, 'tracking_redirect'], 0);
+
+        // ── Cron: sync ML orders cada 15 min ──
+        add_filter('cron_schedules', [__CLASS__, 'ml_cron_schedules']);
+        add_action('koux_ml_sync_cron', [__CLASS__, 'ml_sync_orders']);
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ACTIVATION / DEACTIVATION
+    // ═══════════════════════════════════════════════════════════
+
+    public static function plugin_activate() {
+        self::create_ml_orders_table();
+        self::create_ml_claims_table();
+        self::ensure_last_status_change_column();
+        if (!wp_next_scheduled('koux_ml_sync_cron')) {
+            wp_schedule_event(time(), 'koux_ml_every_15min', 'koux_ml_sync_cron');
+        }
+    }
+
+    /**
+     * Agrega la columna last_status_change si no existe (dbDelta no maneja ALTER TABLE).
+     */
+    private static function ensure_last_status_change_column() {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $col = $wpdb->get_var($wpdb->prepare(
+            "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'last_status_change'",
+            DB_NAME,
+            $table
+        ));
+        if (!$col) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->query("ALTER TABLE `{$table}` ADD COLUMN `last_status_change` DATETIME NULL");
+        }
+    }
+
+    public static function plugin_deactivate() {
+        $ts = wp_next_scheduled('koux_ml_sync_cron');
+        if ($ts) {
+            wp_unschedule_event($ts, 'koux_ml_sync_cron');
+        }
+    }
+
+    public static function ml_cron_schedules($schedules) {
+        $schedules['koux_ml_every_15min'] = [
+            'interval' => 900,
+            'display'  => 'Cada 15 minutos (KouX ML Sync)',
+        ];
+        return $schedules;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ML ORDERS TABLE
+    // ═══════════════════════════════════════════════════════════
+
+    const ML_ORDERS_TABLE = 'koux_ml_orders';
+    const ML_CLAIMS_TABLE = 'koux_ml_claims';
+
+    private static function create_ml_orders_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+        $charset = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            ml_order_id VARCHAR(64) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            raw_json LONGTEXT NOT NULL,
+            processed TINYINT(1) NOT NULL DEFAULT 0,
+            processed_at DATETIME NULL,
+            last_status_change DATETIME NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ml_order_id (ml_order_id),
+            KEY idx_processed (processed, created_at),
+            KEY idx_last_status_change (last_status_change)
+        ) {$charset};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    private static function create_ml_claims_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_CLAIMS_TABLE;
+        $charset = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            ml_claim_id VARCHAR(64) NOT NULL,
+            ml_order_id VARCHAR(64) NOT NULL,
+            claim_type VARCHAR(30) NOT NULL DEFAULT '',
+            status VARCHAR(20) NOT NULL DEFAULT 'open',
+            raw_json LONGTEXT NOT NULL,
+            processed TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ml_claim (ml_claim_id, ml_order_id),
+            KEY idx_processed (processed),
+            KEY idx_order_id (ml_order_id)
+        ) {$charset};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
 
     // ═══════════════════════════════════════════════════════════
     //  ADMIN MENU
@@ -91,6 +206,16 @@ class Kouxinator_WC_Integration {
             // Garantía
             'garantia_anios'       => 1,
             'garantia_terminos'    => '',
+            // Mercado Libre
+            'ml_app_id'            => '',
+            'ml_client_secret'     => '',
+            'ml_site_id'           => 'MLA',
+            'ml_timeout_s'         => 25,
+            // ML OAuth tokens (no se muestran en formulario, se guardan internamente)
+            'ml_access_token'      => '',
+            'ml_refresh_token'     => '',
+            'ml_expires_at'        => 0,
+            'ml_seller_id'         => '',
         ];
     }
 
@@ -119,6 +244,19 @@ class Kouxinator_WC_Integration {
         // Garantía
         $clean['garantia_anios']    = max(0, intval($opts['garantia_anios'] ?? 1));
         $clean['garantia_terminos'] = wp_kses_post($opts['garantia_terminos'] ?? '');
+
+        // Mercado Libre (config)
+        $clean['ml_app_id']        = sanitize_text_field(trim($opts['ml_app_id'] ?? ''));
+        $clean['ml_client_secret'] = sanitize_text_field(trim($opts['ml_client_secret'] ?? ''));
+        $clean['ml_site_id']       = sanitize_text_field(trim($opts['ml_site_id'] ?? 'MLA'));
+        $clean['ml_timeout_s']     = intval($opts['ml_timeout_s'] ?? 25);
+        if ($clean['ml_timeout_s'] <= 0) $clean['ml_timeout_s'] = 25;
+
+        // Tokens (no vienen del formulario, se preservan del merge)
+        $clean['ml_access_token']  = $opts['ml_access_token'] ?? '';
+        $clean['ml_refresh_token'] = $opts['ml_refresh_token'] ?? '';
+        $clean['ml_expires_at']    = intval($opts['ml_expires_at'] ?? 0);
+        $clean['ml_seller_id']     = sanitize_text_field(trim($opts['ml_seller_id'] ?? ''));
 
         return $clean;
     }
@@ -246,18 +384,101 @@ class Kouxinator_WC_Integration {
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  REST API – PRICE SYNC
+    //  REST API – ALL ROUTES
     // ═══════════════════════════════════════════════════════════
 
     public static function register_rest_routes() {
+        // Price sync
         register_rest_route(self::REST_NS, '/prices', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_prices'],
             'permission_callback' => '__return_true',
         ]);
+
+        // ML OAuth
+        register_rest_route(self::REST_NS, '/ml/oauth/start', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_oauth_start'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/oauth/callback', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_oauth_callback'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/oauth/status', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_oauth_status'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML Orders – para Django pull (protegidos con HMAC)
+        register_rest_route(self::REST_NS, '/ml/orders', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_orders_list'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/orders/(?P<ml_order_id>[a-zA-Z0-9\-_]+)', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_orders_get'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/orders/(?P<ml_order_id>[a-zA-Z0-9\-_]+)/processed', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_orders_mark_processed'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML sync (trigger manual)
+        register_rest_route(self::REST_NS, '/ml/sync', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_sync'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML status-updates (for Django sync)
+        register_rest_route(self::REST_NS, '/ml/orders/status-updates', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_status_updates'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML Claims
+        register_rest_route(self::REST_NS, '/ml/claims', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_claims_list'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/claims/(?P<ml_claim_id>[a-zA-Z0-9\-_]+)/processed', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_claims_mark_processed'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML Webhooks (notificaciones de ML → WP)
+        register_rest_route(self::REST_NS, '/ml/webhooks', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_webhooks'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML Shipments tracking update (Django → WP → ML)
+        register_rest_route(self::REST_NS, '/ml/shipments/(?P<shipment_id>[a-zA-Z0-9\-_]+)/tracking', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_shipment_tracking'],
+            'permission_callback' => '__return_true',
+        ]);
     }
 
-    private static function auth_ok($request, $raw_body) {
+    // ═══════════════════════════════════════════════════════════
+    //  HMAC AUTH (shared with price sync and ML endpoints)
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Verifica HMAC auth. Para ML GET requests sin body, usa '' como body.
+     * Devuelve true o WP_Error.
+     */
+    private static function auth_ok($request, $raw_body = '') {
         $opts = self::get_options();
         $api_key = $opts['api_key'] ?? '';
         $api_secret = $opts['api_secret'] ?? '';
@@ -288,6 +509,10 @@ class Kouxinator_WC_Integration {
         }
         return true;
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – PRICE SYNC
+    // ═══════════════════════════════════════════════════════════
 
     public static function rest_prices($request) {
         if (!class_exists('WC_Product')) {
@@ -392,6 +617,693 @@ class Kouxinator_WC_Integration {
             'missing_variation' => $missing_variation,
             'errors'            => $errors,
         ];
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  MERCADO LIBRE – OAUTH
+    // ═══════════════════════════════════════════════════════════
+
+    private static function ml_authorization_url($state) {
+        $opts = self::get_options();
+        $app_id = $opts['ml_app_id'] ?? '';
+        $redirect_uri = rest_url(self::REST_NS . '/ml/oauth/callback');
+        $q = http_build_query([
+            'response_type' => 'code',
+            'client_id'     => $app_id,
+            'redirect_uri'  => $redirect_uri,
+            'state'         => $state,
+        ]);
+        return self::ML_AUTH_URL . '?' . $q;
+    }
+
+    private static function ml_exchange_code($code) {
+        $opts = self::get_options();
+        $app_id = $opts['ml_app_id'] ?? '';
+        $secret = $opts['ml_client_secret'] ?? '';
+        $redirect_uri = rest_url(self::REST_NS . '/ml/oauth/callback');
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+
+        $data = [
+            'grant_type'    => 'authorization_code',
+            'client_id'     => $app_id,
+            'client_secret' => $secret,
+            'code'          => $code,
+            'redirect_uri'  => $redirect_uri,
+        ];
+
+        $resp = wp_remote_post(self::ML_TOKEN_URL, [
+            'body'    => $data,
+            'timeout' => $timeout,
+        ]);
+
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'Error de conexión con ML: ' . $resp->get_error_message());
+        }
+        $status = wp_remote_retrieve_response_code($resp);
+        $body = wp_remote_retrieve_body($resp);
+        if ($status !== 200) {
+            return new WP_Error('ml_api', 'ML token HTTP ' . $status . ': ' . substr($body, 0, 400));
+        }
+        return json_decode($body, true);
+    }
+
+    private static function ml_refresh_token($refresh_token) {
+        $opts = self::get_options();
+        $app_id = $opts['ml_app_id'] ?? '';
+        $secret = $opts['ml_client_secret'] ?? '';
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+
+        $data = [
+            'grant_type'    => 'refresh_token',
+            'client_id'     => $app_id,
+            'client_secret' => $secret,
+            'refresh_token' => $refresh_token,
+        ];
+
+        $resp = wp_remote_post(self::ML_TOKEN_URL, [
+            'body'    => $data,
+            'timeout' => $timeout,
+        ]);
+
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'ML refresh error: ' . $resp->get_error_message());
+        }
+        $status = wp_remote_retrieve_response_code($resp);
+        $body = wp_remote_retrieve_body($resp);
+        if ($status !== 200) {
+            return new WP_Error('ml_api', 'ML refresh HTTP ' . $status . ': ' . substr($body, 0, 400));
+        }
+        return json_decode($body, true);
+    }
+
+    /**
+     * Retorna access_token vigente, refrescándolo si es necesario.
+     * Guarda en opciones. Si no hay token o falla, devuelve WP_Error.
+     */
+    private static function ml_ensure_fresh_token() {
+        $opts = self::get_options();
+        $access = $opts['ml_access_token'] ?? '';
+        $refresh = $opts['ml_refresh_token'] ?? '';
+        $expires_at = intval($opts['ml_expires_at'] ?? 0);
+
+        if (empty($access) && empty($refresh)) {
+            return new WP_Error('ml_auth', 'No hay token de Mercado Libre. Conectá la app desde WooCommerce → KouXinator Sync → Mercado Libre.');
+        }
+
+        // Si no ha expirado (con 60 segundos de margen), devolver actual
+        if ($expires_at > 0 && $expires_at > (time() + 60)) {
+            return $access;
+        }
+
+        if (empty($refresh)) {
+            return new WP_Error('ml_auth', 'Token ML expirado sin refresh. Reconectá la app.');
+        }
+
+        $data = self::ml_refresh_token($refresh);
+        if (is_wp_error($data)) {
+            return $data;
+        }
+
+        $new_access = $data['access_token'] ?? '';
+        $new_refresh = $data['refresh_token'] ?? $refresh;
+        $exp_in = intval($data['expires_in'] ?? 0);
+
+        $opts['ml_access_token'] = $new_access;
+        $opts['ml_refresh_token'] = $new_refresh;
+        $opts['ml_expires_at'] = time() + max($exp_in - 60, 300);
+        update_option(self::OPT_KEY, $opts);
+
+        return $new_access;
+    }
+
+    private static function ml_api_get($path, $access_token, $params = []) {
+        $opts = self::get_options();
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+        $url = self::ML_API . $path;
+        if (!empty($params)) {
+            $url .= '?' . http_build_query($params);
+        }
+        $resp = wp_remote_get($url, [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $access_token,
+            ],
+            'timeout' => $timeout,
+        ]);
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'ML API error: ' . $resp->get_error_message());
+        }
+        $status = wp_remote_retrieve_response_code($resp);
+        $body = wp_remote_retrieve_body($resp);
+        if ($status !== 200) {
+            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 400));
+        }
+        return json_decode($body, true);
+    }
+
+    private static function ml_get_my_user($access_token) {
+        return self::ml_api_get('/users/me', $access_token);
+    }
+
+    private static function ml_search_orders($access_token, $seller_id, $offset = 0, $limit = 50) {
+        return self::ml_api_get('/orders/search', $access_token, [
+            'seller' => $seller_id,
+            'offset' => max(0, $offset),
+            'limit'  => min(50, max(1, $limit)),
+        ]);
+    }
+
+    private static function ml_get_order($access_token, $order_id) {
+        return self::ml_api_get('/orders/' . urlencode($order_id), $access_token);
+    }
+
+    private static function ml_get_order_claims($access_token, $order_id) {
+        return self::ml_api_get('/orders/' . urlencode($order_id) . '/claims', $access_token);
+    }
+
+    /**
+     * Store claims in koux_ml_claims table (UPSERT by ml_claim_id + ml_order_id).
+     */
+    private static function ml_store_claims($ml_order_id, $claims) {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_CLAIMS_TABLE;
+
+        foreach ($claims as $claim) {
+            $claim_id = strval($claim['id'] ?? '');
+            if (empty($claim_id)) continue;
+
+            $claim_type = substr(strval($claim['type'] ?? ''), 0, 30);
+            $claim_status = substr(strval($claim['status'] ?? 'open'), 0, 20);
+            $raw = json_encode($claim, JSON_UNESCAPED_UNICODE);
+
+            // Check if exists
+            $exists = $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$table} WHERE ml_claim_id = %s AND ml_order_id = %s",
+                $claim_id,
+                $ml_order_id
+            ));
+
+            if ($exists > 0) {
+                $wpdb->update(
+                    $table,
+                    [
+                        'status'   => $claim_status,
+                        'raw_json' => $raw,
+                    ],
+                    [
+                        'ml_claim_id' => $claim_id,
+                        'ml_order_id' => $ml_order_id,
+                    ],
+                    ['%s', '%s'],
+                    ['%s', '%s']
+                );
+            } else {
+                $wpdb->insert($table, [
+                    'ml_claim_id' => $claim_id,
+                    'ml_order_id' => $ml_order_id,
+                    'claim_type'  => $claim_type,
+                    'status'      => $claim_status,
+                    'raw_json'    => $raw,
+                    'processed'   => 0,
+                ]);
+            }
+        }
+    }
+
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – ML OAUTH
+    // ═══════════════════════════════════════════════════════════
+
+    public static function rest_ml_oauth_start($request) {
+        $opts = self::get_options();
+        if (empty($opts['ml_app_id']) || empty($opts['ml_client_secret'])) {
+            return new WP_Error('ml_config', 'Configurá ML App ID y ML Client Secret en WooCommerce → KouXinator Sync → Mercado Libre.', ['status' => 400]);
+        }
+        $state = self::generate_token(24);
+        // Store state in a transient (15 min TTL)
+        set_transient('koux_ml_oauth_state_' . $state, $state, 900);
+        $auth_url = self::ml_authorization_url($state);
+        return new WP_REST_Response([
+            'ok'      => true,
+            'auth_url' => $auth_url,
+        ]);
+    }
+
+    public static function rest_ml_oauth_callback($request) {
+        $code = $request->get_param('code');
+        $state = $request->get_param('state');
+        $error = $request->get_param('error');
+
+        if ($error) {
+            return new WP_Error('ml_oauth', 'ML rechazó la autorización: ' . sanitize_text_field($error), ['status' => 400]);
+        }
+        if (!$code || !$state) {
+            return new WP_Error('ml_oauth', 'Faltan parámetros code/state.', ['status' => 400]);
+        }
+
+        // Verify state
+        $stored = get_transient('koux_ml_oauth_state_' . $state);
+        if (!$stored || $stored !== $state) {
+            return new WP_Error('ml_oauth', 'State inválido o expirado.', ['status' => 403]);
+        }
+        delete_transient('koux_ml_oauth_state_' . $state);
+
+        $data = self::ml_exchange_code($code);
+        if (is_wp_error($data)) {
+            return $data;
+        }
+
+        $access = $data['access_token'] ?? '';
+        $refresh = $data['refresh_token'] ?? '';
+        $exp_in = intval($data['expires_in'] ?? 0);
+
+        // Get seller info
+        $me = self::ml_get_my_user($access);
+        $seller_id = '';
+        if (!is_wp_error($me) && isset($me['id'])) {
+            $seller_id = strval($me['id']);
+        }
+
+        $opts = self::get_options();
+        $opts['ml_access_token'] = $access;
+        $opts['ml_refresh_token'] = $refresh;
+        $opts['ml_expires_at'] = time() + max($exp_in - 60, 300);
+        $opts['ml_seller_id'] = $seller_id;
+        update_option(self::OPT_KEY, $opts);
+
+        return new WP_REST_Response([
+            'ok'        => true,
+            'seller_id' => $seller_id,
+            'message'   => 'Conexión con Mercado Libre exitosa.',
+        ]);
+    }
+
+    public static function rest_ml_oauth_status($request) {
+        $opts = self::get_options();
+        $has_token = !empty($opts['ml_access_token']);
+        $expires_at = intval($opts['ml_expires_at'] ?? 0);
+        $remaining = max(0, $expires_at - time());
+
+        return new WP_REST_Response([
+            'ok'            => true,
+            'connected'     => $has_token,
+            'seller_id'     => $opts['ml_seller_id'] ?? '',
+            'expires_at'    => $expires_at ? date('c', $expires_at) : null,
+            'seconds_left'  => $remaining,
+            'needs_refresh' => $has_token && $remaining < 3600,
+        ]);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ML ORDERS SYNC (fetch from ML API, store in local table)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function ml_sync_orders() {
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) {
+            error_log('KouX ML Sync: ' . $token->get_error_message());
+            return ['ok' => false, 'error' => $token->get_error_message()];
+        }
+
+        $opts = self::get_options();
+        $seller_id = $opts['ml_seller_id'] ?? '';
+        if (empty($seller_id)) {
+            $me = self::ml_get_my_user($token);
+            if (is_wp_error($me)) {
+                error_log('KouX ML Sync: no se pudo obtener seller_id');
+                return ['ok' => false, 'error' => 'No se pudo obtener seller_id'];
+            }
+            $seller_id = strval($me['id'] ?? '');
+            $opts['ml_seller_id'] = $seller_id;
+            update_option(self::OPT_KEY, $opts);
+        }
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+        $new_count = 0;
+        $offset = 0;
+        $limit = 50;
+        $max_pages = 5; // limit to 250 orders per sync
+
+        $now_gmt = current_time('mysql', 1);
+
+        for ($page = 0; $page < $max_pages; $page++) {
+            $data = self::ml_search_orders($token, $seller_id, $offset, $limit);
+            if (is_wp_error($data)) {
+                error_log('KouX ML Sync: search error: ' . $data->get_error_message());
+                break;
+            }
+
+            $results = $data['results'] ?? [];
+            if (empty($results)) break;
+
+            foreach ($results as $order) {
+                $ml_id = strval($order['id'] ?? '');
+                $new_status = substr($order['status'] ?? 'pending', 0, 20);
+                if (empty($ml_id)) continue;
+
+                // Get full order detail
+                $detail = self::ml_get_order($token, $ml_id);
+                if (is_wp_error($detail)) continue;
+                $raw = json_encode($detail, JSON_UNESCAPED_UNICODE);
+
+                // FETCH CLAIMS for this order
+                $claims = self::ml_get_order_claims($token, $ml_id);
+                if (!is_wp_error($claims) && !empty($claims)) {
+                    self::ml_store_claims($ml_id, $claims);
+                }
+
+                // Check if already exists → UPDATE, else INSERT
+                $existing = $wpdb->get_row($wpdb->prepare(
+                    "SELECT id, status FROM {$table} WHERE ml_order_id = %s",
+                    $ml_id
+                ), ARRAY_A);
+
+                if ($existing) {
+                    $update_data = [
+                        'raw_json' => $raw,
+                    ];
+                    $update_types = ['%s'];
+
+                    // Track status change
+                    if ($existing['status'] !== $new_status) {
+                        $update_data['status'] = $new_status;
+                        $update_data['last_status_change'] = $now_gmt;
+                        $update_types[] = '%s';
+                        $update_types[] = '%s';
+                    }
+
+                    $wpdb->update(
+                        $table,
+                        $update_data,
+                        ['id' => $existing['id']],
+                        $update_types,
+                        ['%d']
+                    );
+                } else {
+                    $wpdb->insert($table, [
+                        'ml_order_id'        => $ml_id,
+                        'status'             => $new_status,
+                        'raw_json'           => $raw,
+                        'processed'          => 0,
+                        'last_status_change' => $now_gmt,
+                    ]);
+                    $new_count++;
+                }
+            }
+
+            $total = intval($data['paging']['total'] ?? 0);
+            $offset += $limit;
+            if ($offset >= $total) break;
+        }
+
+        return ['ok' => true, 'new_orders' => $new_count];
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – ML ORDERS (for Django pull, HMAC-protected)
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Auth helper for ML endpoints that require HMAC.
+     * GET requests: body = '' (empty string).
+     * POST requests: body = request body.
+     */
+    private static function ml_auth_check($request) {
+        $method = $request->get_method();
+        $body = '';
+        if ($method === 'POST') {
+            $body = $request->get_body();
+        }
+        return self::auth_ok($request, $body);
+    }
+
+    public static function rest_ml_orders_list($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+
+        $limit = min(100, max(1, intval($request->get_param('limit') ?? 50)));
+        $offset = max(0, intval($request->get_param('offset') ?? 0));
+
+        $total = intval($wpdb->get_var(
+            "SELECT COUNT(*) FROM {$table} WHERE processed = 0"
+        ));
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, ml_order_id, status, raw_json, created_at
+             FROM {$table}
+             WHERE processed = 0
+             ORDER BY created_at ASC
+             LIMIT %d OFFSET %d",
+            $limit,
+            $offset
+        ), ARRAY_A);
+
+        $orders = [];
+        foreach ($rows as $row) {
+            $raw = json_decode($row['raw_json'], true);
+            $orders[] = [
+                'id'            => intval($row['id']),
+                'ml_order_id'   => $row['ml_order_id'],
+                'status'        => $row['status'],
+                'date_created'  => $raw['date_created'] ?? null,
+                'total_amount'  => $raw['total_amount'] ?? null,
+                'currency_id'   => $raw['currency_id'] ?? 'ARS',
+                'buyer'         => $raw['buyer'] ?? null,
+                'order_items'   => $raw['order_items'] ?? [],
+                'shipping'      => $raw['shipping'] ?? null,
+                'payments'      => $raw['payments'] ?? [],
+                'raw_json'      => $raw,
+            ];
+        }
+
+        return new WP_REST_Response([
+            'ok'     => true,
+            'total'  => $total,
+            'offset' => $offset,
+            'limit'  => $limit,
+            'orders' => $orders,
+        ]);
+    }
+
+    public static function rest_ml_orders_get($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $ml_order_id = $request->get_param('ml_order_id');
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT id, ml_order_id, status, raw_json, processed, created_at
+             FROM {$table}
+             WHERE ml_order_id = %s",
+            $ml_order_id
+        ), ARRAY_A);
+
+        if (!$row) {
+            return new WP_Error('ml_not_found', 'Orden ML no encontrada.', ['status' => 404]);
+        }
+
+        $raw = json_decode($row['raw_json'], true);
+
+        return new WP_REST_Response([
+            'ok'            => true,
+            'id'            => intval($row['id']),
+            'ml_order_id'   => $row['ml_order_id'],
+            'processed'     => (bool) $row['processed'],
+            'date_created'  => $raw['date_created'] ?? null,
+            'order'         => $raw,
+        ]);
+    }
+
+    public static function rest_ml_orders_mark_processed($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $ml_order_id = $request->get_param('ml_order_id');
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+
+        $updated = $wpdb->update(
+            $table,
+            [
+                'processed'    => 1,
+                'processed_at' => current_time('mysql'),
+            ],
+            ['ml_order_id' => $ml_order_id],
+            ['%d', '%s'],
+            ['%s']
+        );
+
+        if ($updated === false) {
+            return new WP_Error('ml_db_error', 'Error al actualizar la orden.', ['status' => 500]);
+        }
+
+        return new WP_REST_Response([
+            'ok'    => true,
+            'message' => 'Orden marcada como procesada.',
+        ]);
+    }
+
+    public static function rest_ml_sync($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $result = self::ml_sync_orders();
+        return new WP_REST_Response($result);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – ML CLAIMS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function rest_ml_claims_list($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_CLAIMS_TABLE;
+
+        $limit = min(100, max(1, intval($request->get_param('limit') ?? 50)));
+        $offset = max(0, intval($request->get_param('offset') ?? 0));
+        $order_id_filter = sanitize_text_field($request->get_param('ml_order_id') ?? '');
+
+        $where = 'WHERE processed = 0';
+        $params = [];
+        if ($order_id_filter) {
+            $where .= ' AND ml_order_id = %s';
+            $params[] = $order_id_filter;
+        }
+
+        $total = intval($wpdb->get_var(
+            $order_id_filter
+                ? $wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE processed = 0 AND ml_order_id = %s", $order_id_filter)
+                : "SELECT COUNT(*) FROM {$table} WHERE processed = 0"
+        ));
+
+        $query = $wpdb->prepare(
+            "SELECT id, ml_claim_id, ml_order_id, claim_type, status, raw_json, created_at
+             FROM {$table}
+             {$where}
+             ORDER BY created_at DESC
+             LIMIT %d OFFSET %d",
+            ...($params ? array_merge($params, [$limit, $offset]) : [$limit, $offset])
+        );
+        $rows = $wpdb->get_results($query, ARRAY_A);
+
+        $claims = [];
+        foreach ($rows as $row) {
+            $claims[] = [
+                'id'          => intval($row['id']),
+                'ml_claim_id' => $row['ml_claim_id'],
+                'ml_order_id' => $row['ml_order_id'],
+                'type'        => $row['claim_type'],
+                'status'      => $row['status'],
+                'date_created' => $row['created_at'],
+            ];
+        }
+
+        return new WP_REST_Response([
+            'ok'     => true,
+            'total'  => $total,
+            'offset' => $offset,
+            'limit'  => $limit,
+            'claims' => $claims,
+        ]);
+    }
+
+    public static function rest_ml_claims_mark_processed($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $ml_claim_id = $request->get_param('ml_claim_id');
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_CLAIMS_TABLE;
+
+        $updated = $wpdb->update(
+            $table,
+            ['processed' => 1],
+            ['ml_claim_id' => $ml_claim_id],
+            ['%d'],
+            ['%s']
+        );
+
+        if ($updated === false) {
+            return new WP_Error('ml_db_error', 'Error al actualizar el claim.', ['status' => 500]);
+        }
+
+        return new WP_REST_Response([
+            'ok'    => true,
+            'message' => 'Claim marcado como procesado.',
+        ]);
+    }
+
+
+    /**
+     * GET /ml/orders/status-updates?since=YYYY-MM-DD HH:MM:SS
+     * Retorna órdenes que cambiaron de status después de la fecha indicada.
+     */
+    public static function rest_ml_status_updates($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+
+        $since = sanitize_text_field($request->get_param('since') ?? '');
+        $limit = min(100, max(1, intval($request->get_param('limit') ?? 50)));
+
+        $where = '';
+        $params = [];
+        if ($since) {
+            $where = 'WHERE last_status_change >= %s';
+            $params[] = $since;
+        }
+
+        $total = intval($wpdb->get_var(
+            $since
+                ? $wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE last_status_change >= %s", $since)
+                : "SELECT COUNT(*) FROM {$table}"
+        ));
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, ml_order_id, status, raw_json, processed, last_status_change, created_at
+             FROM {$table}
+             {$where}
+             ORDER BY last_status_change DESC
+             LIMIT %d",
+            ...($params ? array_merge($params, [$limit]) : [$limit])
+        ), ARRAY_A);
+
+        $updates = [];
+        foreach ($rows as $row) {
+            $raw = json_decode($row['raw_json'], true);
+            $updates[] = [
+                'id'                 => intval($row['id']),
+                'ml_order_id'        => $row['ml_order_id'],
+                'status'             => $row['status'],
+                'processed'          => (bool) $row['processed'],
+                'last_status_change' => $row['last_status_change'],
+                'date_created'       => $raw['date_created'] ?? null,
+                'total_amount'       => $raw['total_amount'] ?? null,
+                'currency_id'        => $raw['currency_id'] ?? 'ARS',
+            ];
+        }
+
+        return new WP_REST_Response([
+            'ok'      => true,
+            'total'   => $total,
+            'since'   => $since ?: null,
+            'limit'   => $limit,
+            'updates' => $updates,
+        ]);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -859,6 +1771,7 @@ class Kouxinator_WC_Integration {
             self::admin_notice('success', 'Credenciales generadas. Copialas a KouXinator (se muestran abajo).');
         }
 
+
         $opts = self::get_options();
         $active_tab = sanitize_text_field($_GET['tab'] ?? 'sync');
 
@@ -875,10 +1788,16 @@ class Kouxinator_WC_Integration {
                    class="nav-tab <?php echo $active_tab === 'tracking' ? 'nav-tab-active' : ''; ?>">
                    📦 Seguimiento de Pedidos
                 </a>
+                <a href="?page=kouxinator-sync&tab=mercadolibre"
+                   class="nav-tab <?php echo $active_tab === 'mercadolibre' ? 'nav-tab-active' : ''; ?>">
+                   🔌 Mercado Libre
+                </a>
             </nav>
 
             <?php if ($active_tab === 'sync'): ?>
                 <?php self::render_sync_tab($opts); ?>
+            <?php elseif ($active_tab === 'mercadolibre'): ?>
+                <?php self::render_mercadolibre_tab($opts); ?>
             <?php else: ?>
                 <?php self::render_tracking_tab($opts); ?>
             <?php endif; ?>
@@ -908,8 +1827,8 @@ class Kouxinator_WC_Integration {
                                        type="password" value="<?php echo esc_attr($opts['api_secret'] ?? ''); ?>"
                                        class="regular-text" autocomplete="off" />
                                 <button type="button" class="button button-secondary" id="koux-toggle-secret"
-                                        onclick="var el=document.getElementById('api_secret');el.type=el.type==='password'?'text':'password';this.textContent=el.type==='password'?'👁️ Mostrar':'🔒 Ocultar';">
-                                    👁️ Mostrar
+                                        onclick="var el=document.getElementById('api_secret');el.type=el.type==='password'?'text':'password';this.textContent=el.type==='password'?'? Mostrar':'? Ocultar';">
+                                    ? Mostrar
                                 </button>
                             </div>
                             <?php if (!empty($opts['api_secret'])): ?>
@@ -928,7 +1847,7 @@ class Kouxinator_WC_Integration {
 
             <hr />
             <h2>Credenciales actuales</h2>
-            <p>Copiá estos datos en KouXinator (Configuración → Integraciones → WooCommerce):</p>
+            <p>Estas credenciales son usadas tanto por <strong>Price Sync</strong> como por <strong>ML Pull</strong> (Django consulta órdenes ML al plugin).</p>
 
             <?php if (!empty($opts['api_key'])): ?>
             <table class="widefat striped" style="max-width:650px;">
@@ -1091,6 +2010,248 @@ class Kouxinator_WC_Integration {
         })();
         </script>
         <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN – MERCADO LIBRE TAB
+    // ═══════════════════════════════════════════════════════════
+
+    private static function render_mercadolibre_tab($opts) {
+        $ml_app_id = $opts['ml_app_id'] ?? '';
+        $ml_client_secret = $opts['ml_client_secret'] ?? '';
+        $ml_site_id = $opts['ml_site_id'] ?? 'MLA';
+        $ml_timeout_s = $opts['ml_timeout_s'] ?? 25;
+        $has_token = !empty($opts['ml_access_token']);
+        $seller_id = $opts['ml_seller_id'] ?? '';
+        $expires_at = intval($opts['ml_expires_at'] ?? 0);
+        $remaining = max(0, $expires_at - time());
+        $oauth_callback_url = rest_url(self::REST_NS . '/ml/oauth/callback');
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>Integración con Mercado Libre</h2>
+            <p>El plugin actúa como <strong>proxy</strong> entre Mercado Libre y KouXinator (Django).</p>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li>Mercado Libre envía notificaciones a este sitio (<code>koux.com.ar</code>).</li>
+                <li>El plugin sincroniza periódicamente las órdenes desde la API de ML.</li>
+                <li>Django consulta (<strong>pull</strong>) las órdenes desde este plugin via REST API.</li>
+            </ul>
+
+            <h3>Estado de la Conexión</h3>
+            <?php if ($has_token): ?>
+                <div class="notice notice-success inline">
+                    <p>✅ Conectado como <strong><?php echo esc_html($seller_id ?: '?'); ?></strong></p>
+                    <p>Token expira en: <strong><?php echo esc_html(gmdate('H:i:s', $remaining)); ?></strong></p>
+                </div>
+            <?php else: ?>
+                <div class="notice notice-warning inline">
+                    <p>🔴 No conectado. Configurá los datos de la aplicación de Mercado Libre y autorizá el acceso.</p>
+                </div>
+            <?php endif; ?>
+
+            <h3>Configuración de la App de Mercado Libre</h3>
+            <p>Creá una aplicación en <a href="https://developers.mercadolibre.com.ar/" target="_blank">developers.mercadolibre.com.ar</a> y usá esta URL de redirección:</p>
+            <p><code><strong><?php echo esc_html($oauth_callback_url); ?></strong></code></p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="ml_app_id">App ID</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[ml_app_id]" id="ml_app_id"
+                                   value="<?php echo esc_attr($ml_app_id); ?>" class="regular-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="ml_client_secret">Client Secret</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[ml_client_secret]" id="ml_client_secret"
+                                   type="password" value="<?php echo esc_attr($ml_client_secret); ?>"
+                                   class="regular-text" autocomplete="off" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="ml_site_id">Site ID</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[ml_site_id]" id="ml_site_id"
+                                   value="<?php echo esc_attr($ml_site_id); ?>" class="small-text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="ml_timeout_s">Timeout (seg)</label></th>
+                        <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[ml_timeout_s]" id="ml_timeout_s"
+                                   type="number" min="5" max="60" step="1"
+                                   value="<?php echo esc_attr($ml_timeout_s); ?>" class="small-text" /></td>
+                    </tr>
+                </table>
+                <?php submit_button('Guardar configuración de Mercado Libre'); ?>
+            </form>
+
+            <hr />
+
+            <h3>Autorizar Aplicación</h3>
+            <p>Después de guardar App ID y Client Secret, hacé clic en "Conectar" para autorizar el acceso a Mercado Libre.</p>
+            <a href="<?php echo esc_url(rest_url(self::REST_NS . '/ml/oauth/start')); ?>" class="button button-primary" target="_blank">
+                🔗 Conectar Mercado Libre
+            </a>
+
+            <hr />
+
+            <h3>REST API para Django</h3>
+            <p>Django consulta las órdenes desde estos endpoints (usando las mismas credenciales HMAC del Price Sync):</p>
+            <table class="widefat striped" style="max-width:700px;">
+                <thead><tr><th>Endpoint</th><th>Descripción</th></tr></thead>
+                <tbody>
+                    <tr><td><code>GET <?php echo esc_html(rest_url(self::REST_NS . '/ml/orders')); ?></code></td><td>Lista órdenes ML pendientes</td></tr>
+                    <tr><td><code>GET <?php echo esc_html(rest_url(self::REST_NS . '/ml/orders/{id}')); ?></code></td><td>Detalle de una orden</td></tr>
+                    <tr><td><code>POST <?php echo esc_html(rest_url(self::REST_NS . '/ml/orders/{id}/processed')); ?></code></td><td>Marca orden como procesada</td></tr>
+                    <tr><td><code>POST <?php echo esc_html(rest_url(self::REST_NS . '/ml/sync')); ?></code></td><td>Dispara sincronización manual</td></tr>
+                    <tr><td><code>GET <?php echo esc_html(rest_url(self::REST_NS . '/ml/oauth/status')); ?></code></td><td>Estado de la conexión ML</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Credenciales HMAC para Django</h3>
+            <p>Django usa las mismas credenciales del <strong>Price Sync</strong> (arriba en la pestaña "Sincronización de Precios") para autenticarse en estos endpoints.</p>
+
+            <h3>Cron de Sincronización</h3>
+            <p>El plugin sincroniza órdenes desde Mercado Libre automáticamente cada 15 minutos.</p>
+            <p>Próxima ejecución programada: 
+                <?php
+                $next = wp_next_scheduled('koux_ml_sync_cron');
+                echo $next ? esc_html(gmdate('Y-m-d H:i:s', $next)) : '—';
+                ?>
+            </p>
+            <p>Total de órdenes en tabla local: 
+                <?php
+                global $wpdb;
+                $table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+                $total = $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
+                $pending = $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE processed = 0");
+                echo intval($total) . ' (' . intval($pending) . ' pendientes)';
+                ?>
+            </p>
+        </div>
+        <?php
+        }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ML WEBHOOKS – Receive notifications from Mercado Libre
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * POST /ml/webhooks
+     * Recibe notificaciones de Mercado Libre (topic: orders, claims, etc).
+     * ML envía el resource como query param: /ml/webhooks?topic=orders&resource_id=123
+     */
+    public static function rest_ml_webhooks($request) {
+        $topic = sanitize_text_field($request->get_param('topic') ?? '');
+        $resource_id = sanitize_text_field($request->get_param('resource_id') ?? '');
+        $body = json_decode($request->get_body(), true);
+
+        if (empty($topic) || empty($resource_id)) {
+            return new WP_Error('ml_webhook', 'Faltan topic/resource_id.', ['status' => 400]);
+        }
+
+        // Store webhook event for async processing
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'koux_ml_webhooks';
+        self::ensure_webhooks_table();
+
+        $wpdb->insert($table_name, [
+            'topic'       => $topic,
+            'resource_id' => $resource_id,
+            'raw_json'    => json_encode($body ?: [], JSON_UNESCAPED_UNICODE),
+            'processed'   => 0,
+        ]);
+
+        // Trigger immediate sync for relevant topics
+        if (in_array($topic, ['orders', 'orders_v2', 'claims'])) {
+            // Dispatch async sync via WP cron (one-shot)
+            if (!wp_next_scheduled('koux_ml_webhook_sync')) {
+                wp_schedule_single_event(time() + 5, 'koux_ml_webhook_sync');
+            }
+        }
+
+        return new WP_REST_Response(['ok' => true, 'message' => 'Webhook recibido.'], 200);
+    }
+
+    private static function ensure_webhooks_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . 'koux_ml_webhooks';
+        $charset = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            topic VARCHAR(50) NOT NULL,
+            resource_id VARCHAR(64) NOT NULL,
+            raw_json LONGTEXT NOT NULL,
+            processed TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_processed (processed, created_at),
+            KEY idx_topic (topic)
+        ) {$charset};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ML SHIPMENTS – Update tracking on Mercado Libre
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * POST /ml/shipments/{shipment_id}/tracking
+     * Django envía número de tracking para actualizar en Mercado Libre.
+     *
+     * Body JSON: { "tracking_number": "ABC123", "carrier": "correo_argentino" }
+     */
+    public static function rest_ml_shipment_tracking($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $shipment_id = $request->get_param('shipment_id');
+        $body = json_decode($request->get_body(), true);
+        $tracking_number = sanitize_text_field($body['tracking_number'] ?? '');
+        $carrier = sanitize_text_field($body['carrier'] ?? 'correo_argentino');
+
+        if (empty($shipment_id) || empty($tracking_number)) {
+            return new WP_Error('ml_shipment', 'Faltan shipment_id/tracking_number.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) {
+            return $token;
+        }
+
+        $opts = self::get_options();
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+
+        $data = [
+            'tracking_number' => $tracking_number,
+            'carrier'         => $carrier,
+            'status'          => 'shipped',
+        ];
+
+        $resp = wp_remote_post(self::ML_API . '/shipments/' . urlencode($shipment_id), [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => json_encode($data, JSON_UNESCAPED_UNICODE),
+            'method'  => 'PUT',
+            'timeout' => $timeout,
+        ]);
+
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'Error al actualizar tracking: ' . $resp->get_error_message(), ['status' => 500]);
+        }
+
+        $status = wp_remote_retrieve_response_code($resp);
+        $resp_body = wp_remote_retrieve_body($resp);
+
+        if ($status < 200 || $status >= 300) {
+            return new WP_Error('ml_api', 'ML rechazó tracking update HTTP ' . $status . ': ' . substr($resp_body, 0, 400), ['status' => $status]);
+        }
+
+        return new WP_REST_Response([
+            'ok'      => true,
+            'message' => 'Tracking actualizado en Mercado Libre.',
+            'data'    => json_decode($resp_body, true),
+        ]);
     }
 }
 

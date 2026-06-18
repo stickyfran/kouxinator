@@ -4,38 +4,39 @@ Solo se expone el flujo de **prefill** — los datos del pedido externo se
 cargan en Venta rápida (cliente, envío, notas y canal), pero **no** se
 insertan ítems automáticamente. El usuario decide manualmente si vende
 desde stock o produce, como en cualquier venta.
+
+NOTA sobre Mercado Libre:
+La integración con ML ahora se maneja desde el plugin de WordPress
+(que está en koux.com.ar). Django hace pull de las órdenes ML desde
+el plugin WP via REST API con HMAC auth.
+Las vistas OAuth directas están deprecadas. Usar la config en WP Admin.
 """
 from __future__ import annotations
 
 import re
-import secrets
-from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from integrations.mercadolibre import (
-    MercadoLibreConfig,
-    MercadoLibreError,
-    authorization_url,
-    exchange_code_for_tokens,
-    ensure_fresh_token,
-    get_my_user,
-    get_order as ml_get_order,
-    search_orders,
+from integrations.mercadolibre_pull import (
+    MLPullConfig,
+    MLPullError,
+    pull_order_detail as ml_pull_order_detail,
+    pull_orders as ml_pull_orders,
+    trigger_sync,
 )
 from integrations.woocommerce import WooConfig, WooError, get_order as woo_get_order, list_orders, update_order_status
 from kouxinator.roles import permiso_required
+
 from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
     woo_order_to_prefill,
 )
-from ventas.models import MercadoLibreToken, PedidoExternoVinculo, PedidoExternoIgnorado
+from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado
 
 
 # ── Argentina CP → Provincia matching ─────────────────────────
@@ -96,19 +97,27 @@ def importaciones_hub(request):
     """Índice de importaciones externas."""
     cfg = WooConfig.from_db()
     woo_ok = bool((cfg.base_url or '').strip() and (cfg.consumer_key or (cfg.username and cfg.app_password)))
-    ml_config_ok = False
-    ml_token_ok = False
+    ml_configured = False
     try:
-        MercadoLibreConfig.from_db()
-        ml_config_ok = True
-        ml_token_ok = MercadoLibreToken.objects.exclude(access_token='').exists()
-    except MercadoLibreError:
+        MLPullConfig.from_db()
+        ml_configured = True
+    except (MLPullError, Exception):
         pass
+    # Count pending ML items without local model link
+    ml_pending_count = 0
+    if ml_configured:
+        try:
+            from .models import MLPendingItem
+            ml_pending_count = MLPendingItem.objects.filter(resolved=False).count()
+        except Exception:
+            pass
+
     return render(request, 'ventas/importaciones_hub.html', {
         'woo_configured': woo_ok,
-        'ml_configured': ml_token_ok,
-        'ml_config_ok': ml_config_ok,
-        'ml_token_ok': ml_token_ok,
+        'ml_configured': ml_configured,
+        'ml_config_ok': ml_configured,
+        'ml_token_ok': ml_configured,
+        'ml_pending_count': ml_pending_count,
     })
 
 
@@ -294,92 +303,57 @@ def woocommerce_bulk_action(request):
 @login_required
 @permiso_required('ventas.crear')
 def mercadolibre_oauth_start(request):
-    try:
-        cfg = MercadoLibreConfig.from_db()
-    except MercadoLibreError as e:
-        messages.error(request, str(e))
-        return redirect('ventas:importaciones_hub')
-    state = secrets.token_urlsafe(24)
-    request.session['ml_oauth_state'] = state
-    return redirect(authorization_url(cfg, state))
+    """DEPRECATED: El OAuth de ML ahora se maneja desde el plugin de WordPress.
+    Redirigir al usuario al admin de WordPress para configurar."""
+    messages.warning(
+        request,
+        'La integración con Mercado Libre ahora se configura desde WordPress. '
+        'Andá a WooCommerce → KouXinator Sync → Mercado Libre en koux.com.ar para conectar.',
+    )
+    return redirect('ventas:importaciones_hub')
 
 
 @login_required
 @permiso_required('ventas.crear')
 def mercadolibre_oauth_callback(request):
-    expected_state = request.session.pop('ml_oauth_state', None)
-    got_state = request.GET.get('state')
-    if not expected_state or not got_state or expected_state != got_state:
-        return HttpResponseBadRequest('State inválido.')
-    code = request.GET.get('code')
-    if not code:
-        messages.error(request, 'Mercado Libre no devolvió código de autorización.')
-        return redirect('ventas:importaciones_hub')
-    try:
-        cfg = MercadoLibreConfig.from_db()
-        data = exchange_code_for_tokens(cfg, code)
-        access = data.get('access_token', '')
-        refresh = data.get('refresh_token', '')
-        exp_sec = int(data.get('expires_in') or 3600)
-        me = get_my_user(access, timeout_s=cfg.timeout_s)
-        seller_id = str(me.get('id', ''))
-        MercadoLibreToken.objects.update_or_create(
-            pk=1,
-            defaults={
-                'seller_id': seller_id,
-                'access_token': access,
-                'refresh_token': refresh,
-                'expires_at': timezone.now() + timedelta(seconds=max(exp_sec - 120, 300)),
-            },
-        )
-        messages.success(request, 'Mercado Libre conectado.')
-    except MercadoLibreError as e:
-        messages.error(request, str(e))
-    return redirect('ventas:mercadolibre_orders')
+    """DEPRECATED: El OAuth de ML ahora se maneja desde el plugin de WordPress."""
+    messages.warning(request, 'El OAuth de Mercado Libre ahora se maneja desde WordPress (koux.com.ar).')
+    return redirect('ventas:importaciones_hub')
 
 
 @login_required
 @permiso_required('ventas.crear')
 def mercadolibre_orders_list(request):
+    """Lista órdenes ML desde el plugin WP (pull)."""
     try:
-        cfg = MercadoLibreConfig.from_db()
-    except MercadoLibreError as e:
-        messages.error(request, str(e))
-        return redirect('ventas:importaciones_hub')
-
-    token_row = MercadoLibreToken.objects.filter(pk=1).first()
-    if not token_row or not token_row.access_token:
-        messages.warning(request, 'Conectá Mercado Libre primero.')
+        cfg = MLPullConfig.from_db()
+    except MLPullError as e:
+        messages.error(request, f'ML Pull: {e}')
         return redirect('ventas:importaciones_hub')
 
     try:
-        access = ensure_fresh_token(cfg, token_row)
-        seller = token_row.seller_id
-        if not seller:
-            me = get_my_user(access, timeout_s=cfg.timeout_s)
-            seller = str(me.get('id', ''))
-            token_row.seller_id = seller
-            token_row.save(update_fields=['seller_id'])
         offset = max(0, int(request.GET.get('offset') or 0))
-        data = search_orders(access, seller, offset=offset, limit=50, timeout_s=cfg.timeout_s)
-    except MercadoLibreError as e:
+        data = ml_pull_orders(cfg, offset=offset, limit=50)
+    except MLPullError as e:
         messages.error(request, str(e))
         return redirect('ventas:importaciones_hub')
 
-    results = data.get('results') or []
-    paging = data.get('paging') or {}
-    total = int(paging.get('total') or len(results))
+    orders = data.get('orders') or []
+    total = data.get('total', 0)
     limit = 50
     prev_offset = offset - limit if offset >= limit else None
-    next_offset = offset + limit if offset + len(results) < total else None
+    next_offset = offset + limit if offset + len(orders) < total else None
 
     rows = []
-    for r in results:
-        oid = str(r.get('id', ''))
+    for r in orders:
+        oid = r.get('ml_order_id', '')
+        total_amount = r.get('total_amount')
+        if total_amount is None:
+            total_amount = 0
         rows.append({
             'id': oid,
             'status': r.get('status', ''),
-            'total': r.get('total_amount') or r.get('paid_amount'),
+            'total': total_amount,
         })
 
     return render(request, 'ventas/importaciones_mercadolibre.html', {
@@ -394,15 +368,15 @@ def mercadolibre_orders_list(request):
 @login_required
 @permiso_required('ventas.crear')
 @require_POST
-def mercadolibre_order_prefill(request, order_id: int):
+def mercadolibre_order_prefill(request, order_id):
+    """Carga datos de una orden ML en Venta rápida (desde el plugin WP)."""
     try:
-        cfg = MercadoLibreConfig.from_db()
-        token_row = MercadoLibreToken.objects.filter(pk=1).first()
-        if not token_row:
-            raise MercadoLibreError('Sin token')
-        access = ensure_fresh_token(cfg, token_row)
-        order = ml_get_order(access, order_id, timeout_s=cfg.timeout_s)
-    except MercadoLibreError as e:
+        cfg = MLPullConfig.from_db()
+        detail = ml_pull_order_detail(cfg, str(order_id))
+        order = detail.get('order', {})
+        if not order:
+            raise MLPullError('La orden no tiene datos completos.')
+    except MLPullError as e:
         messages.error(request, str(e))
         return redirect('ventas:mercadolibre_orders')
 
@@ -412,6 +386,103 @@ def mercadolibre_order_prefill(request, order_id: int):
         'Datos del pedido de Mercado Libre cargados en Venta rápida. Agregá los items manualmente.',
     )
     return redirect('ventas:venta_rapida')
+
+
+# ─── Tablero de revision: items ML sin vinculo ─────────────────
+@login_required
+@permiso_required('ventas.crear')
+def mercadolibre_pending_items(request):
+    """Tablero de revision: items ML sin vinculo a Modelo local."""
+    from .models import MLPendingItem, ModeloMercadoLibre
+    from produccion.models import Modelo
+
+    items = MLPendingItem.objects.filter(resolved=False).select_related('suggested_modelo')
+
+    if request.method == 'POST' and 'resolve_item' in request.POST:
+        item_id = request.POST.get('item_id', '')
+        modelo_id = request.POST.get('modelo_id', '')
+        if item_id and modelo_id:
+            try:
+                item = MLPendingItem.objects.get(pk=item_id, resolved=False)
+                modelo = Modelo.objects.get(pk=modelo_id)
+                ModeloMercadoLibre.objects.get_or_create(
+                    ml_item_id=item.ml_item_id,
+                    defaults={
+                        'modelo': modelo,
+                        'notas': f'Vinculado desde tablero. Order: {item.ml_order_id}',
+                    },
+                )
+                item.resolved = True
+                item.suggested_modelo = modelo
+                item.save()
+                messages.success(request, f'Item {item.ml_item_id} vinculado a {modelo}.')
+            except (MLPendingItem.DoesNotExist, Modelo.DoesNotExist) as e:
+                messages.error(request, str(e))
+            except Exception as e:
+                messages.error(request, f'Error al vincular: {e}')
+        return redirect('ventas:mercadolibre_pending_items')
+
+    modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre')
+
+    # Auto-suggest by keyword matching on title
+    items_with_suggestions = []
+    for item in items:
+        suggested = None
+        if item.ml_item_title and not item.suggested_modelo_id:
+            keywords = item.ml_item_title.lower().split()
+            for kw in keywords:
+                if len(kw) < 3:
+                    continue
+                match = Modelo.objects.filter(
+                    is_deleted=False,
+                    nombre__icontains=kw,
+                ).first()
+                if match:
+                    suggested = match
+                    break
+            if not suggested:
+                # Try matching color names from title
+                for color_word in ['negro', 'blanco', 'rojo', 'azul', 'verde', 'gris', 'rosa', 'lila', 'bordo']:
+                    if color_word in item.ml_item_title.lower():
+                        match = Modelo.objects.filter(
+                            is_deleted=False,
+                            color__icontains=color_word,
+                        ).first()
+                        if match:
+                            suggested = match
+                            break
+        items_with_suggestions.append({
+            'item': item,
+            'suggested': suggested or item.suggested_modelo,
+        })
+
+    return render(request, 'ventas/ml_pending_items.html', {
+        'items_with_suggestions': items_with_suggestions,
+        'modelos': modelos,
+    })
+
+
+# ─── Reintentar importación de ML (desde tablero de pending items) ──
+
+
+@login_required
+@permiso_required('ventas.crear')
+@require_POST
+def mercadolibre_retry_import(request):
+    """Dispara sync de órdenes ML desde el plugin WP y redirige al tablero."""
+    try:
+        cfg = MLPullConfig.from_db()
+        trigger_sync(cfg)
+        messages.success(
+            request,
+            'Sincronización con Mercado Libre disparada. '
+            'Las órdenes nuevas aparecerán en la lista en unos segundos.',
+        )
+    except MLPullError as e:
+        messages.error(request, f'Error al disparar sincronización: {e}')
+    except Exception as e:
+        messages.error(request, f'Error inesperado: {e}')
+    return redirect('ventas:mercadolibre_pending_items')
 
 
 # ─── API: conteo de pedidos WooCommerce sin procesar ────────────

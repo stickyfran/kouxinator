@@ -556,6 +556,17 @@ class PedidoExternoVinculo(models.Model):
         Pedido, on_delete=models.CASCADE, related_name='origenes_externos', verbose_name='Pedido'
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # Status sync from ML
+    ml_last_status = models.CharField(
+        max_length=20, blank=True, default='',
+        verbose_name='Último status ML conocido',
+        help_text='Último status reportado por Mercado Libre (paid, shipped, delivered, etc).',
+    )
+    ml_last_sync_at = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name='Última sincronización de status ML',
+        help_text='Cuándo se consultó por última vez el status desde ML.',
+    )
 
     class Meta:
         verbose_name = 'Vínculo pedido externo'
@@ -624,3 +635,65 @@ class MercadoLibreToken(models.Model):
 
     def __str__(self):
         return f'ML token seller={self.seller_id or "?"}'
+
+
+class MLPendingItem(models.Model):
+    """Items de ML que no pudieron vincularse automaticamente a un Modelo local."""
+    ml_order_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Order ID')
+    ml_item_id = models.CharField(max_length=32, db_index=True, verbose_name='ML Item ID')
+    ml_item_title = models.CharField(max_length=255, blank=True, default='', verbose_name='Titulo del item ML')
+    quantity = models.PositiveIntegerField(default=1, verbose_name='Cantidad')
+    unit_price = models.DecimalField(max_digits=16, decimal_places=2, default=0, verbose_name='Precio unitario')
+    resolved = models.BooleanField(default=False, verbose_name='Resuelto')
+    suggested_modelo = models.ForeignKey(
+        'produccion.Modelo', on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Modelo sugerido',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Creado')
+
+    class Meta:
+        verbose_name = 'Item ML pendiente de vinculo'
+        verbose_name_plural = 'Items ML pendientes de vinculo'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.ml_item_title or self.ml_item_id} x{self.quantity} — ML Order #{self.ml_order_id}'
+
+
+class MLOrderClaim(models.Model):
+    """Reclamo de Mercado Libre vinculado a un Pedido local."""
+    pedido = models.ForeignKey(
+        Pedido, on_delete=models.CASCADE, related_name='ml_claims',
+        verbose_name='Pedido',
+    )
+    ml_claim_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Claim ID')
+    ml_order_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Order ID')
+    claim_type = models.CharField(
+        max_length=30, blank=True, default='',
+        verbose_name='Tipo de reclamo',
+        help_text='Tipo: cancel_order, return, exchange, complain.',
+    )
+    status = models.CharField(
+        max_length=20, blank=True, default='open',
+        verbose_name='Estado',
+        choices=[
+            ('open', 'Abierto'),
+            ('under_review', 'En revisión'),
+            ('resolved', 'Resuelto'),
+            ('closed', 'Cerrado'),
+        ],
+        help_text='Estado del reclamo.',
+    )
+    raw_json = models.JSONField(default=dict, blank=True, verbose_name='Datos crudos')
+    date_created = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de creación en ML')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Importado en')
+    synced_at = models.DateTimeField(auto_now=True, verbose_name='Última sincronización')
+
+    class Meta:
+        verbose_name = 'Reclamo Mercado Libre'
+        verbose_name_plural = 'Reclamos Mercado Libre'
+        ordering = ['-date_created']
+        unique_together = [('ml_claim_id', 'ml_order_id')]
+
+    def __str__(self):
+        return f'Claim {self.ml_claim_id} ({self.claim_type}) — Pedido #{self.pedido_id}'

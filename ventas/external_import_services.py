@@ -443,6 +443,7 @@ def import_mercadolibre_order(
     request,
     order: dict,
     dry_run: bool = False,
+    allow_partial: bool = False,
 ) -> tuple[Pedido | None, list[str]]:
     oid = str(order.get('id', ''))
     if not oid:
@@ -465,8 +466,26 @@ def import_mercadolibre_order(
         unit = _decimal(row.get('unit_price'))
         link = ModeloMercadoLibre.objects.filter(ml_item_id=item_id).select_related('modelo').first()
         if not link:
-            warnings.append(f'Sin vínculo ModeloMercadoLibre para item_id={item_id}')
-            continue
+            msg = f'Sin vínculo ModeloMercadoLibre para item_id={item_id}'
+            if allow_partial:
+                warnings.append(msg)
+                # Save as pending item for later review
+                try:
+                    from ventas.models import MLPendingItem
+                    MLPendingItem.objects.get_or_create(
+                        ml_order_id=oid,
+                        ml_item_id=item_id,
+                        defaults={
+                            'ml_item_title': str(it.get('title', '') or ''),
+                            'quantity': qty,
+                            'unit_price': unit,
+                        },
+                    )
+                except Exception:
+                    pass  # Non-critical, just logging
+                continue
+            else:
+                raise ValueError(msg)
         items_data.append({
             'modelo_pk': link.modelo_id,
             'precio': unit,
@@ -474,7 +493,13 @@ def import_mercadolibre_order(
         })
 
     if not items_data:
-        raise ValueError('No hay líneas importables: cargá vínculos en Publicaciones Mercado Libre.')
+        if not allow_partial:
+            raise ValueError('No hay líneas importables: cargá vínculos en Publicaciones Mercado Libre.')
+        else:
+            raise ValueError(
+                'No hay líneas importables: ningún ítem tiene vínculo ModeloMercadoLibre. '
+                'Revisá las publicaciones en "Publicaciones Mercado Libre".'
+            )
 
     canal = _resolve_canal_mercadolibre()
     if not canal:
@@ -495,6 +520,27 @@ def import_mercadolibre_order(
     buyer = order.get('buyer') or {}
     nombre_comprador = (buyer.get('nickname') or '').strip() or 'Cliente ML'
 
+    # ── Shipping address from ML order ──
+    shipping = order.get('shipping') or {}
+    receiver = shipping.get('receiver_address') or {}
+    if receiver:
+        street = (receiver.get('street_name') or '').strip()
+        number = str(receiver.get('street_number', '') or '')
+        direccion_envio = f'{street} {number}'.strip()
+        city = (receiver.get('city', {}).get('name') if isinstance(receiver.get('city'), dict) else '') or ''
+        state = (receiver.get('state', {}).get('name') if isinstance(receiver.get('state'), dict) else '') or ''
+        localidad_envio = f'{city}, {state}'.strip(', ')
+        zip_code = (receiver.get('zip_code') or '').strip()
+        if zip_code:
+            direccion_envio = f'{direccion_envio}, CP {zip_code}'.strip(', ')
+        requiere_envio = True
+        telefono_envio = (receiver.get('phone') or '').strip() or (buyer.get('phone', {}).get('number') if isinstance(buyer.get('phone'), dict) else '') or ''
+    else:
+        direccion_envio = ''
+        localidad_envio = ''
+        requiere_envio = False
+        telefono_envio = ''
+
     metodo_pago = MetodoPago.objects.filter(activo=True).first()
 
     modelo_pks = [i['modelo_pk'] for i in items_data]
@@ -511,9 +557,11 @@ def import_mercadolibre_order(
         available = stock_disponible.get(item['modelo_pk'], 0)
         if available < item['cantidad']:
             m = modelos_bulk[item['modelo_pk']]
-            raise ValueError(
-                f'Stock insuficiente para {m}: ML pide {item["cantidad"]}, hay {available}.'
-            )
+            msg = f'Stock insuficiente para {m}: ML pide {item["cantidad"]}, hay {available}.'
+            if allow_partial:
+                warnings.append(msg)
+            else:
+                raise ValueError(msg)
 
     if dry_run:
         return None, warnings
@@ -527,21 +575,29 @@ def import_mercadolibre_order(
             metodo_pago=metodo_pago,
             moneda_pago='ARS',
             monto_sena=Decimal('0'),
-            telefono_envio='',
-            direccion_envio='',
-            localidad_envio='',
+            telefono_envio=telefono_envio[:50] if telefono_envio else '',
+            direccion_envio=direccion_envio or '',
+            localidad_envio=localidad_envio or '',
             notas=f'Importado Mercado Libre #{oid}',
-            requiere_envio=False,
-            estado_envio='',
+            requiere_envio=requiere_envio,
+            estado_envio='ENVIAR' if requiere_envio else '',
         )
         audit_crear(request, pedido)
 
         for item in items_data:
             item_modelo = modelos_bulk[item['modelo_pk']]
-            for _ in range(item['cantidad']):
+            qty_remaining = item['cantidad']
+            while qty_remaining > 0:
                 unidad = item_modelo.unidades.filter(q_stock_disponible_local()).first()
                 if not unidad:
-                    raise ValueError(f'Sin unidad disponible de {item_modelo}.')
+                    if allow_partial:
+                        warnings.append(
+                            f'Solo {item["cantidad"] - qty_remaining} de {item["cantidad"]} unidades '
+                            f'disponibles para {item_modelo}. Las restantes quedan pendientes.'
+                        )
+                        break
+                    else:
+                        raise ValueError(f'Sin unidad disponible de {item_modelo}.')
                 DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
                 detalle = DetallePedido.objects.create(
                     pedido=pedido,
@@ -565,9 +621,19 @@ def import_mercadolibre_order(
                     unidad.deposito = None
                 unidad.save()
                 audit_crear(request, detalle)
+                qty_remaining -= 1
 
         pedido.calcular_total()
         sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+
+        # Verificar que al menos un item fue asignado antes de crear el vínculo
+        if not pedido.items.exists():
+            # No se asignó ningún ítem; limpiar el pedido huérfano
+            pedido.delete()
+            raise ValueError(
+                'allow_partial=True pero ningún ítem pudo asignarse. '
+                'Revisá stock disponible y vínculos ModeloMercadoLibre.'
+            )
 
         PedidoExternoVinculo.objects.create(
             source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
