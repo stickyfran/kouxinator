@@ -108,6 +108,10 @@
                 <h1 class="text-xl font-bold text-slate-800"><i class="fas fa-bolt text-amber-500 mr-2"></i>Venta Rápida</h1>
                 <p class="text-xs text-slate-500 mt-0.5">Registrá una venta directa desde el stock.</p>
             </div>
+            <button type="button" id="btnAgregarArreglo" class="text-xs font-bold text-rose-600 hover:text-rose-800 transition whitespace-nowrap">
+                <i class="fas fa-tools mr-1"></i>Arreglo
+            </button>
+            <span class="text-slate-300 mx-4 select-none">|</span>
             <button type="button" id="btnAgregarItem" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition whitespace-nowrap">
                 <i class="fas fa-plus mr-1"></i>Otro modelo
             </button>
@@ -291,11 +295,13 @@
     const todosModelos = {{ todos_modelos_json|safe }};
     const esquemasPrecios = {{ esquemas_precios_json|safe }};
     const metodosPago = {{ metodos_pago_json|safe }};
+    const talleresConfeccion = {{ talleres_confeccion_json|safe }};
     const CLIENTE_URUGUAY_PK = '{{ cliente_uruguay_pk|default_if_none:"" }}';
     let PREV_MODO_CLIENTE_VENTA = '{{ canal_modo_inicial }}';
     let itemIndex = 1;
     let customIndex = 0;
     let producirIndex = 0;
+    let arregloIndex = 0;
     let prefillRefIdx = 0;  // índice para consumir items de referencia en pre-selección
     const prefillReferenceItems = {{ prefill_reference_items_json|default:"[]"|safe }};
 
@@ -934,6 +940,68 @@
         precioInput.addEventListener('input', recalcTotal);
         cantInput.addEventListener('input', recalcTotal);
 
+        row.querySelector('.btn-remove-item').addEventListener('click', function() {
+            row.remove();
+            recalcTotal();
+            toggleSenaVisibility();
+        });
+
+        toggleSenaVisibility();
+    });
+
+    // ── AGREGAR ARREGLO ──────────────────────────────────
+    document.getElementById('btnAgregarArreglo').addEventListener('click', function() {
+        const aidx = arregloIndex++;
+        const metodoOpts = metodosPago.map((m, i) =>
+            `<option value="${m.pk}" ${i === 0 ? 'selected' : ''}>${m.nombre}</option>`
+        ).join('');
+        const tallerOpts = talleresConfeccion.map(t =>
+            `<option value="${t.pk}">${t.nombre}</option>`
+        ).join('');
+
+        const row = document.createElement('div');
+        row.className = 'item-row arreglo-row bg-rose-50 rounded-lg p-3 border border-rose-200';
+        row.innerHTML = `
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full uppercase"><i class="fas fa-tools mr-1"></i>Arreglo — Cliente trae</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <input type="text" name="arreglo[${aidx}][descripcion]" placeholder="Descripción del arreglo..." required
+                    class="flex-1 min-w-40 border border-rose-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none placeholder-slate-400">
+                <input type="number" name="arreglo[${aidx}][cantidad]" value="1" min="1" step="1"
+                    class="w-12 border border-slate-300 rounded px-1.5 py-1 text-xs text-center item-cantidad">
+                <input type="text" inputmode="numeric" name="arreglo[${aidx}][precio]" value="" data-pf placeholder="0"
+                    class="w-20 border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-right item-precio">
+                <select name="arreglo[${aidx}][metodo_pago]" class="item-metodo border border-slate-300 rounded px-1.5 py-1 text-xs">
+                    ${metodoOpts}
+                </select>
+                <select name="arreglo[${aidx}][moneda]" class="item-moneda border border-slate-300 rounded px-1.5 py-1 text-xs">
+                    <option value="ARS" selected>ARS</option>
+                    <option value="USD">USD</option>
+                </select>
+                <button type="button" class="btn-remove-item text-red-400 hover:text-red-600 text-sm transition" title="Quitar"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="mt-2 flex flex-wrap items-end gap-x-2 gap-y-1">
+                <div class="flex-1 min-w-[10rem]">
+                    <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Taller de confección</label>
+                    <select name="arreglo[${aidx}][taller_confeccion_id]" required
+                        class="w-full border border-rose-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none">
+                        <option value="">— Elegir taller —</option>
+                        ${tallerOpts}
+                    </select>
+                </div>
+                <div class="flex-[2] min-w-[12rem]">
+                    <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Notas de producción</label>
+                    <input type="text" name="arreglo[${aidx}][notas]" placeholder="Detalles para el taller (opcional)..."
+                        class="w-full border border-rose-200 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none placeholder-slate-400">
+                </div>
+            </div>
+        `;
+        document.getElementById('itemsContainer').appendChild(row);
+        PrecioFormatter.init(row);
+
+        row.querySelector('.item-precio').addEventListener('input', recalcTotal);
+        row.querySelector('.item-cantidad').addEventListener('input', recalcTotal);
         row.querySelector('.btn-remove-item').addEventListener('click', function() {
             row.remove();
             recalcTotal();

@@ -117,7 +117,10 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
-                            {% if unidad.modelo %}
+                            {% if unidad.es_arreglo %}
+                            <div class="font-semibold text-rose-700"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
+                            <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
+                            {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
                             {% else %}
@@ -213,7 +216,10 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
-                            {% if unidad.modelo %}
+                            {% if unidad.es_arreglo %}
+                            <div class="font-semibold text-rose-700"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
+                            <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
+                            {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
                             {% else %}
@@ -337,11 +343,14 @@
                         </td>
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
                         <td class="px-4 py-3">
-                            {% if unidad.modelo %}
+                            {% if unidad.es_arreglo %}
+                            <div class="font-semibold text-rose-700 flex items-center gap-2 flex-wrap"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
+                            <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
+                            {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
                                 {{ unidad.modelo.nombre }}
                                 {% if unidad.es_arreglo %}
-                                <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700">
+                                <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-700">
                                     <i class="fas fa-tools"></i> Arreglo
                                 </span>
                                 {% endif %}
@@ -900,7 +909,10 @@
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ unidad.pk }}</td>
                         <td class="px-3 py-2">
-                            {% if unidad.modelo %}
+                            {% if unidad.es_arreglo %}
+                            <div class="font-semibold text-rose-700 text-xs"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
+                            <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
+                            {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800 text-xs">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
                             {% else %}

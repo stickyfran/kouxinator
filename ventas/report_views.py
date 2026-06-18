@@ -114,7 +114,7 @@ def _annual_series(year):
 
     dp_qs = (
         DetallePedido.objects
-        .filter(pedido__fecha_creacion__gte=start_local, pedido__fecha_creacion__lt=end_local)
+        .filter(pedido__fecha_creacion__gte=start_local, pedido__fecha_creacion__lt=end_local, tipo_item='VENTA')
         .select_related('pedido__cliente')
         .only('id', 'pedido__fecha_creacion', 'pedido__cliente__es_mayorista')
     )
@@ -572,20 +572,25 @@ def reports_dashboard(request):
     modelos = list(
         Modelo.objects.annotate(
             total_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
-            unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False)),
+            unidades_vendidas=Count('unidades', filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False, unidades__es_arreglo=False)),
             costo_promedio=Avg(
                 F('unidades__costo_corte_real') + F('unidades__costo_confeccion_real'),
                 filter=Q(unidades__is_deleted=False),
                 output_field=DecimalField()
             ),
             ingreso_total=Coalesce(
-                Sum('unidades__detallepedido__precio_final_cobrado', filter=Q(unidades__is_deleted=False, unidades__detallepedido__is_deleted=False)),
+                Sum('unidades__detallepedido__precio_final_cobrado',
+                    filter=Q(
+                        unidades__is_deleted=False,
+                        unidades__detallepedido__is_deleted=False,
+                        unidades__detallepedido__tipo_item='VENTA',
+                    )),
                 0, output_field=DecimalField()
             ),
             costo_talleres_vendidos=Coalesce(
                 Sum(
                     F('unidades__costo_corte_real') + F('unidades__costo_confeccion_real'),
-                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False, unidades__es_arreglo=False),
                     output_field=DecimalField()
                 ),
                 0, output_field=DecimalField()
@@ -593,7 +598,7 @@ def reports_dashboard(request):
             costo_corte_vendido=Coalesce(
                 Sum(
                     'unidades__costo_corte_real',
-                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False, unidades__es_arreglo=False),
                     output_field=DecimalField(),
                 ),
                 0, output_field=DecimalField(),
@@ -601,7 +606,7 @@ def reports_dashboard(request):
             costo_confeccion_vendido=Coalesce(
                 Sum(
                     'unidades__costo_confeccion_real',
-                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False),
+                    filter=Q(unidades__estado_produccion='VENDIDO', unidades__is_deleted=False, unidades__es_arreglo=False),
                     output_field=DecimalField(),
                 ),
                 0, output_field=DecimalField(),
@@ -650,6 +655,7 @@ def reports_dashboard(request):
         DetallePedido.objects
         .filter(
             is_deleted=False,
+            tipo_item='VENTA',
         )
         .filter(
             Q(unidad_fisica__estado_produccion='VENDIDO', unidad_fisica__is_deleted=False)
@@ -711,7 +717,7 @@ def reports_dashboard(request):
     )
     total_stock = len(stock_modelo_ids)
     stock_conteo = Counter(stock_modelo_ids)
-    total_vendidas = UnidadFisica.objects.filter(estado_produccion='VENDIDO').count()
+    total_vendidas = UnidadFisica.objects.filter(estado_produccion='VENDIDO', es_arreglo=False).count()
 
     # ─── Sales by canal ───
     canal_stats = CanalVenta.objects.annotate(

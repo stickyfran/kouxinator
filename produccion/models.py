@@ -29,6 +29,7 @@ def q_stock_disponible_local(prefix: str = '') -> Q:
         f'{p}is_deleted': False,
         f'{p}deposito__isnull': True,
         f'{p}pedido__isnull': True,
+        f'{p}es_arreglo': False,
     })
     libre = Q(**{f'{p}detallepedido__isnull': True}) | Q(**{f'{p}detallepedido__is_deleted': True})
     return base & libre

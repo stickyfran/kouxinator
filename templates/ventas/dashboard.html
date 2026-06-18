@@ -80,7 +80,10 @@
                         <div class="space-y-1">
                             {% for detalle in p.items.all %}
                             <div class="text-xs">
-                                {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                                {% if detalle.tipo_item == 'ARREGLO' %}
+                                <span class="font-semibold text-rose-700"><i class="fas fa-tools text-rose-500 mr-0.5"></i>{{ detalle.descripcion|default:detalle.unidad_fisica.notas_medidas|default:"Arreglo" }}</span>
+                                <span class="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-700 ml-1"><i class="fas fa-tools"></i> Arreglo</span>
+                                {% elif detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
                                 <span class="font-semibold text-slate-700">{{ detalle.unidad_fisica.modelo.nombre }}</span>
                                 <span class="text-slate-500">· {{ detalle.unidad_fisica.modelo.color }} · {{ detalle.unidad_fisica.modelo.talle }}</span>
                                 {% elif detalle.unidad_fisica %}

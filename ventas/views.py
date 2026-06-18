@@ -23,7 +23,7 @@ from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
 from .pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
 from .pedido_produccion_cancel import cancelar_produccion_pedido
 from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
-from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, q_stock_disponible_local
+from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, Taller, q_stock_disponible_local
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required, tiene_permiso
 
@@ -1369,6 +1369,11 @@ def pedido_detail(request, pk):
                 'pk', 'nombre', 'precio_estandar_confeccion',
             ).order_by('nombre')
         ),
+        'talleres_corte': list(
+            Taller.objects.filter(tipo__in=['CORTE', 'AMBOS']).only(
+                'pk', 'nombre', 'precio_estandar_corte',
+            ).order_by('nombre')
+        ),
         'ml_claims': ml_claims,
     })
 
@@ -1999,6 +2004,234 @@ def detalle_arreglo(request, pk):
 
 
 @login_required
+@permiso_required('ventas.editar')
+def detalle_reasignar_taller_arreglo(request, pk):
+    """Reasigna taller de confección a un item arreglo y lo envía a CONFECCION."""
+    from produccion.models import Taller
+
+    detalle = get_object_or_404(
+        DetallePedido.objects.select_related('pedido', 'unidad_fisica'), pk=pk
+    )
+    pedido = detalle.pedido
+    unidad = detalle.unidad_fisica
+
+    if request.method != 'POST':
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    taller_confeccion_id = request.POST.get('taller_confeccion_id', '').strip()
+    notas = request.POST.get('notas', '').strip()
+
+    if not taller_confeccion_id:
+        messages.error(request, 'Seleccioná un taller de confección.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    try:
+        taller_conf = Taller.objects.get(
+            pk=int(taller_confeccion_id), tipo__in=['CONFECCION', 'AMBOS']
+        )
+    except (Taller.DoesNotExist, ValueError):
+        messages.error(request, 'Taller de confección no válido.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    with transaction.atomic():
+        antes_d = snapshot(detalle)
+        detalle.tipo_item = 'ARREGLO'
+
+        if unidad:
+            antes_u = snapshot(unidad)
+            unidad.es_arreglo = True
+            unidad.estado_produccion = 'CONFECCION'
+            unidad.taller_confeccion = taller_conf
+            if taller_conf.precio_estandar_confeccion:
+                unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+            unidad.fecha_confeccion = timezone.now()
+            unidad.fecha_vendido = None
+
+            if notas:
+                if unidad.notas_produccion:
+                    unidad.notas_produccion = f"{unidad.notas_produccion}\n[REASIGNACION ARREGLO] {notas}"
+                else:
+                    unidad.notas_produccion = f"[REASIGNACION ARREGLO] {notas}"
+
+            unidad.save()
+            audit_editar(request, unidad, antes_u)
+
+        detalle.save(update_fields=['tipo_item'])
+        audit_editar(request, detalle, antes_d)
+
+    messages.success(
+        request,
+        f'Item #{detalle.pk} reasignado a taller {taller_conf.nombre}.'
+    )
+    return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+def pedido_convertir_arreglo(request, pk):
+    """Convierte todos los items de un pedido existente a tipo arreglo.
+
+    - DetallePedido.tipo_item → 'ARREGLO'
+    - UnidadFisica.es_arreglo → True
+    - UnidadFisica en VENDIDO → CONFECCION (con taller asignado)
+    - Pedido estado_logistico → 'En Producción'
+    """
+    from produccion.models import Taller
+
+    pedido = get_object_or_404(Pedido.objects.prefetch_related('items__unidad_fisica'), pk=pk)
+
+    if request.method != 'POST':
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    taller_confeccion_id = request.POST.get('taller_confeccion_id', '').strip()
+    notas = request.POST.get('notas', '').strip()
+
+    if not taller_confeccion_id:
+        messages.error(request, 'Seleccioná un taller de confección.')
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    try:
+        taller_conf = Taller.objects.get(
+            pk=int(taller_confeccion_id), tipo__in=['CONFECCION', 'AMBOS']
+        )
+    except (Taller.DoesNotExist, ValueError):
+        messages.error(request, 'Taller de confección no válido.')
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    detalles = list(pedido.items.filter(is_deleted=False).select_related('unidad_fisica'))
+
+    if not detalles:
+        messages.error(request, 'El pedido no tiene items para convertir.')
+        return redirect('ventas:pedido_detail', pk=pk)
+
+    with transaction.atomic():
+        antes_pedido = snapshot(pedido)
+
+        for detalle in detalles:
+            antes_d = snapshot(detalle)
+
+            # Marcar detalle como arreglo
+            detalle.tipo_item = 'ARREGLO'
+
+            if detalle.unidad_fisica:
+                unidad = detalle.unidad_fisica
+                antes_u = snapshot(unidad)
+                unidad.es_arreglo = True
+
+                # Arreglo: todas las unidades van directo a CONFECCION (saltan CORTE)
+                if unidad.estado_produccion != 'CONFECCION':
+                    unidad.estado_produccion = 'CONFECCION'
+                    unidad.taller_confeccion = taller_conf
+                    if taller_conf.precio_estandar_confeccion:
+                        unidad.costo_confeccion_real = taller_conf.precio_estandar_confeccion
+                    unidad.fecha_confeccion = timezone.now()
+                    # Limpiar fecha de venta si estaba VENDIDO
+                    unidad.fecha_vendido = None
+                    # NO limpiar taller_corte: si se "Vuelve Atrás" desde confección,
+                    # la unidad queda en CORTE_LISTO y necesita taller_corte para ser visible.
+
+                if notas:
+                    if unidad.notas_produccion:
+                        unidad.notas_produccion = f"{unidad.notas_produccion}\n[CONVERSION ARREGLO] {notas}"
+                    else:
+                        unidad.notas_produccion = f"[CONVERSION ARREGLO] {notas}"
+
+                unidad.save()
+                audit_editar(request, unidad, antes_u)
+
+            detalle.save(update_fields=['tipo_item'])
+            audit_editar(request, detalle, antes_d)
+
+        # Actualizar estado del pedido a "En Producción"
+        estado_prod, _ = EstadoPedido.objects.get_or_create(
+            nombre='En Producción',
+            defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+        )
+        pedido.estado_logistico = estado_prod
+        pedido.save(update_fields=['estado_logistico'])
+        audit_editar(request, pedido, antes_pedido)
+
+    messages.success(
+        request,
+        f'Pedido #{pedido.pk} convertido a arreglo. '
+        f'{sum(1 for d in detalles if d.unidad_fisica and d.unidad_fisica.estado_produccion == "CONFECCION")} '
+        f'unidad(es) enviada(s) a {taller_conf.nombre}.'
+    )
+    return redirect('ventas:pedido_detail', pk=pk)
+
+
+@login_required
+@permiso_required('ventas.editar')
+def detalle_enviar_a_corte(request, pk):
+    """Envía una unidad PENDIENTE a un taller de corte desde el detalle del pedido."""
+    from produccion.models import Taller
+
+    detalle = get_object_or_404(
+        DetallePedido.objects.select_related('pedido', 'unidad_fisica'), pk=pk
+    )
+    pedido = detalle.pedido
+    unidad = detalle.unidad_fisica
+
+    if request.method != 'POST':
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    if not unidad:
+        messages.error(request, 'Este ítem no tiene unidad física asociada.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    if unidad.estado_produccion != 'PENDIENTE':
+        messages.error(
+            request,
+            f'La unidad está en estado "{unidad.get_estado_produccion_display()}", '
+            f'solo se pueden enviar a corte unidades Pendientes.'
+        )
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    taller_corte_id = request.POST.get('taller_corte_id', '').strip()
+
+    if not taller_corte_id:
+        messages.error(request, 'Seleccioná un taller de corte.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    try:
+        taller_corte = Taller.objects.get(
+            pk=int(taller_corte_id), tipo__in=['CORTE', 'AMBOS']
+        )
+    except (Taller.DoesNotExist, ValueError):
+        messages.error(request, 'Taller de corte no válido.')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+    with transaction.atomic():
+        antes_unidad = snapshot(unidad)
+
+        # Asignar taller de corte y avanzar a CORTE
+        unidad.taller_corte = taller_corte
+        if taller_corte.precio_estandar_corte:
+            unidad.costo_corte_real = taller_corte.precio_estandar_corte
+        unidad.avanzar_estado('CORTE')
+        unidad.save()
+        audit_editar(request, unidad, antes_unidad)
+
+        # Asegurar que el pedido esté en "En Producción"
+        estado_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+        if estado_nombre != 'En Producción':
+            antes_pedido = snapshot(pedido)
+            estado_prod, _ = EstadoPedido.objects.get_or_create(
+                nombre='En Producción',
+                defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+            )
+            pedido.estado_logistico = estado_prod
+            pedido.save(update_fields=['estado_logistico'])
+            audit_editar(request, pedido, antes_pedido)
+
+    messages.success(
+        request,
+        f'Unidad #{unidad.pk} enviada a corte en {taller_corte.nombre}.'
+    )
+    return redirect('ventas:pedido_detail', pk=pedido.pk)
+
+
+@login_required
 @permiso_required('ventas.ver')
 def unidad_historial(request, pk):
     """Historial completo de una UnidadFisica: producción, pedidos, movimientos."""
@@ -2466,6 +2699,32 @@ def venta_rapida(request, modelo_pk=None):
                     pass
             k += 1
 
+        # Recoger items de arreglo (cliente trae, va directo a confección)
+        arreglo_items = []
+        a = 0
+        while f'arreglo[{a}][descripcion]' in request.POST:
+            a_desc = request.POST.get(f'arreglo[{a}][descripcion]', '').strip()
+            a_precio = request.POST.get(f'arreglo[{a}][precio]', '0')
+            a_cantidad = request.POST.get(f'arreglo[{a}][cantidad]', '1')
+            a_metodo = request.POST.get(f'arreglo[{a}][metodo_pago]', '')
+            a_moneda = request.POST.get(f'arreglo[{a}][moneda]', 'ARS')
+            a_taller_id = request.POST.get(f'arreglo[{a}][taller_confeccion_id]', '').strip()
+            a_notas = request.POST.get(f'arreglo[{a}][notas]', '').strip()
+            if a_desc and a_precio and a_taller_id:
+                try:
+                    arreglo_items.append({
+                        'descripcion': a_desc,
+                        'precio': Decimal(a_precio),
+                        'cantidad': int(a_cantidad),
+                        'metodo_pago': a_metodo,
+                        'moneda': a_moneda,
+                        'taller_confeccion_id': int(a_taller_id),
+                        'notas': a_notas,
+                    })
+                except (ValueError, InvalidOperation):
+                    pass
+            a += 1
+
         # Seña
         monto_sena_str = request.POST.get('monto_sena', '0').strip()
         try:
@@ -2473,7 +2732,7 @@ def venta_rapida(request, modelo_pk=None):
         except InvalidOperation:
             monto_sena = Decimal('0')
 
-        if not items_data and not custom_items and not producir_items:
+        if not items_data and not custom_items and not producir_items and not arreglo_items:
             messages.error(request, 'Agregá al menos un item al pedido.')
             return _redirect_back()
 
@@ -2541,7 +2800,7 @@ def venta_rapida(request, modelo_pk=None):
         envio_requerido = requiere_envio
 
         # Si hay items a producir o personalizados, el estado es "En Producción"
-        tiene_produccion = len(producir_items) > 0 or len(custom_items) > 0
+        tiene_produccion = len(producir_items) > 0 or len(custom_items) > 0 or len(arreglo_items) > 0
         if tiene_produccion:
             estado, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
 
@@ -2700,6 +2959,40 @@ def venta_rapida(request, modelo_pk=None):
                     audit_crear(request, unidad)
                     audit_crear(request, detalle)
 
+            # Crear items de arreglo (cliente trae, directo a CONFECCION)
+            talleres_arreglo = Taller.objects.in_bulk(
+                [item['taller_confeccion_id'] for item in arreglo_items]
+            )
+            for aitem in arreglo_items:
+                mp_a, mon_a = _resolve_metodo_moneda_from_post(aitem['metodo_pago'], aitem['moneda'])
+                taller_conf = talleres_arreglo.get(aitem['taller_confeccion_id'])
+                if not taller_conf:
+                    continue
+                for _ in range(aitem['cantidad']):
+                    unidad = UnidadFisica.objects.create(
+                        modelo=None,
+                        es_personalizada=True,
+                        es_arreglo=True,
+                        notas_medidas=aitem['descripcion'],
+                        notas_produccion=aitem.get('notas', ''),
+                        estado_produccion='CONFECCION',
+                        taller_confeccion=taller_conf,
+                        fecha_confeccion=timezone.now(),
+                        pedido=pedido,
+                    )
+                    detalle = DetallePedido.objects.create(
+                        pedido=pedido,
+                        unidad_fisica=unidad,
+                        descripcion=aitem['descripcion'],
+                        precio_final_cobrado=aitem['precio'],
+                        estado_previo='CONFECCION',
+                        tipo_item='ARREGLO',
+                        metodo_pago=mp_a,
+                        moneda_pago=mon_a,
+                    )
+                    audit_crear(request, unidad)
+                    audit_crear(request, detalle)
+
             pedido.calcular_total()
             sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
 
@@ -2736,6 +3029,10 @@ def venta_rapida(request, modelo_pk=None):
 
     cu_vr = cliente_mayorista_uruguay()
 
+    talleres_conf = list(
+        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).order_by('nombre')
+    )
+
     return render(request, 'ventas/venta_rapida.html', {
         'modelo': modelo,
         'stock_count': stock_count,
@@ -2759,6 +3056,11 @@ def venta_rapida(request, modelo_pk=None):
         'prefill_reference_items_json': prefill_reference_items_json,
         'canal_modo_inicial': canal_modo_cliente(canal_inicial_nombre),
         'cliente_uruguay_pk': cu_vr.pk if cu_vr else '',
+        'talleres_confeccion': talleres_conf,
+        'talleres_confeccion_json': json.dumps(
+            [{'pk': t.pk, 'nombre': t.nombre} for t in talleres_conf],
+            cls=DjangoJSONEncoder,
+        ),
     })
 
 
@@ -3794,7 +4096,7 @@ def reportes_mensuales(request):
         
         detalles_mes = (
             DetallePedido.objects
-            .filter(pedido__in=pedidos_mes, is_deleted=False)
+            .filter(pedido__in=pedidos_mes, is_deleted=False, tipo_item='VENTA')
             .select_related('unidad_fisica__modelo')
             .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
         )
@@ -3822,13 +4124,15 @@ def reportes_mensuales(request):
             pedido__fecha_creacion__month=mes_año.month
         )
         
-        # Separar por tipo de cliente del pedido
+        # Separar por tipo de cliente del pedido (excluir arreglos)
         confeccionados_mayorista = unidades_mes.filter(
-            pedido__cliente__es_mayorista=True
+            pedido__cliente__es_mayorista=True,
+            es_arreglo=False,
         ).count()
-        
+
         confeccionados_minorista = unidades_mes.filter(
-            Q(pedido__cliente__es_mayorista=False) | Q(pedido__cliente__isnull=True)
+            Q(pedido__cliente__es_mayorista=False) | Q(pedido__cliente__isnull=True),
+            es_arreglo=False,
         ).count()
         
         costo_insumos = Decimal('0')

@@ -51,6 +51,9 @@ urlpatterns = [
     path('detalles/<int:pk>/costos/', views.detalle_costos_update, name='detalle_costos_update'),
     path('detalles/<int:pk>/precio/', views.detalle_precio_update, name='detalle_precio_update'),
     path('detalles/<int:pk>/arreglo/', views.detalle_arreglo, name='detalle_arreglo'),
+    path('detalles/<int:pk>/reasignar-taller-arreglo/', views.detalle_reasignar_taller_arreglo, name='detalle_reasignar_taller_arreglo'),
+    path('pedidos/<int:pk>/convertir-a-arreglo/', views.pedido_convertir_arreglo, name='pedido_convertir_arreglo'),
+    path('detalles/<int:pk>/enviar-a-corte/', views.detalle_enviar_a_corte, name='detalle_enviar_a_corte'),
 
     # Historial de Unidad Física
     path('unidades/<int:pk>/historial/', views.unidad_historial, name='unidad_historial'),

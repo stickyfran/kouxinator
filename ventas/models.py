@@ -236,6 +236,14 @@ class DetallePedido(SoftDeleteMixin):
         verbose_name="Estado previo de la unidad",
         help_text="Estado de la unidad antes de ser vendida, para restaurar al quitar"
     )
+    tipo_item = models.CharField(
+        max_length=20,
+        choices=[('VENTA', 'Venta normal'), ('ARREGLO', 'Arreglo / Reparación')],
+        default='VENTA',
+        db_index=True,
+        verbose_name="Tipo de ítem",
+        help_text="ARREGLO = item traído por el cliente, no cuenta como venta de unidad nueva.",
+    )
 
     # Costos manuales para ítems "libres / a producción" (sin unidad_fisica).
     # Se usan en reportes cuando no hay UnidadFisica para derivar costos reales.
