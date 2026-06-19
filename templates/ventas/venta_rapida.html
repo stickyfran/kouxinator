@@ -338,7 +338,74 @@
     let producirIndex = 0;
     let arregloIndex = 0;
     let prefillRefIdx = 0;  // índice para consumir items de referencia en pre-selección
+    var _refreshMode = false;  // flag para que refreshAllStockDropdowns no rompa cascadas existentes
     const prefillReferenceItems = {{ prefill_reference_items_json|default:"[]"|safe }};
+
+    // ── STOCK EFFECTIVE HELPERS ──────────────────────────────
+    /** Calculates how many units of each modelo_pk are already committed in other form rows. */
+    function getCommittedQtyByModeloPk() {
+        const committed = new Map();
+        document.querySelectorAll('#itemsContainer > .item-row').forEach(function(row) {
+            const pkInput = row.querySelector('.item-modelo-pk-input');
+            if (!pkInput || !String(pkInput.value || '').trim()) return;
+            const pk = String(pkInput.value).trim();
+            const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+            if (!Number.isFinite(qty) || qty < 1) return;
+            committed.set(pk, (committed.get(pk) || 0) + qty);
+        });
+        return committed;
+    }
+
+    /** Returns effective stock for a single modelo_pk (global − committed in other rows). */
+    function effectiveStockForModelo(modeloPkStr) {
+        const m = modelosStock.find(function(x) { return String(x.pk) === String(modeloPkStr); });
+        if (!m) return 0;
+        const committed = getCommittedQtyByModeloPk();
+        const used = committed.get(String(modeloPkStr)) || 0;
+        return Math.max(0, m.stock_disponible - used);
+    }
+
+    /** Rebuilds all stock cascade dropdowns to reflect current committed quantities.
+     *  Uses _refreshMode flag to prevent auto-selection and pkInput clearing. */
+    function refreshAllStockDropdowns() {
+        _refreshMode = true;
+        document.querySelectorAll('.item-modelo-select').forEach(function(select) {
+            var idx = parseInt(select.id.replace('modeloSelect', ''), 10);
+            if (isNaN(idx)) return;
+            var colorSelect = document.getElementById('colorSelect' + idx);
+            var talleSelect = document.getElementById('talleSelect' + idx);
+            
+            // Save ALL current cascade selections
+            var savedModelo = select.value;
+            var savedColor = colorSelect && !colorSelect.disabled ? colorSelect.value : '';
+            var savedTalle = talleSelect && !talleSelect.disabled ? talleSelect.value : '';
+            
+            // Rebuild modelo options (effective stock)
+            initModeloSelect(idx);
+            
+            // Restore modelo if still valid
+            if (savedModelo && Array.from(select.options).some(function(o) { return o.value === savedModelo; })) {
+                select.value = savedModelo;
+                // Rebuild colors (won't auto-select because _refreshMode=true)
+                window.updateColores(idx);
+                
+                // Restore color if still valid
+                if (savedColor && colorSelect && !colorSelect.disabled &&
+                    Array.from(colorSelect.options).some(function(o) { return o.value === savedColor; })) {
+                    colorSelect.value = savedColor;
+                    // Rebuild talles (won't clear pkInput because _refreshMode=true)
+                    window.updateTalles(idx);
+                    
+                    // Restore talle if still valid
+                    if (savedTalle && talleSelect && !talleSelect.disabled &&
+                        Array.from(talleSelect.options).some(function(o) { return o.value === savedTalle; })) {
+                        talleSelect.value = savedTalle;
+                    }
+                }
+            }
+        });
+        _refreshMode = false;
+    }
 
     // ── HELPERS ────────────────────────────────────────────
     function getDefaultMetodo() {
@@ -362,7 +429,10 @@
             const cantInput = row.querySelector('.item-cantidad');
             const metodoSel = row.querySelector('.item-metodo');
             if (precioInput) precioInput.addEventListener('input', recalcTotal);
-            if (cantInput) cantInput.addEventListener('input', recalcTotal);
+            if (cantInput) cantInput.addEventListener('input', function() {
+                recalcTotal();
+                refreshAllStockDropdowns();
+            });
             if (metodoSel) metodoSel.addEventListener('change', updatePricesByCanal);
         });
         toggleSenaVisibility();
@@ -431,11 +501,15 @@
             filterMetodosByCanal();
 
             row.querySelector('.item-precio').addEventListener('input', recalcTotal);
-            row.querySelector('.item-cantidad').addEventListener('input', recalcTotal);
+            row.querySelector('.item-cantidad').addEventListener('input', function() {
+                recalcTotal();
+                refreshAllStockDropdowns();
+            });
             row.querySelector('.item-metodo').addEventListener('change', updatePricesByCanal);
             row.querySelector('.btn-remove-item').addEventListener('click', function() {
                 row.remove();
                 recalcTotal();
+                refreshAllStockDropdowns();
             });
 
             // Avanzar el índice de referencia para la pre-selección manual
@@ -453,13 +527,19 @@
         const select = document.getElementById(`modeloSelect${index}`);
         if (!select) return;
 
+        const committed = getCommittedQtyByModeloPk();
         const unicos = new Map();
         modelosStock.forEach(m => {
             const key = `${m.nombre}|${m.genero}`;
             if (!unicos.has(key)) {
-                const stock = modelosStock.filter(x => x.nombre === m.nombre && x.genero === m.genero)
+                const totalStock = modelosStock.filter(x => x.nombre === m.nombre && x.genero === m.genero)
                     .reduce((sum, x) => sum + x.stock_disponible, 0);
-                unicos.set(key, { nombre: m.nombre, genero: m.genero, stock });
+                const totalUsed = modelosStock.filter(x => x.nombre === m.nombre && x.genero === m.genero)
+                    .reduce((sum, x) => sum + (committed.get(String(x.pk)) || 0), 0);
+                const effective = Math.max(0, totalStock - totalUsed);
+                if (effective > 0) {
+                    unicos.set(key, { nombre: m.nombre, genero: m.genero, stock: effective });
+                }
             }
         });
 
@@ -527,23 +607,29 @@
         const colores = [...new Set(filtered.map(m => m.color))];
 
         colorSelect.innerHTML = '<option value="">Color</option>';
+        const committed = getCommittedQtyByModeloPk();
         colores.forEach(c => {
-            const stock = filtered.filter(m => m.color === c).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const totalStock = filtered.filter(m => m.color === c).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const usedStock = filtered.filter(m => m.color === c).reduce((sum, m) => sum + (committed.get(String(m.pk)) || 0), 0);
+            const effective = Math.max(0, totalStock - usedStock);
+            if (effective === 0) return; // skip colors with no remaining stock
             const opt = document.createElement('option');
             opt.value = c;
-            opt.textContent = `${c} (${stock})`;
+            opt.textContent = `${c} (${effective})`;
             colorSelect.appendChild(opt);
         });
         colorSelect.disabled = false;
 
-        // Reset talle hasta que se elija color
+        // Reset talle hasta que se elija color (solo si no es refresh)
         talleSelect.innerHTML = '<option value="">Talle</option>';
         talleSelect.disabled = true;
         talleSelect.classList.remove('hidden');
-        clearModeloPk(index);
+        if (!_refreshMode) {
+            clearModeloPk(index);
+        }
 
-        // Primer color con stock al elegir modelo (el talle no se autoselecciona)
-        if (colores.length > 0) {
+        // Auto-seleccionar primer color SOLO si no estamos en modo refresh
+        if (!_refreshMode && colores.length > 0) {
             colorSelect.value = colores[0];
             updateTalles(index);
         }
@@ -561,7 +647,9 @@
         if (!modeloVal || !colorVal) {
             talleSelect.innerHTML = '<option value="">Talle</option>';
             talleSelect.disabled = true;
-            clearModeloPk(index);
+            if (!_refreshMode) {
+                clearModeloPk(index);
+            }
             return;
         }
 
@@ -578,24 +666,37 @@
             talleSelect.value = 'UNI';
             talleSelect.disabled = true;
             talleSelect.classList.add('hidden');
-            selectTalle(index);
+            if (!_refreshMode) {
+                selectTalle(index);
+            }
             return;
         }
 
         talleSelect.classList.remove('hidden');
         talleSelect.innerHTML = '<option value="">Talle</option>';
+        const committed = getCommittedQtyByModeloPk();
         talles.forEach(t => {
-            const stock = filtered.filter(m => m.talle === t).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const totalStock = filtered.filter(m => m.talle === t).reduce((sum, m) => sum + m.stock_disponible, 0);
+            const usedStock = filtered.filter(m => m.talle === t).reduce((sum, m) => sum + (committed.get(String(m.pk)) || 0), 0);
+            const effective = Math.max(0, totalStock - usedStock);
+            if (effective === 0) return; // skip talles with no remaining stock
             const opt = document.createElement('option');
             opt.value = t;
-            opt.textContent = `${t} (${stock})`;
+            opt.textContent = `${t} (${effective})`;
             talleSelect.appendChild(opt);
         });
 
         talleSelect.disabled = false;
 
-        // No autoseleccionar talle: el usuario elige explícitamente (salvo UNI oculto arriba).
-        clearModeloPk(index);
+        if (!_refreshMode) {
+            // Auto-seleccionar el primer talle disponible y completar cascade
+            if (talles.length > 0) {
+                talleSelect.value = talles[0];
+                selectTalle(index);
+            } else {
+                clearModeloPk(index);
+            }
+        }
     };
 
     // ── Talle change → Set PK + Precio ──────────────────────
@@ -922,12 +1023,19 @@
         filterMetodosByCanal();
 
         row.querySelector('.item-precio').addEventListener('input', recalcTotal);
-        row.querySelector('.item-cantidad').addEventListener('input', recalcTotal);
+        row.querySelector('.item-cantidad').addEventListener('input', function() {
+            recalcTotal();
+            refreshAllStockDropdowns();
+        });
         row.querySelector('.item-metodo').addEventListener('change', updatePricesByCanal);
         row.querySelector('.btn-remove-item').addEventListener('click', function() {
             row.remove();
             recalcTotal();
+            refreshAllStockDropdowns();
         });
+
+        // Refresh existing dropdowns to reflect committed stock from the new row
+        refreshAllStockDropdowns();
 
         // ── Pre-seleccionar modelo desde el prefill si hay items de referencia pendientes ──
         tryPrefillPreselect(idx);
