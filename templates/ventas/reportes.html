@@ -268,6 +268,76 @@
     </div>
 </section>
 
+<!-- Ranking de Ventas por Modelo (con desglose por talle) -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800">
+            <i class="fas fa-trophy text-amber-500 mr-2"></i>Ranking de Ventas por Modelo
+        </h2>
+        <p class="text-xs text-slate-500 mt-1">Click en un modelo para ver desglose por talle (de mayor a menor ventas)</p>
+    </div>
+    {% if ranking_modelos %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 sm:px-6 py-3 text-left w-10">#</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Modelo</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Vendidas</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">En Stock</th>
+                    <th class="px-4 sm:px-6 py-3 hidden sm:table-cell" style="width:28%">Volumen</th>
+                    <th class="px-4 sm:px-6 py-3 w-8"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100" id="rankingTbody">
+                {% for rm in ranking_modelos %}
+                <tr class="ranking-row hover:bg-slate-50 transition cursor-pointer"
+                    data-nombre="{{ rm.nombre|escapejs }}"
+                    data-loaded="false">
+                    <td class="px-4 sm:px-6 py-3 font-bold tabular-nums whitespace-nowrap">
+                        {% if forloop.counter == 1 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-100 text-yellow-700 text-xs">🥇</span>
+                        {% elif forloop.counter == 2 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-500 text-xs">🥈</span>
+                        {% elif forloop.counter == 3 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 text-xs">🥉</span>
+                        {% else %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-50 text-slate-400 text-xs font-bold">{{ forloop.counter }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800">
+                        <span class="ranking-model-name">{{ rm.nombre }}</span>
+                        <i class="fas fa-chevron-right ml-2 text-slate-300 transition-transform duration-200 text-[10px] ranking-chevron"></i>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-right font-bold text-indigo-600 tabular-nums">{{ rm.total_vendidas }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-slate-500 tabular-nums hidden sm:table-cell">{{ rm.en_stock }}</td>
+                    <td class="px-4 sm:px-6 py-3 hidden sm:table-cell">
+                        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                            <div class="bg-indigo-500 h-2.5 rounded-full transition-all"
+                                 style="width: {% widthratio rm.total_vendidas max_vendidas_ranking 100 %}%"></div>
+                        </div>
+                    </td>
+                    <td class="px-2 py-3 text-center">
+                        <i class="fas fa-chevron-down text-slate-300 text-[10px] ranking-toggle-icon"></i>
+                    </td>
+                </tr>
+                <!-- Sub-fila de desglose por talle (oculta por defecto) -->
+                <tr class="ranking-detail-row hidden" data-nombre="{{ rm.nombre|escapejs }}">
+                    <td colspan="6" class="px-4 sm:px-10 py-3 bg-slate-50/50">
+                        <div class="ranking-detail-content text-xs text-slate-500 italic">
+                            <i class="fas fa-spinner fa-spin mr-1"></i>Cargando talles...
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-6 text-sm text-slate-500">No hay datos de ventas aún.</div>
+    {% endif %}
+</div>
+
 <!-- Rentabilidad por modelo -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 sm:mb-8 overflow-hidden">
     <div class="px-4 sm:px-6 py-4 border-b border-slate-200">
@@ -1223,6 +1293,116 @@
     });
     chart.update();
     renderSubSeriesBadges(activeCategory);
+})();
+</script>
+
+<!-- Ranking de ventas: expandir/colapsar y cargar desglose por talle -->
+<script>
+(function () {
+    const tbody = document.getElementById('rankingTbody');
+    if (!tbody) return;
+
+    // Caché en memoria: { nombre: [talles] }
+    const cache = {};
+
+    tbody.addEventListener('click', function (e) {
+        const row = e.target.closest('.ranking-row');
+        if (!row) return;
+
+        const nombre = row.dataset.nombre;
+        if (!nombre) return;
+
+        // Buscar la sub-fila de detalle (sibling siguiente)
+        const detailRow = row.nextElementSibling;
+        if (!detailRow || !detailRow.classList.contains('ranking-detail-row')) return;
+        if (detailRow.dataset.nombre !== nombre) return;
+
+        const isOpen = !detailRow.classList.contains('hidden');
+        const detailContent = detailRow.querySelector('.ranking-detail-content');
+        const chevron = row.querySelector('.ranking-chevron');
+        const toggleIcon = row.querySelector('.ranking-toggle-icon');
+
+        if (isOpen) {
+            // Colapsar
+            detailRow.classList.add('hidden');
+            if (chevron) chevron.classList.remove('rotate-90');
+            if (toggleIcon) {
+                toggleIcon.classList.remove('fa-chevron-up');
+                toggleIcon.classList.add('fa-chevron-down');
+            }
+            row.classList.remove('bg-indigo-50/50');
+            return;
+        }
+
+        // Expandir
+        detailRow.classList.remove('hidden');
+        if (chevron) chevron.classList.add('rotate-90');
+        if (toggleIcon) {
+            toggleIcon.classList.remove('fa-chevron-down');
+            toggleIcon.classList.add('fa-chevron-up');
+        }
+        row.classList.add('bg-indigo-50/50');
+
+        // Si ya tenemos datos en caché, mostrar sin fetch
+        if (cache[nombre]) {
+            renderTalles(detailContent, cache[nombre]);
+            return;
+        }
+
+        // Fetch AJAX
+        detailContent.innerHTML = '<span class="text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>Cargando talles...</span>';
+
+        var url = "{% url 'report_modelo_talles' %}" + "?nombre=" + encodeURIComponent(nombre);
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (data) {
+                cache[nombre] = data.talles || [];
+                renderTalles(detailContent, cache[nombre], data.nombre);
+            })
+            .catch(function (err) {
+                detailContent.innerHTML = '<span class="text-red-500">Error al cargar talles: ' + (err.message || 'desconocido') + '</span>';
+            });
+    });
+
+    function renderTalles(container, talles, nombre) {
+        if (!talles || !talles.length) {
+            container.innerHTML = '<span class="text-slate-400">Sin datos de ventas por talle.</span>';
+            return;
+        }
+        var maxVendidas = 0;
+        for (var i = 0; i < talles.length; i++) {
+            if (talles[i].vendidas > maxVendidas) maxVendidas = talles[i].vendidas;
+        }
+        var html = '<div class="space-y-2">';
+        html += '<p class="text-[11px] font-semibold text-slate-600 mb-2 uppercase tracking-wide">Desglose por talle:</p>';
+        for (var i = 0; i < talles.length; i++) {
+            var t = talles[i];
+            var pct = maxVendidas > 0 ? (t.vendidas / maxVendidas * 100) : 0;
+            html += '<div class="flex items-center gap-3">';
+            html += '<span class="w-10 text-right text-xs font-bold text-slate-700 tabular-nums">' + escHtml(t.talle) + '</span>';
+            html += '<span class="text-xs font-semibold text-indigo-600 tabular-nums w-8 text-right">' + t.vendidas + '</span>';
+            html += '<div class="flex-1 bg-slate-100 rounded-full h-2.5 overflow-hidden max-w-[220px]">';
+            html += '<div class="bg-indigo-400 h-2.5 rounded-full transition-all" style="width:' + pct.toFixed(0) + '%"></div>';
+            html += '</div>';
+            if (t.en_stock > 0) {
+                html += '<span class="text-[10px] text-emerald-600 font-medium tabular-nums">' + t.en_stock + ' en stock</span>';
+            } else {
+                html += '<span class="text-[10px] text-slate-400 tabular-nums">sin stock</span>';
+            }
+            html += '</div>';
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    function escHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(String(str)));
+        return div.innerHTML;
+    }
 })();
 </script>
 {% endblock %}

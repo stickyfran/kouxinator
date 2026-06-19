@@ -16,8 +16,8 @@ class Migration(migrations.Migration):
             field=models.DecimalField(
                 decimal_places=2, default=45.0, max_digits=5,
                 verbose_name='Margen objetivo (%)',
-                help_text='Porcentaje de margen de ganancia deseado sobre el costo total. '
-                          'Usado para calcular precio sugerido = costo × (1 + margen/100)',
+                help_text='Porcentaje de margen de ganancia deseado sobre el precio de venta final (Gross Margin). '
+                          'Usado para calcular precio sugerido = costo / (1 - margen/100)',
             ),
         ),
     ]

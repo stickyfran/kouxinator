@@ -742,6 +742,29 @@ def reports_dashboard(request):
             valor_venta_stock += m.precio_lista * qty
             valor_costo_stock += (_costo_insumos(m) + m.costo_talleres) * qty
 
+    # ─── Ranking de ventas por nombre de modelo (agregado por talle) ───
+    ranking_qs = (
+        Modelo.objects
+        .filter(
+            unidades__estado_produccion='VENDIDO',
+            unidades__is_deleted=False,
+            unidades__es_arreglo=False,
+        )
+        .values('nombre')
+        .annotate(
+            total_vendidas=Count('unidades'),
+            en_stock=Count('unidades', filter=Q(
+                unidades__estado_produccion='STOCK',
+                unidades__is_deleted=False,
+                unidades__deposito__isnull=True,
+                unidades__pedido__isnull=True,
+            )),
+        )
+        .order_by('-total_vendidas')
+    )
+    ranking_modelos = list(ranking_qs)
+    max_vendidas = ranking_modelos[0]['total_vendidas'] if ranking_modelos else 0
+
     initial_currency = 'usd' if str(request.GET.get('cur', '')).lower() == 'usd' else 'ars'
     try:
         tc_f = float(dolar)
@@ -773,6 +796,9 @@ def reports_dashboard(request):
         'tipo_cambio_ars_por_usd': tc_f,
         'reportes_initial_currency': initial_currency,
         'reportes_money_init': {'tc': tc_f, 'cur': initial_currency},
+        # Ranking de ventas por modelo
+        'ranking_modelos': ranking_modelos,
+        'max_vendidas_ranking': max_vendidas,
     })
 
 
@@ -1169,3 +1195,51 @@ def report_export_excel(request):
     response['Content-Disposition'] = 'attachment; filename="reporte_kouxinator.xlsx"'
     wb.save(response)
     return response
+
+
+@login_required
+@permiso_required('reportes.ver')
+def report_modelo_talles(request):
+    """Devuelve desglose de ventas por talle para un modelo (nombre).
+
+    GET params:
+        nombre (str, required): nombre del modelo (ej: "Biker Pro")
+
+    Returns JSON:
+        { "nombre": str, "talles": [ { "talle": str, "vendidas": int, "en_stock": int }, ... ] }
+    """
+    nombre = request.GET.get('nombre', '').strip()
+    if not nombre:
+        return JsonResponse({'error': 'Falta parámetro "nombre"'}, status=400)
+
+    talles = (
+        Modelo.objects
+        .filter(nombre=nombre)
+        .values('talle')
+        .annotate(
+            vendidas=Count('unidades', filter=Q(
+                unidades__estado_produccion='VENDIDO',
+                unidades__is_deleted=False,
+                unidades__es_arreglo=False,
+            )),
+            en_stock=Count('unidades', filter=Q(
+                unidades__estado_produccion='STOCK',
+                unidades__is_deleted=False,
+                unidades__deposito__isnull=True,
+                unidades__pedido__isnull=True,
+            )),
+        )
+    )
+
+    # Ordenar por talle usando orden natural (XXS < XS < S < M < L < XL < XXL < XXXL)
+    talle_order = {t: i for i, t in enumerate(Modelo.TALLES_STANDARD)}
+    talles_list = list(talles)
+    talles_list.sort(key=lambda x: talle_order.get(x['talle'], 999))
+
+    return JsonResponse({
+        'nombre': nombre,
+        'talles': [
+            {'talle': t['talle'], 'vendidas': t['vendidas'], 'en_stock': t['en_stock']}
+            for t in talles_list
+        ],
+    })

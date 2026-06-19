@@ -50,7 +50,15 @@ if 'DJANGO_SECRET_KEY' not in os.environ:
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
-# SECURITY WARNING: don't run with debug turned on in production!
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  ⚠️  PRODUCCIÓN: SETEAR DJANGO_DEBUG=False en .env                      ║
+# ║  Si esta variable no existe, DEBUG=True (seguro para desarrollo local).  ║
+# ║  En producción, DEBUG=True expone:                                       ║
+# ║    • Tracebacks completos con código fuente                              ║
+# ║    • Variables de entorno (secretos, claves DB)                          ║
+# ║    • Queries SQL en páginas de error                                     ║
+# ║  Ver: https://docs.djangoproject.com/en/6.0/ref/settings/#debug          ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 # Template caching: activado por defecto (compila templates en RAM, ~50% más rápido).

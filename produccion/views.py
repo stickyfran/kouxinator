@@ -566,67 +566,90 @@ def ajustes(request):
 @permiso_required('ajustes.editar')
 def edicion_masiva_precios(request):
     """Edición masiva de precios por Modelo (1 fila por nombre+color; aplica a todos los talles)."""
-    dolar = TipoCambio.dolar_actual()
+    from itertools import groupby
 
-    # GET: one representative row per (nombre, color), ordered by price desc
-    reps = []
-    for g in (Modelo.objects.values('nombre', 'color').distinct().order_by('nombre', 'color')):
-        rep = (
-            Modelo.objects.filter(nombre=g['nombre'], color=g['color'])
-            .select_related('taller_corte', 'taller_confeccion')
-            .prefetch_related('modelo_insumos__insumo')
-            .first()
-        )
-        if rep:
-            reps.append(rep)
+    dolar = TipoCambio.dolar_actual()
 
     # ── Margen objetivo desde ConfiguracionSistema ────────────
     from .models import ConfiguracionSistema
     config = ConfiguracionSistema.get_solo()
     margen_obj = config.margen_objetivo or Decimal('45.00')
-    factor = Decimal('1') + margen_obj / Decimal('100')
+    denominador = Decimal('1') - margen_obj / Decimal('100')
 
+    # ── Pre-computar constantes Decimal ──────────────────────
+    ZERO = Decimal('0')
+    ONE_HUNDREDTH = Decimal('0.01')
+    FIVE_PCT = Decimal('1.05')
+
+    # ── Single query: todos los modelos con sus relaciones ───
+    # (evita N+1: antes se hacía .first() por cada grupo y otro query por talles)
+    all_models = list(
+        Modelo.objects
+        .select_related('taller_corte', 'taller_confeccion')
+        .prefetch_related('modelo_insumos__insumo')
+        .order_by('nombre', 'color', 'talle')
+    )
+
+    # ── Agrupar por (nombre, color) en Python ────────────────
+    groups = []
+    for key, model_iter in groupby(all_models, key=lambda m: (m.nombre, m.color)):
+        models_in_group = list(model_iter)
+        rep = models_in_group[0]  # representante del grupo
+        talles = [m.talle for m in models_in_group]
+        groups.append((rep, talles))
+
+    # ── Construir filas ─────────────────────────────────────
     rows = []
-    for m in reps:
-        costo_ins = Decimal('0')
-        for mi in m.modelo_insumos.all():
+    for rep, talles in groups:
+        # Calcular costo_insumos (usa prefetch_related cache, sin DB hits)
+        costo_ins = ZERO
+        for mi in rep.modelo_insumos.all():
             if mi.insumo.moneda == 'USD':
                 costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
             else:
                 costo_ins += mi.cantidad * mi.insumo.costo_unitario
-        costo_talleres = m.costo_talleres
+
+        # costo_talleres es @property que usa taller_corte / taller_confeccion
+        # ya cargados por select_related
+        costo_talleres = rep.costo_talleres
         costo_total = costo_ins + costo_talleres
-        precio_sug = (costo_total * factor).quantize(Decimal('0.01')) if costo_total > 0 else m.precio_lista
-        talles = list(
-            Modelo.objects.filter(nombre=m.nombre, color=m.color)
-            .order_by('talle')
-            .values_list('talle', flat=True)
+
+        precio_sug = (
+            (costo_total / denominador).quantize(ONE_HUNDREDTH)
+            if costo_total > 0 and denominador > Decimal('0')
+            else rep.precio_lista
         )
+
         rows.append({
-            'pk': m.pk,
-            'label': f'{m.nombre} — {m.color}',
+            'pk': rep.pk,
+            'label': f'{rep.nombre} — {rep.color}',
             'talles': talles,
-            'genero': m.genero,
-            'genero_display': m.get_genero_display(),
-            'precio': m.precio_lista,
-            'categoria': m.categoria_precio or '',
+            'genero': rep.genero,
+            'genero_display': rep.get_genero_display(),
+            'precio': rep.precio_lista,
+            'categoria': rep.categoria_precio or '',
             'costo': costo_total,
             'precio_sugerido': precio_sug,
-            'diferencia': precio_sug - m.precio_lista,
-            'margen': m.precio_lista - costo_total,
-            'margen_pct': round(float((m.precio_lista - costo_total) / m.precio_lista * 100), 1) if m.precio_lista > 0 else 0,
-            'precio_desactualizado': (
-                (m.costo_al_ajustar is None and costo_total > 0) or
-                (m.costo_al_ajustar is not None and costo_total > m.costo_al_ajustar * Decimal('1.05'))
-            ) if costo_total > 0 else False,
-            'aumento_costo_pct': (
-                round(float((costo_total - m.costo_al_ajustar) / m.costo_al_ajustar * 100), 1)
-                if m.costo_al_ajustar and m.costo_al_ajustar > 0 else None
+            'diferencia': precio_sug - rep.precio_lista,
+            'margen': rep.precio_lista - costo_total,
+            'margen_pct': (
+                round(float((rep.precio_lista - costo_total) / rep.precio_lista * 100), 1)
+                if rep.precio_lista > 0 else 0
             ),
-            'woocommerce_product_id': m.woocommerce_product_id or '',
+            'precio_desactualizado': (
+                (
+                    (rep.costo_al_ajustar is None and costo_total > 0)
+                    or (rep.costo_al_ajustar is not None and costo_total > rep.costo_al_ajustar * FIVE_PCT)
+                ) if costo_total > 0 else False
+            ),
+            'aumento_costo_pct': (
+                round(float((costo_total - rep.costo_al_ajustar) / rep.costo_al_ajustar * 100), 1)
+                if rep.costo_al_ajustar and rep.costo_al_ajustar > 0 else None
+            ),
+            'woocommerce_product_id': rep.woocommerce_product_id or '',
         })
 
-    rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or Decimal('0')), reverse=True)
+    rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or ZERO), reverse=True)
 
     # Use all existing PrecioCategoria records dynamically (no hardcoded A–F)
     categorias = list(PrecioCategoria.objects.all().order_by('letra'))
@@ -900,8 +923,8 @@ def margen_objetivo_update(request):
         valor = Decimal(raw)
     except (InvalidOperation, ValueError):
         return JsonResponse({'ok': False, 'msg': 'Valor inválido. Ingresá un número (ej: 45).'}, status=400)
-    if valor < 0 or valor > 999.99:
-        return JsonResponse({'ok': False, 'msg': 'El margen debe estar entre 0 y 999.99%.'}, status=400)
+    if valor < 0 or valor >= 100:
+        return JsonResponse({'ok': False, 'msg': 'El margen debe estar entre 0% y menor a 100% (Gross Margin).'}, status=400)
     cfg = ConfiguracionSistema.get_solo()
     cfg.margen_objetivo = valor
     cfg.save(update_fields=['margen_objetivo'])
@@ -926,7 +949,7 @@ def aplicar_precio_sugerido(request):
 
     cfg = ConfiguracionSistema.get_solo()
     margen_obj = cfg.margen_objetivo or Decimal('45.00')
-    factor = Decimal('1') + margen_obj / Decimal('100')
+    denominador = Decimal('1') - margen_obj / Decimal('100')
     dolar = TipoCambio.dolar_actual()
 
     actualizados = 0
@@ -945,9 +968,9 @@ def aplicar_precio_sugerido(request):
             else:
                 costo_ins += mi.cantidad * mi.insumo.costo_unitario
         costo_total = costo_ins + rep.costo_talleres
-        if costo_total <= 0:
+        if costo_total <= 0 or denominador <= Decimal('0'):
             continue
-        precio_sug = (costo_total * factor).quantize(Decimal('0.01'))
+        precio_sug = (costo_total / denominador).quantize(Decimal('0.01'))
         if precio_sug == rep.precio_lista:
             continue
 
@@ -1167,7 +1190,9 @@ def sincronizar_precios_esquema(request):
         return JsonResponse({'ok': False, 'msg': 'Esquema no encontrado. Configuralo primero.'}, status=404)
 
     pct = esquema.porcentaje_efectivo
-    factor = Decimal('1') + pct / Decimal('100')
+    if pct >= Decimal('100'):
+        return JsonResponse({'ok': False, 'msg': f'El esquema {esquema.canal}→{esquema.metodo_pago} tiene % >= 100, no se puede calcular.'}, status=400)
+    denominador = Decimal('1') - pct / Decimal('100')
     dolar = TipoCambio.dolar_actual()
 
     reps = []
@@ -1187,9 +1212,9 @@ def sincronizar_precios_esquema(request):
             else:
                 costo_ins += mi.cantidad * mi.insumo.costo_unitario
         costo_total = costo_ins + m.costo_talleres
-        if costo_total <= 0:
+        if costo_total <= 0 or denominador <= Decimal('0'):
             continue
-        precio_nuevo = (costo_total * factor).quantize(Decimal('0.01'))
+        precio_nuevo = (costo_total / denominador).quantize(Decimal('0.01'))
         if precio_nuevo == m.precio_lista:
             continue
 
@@ -1255,7 +1280,9 @@ def sincronizar_todos_precios_esquema(request):
 
     for esquema in esquemas:
         pct = esquema.porcentaje_efectivo
-        factor = Decimal('1') + pct / Decimal('100')
+        if pct >= Decimal('100'):
+            continue  # saltar esquemas inválidos, evitar división por cero
+        denominador = Decimal('1') - pct / Decimal('100')
 
         reps = []
         for g in Modelo.objects.values('nombre', 'color').distinct():
@@ -1274,9 +1301,9 @@ def sincronizar_todos_precios_esquema(request):
                 else:
                     costo_ins += mi.cantidad * mi.insumo.costo_unitario
             costo_total = costo_ins + m.costo_talleres
-            if costo_total <= 0:
+            if costo_total <= 0 or denominador <= Decimal('0'):
                 continue
-            precio_nuevo = (costo_total * factor).quantize(Decimal('0.01'))
+            precio_nuevo = (costo_total / denominador).quantize(Decimal('0.01'))
             if precio_nuevo == m.precio_lista:
                 continue
 

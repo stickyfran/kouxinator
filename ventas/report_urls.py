@@ -7,4 +7,5 @@ urlpatterns = [
     path('exportar/excel/', report_views.report_export_excel, name='report_export_excel'),
     path('comparacion/', report_views.report_comparacion, name='report_comparacion'),
     path('mes-detalle/', report_views.report_mes_detalle, name='report_mes_detalle'),
+    path('modelo-talles/', report_views.report_modelo_talles, name='report_modelo_talles'),
 ]

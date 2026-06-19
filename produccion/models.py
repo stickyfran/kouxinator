@@ -744,7 +744,7 @@ class Modelo(SoftDeleteMixin):
         """
         Precios sugeridos por EsquemaPrecioCanal.
         Retorna dict: { canal_nombre: { metodo_pago_nombre: precio } }
-        Calculado como costo_total * (1 + margen/100).
+        Calculado como costo_total / (1 - margen/100)  (Gross Margin).
         """
         from ventas.models import EsquemaPrecioCanal
         costo = self.costo_total
@@ -754,7 +754,9 @@ class Modelo(SoftDeleteMixin):
         result = {}
         for esq in esquemas:
             pct = esq.porcentaje_efectivo if hasattr(esq, 'porcentaje_efectivo') else esq.porcentaje
-            precio = (costo * (Decimal('1') + pct / Decimal('100'))).quantize(Decimal('0.01'))
+            if pct >= Decimal('100'):
+                continue  # evitar división por cero
+            precio = (costo / (Decimal('1') - pct / Decimal('100'))).quantize(Decimal('0.01'))
             result.setdefault(esq.canal.nombre, []).append({
                 'metodo': esq.metodo_pago.nombre,
                 'porcentaje': esq.porcentaje,
@@ -1218,8 +1220,8 @@ class ConfiguracionSistema(models.Model):
     margen_objetivo = models.DecimalField(
         max_digits=5, decimal_places=2, default=45.00,
         verbose_name='Margen objetivo (%)',
-        help_text='Porcentaje de margen de ganancia deseado sobre el costo total. '
-                  'Usado para calcular precio sugerido = costo × (1 + margen/100)',
+        help_text='Porcentaje de margen de ganancia deseado sobre el precio de venta final (Gross Margin). '
+                  'Usado para calcular precio sugerido = costo / (1 - margen/100)',
     )
 
     # Branding
