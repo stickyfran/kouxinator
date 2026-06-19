@@ -1117,10 +1117,10 @@
             </div>
             <div class="mt-2 flex flex-wrap items-end gap-x-2 gap-y-1">
                 <div class="flex-1 min-w-[10rem]">
-                    <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Taller de confección</label>
-                    <select name="arreglo[${aidx}][taller_confeccion_id]" required
+                    <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Taller de confección <span class="font-normal normal-case text-rose-500">(opcional)</span></label>
+                    <select name="arreglo[${aidx}][taller_confeccion_id]"
                         class="w-full border border-rose-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none">
-                        <option value="">— Elegir taller —</option>
+                        <option value="">— Sin taller (Corte en stock) —</option>
                         ${tallerOpts}
                     </select>
                 </div>

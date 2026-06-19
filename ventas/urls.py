@@ -128,6 +128,11 @@ urlpatterns = [
         views.pedido_correo_refresh_all,
         name='pedido_correo_refresh_all',
     ),
+    path(
+        'pedidos/<int:pk>/correo-generar-etiqueta/',
+        views.pedido_generar_etiqueta_correo,
+        name='pedido_generar_etiqueta_correo',
+    ),
 
     # Reportes
     path('reportes/', views.reportes_mensuales, name='reportes_mensuales'),

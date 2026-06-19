@@ -11,12 +11,12 @@ La funcion `audit_crear(request, obj)` solo acepta 2 parametros. El 3er kwarg `c
 **Fix:** Cambiar por `audit_editar(request, pedido, antes_snapshot)` o simplemente eliminar la linea de auditoria.
 
 ### BUG-CRIT-2: WP `dbDelta()` no agrega columnas a tablas existentes
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:103-113`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:103)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:103-113`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:103)
 El `CREATE TABLE IF NOT EXISTS` con la nueva columna `last_status_change` NO la agrega a instalaciones existentes. WordPress `dbDelta()` solo maneja CREATE TABLE, no ALTER TABLE.
 **Fix:** Agregar `plugin_activate()` que ejecute manualmente `ALTER TABLE ... ADD COLUMN IF NOT EXISTS last_status_change`.
 
 ### BUG-CRIT-3: `create_ml_claims_table()` solo se llama dentro de `create_ml_orders_table()`
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:113-116`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:113)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:113-116`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:113)
 `create_ml_orders_table()` usa `CREATE TABLE IF NOT EXISTS` — si la tabla ya existe, no entra al bloque, entonces `create_ml_claims_table()` nunca se ejecuta en upgrades.
 **Fix:** Mover `create_ml_claims_table()` a `plugin_activate()` directamente, no anidarla.
 
@@ -46,7 +46,7 @@ if not base_url:
 Si no hay DB config y no hay env vars, esto lanza `MLPullError` en vez de retornar None o permitir catch. Los comandos no manejan esto bien.
 
 ### BUG-LOW-1: WP `ml_sync_orders` no fetch claims de ordenes existentes
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php)
 Solo fetchea claims para ordenes NUEVAS (las que se insertan por primera vez). Ordenes existentes que ya estaban en la tabla nunca reciben fetch de claims.
 **Fix:** Siempre fetchear claims, sin importar si la orden es nueva o existente.
 
@@ -126,7 +126,7 @@ Deben arreglarse antes de deploy a produccion:
 | Archivo | Bugs |
 |---------|------|
 | [`ventas/management/commands/sync_ml_statuses.py`](ventas/management/commands/sync_ml_statuses.py) | CRIT-1 |
-| [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php) | CRIT-2, CRIT-3, LOW-1 |
+| [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php) | CRIT-2, CRIT-3, LOW-1 |
 | [`ventas/external_import_services.py`](ventas/external_import_services.py) | MED-1, MED-2 |
 | [`ventas/management/commands/sync_ml_claims.py`](ventas/management/commands/sync_ml_claims.py) | MED-3 |
 | [`integrations/mercadolibre_pull.py`](integrations/mercadolibre_pull.py) | MED-4 |

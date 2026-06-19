@@ -1410,7 +1410,55 @@ class ConfiguracionIntegraciones(models.Model):
     correo_tracking_user_agent = models.CharField(
         max_length=255, blank=True, default='',
         verbose_name='User-Agent',
-        help_text='User-Agent para la consulta a Correo Argentino (default: Chrome/Kouxinator)',
+        help_text='User-Agent para la consulta a Correo Argentino (default: Chrome/Koux Flexible)',
+    )
+
+    # ── Correo Argentino (datos del remitente para etiquetas) ───
+    correo_remitente_nombre = models.CharField(
+        max_length=150, blank=True, default='',
+        verbose_name='Nombre del remitente',
+        help_text='Nombre o razón social que aparece como remitente en la etiqueta.',
+    )
+    correo_remitente_domicilio = models.CharField(
+        max_length=200, blank=True, default='',
+        verbose_name='Domicilio del remitente',
+        help_text='Dirección completa del remitente (calle, nro, piso).',
+    )
+    correo_remitente_cp = models.CharField(
+        max_length=10, blank=True, default='',
+        verbose_name='Código Postal del remitente',
+    )
+    correo_remitente_localidad = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name='Localidad del remitente',
+    )
+    correo_remitente_provincia = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name='Provincia del remitente',
+    )
+    correo_remitente_telefono = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name='Teléfono del remitente',
+    )
+    correo_remitente_cuit = models.CharField(
+        max_length=15, blank=True, default='',
+        verbose_name='CUIT del remitente',
+        help_text='CUIT sin guiones (11 dígitos).',
+    )
+    correo_remitente_email = models.CharField(
+        max_length=150, blank=True, default='',
+        verbose_name='Email del remitente',
+        help_text='Para notificaciones de Correo Argentino.',
+    )
+    correo_oer_url = models.CharField(
+        max_length=300, blank=True, default='',
+        verbose_name='URL del formulario OER',
+        help_text='URL del endpoint de generación de envíos (default: https://www.correoargentino.com.ar/formularios/oer)',
+    )
+    correo_servicio_tipo = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name='Tipo de servicio por defecto',
+        help_text='Ej: Paquete Postal, Encomienda Clásica, etc.',
     )
 
     class Meta:

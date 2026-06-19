@@ -1,4 +1,4 @@
-# KOUXINATOR
+# KOUX FLEXIBLE
 
 Sistema de gestión de producción y ventas para una empresa de camperas. Permite gestionar talleres, modelos, unidades físicas, pedidos, clientes y más.
 
@@ -9,7 +9,7 @@ Sistema de gestión de producción y ventas para una empresa de camperas. Permit
 Para mover el sistema a otra PC **manteniendo todos los datos**:
 
 **En la PC ORIGEN — copiar estas carpetas/archivos:**
-- Todo el proyecto (carpeta `kouxinator/`)
+- Todo el proyecto (carpeta `koux_flexible/`)
 - Asegurate de incluir **`db.sqlite3`** (la base de datos completa)
 - Asegurate de incluir **`media/`** (imágenes de modelos)
 
@@ -25,7 +25,7 @@ Antes de continuar, asegurate de tener instalado:
 
 ```powershell
 # Entrar a la carpeta del proyecto
-cd kouxinator
+cd koux_flexible
 
 # ⚠️ IMPORTANTE: Eliminar el venv viejo (si existe)
 # El venv tiene rutas hardcodeadas de la PC anterior - no funcionará
@@ -93,7 +93,7 @@ Antes de empezar, asegurate de tener instalado en tu computadora:
 
 ```bash
 git clone <URL-del-repositorio>
-cd kouxinator
+cd koux_flexible
 ```
 
 > Si recibiste el proyecto como `.zip`, descomprimilo y entrá a la carpeta.
@@ -274,9 +274,9 @@ Igual que `start-server.vbs` pero **mostra la ventana PowerShell** para debuggin
 ## Estructura del proyecto
 
 ```
-kouxinator/
+koux_flexible/
 ├── auditoria/          # App de auditoría (log de cambios)
-├── kouxinator/         # Configuración principal de Django
+├── koux_flexible/         # Configuración principal de Django
 │   ├── settings.py
 │   ├── urls.py
 │   ├── roles.py        # Decoradores de roles de usuario

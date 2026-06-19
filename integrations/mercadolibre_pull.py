@@ -61,7 +61,7 @@ class MLPullConfig:
         if not api_key or not api_secret:
             raise MLPullError(
                 "Faltan ML Pull API Key / Secret en Configuración de Integraciones. "
-                "Generá credenciales en el plugin WP (WooCommerce → KouXinator Sync) "
+                "Generá credenciales en el plugin WP (WooCommerce → Koux Flexible Sync) "
                 "y copialas en Admin → Producción → Configuración de Integraciones."
             )
         return MLPullConfig(

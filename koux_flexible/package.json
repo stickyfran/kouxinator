@@ -1,0 +1,15 @@
+{
+  "name": "koux-flexible",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:css": "node build_css.js"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "^4.0.0",
+    "tailwindcss": "^4.0.0"
+  },
+  "devDependencies": {
+    "lightningcss-cli": "^1.29.0"
+  }
+}

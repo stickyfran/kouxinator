@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.http import HttpResponse
 import csv
 from .models import RegistroAuditoria
-from kouxinator.roles import permiso_required
+from koux_flexible.roles import permiso_required
 
 
 @login_required

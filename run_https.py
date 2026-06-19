@@ -1,5 +1,5 @@
 """
-Kouxinator HTTPS Dev/Production Server
+Koux Flexible HTTPS Dev/Production Server
 
 Dual-mode HTTPS server powered by Waitress (production-grade WSGI server):
   - LOCAL mode: uses self-signed certificates from ssl/ (auto-generated)
@@ -28,7 +28,7 @@ except ImportError:
 # Setup Django
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "kouxinator.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "koux_flexible.settings")
 
 import django
 from django.core.wsgi import get_wsgi_application
@@ -65,10 +65,10 @@ def resolve_cert_files():
         key_path = key_env
         mode = "production"
         if not os.path.exists(cert_path):
-            print(f"[Kouxinator] ERROR: SSL_CERT_FILE not found: {cert_path}")
+            print(f"[Koux Flexible] ERROR: SSL_CERT_FILE not found: {cert_path}")
             sys.exit(1)
         if not os.path.exists(key_path):
-            print(f"[Kouxinator] ERROR: SSL_KEY_FILE not found: {key_path}")
+            print(f"[Koux Flexible] ERROR: SSL_KEY_FILE not found: {key_path}")
             sys.exit(1)
     else:
         # ── LOCAL MODE ───────────────────────────────────────────
@@ -78,12 +78,12 @@ def resolve_cert_files():
 
         # Auto-generate self-signed certs if missing
         if not os.path.exists(cert_path) or not os.path.exists(key_path):
-            print("[Kouxinator] Generating self-signed SSL certificates...")
+            print("[Koux Flexible] Generating self-signed SSL certificates...")
             generate_script = BASE_DIR / "generate_ssl_cert.py"
             if generate_script.exists():
                 subprocess.check_call([sys.executable, str(generate_script)])
             else:
-                print("[Kouxinator] ERROR: generate_ssl_cert.py not found!")
+                print("[Koux Flexible] ERROR: generate_ssl_cert.py not found!")
                 sys.exit(1)
 
         # Try to trust CA on Windows (first run only)
@@ -92,7 +92,7 @@ def resolve_cert_files():
 
         # Verify
         if not os.path.exists(cert_path) or not os.path.exists(key_path):
-            print("[Kouxinator] ERROR: SSL certificates still missing after generation!")
+            print("[Koux Flexible] ERROR: SSL certificates still missing after generation!")
             sys.exit(1)
 
     return cert_path, key_path, mode
@@ -113,16 +113,16 @@ def _try_trust_ca_windows():
             capture_output=True, text=True, timeout=10
         )
         if result.returncode == 0:
-            print("[Kouxinator] CA imported to Windows Trusted Root Store.")
-            print("[Kouxinator] Chrome/Edge/Brave will now trust the certificate.")
+            print("[Koux Flexible] CA imported to Windows Trusted Root Store.")
+            print("[Koux Flexible] Chrome/Edge/Brave will now trust the certificate.")
         else:
-            print("[Kouxinator] To trust the CA, run PowerShell as Administrator:")
-            print(f'[Kouxinator]   certutil -addstore Root "{ca_path}"')
+            print("[Koux Flexible] To trust the CA, run PowerShell as Administrator:")
+            print(f'[Koux Flexible]   certutil -addstore Root "{ca_path}"')
     except FileNotFoundError:
-        print("[Kouxinator] certutil not found. To trust the CA, run as Admin:")
-        print(f'[Kouxinator]   certutil -addstore Root "{ca_path}"')
+        print("[Koux Flexible] certutil not found. To trust the CA, run as Admin:")
+        print(f'[Koux Flexible]   certutil -addstore Root "{ca_path}"')
     except Exception as e:
-        print(f"[Kouxinator] Could not auto-import CA: {e}")
+        print(f"[Koux Flexible] Could not auto-import CA: {e}")
 
     CA_TRUSTED_FLAG.touch()
 
@@ -132,7 +132,7 @@ def main():
 
     print()
     print("=" * 55)
-    print(f"  KOUXINATOR - HTTPS Server ({mode} mode)")
+    print(f"  KOUX FLEXIBLE - HTTPS Server ({mode} mode)")
     print("=" * 55)
     print(f"  Cert: {cert_path}")
     print(f"  Key:  {key_path}")

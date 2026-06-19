@@ -1,4 +1,4 @@
-# 🚀 SETUP DE KOUXINATOR EN NUEVA COMPUTADORA
+# 🚀 SETUP DE KOUX FLEXIBLE EN NUEVA COMPUTADORA
 
 Si recibiste el proyecto copiado de otra PC, seguí estos pasos exactos.
 
@@ -42,12 +42,12 @@ Si no está instalado, descargá:
 ### 2️⃣ Entrar a la carpeta del proyecto
 
 ```powershell
-cd c:\ruta\donde\descargaste\kouxinator
+cd c:\ruta\donde\descargaste\koux_flexible
 ```
 
 Por ejemplo:
 ```powershell
-cd c:\Users\cuero\kouxinator
+cd c:\Users\cuero\koux_flexible
 ```
 
 ---
@@ -82,7 +82,7 @@ Esto crea una carpeta `venv/` nueva con rutas correctas para tu PC.
 
 Ahora el prompt debe mostrar `(venv)` al principio:
 ```
-(venv) PS C:\Users\cuero\kouxinator>
+(venv) PS C:\Users\cuero\koux_flexible>
 ```
 
 ---

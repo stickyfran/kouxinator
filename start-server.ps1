@@ -1,7 +1,7 @@
 #!/usr/bin/env powershell
 <#
 .SYNOPSIS
-    Inicia el servidor Django de Kouxinator con HTTPS
+    Inicia el servidor Django de Koux Flexible con HTTPS
 .DESCRIPTION
     Activa el entorno virtual, compila CSS si es necesario, genera certificados SSL,
     y arranca el servidor HTTPS en puerto 8000 usando run_https.py
@@ -27,7 +27,7 @@ function Write-Log {
 }
 
 Write-Log "═══════════════════════════════════════" "info"
-Write-Log "       🚀 KOUXINATOR Server Starter" "info"
+Write-Log "       🚀 KOUX FLEXIBLE Server Starter" "info"
 Write-Log "═══════════════════════════════════════" "info"
 
 # Verificar que existe venv

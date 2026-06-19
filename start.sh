@@ -1,5 +1,5 @@
 #!/bin/bash
-# Kouxinator - Servidor de desarrollo con HTTPS
+# Koux Flexible - Servidor de desarrollo con HTTPS
 set -e
 
 cd "$(dirname "$0")"

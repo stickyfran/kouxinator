@@ -61,7 +61,7 @@ This is NOT a "wrong password" error (that would be a different 401). This is sp
 
 1. **WooCommerce API keys have Read-only disabled** — The CK/CS pair was created with Write-only permissions, or the Read checkbox was unchecked later.
 2. **Application Password user lacks capabilities** — The WP user whose Application Password is being used doesn't have `manage_woocommerce` or `read_private_shop_orders` capability.
-3. **API keys were regenerated** — If keys were regenerated in WooCommerce, the old ones in KouXinator's DB are now invalid. WooCommerce returns `woocommerce_rest_cannot_view` for invalid keys in some versions.
+3. **API keys were regenerated** — If keys were regenerated in WooCommerce, the old ones in Koux Flexible's DB are now invalid. WooCommerce returns `woocommerce_rest_cannot_view` for invalid keys in some versions.
 4. **Mixed credentials** — Both consumer_key and username/app_password are stored, and one of the pairs is invalid, causing the request to fail even though the other is valid.
 
 ---
@@ -147,12 +147,12 @@ def _build_auth(cfg: WooConfig) -> tuple[dict, dict]:
 
 ### Step 5: On the WordPress/WooCommerce side
 
-The user needs to verify (this cannot be automated from KouXinator):
+The user needs to verify (this cannot be automated from Koux Flexible):
 
 1. Go to **WooCommerce → Settings → Advanced → REST API**
-2. Find the API key being used in KouXinator
+2. Find the API key being used in Koux Flexible
 3. Ensure the key has **Read** permission checked (not just Write)
-4. Or: generate a new key pair with Read+Write and update KouXinator
+4. Or: generate a new key pair with Read+Write and update Koux Flexible
 5. If using Application Passwords: ensure the WP user has `administrator` or `shop_manager` role
 
 ---
@@ -173,7 +173,7 @@ The user needs to verify (this cannot be automated from KouXinator):
 
 The user can fix this right now by:
 
-1. Go to `/produccion/ajustes/` in KouXinator
+1. Go to `/produccion/ajustes/` in Koux Flexible
 2. Scroll to "Integraciones Externas"
 3. Verify the WooCommerce credentials:
    - `Woo Base URL` — should be like `https://www.koux.com.ar`

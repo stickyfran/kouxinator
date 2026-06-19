@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Genera una cadena de certificados SSL para desarrollo local con Kouxinator.
+Genera una cadena de certificados SSL para desarrollo local con Koux Flexible.
 
 Crea en ssl/:
   ca.pem        - Certificado root CA (importar en el navegador para confiar)
@@ -84,8 +84,8 @@ def main():
     print("\n[1/2] Generando CA root...")
     ca_key = gen_key()
     ca_name = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "Kouxinator Dev CA"),
-        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Kouxinator Dev"),
+        x509.NameAttribute(NameOID.COMMON_NAME, "Koux Flexible Dev CA"),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Koux Flexible Dev"),
         x509.NameAttribute(NameOID.COUNTRY_NAME, "AR"),
     ])
     ca_cert = (
@@ -133,7 +133,7 @@ def main():
 
     srv_name = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
-        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Kouxinator Dev"),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Koux Flexible Dev"),
         x509.NameAttribute(NameOID.COUNTRY_NAME, "AR"),
     ])
     srv_cert = (
@@ -222,7 +222,7 @@ def main():
     print("  Firefox: Configuracion -> Privacidad -> Ver certificados -> Importar ca.pem")
     print("           (marcar 'Confiar para identificar sitios web')")
     print("  Linux/Chrome: certutil -d sql:$HOME/.pki/nssdb -A -t 'CT,,' \\")
-    print("                  -n 'Kouxinator Dev CA' -i ssl/ca.pem")
+    print("                  -n 'Koux Flexible Dev CA' -i ssl/ca.pem")
     print("\nListo.")
 
 

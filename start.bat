@@ -1,8 +1,8 @@
 @echo off
-title Kouxinator Server
+title Koux Flexible Server
 cd /d "%~dp0"
 echo ========================================
-echo   KOUXINATOR - Iniciando servidor...
+echo   KOUX FLEXIBLE - Iniciando servidor...
 echo ========================================
 echo.
 

@@ -1,4 +1,4 @@
-# Análisis Integral de Kouxinator — Sugerencias de Implementación
+# Análisis Integral de Koux Flexible — Sugerencias de Implementación
 
 > **Fecha:** 19/06/2026  
 > **Alcance:** Revisión exhaustiva de código, modelos, servicios, integraciones y planes existentes.  
@@ -8,7 +8,7 @@
 
 ## Resumen Ejecutivo
 
-Kouxinator es un ERP de gestión integral para producción textil con un stack sólido (Django 6.0, Tailwind CSS 4 + DaisyUI 5, MySQL/SQLite, WordPress como proxy para e-commerce). Cubre producción, ventas multicanal, logística, fiscalidad argentina (ARCA), y tiene integraciones con WooCommerce y Mercado Libre vía un plugin WordPress intermediario.
+Koux Flexible es un ERP de gestión integral para producción textil con un stack sólido (Django 6.0, Tailwind CSS 4 + DaisyUI 5, MySQL/SQLite, WordPress como proxy para e-commerce). Cubre producción, ventas multicanal, logística, fiscalidad argentina (ARCA), y tiene integraciones con WooCommerce y Mercado Libre vía un plugin WordPress intermediario.
 
 **Fortalezas detectadas:**
 - Arquitectura de soft-delete consistente en casi todos los modelos
@@ -37,8 +37,8 @@ Estos bugs están documentados en [`plans/mercadolibre-roadmap-bugs.md`](plans/m
 | ID | Archivo | Problema | Severidad |
 |----|---------|----------|-----------|
 | FIX-1 | [`ventas/management/commands/sync_ml_statuses.py`](ventas/management/commands/sync_ml_statuses.py) | `audit_crear` con 3er argumento inexistente → `TypeError` | 🔴 CRÍTICO |
-| FIX-2 | [`wp_plugins/.../kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php) | `dbDelta()` no agrega columna `last_status_change` en upgrades | 🔴 CRÍTICO |
-| FIX-3 | [`wp_plugins/.../kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php) | `create_ml_claims_table()` anidada dentro de `create_ml_orders_table()` — nunca se ejecuta en upgrades | 🔴 CRÍTICO |
+| FIX-2 | [`wp_plugins/.../koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php) | `dbDelta()` no agrega columna `last_status_change` en upgrades | 🔴 CRÍTICO |
+| FIX-3 | [`wp_plugins/.../koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php) | `create_ml_claims_table()` anidada dentro de `create_ml_orders_table()` — nunca se ejecuta en upgrades | 🔴 CRÍTICO |
 | FIX-4 | [`ventas/external_import_services.py`](ventas/external_import_services.py) | `import_mercadolibre_order` con `allow_partial=True` puede crear Pedido sin items | 🟡 MEDIO |
 | FIX-5 | [`ventas/external_import_services.py`](ventas/external_import_services.py) | `PedidoExternoVinculo` se crea aunque no haya items asignados | 🟡 MEDIO |
 
@@ -287,13 +287,13 @@ jobs:
 
 ### 5.3 📝 Logging a Archivo con Rotación
 
-Agregar a [`kouxinator/settings.py`](kouxinator/settings.py:283):
+Agregar a [`koux_flexible/settings.py`](koux_flexible/settings.py:283):
 ```python
 'handlers': {
     'console': { ... },
     'file': {
         'class': 'logging.handlers.RotatingFileHandler',
-        'filename': BASE_DIR / 'logs' / 'kouxinator.log',
+        'filename': BASE_DIR / 'logs' / 'koux_flexible.log',
         'maxBytes': 10 * 1024 * 1024,  # 10 MB
         'backupCount': 10,
         'formatter': 'verbose',
@@ -325,7 +325,7 @@ Esto eliminaría la fricción de "en mi PC funciona" y facilitaría onboarding d
 ### 5.6 🏥 Health Check Endpoint
 
 ```python
-# En kouxinator/urls.py
+# En koux_flexible/urls.py
 path('health/', lambda r: JsonResponse({
     'status': 'ok',
     'db': check_database(),

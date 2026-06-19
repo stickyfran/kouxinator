@@ -28,7 +28,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='configuracionintegraciones',
             name='correo_tracking_user_agent',
-            field=models.CharField(blank=True, default='', help_text='User-Agent para la consulta a Correo Argentino (default: Chrome/Kouxinator)', max_length=255, verbose_name='User-Agent'),
+            field=models.CharField(blank=True, default='', help_text='User-Agent para la consulta a Correo Argentino (default: Chrome/Koux Flexible)', max_length=255, verbose_name='User-Agent'),
         ),
         migrations.AlterField(
             model_name='historicalmodelo',

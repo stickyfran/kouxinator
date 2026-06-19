@@ -370,9 +370,9 @@
                 <div class="mb-5">
                     <label for="nombre_app" class="block text-sm font-semibold text-slate-700 mb-1">Nombre de la aplicación</label>
                     <input type="text" id="nombre_app" name="nombre_app" value="{{ config.nombre_app }}" maxlength="50"
-                           placeholder="Kouxinator"
+                           placeholder="Koux Flexible"
                            class="w-full sm:w-96 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition">
-                    <p class="text-xs text-slate-400 mt-1">Se muestra en el sidebar y en la pestaña del navegador. Dejar vacío para usar "Kouxinator".</p>
+                    <p class="text-xs text-slate-400 mt-1">Se muestra en el sidebar y en la pestaña del navegador. Dejar vacío para usar "Koux Flexible".</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-5">
@@ -574,7 +574,7 @@
                     </legend>
                     <div class="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-xs text-slate-600 space-y-2">
                         <p><strong>⚠️ El OAuth de Mercado Libre ahora se configura desde WordPress.</strong></p>
-                        <p>1. Andá a <strong>WooCommerce → KouXinator Sync → Mercado Libre</strong> en tu WP admin.</p>
+                        <p>1. Andá a <strong>WooCommerce → Koux Flexible Sync → Mercado Libre</strong> en tu WP admin.</p>
                         <p>2. Configurá las credenciales de la app de ML allí.</p>
                         <p>3. Acá solo necesitás la <strong>URL de Pull</strong> y las credenciales de conexión con el plugin:</p>
                     </div>
@@ -687,7 +687,7 @@
                             <p>2. En WP Admin: <strong>Koux Sync → Configuración</strong></p>
                             <p>3. Generá un nuevo par <strong>API Key / API Secret</strong></p>
                             <p>4. La <strong>Plugin URL</strong> es fija: <code class="bg-purple-100 px-1 rounded">https://tudominio.com/wp-json/koux-sync/v1/prices</code></p>
-                            <p>5. <strong>Canal</strong> y <strong>Método de pago</strong>: deben coincidir con nombres existentes en Kouxinator (canal de venta y método de pago) para calcular el recargo de tarjeta correctamente</p>
+                            <p>5. <strong>Canal</strong> y <strong>Método de pago</strong>: deben coincidir con nombres existentes en Koux Flexible (canal de venta y método de pago) para calcular el recargo de tarjeta correctamente</p>
                         </div>
                     </details>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -771,8 +771,91 @@
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-medium text-slate-600 mb-1">User-Agent</label>
                             <input type="text" name="correo_tracking_user_agent" value="{{ intcfg.correo_tracking_user_agent }}"
-                                   maxlength="255" placeholder="Mozilla/5.0 ... Kouxinator/1.0"
+                                   maxlength="255" placeholder="Mozilla/5.0 ... Koux Flexible/1.0"
                                    class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- Correo Argentino (datos del remitente para etiquetas) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+                        <i class="fas fa-tag text-amber-500"></i> Correo Argentino
+                        <span class="text-slate-400 font-normal">(datos del remitente para etiquetas)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 cursor-pointer hover:text-slate-600 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Cómo funciona?
+                        </summary>
+                        <div class="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-slate-600 space-y-2">
+                            <p>Estos datos se usan para <strong>completar automáticamente</strong> el formulario de envíos (OER) de Correo Argentino cuando generás una etiqueta desde el detalle de un pedido.</p>
+                            <p>Desde la <strong>página de detalle de pedido</strong> vas a poder generar la etiqueta, obtener el número de seguimiento y descargar el PDF sin salir de Koux Flexible.</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nombre del remitente</label>
+                            <input type="text" name="correo_remitente_nombre" value="{{ intcfg.correo_remitente_nombre }}"
+                                   maxlength="150" placeholder="KouX S.A. (razón social)"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Domicilio del remitente</label>
+                            <input type="text" name="correo_remitente_domicilio" value="{{ intcfg.correo_remitente_domicilio }}"
+                                   maxlength="200" placeholder="Av. Corrientes 1234, Piso 5"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Código Postal</label>
+                            <input type="text" name="correo_remitente_cp" value="{{ intcfg.correo_remitente_cp }}"
+                                   maxlength="10" placeholder="C1049AAA"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Localidad</label>
+                            <input type="text" name="correo_remitente_localidad" value="{{ intcfg.correo_remitente_localidad }}"
+                                   maxlength="100" placeholder="CABA"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Provincia</label>
+                            <input type="text" name="correo_remitente_provincia" value="{{ intcfg.correo_remitente_provincia }}"
+                                   maxlength="50" placeholder="CABA"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
+                            <input type="text" name="correo_remitente_telefono" value="{{ intcfg.correo_remitente_telefono }}"
+                                   maxlength="50" placeholder="11 5555-1234"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">CUIT</label>
+                            <input type="text" name="correo_remitente_cuit" value="{{ intcfg.correo_remitente_cuit }}"
+                                   maxlength="15" placeholder="30123456789"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 mt-0.5">11 dígitos, sin guiones.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                            <input type="email" name="correo_remitente_email" value="{{ intcfg.correo_remitente_email }}"
+                                   maxlength="150" placeholder="envios@kouximail.com"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tipo de servicio (default)</label>
+                            <input type="text" name="correo_servicio_tipo" value="{{ intcfg.correo_servicio_tipo }}"
+                                   maxlength="50" placeholder="Paquete Postal"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">URL del formulario OER</label>
+                            <input type="text" name="correo_oer_url" value="{{ intcfg.correo_oer_url }}"
+                                   maxlength="300" placeholder="https://www.correoargentino.com.ar/formularios/oer"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 mt-0.5">Dejar vacío para usar el valor por defecto.</p>
                         </div>
                     </div>
                 </fieldset>

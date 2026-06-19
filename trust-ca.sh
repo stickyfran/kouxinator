@@ -1,11 +1,11 @@
 #!/bin/bash
-# Kouxinator - Trust CA Certificate
+# Koux Flexible - Trust CA Certificate
 set -e
 
 cd "$(dirname "$0")"
 
 echo "========================================"
-echo "  KOUXINATOR - Trust CA Certificate"
+echo "  KOUX FLEXIBLE - Trust CA Certificate"
 echo "========================================"
 echo ""
 

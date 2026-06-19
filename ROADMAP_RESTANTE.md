@@ -1,4 +1,4 @@
-# ROADMAP RESTANTE — Kouxinator
+# ROADMAP RESTANTE — Koux Flexible
 
 > Actualizado tras la sesión que completó 1.2, 1.3, 2.2–2.5, 4.3, 5.1 y 5.2.
 

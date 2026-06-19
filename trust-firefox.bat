@@ -1,8 +1,8 @@
 @echo off
-title Kouxinator - Trust CA in Firefox
+title Koux Flexible - Trust CA in Firefox
 cd /d "%~dp0"
 echo ========================================
-echo   KOUXINATOR - Trust CA in Firefox
+echo   KOUX FLEXIBLE - Trust CA in Firefox
 echo ========================================
 echo.
 echo Firefox usa su propio almacen de certificados

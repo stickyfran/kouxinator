@@ -1,5 +1,5 @@
 """
-Trust the Kouxinator Dev CA certificate.
+Trust the Koux Flexible Dev CA certificate.
 
 Usage:
     python trust_ca.py              # Try to import CA (admin required on Windows)
@@ -21,7 +21,7 @@ def trust_windows():
         print("  Run 'python generate_ssl_cert.py' first.")
         return False
 
-    print("[Kouxinator] Importing CA into Windows Trusted Root Store...")
+    print("[Koux Flexible] Importing CA into Windows Trusted Root Store...")
     try:
         result = subprocess.run(
             ["certutil", "-addstore", "Root", str(CA_PEM)],
@@ -67,7 +67,7 @@ def main():
         sys.exit(1)
 
     print("=" * 55)
-    print("  Kouxinator - Trust CA Certificate")
+    print("  Koux Flexible - Trust CA Certificate")
     print("=" * 55)
 
     if "--firefox" in sys.argv:
@@ -79,7 +79,7 @@ def main():
         show_firefox_instructions()
     else:
         print("[Info] On Linux/Mac, import manually:")
-        print(f"  sudo cp {CA_PEM} /usr/local/share/ca-certificates/kouxinator-ca.crt")
+        print(f"  sudo cp {CA_PEM} /usr/local/share/ca-certificates/koux-flexible-ca.crt")
         print("  sudo update-ca-certificates")
         show_firefox_instructions()
 

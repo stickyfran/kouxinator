@@ -1,4 +1,4 @@
-# 🚀 KOUXINATOR
+# 🚀 KOUX FLEXIBLE
 
 Sistema de gestión de producción, ventas y facturación para una empresa de camperas.
 
@@ -42,7 +42,7 @@ npm --version
 ```powershell
 # Opción A: Clonar con Git
 git clone https://github.com/stickyfran/kouxinator.git
-cd kouxinator
+cd koux_flexible
 
 # Opción B: Carpeta copiada de otra PC
 # (seguir la sección "Migración a Otra PC" abajo)
@@ -147,7 +147,7 @@ npm --version
 
 ```bash
 git clone https://github.com/stickyfran/kouxinator.git
-cd kouxinator
+cd koux_flexible
 ```
 
 ### 2. Crear y activar entorno virtual
@@ -203,10 +203,10 @@ python run_https.py
 crontab -e
 
 # Agregar (ajustar ruta del proyecto):
-*/30 * * * * cd /ruta/a/kouxinator && /ruta/a/venv/bin/python manage.py pull_ml_orders --limit 50 >> logs/cron_pull_ml_orders.log 2>&1
-*/30 * * * * cd /ruta/a/kouxinator && /ruta/a/venv/bin/python manage.py sync_ml_statuses >> logs/cron_sync_ml_statuses.log 2>&1
-*/30 * * * * cd /ruta/a/kouxinator && /ruta/a/venv/bin/python manage.py sync_ml_claims >> logs/cron_sync_ml_claims.log 2>&1
-0 2 * * * cd /ruta/a/kouxinator && /ruta/a/venv/bin/python backup_db.py --rotate 7 >> logs/cron_backup_db.log 2>&1
+*/30 * * * * cd /ruta/a/koux_flexible && /ruta/a/venv/bin/python manage.py pull_ml_orders --limit 50 >> logs/cron_pull_ml_orders.log 2>&1
+*/30 * * * * cd /ruta/a/koux_flexible && /ruta/a/venv/bin/python manage.py sync_ml_statuses >> logs/cron_sync_ml_statuses.log 2>&1
+*/30 * * * * cd /ruta/a/koux_flexible && /ruta/a/venv/bin/python manage.py sync_ml_claims >> logs/cron_sync_ml_claims.log 2>&1
+0 2 * * * cd /ruta/a/koux_flexible && /ruta/a/venv/bin/python backup_db.py --rotate 7 >> logs/cron_backup_db.log 2>&1
 ```
 
 ---
@@ -218,7 +218,7 @@ Para mover el sistema a otra computadora **manteniendo todos los datos**:
 ### En la PC ORIGEN
 
 Copiar estos archivos/carpetas:
-- ✅ Todo el proyecto (`kouxinator/`)
+- ✅ Todo el proyecto (`koux_flexible/`)
 - ✅ `db.sqlite3` (la base de datos con todos los datos)
 - ✅ `media/` (imágenes de modelos, avatares, branding)
 
@@ -228,7 +228,7 @@ Copiar estos archivos/carpetas:
 
 ```powershell
 # 1. Entrar a la carpeta del proyecto
-cd ruta\donde\copiaste\kouxinator
+cd ruta\donde\copiaste\koux_flexible
 
 # 2. ELIMINAR el venv viejo (rutas hardcodeadas de la PC anterior)
 Remove-Item -Recurse -Force venv
@@ -315,7 +315,7 @@ python manage.py showmigrations
 
 ## ⏰ Tareas Programadas (Cron Jobs)
 
-Kouxinator sincroniza datos de Mercado Libre y hace backups automáticos. Como actualmente corre en una PC local (no 24/7), se usa Windows Task Scheduler.
+Koux Flexible sincroniza datos de Mercado Libre y hace backups automáticos. Como actualmente corre en una PC local (no 24/7), se usa Windows Task Scheduler.
 
 ### Script unificado
 
@@ -335,8 +335,8 @@ Ejecutar en **PowerShell como Administrador**:
 # ─── Tarea 1: ML Sync cada 30 minutos ──────────────────────
 $actionML = New-ScheduledTaskAction `
     -Execute "PowerShell.exe" `
-    -Argument "-ExecutionPolicy Bypass -File 'C:\Users\Kes\Documents\Programando\kouxinator\scheduler.ps1' -MLSyncOnly" `
-    -WorkingDirectory "C:\Users\Kes\Documents\Programando\kouxinator"
+    -Argument "-ExecutionPolicy Bypass -File 'C:\Users\Kes\Documents\Programando\koux_flexible\scheduler.ps1' -MLSyncOnly" `
+    -WorkingDirectory "C:\Users\Kes\Documents\Programando\koux_flexible"
 
 $triggerML = New-ScheduledTaskTrigger `
     -RepetitionInterval (New-TimeSpan -Minutes 30) `
@@ -344,7 +344,7 @@ $triggerML = New-ScheduledTaskTrigger `
     -RepetitionDuration ([TimeSpan]::MaxValue)
 
 Register-ScheduledTask `
-    -TaskName "Kouxinator ML Sync" `
+    -TaskName "Koux Flexible ML Sync" `
     -Action $actionML `
     -Trigger $triggerML `
     -RunLevel Highest `
@@ -354,13 +354,13 @@ Register-ScheduledTask `
 # ─── Tarea 2: Backup diario a las 02:00 ─────────────────────
 $actionBK = New-ScheduledTaskAction `
     -Execute "PowerShell.exe" `
-    -Argument "-ExecutionPolicy Bypass -File 'C:\Users\Kes\Documents\Programando\kouxinator\scheduler.ps1' -BackupOnly" `
-    -WorkingDirectory "C:\Users\Kes\Documents\Programando\kouxinator"
+    -Argument "-ExecutionPolicy Bypass -File 'C:\Users\Kes\Documents\Programando\koux_flexible\scheduler.ps1' -BackupOnly" `
+    -WorkingDirectory "C:\Users\Kes\Documents\Programando\koux_flexible"
 
 $triggerBK = New-ScheduledTaskTrigger -Daily -At 02:00AM
 
 Register-ScheduledTask `
-    -TaskName "Kouxinator Backup DB" `
+    -TaskName "Koux Flexible Backup DB" `
     -Action $actionBK `
     -Trigger $triggerBK `
     -RunLevel Highest `
@@ -373,8 +373,8 @@ Register-ScheduledTask `
 ### Verificar tareas
 
 ```powershell
-Get-ScheduledTask -TaskName "Kouxinator*" | Format-Table TaskName,State,NextRunTime
-Get-Content "C:\Users\Kes\Documents\Programando\kouxinator\logs\scheduler.log" -Tail 20
+Get-ScheduledTask -TaskName "Koux Flexible*" | Format-Table TaskName,State,NextRunTime
+Get-Content "C:\Users\Kes\Documents\Programando\koux_flexible\logs\scheduler.log" -Tail 20
 ```
 
 ### ¿Qué hace cada tarea?
@@ -396,7 +396,7 @@ Get-Content "C:\Users\Kes\Documents\Programando\kouxinator\logs\scheduler.log" -
 ### Estructura de Apps Django
 
 ```
-kouxinator/          → Core: settings, urls, auth, context processors, branding, roles, signals
+koux_flexible/          → Core: settings, urls, auth, context processors, branding, roles, signals
 produccion/          → Talleres, modelos, insumos, unidades físicas, depósitos, pipeline, tipo de cambio
 ventas/              → Clientes, pedidos, canales, métodos de pago, envíos, reportes, venta rápida
 fiscal/              → Facturación electrónica ARCA/AFIP, libro IVA, retenciones, jurisdicciones
@@ -455,7 +455,7 @@ CSRF_TRUSTED_ORIGINS=https://koux.com.ar,https://www.koux.com.ar
 DJANGO_USE_CACHED_LOADER=True
 ```
 
-Con `DEBUG=False`, Django activa automáticamente (ver [`kouxinator/settings.py:255`](kouxinator/settings.py:255)):
+Con `DEBUG=False`, Django activa automáticamente (ver [`koux_flexible/settings.py:255`](koux_flexible/settings.py:255)):
 - `SECURE_SSL_REDIRECT = True`
 - `SESSION_COOKIE_SECURE = True`
 - `CSRF_COOKIE_SECURE = True`

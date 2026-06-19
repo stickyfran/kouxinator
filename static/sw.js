@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koux-v3';
+const CACHE_VERSION = 'koux-flexible-v3';
 const CACHE_SHELL = CACHE_VERSION + '-shell';
 const CACHE_MEDIA = CACHE_VERSION + '-media';
 const CACHE_PAGES = CACHE_VERSION + '-pages';
@@ -145,7 +145,7 @@ self.addEventListener('push', event => {
     badge: data.badge || '/static/icons/icon-192.png',
     data: { url: data.url || '/' },
     vibrate: [200, 100, 200],
-    tag: data.tag || 'kouxinator',
+    tag: data.tag || 'koux-flexible',
     requireInteraction: data.requireInteraction || false,
   };
 

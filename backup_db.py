@@ -5,7 +5,7 @@ Uso:
     python backup_db.py              # backup manual
     python backup_db.py --rotate 7   # mantener solo los últimos 7 backups
 
-Genera: backups/kouxinator_YYYYMMDD_HHMMSS.sql.gz
+Genera: backups/koux_flexible_YYYYMMDD_HHMMSS.sql.gz
 """
 
 import gzip
@@ -34,7 +34,7 @@ DB_PORT = os.environ.get('DB_PORT', '3306')
 def backup_mysql():
     """Backup MySQL/MariaDB usando mysqldump."""
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    filename = f'kouxinator_{timestamp}.sql.gz'
+    filename = f'koux_flexible_{timestamp}.sql.gz'
     filepath = BACKUP_DIR / filename
 
     cmd = [
@@ -72,7 +72,7 @@ def backup_sqlite():
     if not src.exists():
         print('No se encontró db.sqlite3')
         sys.exit(1)
-    dst = BACKUP_DIR / f'kouxinator_{timestamp}.sqlite3'
+    dst = BACKUP_DIR / f'koux_flexible_{timestamp}.sqlite3'
     shutil.copy2(src, dst)
     size_mb = dst.stat().st_size / (1024 * 1024)
     print(f'Backup guardado: {dst} ({size_mb:.2f} MB)')
@@ -81,7 +81,7 @@ def backup_sqlite():
 
 def rotate_backups(keep=7):
     """Elimina backups antiguos, manteniendo solo los últimos `keep`."""
-    backups = sorted(BACKUP_DIR.glob('kouxinator_*'), key=lambda p: p.stat().st_mtime)
+    backups = sorted(BACKUP_DIR.glob('koux_flexible_*'), key=lambda p: p.stat().st_mtime)
     to_delete = backups[:-keep] if len(backups) > keep else []
     for f in to_delete:
         f.unlink()
@@ -92,7 +92,7 @@ def rotate_backups(keep=7):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description='Backup de la base de datos Kouxinator')
+    parser = argparse.ArgumentParser(description='Backup de la base de datos Koux Flexible')
     parser.add_argument('--rotate', type=int, default=7, help='Cantidad de backups a conservar (default: 7)')
     args = parser.parse_args()
 

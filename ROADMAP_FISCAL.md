@@ -1,4 +1,4 @@
-# Roadmap: Sistema de Gestión Fiscal Autónomo — KOUXINATOR
+# Roadmap: Sistema de Gestión Fiscal Autónomo — KOUX FLEXIBLE
 
 > **Perfil tributario**: Responsable Inscripto · Convenio Multilateral (CABA + GBA)
 > **Actividad**: Venta de indumentaria de cuero
@@ -715,7 +715,7 @@ Permitir alternar el sistema entre Responsable Inscripto y Monotributo sin cambi
 ```mermaid
 sequenceDiagram
     participant U as Usuario
-    participant DJ as Django (Kouxinator)
+    participant DJ as Django (Koux Flexible)
     participant ARCA as ARCA (ex-AFIP)
     participant FS as Filesystem (.txt)
     participant SI as SIFERE Web

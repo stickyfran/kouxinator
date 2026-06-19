@@ -1,21 +1,19 @@
 """
-Servicio de consulta de tracking de Correo Argentino.
+Servicio de integración con Correo Argentino.
 
-Diseño:
+## Tracking (consulta)
 - Consulta es siempre **a pedido** (no hay workers/cron).
 - Resultado se cachea sólo en el `MovimientoEnvio` que la disparó.
 - NO modifica `pedido.estado_envio` ni el flujo manual.
-- La configuración (URL, timeout, etc.) se lee desde
-  `ConfiguracionIntegraciones`, configurable desde Ajustes → Integraciones.
-  Si no hay configuración, se usan valores por defecto.
 
-Resultado:
-    {
-        'estado': str,
-        'eventos': [{'fecha': str, 'estado': str, 'sucursal': str}],
-        'consultado_en': datetime,
-        'error': str | '',
-    }
+## Etiquetas (generación)
+- Genera un envío en el sistema OER de Correo Argentino vía web scraping.
+- Requiere datos del remitente configurados en ConfiguracionIntegraciones.
+- Devuelve número de seguimiento y PDF de la etiqueta.
+
+La configuración (URL, timeout, etc.) se lee desde
+`ConfiguracionIntegraciones`, configurable desde Ajustes → Integraciones.
+Si no hay configuración, se usan valores por defecto.
 """
 
 from __future__ import annotations
@@ -44,7 +42,7 @@ DEFAULT_PRELOAD_URL = (
 DEFAULT_TIMEOUT_S = 12
 DEFAULT_USER_AGENT = (
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/124.0 Safari/537.36 Kouxinator/1.0'
+    '(KHTML, like Gecko) Chrome/124.0 Safari/537.36 Koux Flexible/1.0'
 )
 
 
@@ -312,6 +310,314 @@ def consultar_estado(numero_seguimiento: str) -> dict:
     return {
         'estado': estado_actual[:120],
         'eventos': eventos[:50],
+        'consultado_en': consultado_en,
+        'error': '',
+    }
+
+
+# ─────────────── Config del remitente ───────────────
+
+
+def _get_remitente_config() -> dict:
+    """Lee los datos del remitente desde ConfiguracionIntegraciones (singleton)."""
+    from produccion.models import ConfiguracionIntegraciones
+    cfg = ConfiguracionIntegraciones.get_solo()
+    return {
+        'nombre': cfg.correo_remitente_nombre.strip(),
+        'domicilio': cfg.correo_remitente_domicilio.strip(),
+        'cp': cfg.correo_remitente_cp.strip(),
+        'localidad': cfg.correo_remitente_localidad.strip(),
+        'provincia': cfg.correo_remitente_provincia.strip(),
+        'telefono': cfg.correo_remitente_telefono.strip(),
+        'cuit': cfg.correo_remitente_cuit.strip(),
+        'email': cfg.correo_remitente_email.strip(),
+        'oer_url': cfg.correo_oer_url.strip() or DEFAULT_PRELOAD_URL,
+        'servicio_tipo': cfg.correo_servicio_tipo.strip() or 'Paquete Postal',
+        'timeout': cfg.correo_tracking_timeout_s or DEFAULT_TIMEOUT_S,
+        'user_agent': cfg.correo_tracking_user_agent.strip() or DEFAULT_USER_AGENT,
+    }
+
+
+# ─────────────── Parsers de respuesta OER ───────────────
+
+
+class _CorreoOerParser(HTMLParser):
+    """
+    Extrae número de seguimiento y URL del PDF de etiqueta desde la respuesta
+    HTML del formulario OER de Correo Argentino.
+
+    Busca patrones como:
+    - "N[°º] de seguimiento[:]? XX123456789AR"
+    - href=".../formularios/etiqueta/..." o href="...pdf..."
+    """
+
+    TRACKING_RE = re.compile(r'[A-Z]{2}\d{9}AR')
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tracking_number: str = ''
+        self.pdf_url: str = ''
+        self._current_tag: str = ''
+
+    def handle_starttag(self, tag, attrs):
+        self._current_tag = tag.lower()
+        if tag == 'a':
+            for name, val in attrs:
+                if name == 'href' and val:
+                    href = val.strip()
+                    if 'etiqueta' in href.lower() or href.lower().endswith('.pdf'):
+                        # Relative URL → absolute
+                        if href.startswith('/'):
+                            self.pdf_url = 'https://www.correoargentino.com.ar' + href
+                        elif not href.startswith('http'):
+                            self.pdf_url = 'https://www.correoargentino.com.ar/' + href.lstrip('/')
+                        else:
+                            self.pdf_url = href
+
+    def handle_data(self, data):
+        text = data.strip()
+        if not text:
+            return
+        # Buscar tracking number en el texto
+        if not self.tracking_number:
+            m = self.TRACKING_RE.search(text)
+            if m:
+                self.tracking_number = m.group(0)
+
+    def handle_endtag(self, tag):
+        self._current_tag = ''
+
+
+def _parse_oer_response(html: str) -> dict:
+    """
+    Parsea la respuesta HTML del formulario OER.
+
+    Returns:
+        {
+            'tracking_number': str (vacío si no se encuentra),
+            'pdf_url': str (vacío si no se encuentra),
+        }
+    """
+    if not html:
+        return {'tracking_number': '', 'pdf_url': ''}
+
+    parser = _CorreoOerParser()
+    try:
+        parser.feed(html)
+    except Exception:
+        logger.exception('Falla parseando respuesta OER de Correo Argentino')
+        return {'tracking_number': '', 'pdf_url': ''}
+
+    return {
+        'tracking_number': parser.tracking_number,
+        'pdf_url': parser.pdf_url,
+    }
+
+
+# ─────────────── API: generación de etiquetas ───────────────
+
+
+def generar_etiqueta(datos_envio: dict) -> dict:
+    """
+    Genera una etiqueta de envío en Correo Argentino vía formulario OER.
+
+    Utiliza los datos del remitente configurados en
+    ``ConfiguracionIntegraciones`` (Ajustes → Integraciones).
+
+    Args:
+        datos_envio: {
+            'destinatario_nombre': str,
+            'destinatario_domicilio': str,
+            'destinatario_cp': str,
+            'destinatario_localidad': str,
+            'destinatario_provincia': str,
+            'destinatario_telefono': str,
+            'destinatario_email': str ('', opcional),
+            'peso_gramos': int,            # peso del paquete en gramos
+            'alto_cm': float | '',         # opcional
+            'ancho_cm': float | '',        # opcional
+            'largo_cm': float | '',        # opcional
+            'servicio': str,               # tipo de servicio (usa default si vacío)
+            'valor_declarado': float | '', # opcional
+            'observaciones': str,          # opcional
+        }
+
+    Returns:
+        {
+            'ok': bool,
+            'numero_seguimiento': str,
+            'etiqueta_pdf_url': str,        # URL original del PDF en CA
+            'etiqueta_pdf_bytes': bytes,    # contenido del PDF descargado
+            'consultado_en': datetime,
+            'error': str,
+        }
+    """
+    consultado_en = timezone.now()
+    rem = _get_remitente_config()
+
+    if not rem['nombre']:
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': 'Faltan datos del remitente. Configuralos en Ajustes → Integraciones.',
+        }
+
+    nombre = (datos_envio.get('destinatario_nombre') or '').strip()
+    domicilio = (datos_envio.get('destinatario_domicilio') or '').strip()
+    cp = (datos_envio.get('destinatario_cp') or '').strip()
+    localidad = (datos_envio.get('destinatario_localidad') or '').strip()
+    provincia = (datos_envio.get('destinatario_provincia') or '').strip()
+    telefono = (datos_envio.get('destinatario_telefono') or '').strip()
+
+    if not all([nombre, domicilio, cp, localidad, provincia, telefono]):
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': 'Faltan datos del destinatario (nombre, domicilio, CP, localidad, provincia, teléfono).',
+        }
+
+    peso_gramos = int(datos_envio.get('peso_gramos') or 0)
+    if peso_gramos <= 0:
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': 'El peso debe ser mayor a 0 gramos.',
+        }
+
+    oer_url = rem['oer_url']
+    timeout = rem['timeout']
+    user_agent = rem['user_agent']
+
+    headers = {
+        'User-Agent': user_agent,
+        'Accept': 'text/html,application/xhtml+xml,application/json,*/*;q=0.9',
+        'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8',
+        'Origin': 'https://www.correoargentino.com.ar',
+        'Referer': oer_url,
+    }
+
+    # Armar datos del formulario OER
+    form_data = {
+        # Remitente
+        'remitente_nombre': rem['nombre'],
+        'remitente_domicilio': rem['domicilio'],
+        'remitente_cp': rem['cp'],
+        'remitente_localidad': rem['localidad'],
+        'remitente_provincia': rem['provincia'],
+        'remitente_telefono': rem['telefono'],
+        'remitente_cuit': rem['cuit'],
+        'remitente_email': rem['email'],
+        # Destinatario
+        'destinatario_nombre': nombre,
+        'destinatario_domicilio': domicilio,
+        'destinatario_cp': cp,
+        'destinatario_localidad': localidad,
+        'destinatario_provincia': provincia,
+        'destinatario_telefono': telefono,
+        'destinatario_email': (datos_envio.get('destinatario_email') or '').strip(),
+        # Paquete (enviar gramos y kg por si el formulario espera cualquiera)
+        'peso_gramos': str(peso_gramos),
+        'peso_kg': str(peso_gramos / 1000),
+        'peso': str(peso_gramos / 1000),
+        'alto': str(datos_envio.get('alto_cm') or ''),
+        'ancho': str(datos_envio.get('ancho_cm') or ''),
+        'largo': str(datos_envio.get('largo_cm') or ''),
+        # Servicio
+        'servicio': (datos_envio.get('servicio') or rem['servicio_tipo']).strip(),
+        'valor_declarado': str(datos_envio.get('valor_declarado') or ''),
+        'observaciones': (datos_envio.get('observaciones') or '')[:500],
+    }
+
+    try:
+        with requests.Session() as session:
+            session.headers.update(headers)
+            try:
+                session.get(oer_url, timeout=timeout)
+            except requests.RequestException:
+                logger.debug('Preload OER falló (continuamos)')
+
+            response = session.post(
+                oer_url,
+                data=form_data,
+                timeout=timeout,
+            )
+        response.raise_for_status()
+    except requests.Timeout:
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': 'Tiempo de espera agotado al generar etiqueta en Correo Argentino',
+        }
+    except requests.RequestException as exc:
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': f'Error de red al generar etiqueta en Correo Argentino: {exc}'[:240],
+        }
+
+    # Parsear respuesta
+    parsed = _parse_oer_response(response.text)
+    tracking = parsed['tracking_number']
+    pdf_url = parsed['pdf_url']
+
+    if not tracking:
+        # Verificar si hay mensaje de error en la respuesta
+        html_lower = response.text.lower()
+        if 'error' in html_lower or 'disculpe' in html_lower or 'no se pudo' in html_lower:
+            return {
+                'ok': False,
+                'numero_seguimiento': '',
+                'etiqueta_pdf_url': '',
+                'etiqueta_pdf_bytes': b'',
+                'consultado_en': consultado_en,
+                'error': 'Correo Argentino rechazó la solicitud. Revisá los datos del remitente y destinatario.',
+            }
+        return {
+            'ok': False,
+            'numero_seguimiento': '',
+            'etiqueta_pdf_url': '',
+            'etiqueta_pdf_bytes': b'',
+            'consultado_en': consultado_en,
+            'error': 'No se pudo obtener el número de seguimiento de la respuesta de Correo Argentino.',
+        }
+
+    # Descargar PDF de la etiqueta (si hay URL)
+    pdf_bytes = b''
+    if pdf_url:
+        try:
+            pdf_resp = requests.get(
+                pdf_url,
+                headers={
+                    'User-Agent': user_agent,
+                    'Referer': oer_url,
+                },
+                timeout=timeout,
+            )
+            if pdf_resp.status_code == 200:
+                pdf_bytes = pdf_resp.content
+        except requests.RequestException:
+            logger.warning(f'No se pudo descargar el PDF de etiqueta desde {pdf_url}')
+
+    return {
+        'ok': True,
+        'numero_seguimiento': tracking,
+        'etiqueta_pdf_url': pdf_url,
+        'etiqueta_pdf_bytes': pdf_bytes,
         'consultado_en': consultado_en,
         'error': '',
     }

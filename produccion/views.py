@@ -28,8 +28,8 @@ from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago, DetallePed
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, audit_bulk_crear, audit_bulk_editar, audit_bulk_eliminar, snapshot
 from produccion.management.commands.generar_remitos_diarios import generar_remito_para_taller
 from produccion.signals import _remover_de_remito_automatico
-from kouxinator.roles import permiso_required
-from kouxinator.roles import tiene_permiso
+from koux_flexible.roles import permiso_required
+from koux_flexible.roles import tiene_permiso
 from notificaciones.models import Notificacion
 
 from integrations.woocommerce_push import (
@@ -418,7 +418,7 @@ def compra_proveedor_ver(request, pk):
         pk=pk
     )
     config = ConfiguracionSistema.get_solo()
-    app_nombre = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    app_nombre = config.nombre_app if config and config.nombre_app else 'Koux Flexible'
     app_logo_url = config.logo.url if config and config.logo else ''
     return render(request, 'produccion/compra_proveedor_ver.html', {
         'compra': compra,
@@ -550,6 +550,18 @@ def ajustes(request):
         except (ValueError, TypeError):
             intcfg.correo_tracking_timeout_s = 12
         intcfg.correo_tracking_user_agent = request.POST.get('correo_tracking_user_agent', '').strip()[:255]
+
+        # Correo Argentino — datos del remitente para etiquetas
+        intcfg.correo_remitente_nombre = request.POST.get('correo_remitente_nombre', '').strip()[:150]
+        intcfg.correo_remitente_domicilio = request.POST.get('correo_remitente_domicilio', '').strip()[:200]
+        intcfg.correo_remitente_cp = request.POST.get('correo_remitente_cp', '').strip()[:10]
+        intcfg.correo_remitente_localidad = request.POST.get('correo_remitente_localidad', '').strip()[:100]
+        intcfg.correo_remitente_provincia = request.POST.get('correo_remitente_provincia', '').strip()[:50]
+        intcfg.correo_remitente_telefono = request.POST.get('correo_remitente_telefono', '').strip()[:50]
+        intcfg.correo_remitente_cuit = request.POST.get('correo_remitente_cuit', '').strip()[:15]
+        intcfg.correo_remitente_email = request.POST.get('correo_remitente_email', '').strip()[:150]
+        intcfg.correo_oer_url = request.POST.get('correo_oer_url', '').strip()[:300]
+        intcfg.correo_servicio_tipo = request.POST.get('correo_servicio_tipo', '').strip()[:50]
 
         intcfg.save()
         messages.success(request, 'Configuración de integraciones externas actualizada.')
@@ -2921,7 +2933,7 @@ def taller_remito_ver(request, pk):
         pk=pk,
     )
     config = ConfiguracionSistema.get_solo()
-    app_nombre = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    app_nombre = config.nombre_app if config and config.nombre_app else 'Koux Flexible'
     app_logo_url = config.logo.url if config and config.logo else ''
     unidades_qs = list(remito.unidades.select_related('modelo').all())
     total_abonado_remito = Decimal('0')

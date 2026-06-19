@@ -1,15 +1,15 @@
 @echo off
 cls
 REM ============================================================================
-REM KOUXINATOR - PRIMER INICIO EN NUEVA PC
+REM KOUX FLEXIBLE - PRIMER INICIO EN NUEVA PC
 REM ============================================================================
-REM Este script configura el entorno completo para ejecutar Kouxinator
+REM Este script configura el entorno completo para ejecutar Koux Flexible
 REM SOLO PARA LA PRIMERA VEZ en una PC nueva
 REM ============================================================================
 
 echo.
 echo ╔═════════════════════════════════════════════════════════════════════════╗
-echo ║                 KOUXINATOR - PRIMER INICIO (NUEVA PC)                  ║
+echo ║                 KOUX FLEXIBLE - PRIMER INICIO (NUEVA PC)                  ║
 echo ╚═════════════════════════════════════════════════════════════════════════╝
 echo.
 echo ATENCIÓN: Este script debe ejecutarse UNA SOLA VEZ en una PC nueva.

@@ -13,7 +13,7 @@ Plugin de WordPress que registra la URL pública `/pedidos/AA{nro_orden}` (ej: `
 ```mermaid
 flowchart TB
     subgraph WP["🌐 WordPress - www.koux.com.ar"]
-        PLUGIN["🧩 Plugin: kouxinator-order-tracking"]
+        PLUGIN["🧩 Plugin: koux-flexible-order-tracking"]
         REWRITE["📎 Rewrite: /pedidos/AA{order_id}/"]
         WC["🛒 WooCommerce DB (local)"]
         SETTINGS["⚙️ Admin: DB creds, garantía, TyC"]
@@ -40,15 +40,15 @@ flowchart TB
 
 ---
 
-## Componente Único: Plugin WordPress `kouxinator-order-tracking`
+## Componente Único: Plugin WordPress `koux-flexible-order-tracking`
 
-### Ubicación: `wp_plugins/kouxinator-order-tracking/`
+### Ubicación: `wp_plugins/koux-flexible-order-tracking/`
 
 ### Estructura de archivos:
 
 ```
-kouxinator-order-tracking/
-├── kouxinator-order-tracking.php       # Plugin principal
+koux-flexible-order-tracking/
+├── koux-flexible-order-tracking.php       # Plugin principal
 ├── includes/
 │   ├── class-settings.php              # Admin: WooCommerce → Seguimiento
 │   ├── class-rewrite.php               # Rewrite rule y parseo URL
@@ -178,7 +178,7 @@ $dias_restantes = $vigente ? (int) (new DateTime())->diff($fecha_vencimiento)->d
 |-------|------|-------------|
 | `koux_db_host` | text | MySQL host (ej: `mysql.koux.com.ar`) |
 | `koux_db_port` | number | MySQL port (default: `3306`) |
-| `koux_db_name` | text | MySQL database name (ej: `u195825958_kouxinator`) |
+| `koux_db_name` | text | MySQL database name (ej: `u195825958_koux_flexible`) |
 | `koux_db_user` | text | MySQL username |
 | `koux_db_password` | password | MySQL password |
 | `koux_db_test` | button | "Probar conexión" — intenta conectar y muestra OK/Error |
@@ -351,7 +351,7 @@ La conexión se abre solo durante el request de tracking y se cierra al finaliza
 ## Plan de Implementación
 
 ### Fase 1: Plugin Base
-1. Crear `kouxinator-order-tracking.php` — headers, activación, desactivación
+1. Crear `koux-flexible-order-tracking.php` — headers, activación, desactivación
 2. Crear `class-settings.php` — página de configuración en WooCommerce
 3. Crear `class-db-connection.php` — conexión mysqli con test
 4. Probar conexión a MySQL remoto desde WordPress

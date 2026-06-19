@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load widget_tweaks ventas_tags %}
+
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-cubes mr-2"></i> Producción / <a href="{% url 'produccion:insumo_list' %}" class="hover:text-slate-700">Insumos</a> / {{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-slate-800">{{ titulo }}</h1>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+        {% for error in form.non_field_errors %}
+        <p><i class="fas fa-exclamation-circle mr-1"></i> {{ error }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        {% csrf_token %}
+
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+            <i class="fas fa-cube text-indigo-500"></i>
+            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Datos del Insumo</h2>
+        </div>
+
+        <div class="px-6 py-6 space-y-5">
+            <!-- Nombre -->
+            <div>
+                <label for="{{ form.nombre.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.nombre.label }}</label>
+                {{ form.nombre|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                {% if form.nombre.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.nombre.help_text }}</p>{% endif %}
+                {% for error in form.nombre.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            </div>
+
+            <!-- Descripción -->
+            <div>
+                <label for="{{ form.descripcion.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.descripcion.label }}</label>
+                {{ form.descripcion|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                {% for error in form.descripcion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                <!-- Unidad de medida -->
+                <div>
+                    <label for="{{ form.unidad_medida.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.unidad_medida.label }}</label>
+                    {{ form.unidad_medida|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.unidad_medida.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+
+                <!-- Moneda -->
+                <div>
+                    <label for="{{ form.moneda.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.moneda.label }}</label>
+                    {{ form.moneda|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.moneda.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+
+                <!-- Costo unitario -->
+                <div>
+                    <label for="{{ form.costo_unitario.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.costo_unitario.label }}</label>
+                    <div class="relative">
+                        <span id="moneda-simbolo" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
+                        {{ form.costo_unitario|add_class:"w-full border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
+                    </div>
+                    {% if form.costo_unitario.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.costo_unitario.help_text }}</p>{% endif %}
+                    {% for error in form.costo_unitario.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+
+                <!-- Proveedor -->
+                <div>
+                    <label for="{{ form.proveedor.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.proveedor.label }}</label>
+                    {{ form.proveedor|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.proveedor.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50">
+            <a href="{% url 'produccion:insumo_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+                <i class="fas fa-times mr-1"></i> Cancelar
+            </a>
+            <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm" style="background-color:#4f46e5;color:#fff;">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+        </div>
+    </form>
+
+    {% if historial %}
+    <!-- Historial de Precios -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+            <i class="fas fa-clock-rotate-left text-slate-500"></i>
+            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Historial de Precios</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-2.5 text-left">Fecha</th>
+                        <th class="px-4 py-2.5 text-right">Precio</th>
+                        <th class="px-4 py-2.5 text-right">En ARS</th>
+                        <th class="px-4 py-2.5 text-right">TC USD</th>
+                        <th class="px-4 py-2.5 text-right">IPC</th>
+                        <th class="px-4 py-2.5 text-left">Notas</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for h in historial %}
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-2.5 text-xs text-slate-600">{{ h.fecha|date:"d/m/Y H:i" }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold {% if h.moneda == 'USD' %}text-blue-700{% else %}text-emerald-700{% endif %}">
+                            {% if h.moneda == 'USD' %}US${% else %}${% endif %}{{ h.costo_unitario|pesos }}
+                        </td>
+                        <td class="px-4 py-2.5 text-right font-semibold text-slate-700">${{ h.costo_ars|pesos }}</td>
+                        <td class="px-4 py-2.5 text-right text-xs text-slate-500">{% if h.tipo_cambio_usado %}${{ h.tipo_cambio_usado }}{% else %}—{% endif %}</td>
+                        <td class="px-4 py-2.5 text-right text-xs text-slate-500">{% if h.ipc_al_momento %}{{ h.ipc_al_momento }}{% else %}—{% endif %}</td>
+                        <td class="px-4 py-2.5 text-xs text-slate-500">{{ h.notas|default:"—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Update currency symbol when moneda changes
+const monedaSelect = document.getElementById('{{ form.moneda.id_for_label }}');
+const simbolo = document.getElementById('moneda-simbolo');
+if (monedaSelect && simbolo) {
+    function updateSimbolo() {
+        simbolo.textContent = monedaSelect.value === 'USD' ? 'US$' : '$';
+    }
+    monedaSelect.addEventListener('change', updateSimbolo);
+    updateSimbolo();
+}
+</script>
+{% endblock %}

@@ -1,1 +1,1 @@
-# Vistas de usuarios gestionadas en kouxinator/user_views.py
+# Vistas de usuarios gestionadas en koux_flexible/user_views.py

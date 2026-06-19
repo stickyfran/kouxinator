@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Panel de Envíos — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-shipping-fast mr-2"></i> <a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Envíos{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800">Panel de Envíos</h1>
+        <p class="mt-1 text-sm text-slate-500">Seguimiento de todos los pedidos con envío</p>
+    </div>
+    <a href="{% url 'ventas:costos_envio' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+        <i class="fas fa-cog"></i> Costos
+    </a>
+</div>
+
+<!-- Filtros por estado -->
+<div class="flex flex-wrap gap-2 mb-6">
+    <a href="{% url 'ventas:envio_panel' %}"
+       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition hover:opacity-80"
+       style="{% if not estado_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+        Todos
+    </a>
+    {% for key, info in contadores.items %}
+    <a href="?estado={{ key }}"
+       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition hover:opacity-80"
+       style="{% if estado_filter == key %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+        {{ info.label }} ({{ info.count }})
+    </a>
+    {% endfor %}
+</div>
+
+<!-- Lista de pedidos -->
+{% if pedidos %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left">Pedido</th>
+                    <th class="px-4 py-3 text-left">Cliente</th>
+                    <th class="px-4 py-3 text-center">Canal</th>
+                    <th class="px-4 py-3 text-center">Estado Envío</th>
+                    <th class="px-4 py-3 text-right">Monto</th>
+                    <th class="px-4 py-3 text-left">Dirección</th>
+                    <th class="px-4 py-3 text-center">Fecha</th>
+                    <th class="px-4 py-3 text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for p in pedidos %}
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ p.pk }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ p.cliente.nombre|default:p.nombre_comprador|default:"—" }}</td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="px-2 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">{{ p.canal.nombre }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold
+                            {% if p.estado_envio == 'ENVIAR' %}bg-yellow-100 text-yellow-700
+                            {% elif p.estado_envio == 'EN_CAMINO' %}bg-blue-100 text-blue-700
+                            {% elif p.estado_envio == 'ENTREGADO' %}bg-green-100 text-green-700
+                            {% elif p.estado_envio == 'DEVOLUCION' or p.estado_envio == 'CAMBIO' %}bg-orange-100 text-orange-700
+                            {% elif p.estado_envio == 'ENVIO_KOUX' %}bg-purple-100 text-purple-700
+                            {% elif p.estado_envio == 'RECIBIDO_KOUX' %}bg-emerald-100 text-emerald-700
+                            {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-100 text-amber-700
+                            {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-cyan-100 text-cyan-700
+                            {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-100 text-green-700
+                            {% else %}bg-slate-100 text-slate-700{% endif %}">
+                            {{ p.get_estado_envio_display }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-right font-bold text-green-700">${{ p.monto_total }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 max-w-48 truncate">{{ p.direccion_envio|default:"—" }}</td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600">{{ p.fecha_creacion|date:"d/m/Y" }}</td>
+                    <td class="px-4 py-3 text-center">
+                        <a href="{% url 'ventas:pedido_detail' p.pk %}" class="text-indigo-600 hover:text-indigo-800 font-semibold text-xs">
+                            <i class="fas fa-eye mr-1"></i>Ver
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-cyan-100 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-box-open text-cyan-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800">Sin envíos pendientes</h3>
+    <p class="mt-1 text-sm text-slate-500">No hay pedidos con envío{% if estado_filter %} en este estado{% endif %}.</p>
+</div>
+{% endif %}
+{% endblock %}

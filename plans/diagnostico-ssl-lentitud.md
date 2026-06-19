@@ -38,17 +38,17 @@ Werkzeug `run_simple` es **single-threaded por diseño**. Con `use_debugger=True
 
 ### 2. Tormentas de Expiración de Caché — DISPARADOR
 
-**Archivo**: [`kouxinator/context_processors.py`](kouxinator/context_processors.py)
+**Archivo**: [`koux_flexible/context_processors.py`](koux_flexible/context_processors.py)
 
 Cada request autenticado ejecuta estos context processors:
 
 | Context Processor | Cache TTL | Queries en cache miss | Línea |
 |---|---|---|---|
 | `notificaciones_context` | 60s | 1 query | [`notificaciones/context_processors.py:11-20`](notificaciones/context_processors.py:11) |
-| `user_role_context` | per-request | 1-2 queries | [`kouxinator/context_processors.py:33-41`](kouxinator/context_processors.py:33) |
-| `talleres_context` | 60s | 1 query | [`kouxinator/context_processors.py:62-65`](kouxinator/context_processors.py:62) |
-| `branding_context` | **SIN CACHE** ⚠️ | **1 query cada request** | [`kouxinator/context_processors.py:202-214`](kouxinator/context_processors.py:202) |
-| `nav_badges_context` | 30s | **6 queries** 🔴 | [`kouxinator/context_processors.py:96-188`](kouxinator/context_processors.py:96) |
+| `user_role_context` | per-request | 1-2 queries | [`koux_flexible/context_processors.py:33-41`](koux_flexible/context_processors.py:33) |
+| `talleres_context` | 60s | 1 query | [`koux_flexible/context_processors.py:62-65`](koux_flexible/context_processors.py:62) |
+| `branding_context` | **SIN CACHE** ⚠️ | **1 query cada request** | [`koux_flexible/context_processors.py:202-214`](koux_flexible/context_processors.py:202) |
+| `nav_badges_context` | 30s | **6 queries** 🔴 | [`koux_flexible/context_processors.py:96-188`](koux_flexible/context_processors.py:96) |
 
 **Problema crítico**: Cuando `nav_badges_context` expira (cada 30s), la siguiente request dispara **6 queries** que incluyen:
 - `Pedido.objects.filter(...)` con Q filters complejos + select_related (línea 123-131)
@@ -109,16 +109,16 @@ Estas operaciones ocurren durante saves, no durante reads normales, pero contrib
 Estas optimizaciones benefician tanto el entorno local como producción, ya que reducen queries innecesarias en cada request.
 
 #### 1.1 Cachear `branding_context`
-**Archivo**: [`kouxinator/context_processors.py:202-214`](kouxinator/context_processors.py:202)
+**Archivo**: [`koux_flexible/context_processors.py:202-214`](koux_flexible/context_processors.py:202)
 
-Agregar caché de 300s (igual que la versión en `kouxinator/kouxinator/context_processors.py:79-90` que ya lo tiene):
+Agregar caché de 300s (igual que la versión en `koux_flexible/koux_flexible/context_processors.py:79-90` que ya lo tiene):
 ```python
 def branding_context(request):
     data = cache.get('branding_config')
     if data is None:
         config = ConfiguracionSistema.get_solo()
         data = {
-            'app_name': config.nombre_app or 'Kouxinator',
+            'app_name': config.nombre_app or 'Koux Flexible',
             'app_logo_url': config.logo.url if config.logo else '',
             'app_favicon_url': config.favicon.url if config.favicon else '',
         }
@@ -127,12 +127,12 @@ def branding_context(request):
 ```
 
 #### 1.2 Aumentar TTL de `nav_badges_context` de 30s a 60s
-**Archivo**: [`kouxinator/context_processors.py:186`](kouxinator/context_processors.py:186)
+**Archivo**: [`koux_flexible/context_processors.py:186`](koux_flexible/context_processors.py:186)
 
 Cambiar `cache.set('nav_badges', cached, 30)` → `cache.set('nav_badges', cached, 60)`
 
 #### 1.3 Reducir queries en `nav_badges_context`
-**Archivo**: [`kouxinator/context_processors.py:96-188`](kouxinator/context_processors.py:96)
+**Archivo**: [`koux_flexible/context_processors.py:96-188`](koux_flexible/context_processors.py:96)
 
 Unificar los `.count()` con `len()` sobre las listas ya materializadas:
 - Línea 143: `ventas_procesando_count = len(ventas_procesando_qs)` (ya está en memoria)
@@ -158,7 +158,7 @@ Nota: estos counts serían limitados a los primeros 8 resultados. Si se necesita
 | Conexiones concurrentes | Encola secuencialmente | Thread pool, manejo eficiente |
 
 #### 2.1 Agregar waitress a requirements.txt
-**Archivo**: [`kouxinator/requirements.txt`](kouxinator/requirements.txt)
+**Archivo**: [`koux_flexible/requirements.txt`](koux_flexible/requirements.txt)
 
 Agregar al final:
 ```
@@ -212,15 +212,15 @@ pip install waitress
 
 O si se recrea el venv:
 ```bash
-pip install -r kouxinator/requirements.txt
+pip install -r koux_flexible/requirements.txt
 ```
 
 ### Fase 3: Optimización de SQLite 🏠 (medio riesgo, solo entorno local)
 
-> ⚠️ Estas modificaciones solo aplican al bloque `sqlite3` en [`kouxinator/settings.py:146-151`](kouxinator/settings.py:146). El bloque `mysql` (líneas 126-144) no se modifica — MariaDB/MySQL ya maneja concurrencia correctamente.
+> ⚠️ Estas modificaciones solo aplican al bloque `sqlite3` en [`koux_flexible/settings.py:146-151`](koux_flexible/settings.py:146). El bloque `mysql` (líneas 126-144) no se modifica — MariaDB/MySQL ya maneja concurrencia correctamente.
 
 #### 3.1 Configurar PRAGMA para SQLite
-**Archivo**: [`kouxinator/settings.py:146-151`](kouxinator/settings.py:146)
+**Archivo**: [`koux_flexible/settings.py:146-151`](koux_flexible/settings.py:146)
 
 Agregar opciones de rendimiento:
 ```python
@@ -251,11 +251,11 @@ WAL mode permite lecturas concurrentes mientras hay escrituras activas — ideal
 Para ver exactamente qué queries se ejecutan y cuánto tardan.
 
 #### 4.2 Agregar logging de timing
-En `kouxinator/settings.py`, agregar un middleware simple que loguee el tiempo de cada request:
+En `koux_flexible/settings.py`, agregar un middleware simple que loguee el tiempo de cada request:
 ```python
 import time
 import logging
-logger = logging.getLogger('kouxinator.performance')
+logger = logging.getLogger('koux_flexible.performance')
 
 class RequestTimingMiddleware:
     def __init__(self, get_response):
@@ -322,10 +322,10 @@ La causa raíz es la **combinación de servidor single-threaded + tormentas de c
 | # | Solución | Archivo | Entorno | Impacto |
 |---|---|---|---|---|
 | 1 | Waitress multi-threaded (reemplaza Werkzeug) | [`run_https.py`](run_https.py) | 🌐 Ambos | 🔴 Crítico — elimina el cuello de botella principal |
-| 2 | WAL mode + PRAGMAs en SQLite | [`kouxinator/settings.py:146`](kouxinator/settings.py:146) | 🏠 Local | 🔴 Crítico — permite lecturas concurrentes con SQLite |
-| 3 | Cachear `branding_context` (300s TTL) | [`kouxinator/context_processors.py:202`](kouxinator/context_processors.py:202) | 🌐 Ambos | 🟡 Medio — ahorra 1 query por request |
-| 4 | Unificar `.count()` redundantes en `nav_badges` | [`kouxinator/context_processors.py:143`](kouxinator/context_processors.py:143) | 🌐 Ambos | 🟡 Medio — ahorra 3 queries cada 30s |
-| 5 | TTL `nav_badges` de 30s → 60s | [`kouxinator/context_processors.py:186`](kouxinator/context_processors.py:186) | 🌐 Ambos | 🟢 Bajo — reduce frecuencia de tormentas |
+| 2 | WAL mode + PRAGMAs en SQLite | [`koux_flexible/settings.py:146`](koux_flexible/settings.py:146) | 🏠 Local | 🔴 Crítico — permite lecturas concurrentes con SQLite |
+| 3 | Cachear `branding_context` (300s TTL) | [`koux_flexible/context_processors.py:202`](koux_flexible/context_processors.py:202) | 🌐 Ambos | 🟡 Medio — ahorra 1 query por request |
+| 4 | Unificar `.count()` redundantes en `nav_badges` | [`koux_flexible/context_processors.py:143`](koux_flexible/context_processors.py:143) | 🌐 Ambos | 🟡 Medio — ahorra 3 queries cada 30s |
+| 5 | TTL `nav_badges` de 30s → 60s | [`koux_flexible/context_processors.py:186`](koux_flexible/context_processors.py:186) | 🌐 Ambos | 🟢 Bajo — reduce frecuencia de tormentas |
 
 **Nueva dependencia**: `waitress>=3.0.0` (puro Python, ~200KB, sin dependencias C — funciona en Windows sin compilación).
 

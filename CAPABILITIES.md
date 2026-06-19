@@ -1,4 +1,4 @@
-# 🧵 Kouxinator — Capacidades del Sistema
+# 🧵 Koux Flexible — Capacidades del Sistema
 
 **Sistema integral de gestión para producción textil, ventas multicanal, logística, finanzas y fiscalidad argentina.**
 

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Kouxinator Scheduled Tasks — ML Sync & Database Backup
+    Koux Flexible Scheduled Tasks — ML Sync & Database Backup
 .DESCRIPTION
     Script unificado para ejecución programada via Windows Task Scheduler.
     Diseñado para correr mientras la PC esté encendida.

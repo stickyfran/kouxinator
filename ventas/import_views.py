@@ -30,7 +30,7 @@ from integrations.mercadolibre_pull import (
     trigger_sync,
 )
 from integrations.woocommerce import WooConfig, WooError, get_order as woo_get_order, list_orders, update_order_status
-from kouxinator.roles import permiso_required
+from koux_flexible.roles import permiso_required
 
 from ventas.external_import_services import (
     mercadolibre_order_to_prefill,

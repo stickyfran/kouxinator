@@ -14,7 +14,7 @@ from django.conf import settings
 
 from .models import PushSubscription
 
-logger = logging.getLogger('kouxinator.push')
+logger = logging.getLogger('koux_flexible.push')
 
 
 def send_push_to_user(user, title, body, url='/', tag=None, icon=None):
@@ -41,13 +41,13 @@ def send_push_to_user(user, title, body, url='/', tag=None, icon=None):
         'title': title,
         'body': body,
         'url': url,
-        'tag': tag or 'kouxinator',
+        'tag': tag or 'koux-flexible',
         'icon': icon or '/static/icons/icon-192.png',
         'badge': '/static/icons/icon-192.png',
     })
 
     vapid_claims = getattr(settings, 'WEBPUSH_VAPID_CLAIMS', {
-        'sub': 'mailto:admin@kouxinator.com'
+        'sub': 'mailto:admin@koux_flexible.com'
     })
 
     sent = 0

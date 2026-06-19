@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Cargar Comprobante de Compra — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-file-import mr-2"></i> <a href="{% url 'fiscal:comprobantes_compra' %}" class="hover:text-slate-700">Comprobantes de Compra</a> / Cargar{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <form method="post" class="space-y-6">
+        {% csrf_token %}
+
+        <!-- Datos del comprobante -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-200 bg-blue-50 flex items-center gap-2">
+                <i class="fas fa-file-invoice text-blue-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-blue-800 uppercase tracking-wide">Datos del Comprobante</h2>
+            </div>
+            <div class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tipo Comprobante</label>
+                    <select name="tipo" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        <option value="1">Factura A</option>
+                        <option value="6">Factura B</option>
+                        <option value="11">Factura C</option>
+                        <option value="3">NC A</option>
+                        <option value="8">NC B</option>
+                        <option value="13">NC C</option>
+                        <option value="2">ND A</option>
+                        <option value="7">ND B</option>
+                        <option value="12">ND C</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Punto de Venta</label>
+                    <input type="number" name="punto_venta" value="1" min="1" step="1"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Número</label>
+                    <input type="number" name="numero" required min="1" step="1"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Fecha Emisión</label>
+                    <input type="date" name="fecha_emision" required
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Fecha Contable</label>
+                    <input type="date" name="fecha_contable" required
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+            </div>
+        </div>
+
+        <!-- Emisor (proveedor) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+                <i class="fas fa-truck text-slate-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wide">Emisor (Proveedor)</h2>
+            </div>
+            <div class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">CUIT Emisor</label>
+                    <input type="text" name="cuit_emisor" required maxlength="11" placeholder="20345678901"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Razón Social</label>
+                    <input type="text" name="razon_social_emisor" required
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Condición IVA</label>
+                    <select name="condicion_iva_emisor" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        <option value="RI">Responsable Inscripto</option>
+                        <option value="MONO">Monotributo</option>
+                        <option value="EXENTO">Exento</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Importes -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-200 bg-green-50 flex items-center gap-2">
+                <i class="fas fa-calculator text-green-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-green-800 uppercase tracking-wide">Importes</h2>
+            </div>
+            <div class="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Neto Gravado</label>
+                    <input type="number" name="neto_gravado" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Neto No Gravado</label>
+                    <input type="number" name="neto_no_gravado" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Exento</label>
+                    <input type="number" name="exento" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">IVA 21%</label>
+                    <input type="number" name="iva_21" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">IVA 10.5%</label>
+                    <input type="number" name="iva_105" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">IVA 27%</label>
+                    <input type="number" name="iva_27" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">IVA 5%</label>
+                    <input type="number" name="iva_5" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">IVA 2.5%</label>
+                    <input type="number" name="iva_25" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                </div>
+            </div>
+        </div>
+
+        <!-- Percepciones y Retenciones -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-200 bg-orange-50 flex items-center gap-2">
+                <i class="fas fa-hand-holding-dollar text-orange-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-orange-800 uppercase tracking-wide">Percepciones y Retenciones</h2>
+            </div>
+            <div class="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Percepciones IVA</label>
+                    <input type="number" name="percepciones_iva" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Percepciones IIBB</label>
+                    <input type="number" name="percepciones_iibb" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Retenciones IVA</label>
+                    <input type="number" name="retenciones_iva" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Retenciones IIBB</label>
+                    <input type="number" name="retenciones_iibb" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Retenciones Ganancias</label>
+                    <input type="number" name="retenciones_ganancias" step="0.01" value="0.00"
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition">
+                </div>
+            </div>
+        </div>
+
+        <!-- Total + Opciones -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-200 bg-violet-50 flex items-center gap-2">
+                <i class="fas fa-receipt text-violet-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-violet-800 uppercase tracking-wide">Total y Opciones</h2>
+            </div>
+            <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Total</label>
+                    <input type="number" name="total" step="0.01" required
+                           class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono text-lg font-bold focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition">
+                </div>
+                <div class="flex items-end gap-4">
+                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="credito_fiscal_computable" checked
+                               class="rounded border-slate-300 text-green-600 focus:ring-green-500">
+                        Crédito fiscal computable
+                    </label>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Notas</label>
+                    <textarea name="notas" rows="2"
+                              class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition"
+                              placeholder="Observaciones opcionales..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botones -->
+        <div class="flex items-center justify-between">
+            <a href="{% url 'fiscal:comprobantes_compra' %}"
+               class="px-5 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition">
+                <i class="fas fa-arrow-left mr-1"></i> Cancelar
+            </a>
+            <button type="submit"
+                    class="px-6 py-2.5 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition shadow-lg hover:shadow-xl text-sm">
+                <i class="fas fa-save mr-1"></i> Guardar Comprobante
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

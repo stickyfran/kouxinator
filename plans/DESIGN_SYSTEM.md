@@ -1,4 +1,4 @@
-# 🎨 Kouxinator Design System — Componentes y Patrones CSS
+# 🎨 Koux Flexible Design System — Componentes y Patrones CSS
 
 > Guía de referencia para mantener consistencia visual en todos los templates y evitar problemas de modo oscuro a futuro.
 

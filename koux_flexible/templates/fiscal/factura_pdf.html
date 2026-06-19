@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    @page { size: A4; margin: 1.5cm; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #222; margin: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    .header-table td { vertical-align: top; padding: 0; }
+    .letra-box {
+        width: 50px; height: 50px; border: 2px solid #333;
+        text-align: center; font-size: 30pt; font-weight: bold;
+        line-height: 50px; margin: 0 auto;
+    }
+    .cod-box { text-align: center; font-size: 8pt; color: #666; margin-top: 2px; }
+    .emisor { width: 48%; }
+    .centro { width: 4%; text-align: center; }
+    .receptor-header { width: 48%; }
+    h2 { margin: 0 0 2px; font-size: 13pt; }
+    .info { font-size: 9pt; color: #444; line-height: 1.5; }
+    .info b { color: #222; }
+    .divider { border-top: 2px solid #333; margin: 8px 0; }
+    .divider-light { border-top: 1px solid #ccc; margin: 6px 0; }
+    .tipo-cbte { font-size: 14pt; font-weight: bold; text-align: right; margin: 0; }
+    .nro-cbte { font-size: 11pt; text-align: right; color: #444; }
+    .desglose-table { margin-top: 10px; }
+    .desglose-table th {
+        background: #f0f0f0; border: 1px solid #ccc;
+        padding: 4px 8px; text-align: left; font-size: 9pt;
+    }
+    .desglose-table td {
+        border: 1px solid #ccc; padding: 4px 8px; font-size: 9pt;
+    }
+    .desglose-table .right { text-align: right; }
+    .total-row td { font-weight: bold; background: #f8f8f8; font-size: 11pt; }
+    .footer { margin-top: 15px; }
+    .footer-table td { vertical-align: bottom; }
+    .cae-info { font-size: 9pt; }
+    .cae-info b { font-size: 10pt; }
+    .qr-cell { text-align: right; }
+    .small { font-size: 8pt; color: #888; }
+</style>
+</head>
+<body>
+
+<!-- ═════ HEADER ═════ -->
+<table class="header-table">
+<tr>
+    <td class="emisor">
+        <h2>{{ config.razon_social }}</h2>
+        <div class="info">
+            <b>CUIT:</b> {{ cuit_formateado }}<br>
+            <b>Condición IVA:</b> {{ config.get_condicion_iva_display }}<br>
+            {% if config.domicilio_fiscal %}<b>Domicilio:</b> {{ config.domicilio_fiscal }}<br>{% endif %}
+            <b>Inicio de actividad:</b> {{ config.inicio_actividades|date:"d/m/Y" }}
+        </div>
+    </td>
+    <td class="centro">
+        <div class="letra-box">{{ letra }}</div>
+        <div class="cod-box">Cód. {{ c.tipo|stringformat:"03d" }}</div>
+    </td>
+    <td class="receptor-header" style="text-align: right;">
+        <p class="tipo-cbte">{{ c.get_tipo_display }}</p>
+        <p class="nro-cbte">
+            Punto de Venta: {{ c.punto_venta|stringformat:"05d" }}&nbsp;&nbsp;
+            Nro: {{ c.numero|stringformat:"08d" }}
+        </p>
+        <div class="info" style="text-align: right;">
+            <b>Fecha de emisión:</b> {{ c.fecha_emision|date:"d/m/Y" }}<br>
+            {% if c.fecha_vto_pago %}<b>Fecha vto. pago:</b> {{ c.fecha_vto_pago|date:"d/m/Y" }}{% endif %}
+        </div>
+    </td>
+</tr>
+</table>
+
+<div class="divider"></div>
+
+<!-- ═════ RECEPTOR ═════ -->
+<div class="info">
+    <b>Razón social:</b> {{ c.razon_social_receptor }}&nbsp;&nbsp;&nbsp;
+    <b>{{ c.get_tipo_doc_receptor_display }}:</b> {{ cuit_receptor_formateado }}&nbsp;&nbsp;&nbsp;
+    <b>Condición IVA:</b> {{ c.get_condicion_iva_receptor_display }}
+    {% if c.jurisdiccion %}&nbsp;&nbsp;&nbsp;<b>Jurisdicción:</b> {{ c.jurisdiccion.nombre }}{% endif %}
+</div>
+
+<div class="divider"></div>
+
+<!-- ═════ DESGLOSE ═════ -->
+<table class="desglose-table">
+<thead>
+<tr>
+    <th>Concepto</th>
+    <th class="right" style="width: 150px;">Importe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+    <td>Importe neto gravado</td>
+    <td class="right">$ {{ c.neto_gravado|floatformat:2 }}</td>
+</tr>
+{% if c.neto_no_gravado %}
+<tr>
+    <td>Importe neto no gravado</td>
+    <td class="right">$ {{ c.neto_no_gravado|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.exento %}
+<tr>
+    <td>Importe exento</td>
+    <td class="right">$ {{ c.exento|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.iva_21 %}
+<tr>
+    <td>IVA 21%</td>
+    <td class="right">$ {{ c.iva_21|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.iva_105 %}
+<tr>
+    <td>IVA 10.5%</td>
+    <td class="right">$ {{ c.iva_105|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.iva_27 %}
+<tr>
+    <td>IVA 27%</td>
+    <td class="right">$ {{ c.iva_27|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.iva_5 %}
+<tr>
+    <td>IVA 5%</td>
+    <td class="right">$ {{ c.iva_5|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.iva_25 %}
+<tr>
+    <td>IVA 2.5%</td>
+    <td class="right">$ {{ c.iva_25|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.percepciones_iva %}
+<tr>
+    <td>Percepciones IVA</td>
+    <td class="right">$ {{ c.percepciones_iva|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.percepciones_iibb %}
+<tr>
+    <td>Percepciones IIBB</td>
+    <td class="right">$ {{ c.percepciones_iibb|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.percepciones_municipales %}
+<tr>
+    <td>Percepciones municipales</td>
+    <td class="right">$ {{ c.percepciones_municipales|floatformat:2 }}</td>
+</tr>
+{% endif %}
+{% if c.imp_internos %}
+<tr>
+    <td>Impuestos internos</td>
+    <td class="right">$ {{ c.imp_internos|floatformat:2 }}</td>
+</tr>
+{% endif %}
+<tr class="total-row">
+    <td>TOTAL</td>
+    <td class="right">$ {{ c.total|floatformat:2 }}</td>
+</tr>
+</tbody>
+</table>
+
+{% if c.obs_arca %}
+<div class="divider-light"></div>
+<div class="info"><b>Observaciones ARCA:</b> {{ c.obs_arca }}</div>
+{% endif %}
+
+<!-- ═════ FOOTER: CAE + QR ═════ -->
+<div class="footer">
+<div class="divider"></div>
+<table class="footer-table">
+<tr>
+    <td style="width: 65%;">
+        <div class="cae-info">
+            <b>CAE:</b> {{ c.cae|default:"—" }}<br>
+            <b>Fecha de vencimiento CAE:</b> {{ c.cae_vto|date:"d/m/Y"|default:"—" }}
+        </div>
+        <br>
+        <div class="small">
+            Comprobante autorizado — Facturación electrónica ARCA (AFIP)
+        </div>
+    </td>
+    <td class="qr-cell">
+        {% if qr_data_uri %}
+        <img src="{{ qr_data_uri }}" width="120" height="120">
+        {% endif %}
+    </td>
+</tr>
+</table>
+</div>
+
+</body>
+</html>

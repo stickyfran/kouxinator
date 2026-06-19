@@ -8,7 +8,7 @@ import logging
 
 from .models import Notificacion
 
-logger = logging.getLogger('kouxinator.notificaciones')
+logger = logging.getLogger('koux_flexible.notificaciones')
 
 
 def generar_alerta_nuevos_ml(max_notificar=5):

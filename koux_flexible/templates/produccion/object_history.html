@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Historial — {{ tipo }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-clock-rotate-left mr-2"></i> Historial de {{ tipo }}{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-bold text-slate-800">Historial: {{ objeto }}</h1>
+    <p class="mt-1 text-sm text-slate-500">Todos los cambios registrados para este {{ tipo|lower }}</p>
+</div>
+
+{% if history %}
+<div class="space-y-4">
+    {% for entry in history %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-3">
+                <div class="h-9 w-9 rounded-xl flex items-center justify-center
+                    {% if entry.record.history_type == '+' %}bg-emerald-100 text-emerald-600
+                    {% elif entry.record.history_type == '~' %}bg-amber-100 text-amber-600
+                    {% elif entry.record.history_type == '-' %}bg-red-100 text-red-600{% endif %}">
+                    <i class="fas {% if entry.record.history_type == '+' %}fa-plus{% elif entry.record.history_type == '~' %}fa-pen{% elif entry.record.history_type == '-' %}fa-trash{% endif %} text-sm"></i>
+                </div>
+                <div>
+                    <span class="font-semibold text-sm text-slate-800">
+                        {% if entry.record.history_type == '+' %}Creado
+                        {% elif entry.record.history_type == '~' %}Editado
+                        {% elif entry.record.history_type == '-' %}Eliminado{% endif %}
+                    </span>
+                    <span class="text-xs text-slate-500 ml-2">por {{ entry.record.history_user|default:"Sistema" }}</span>
+                </div>
+            </div>
+            <span class="text-xs text-slate-500">{{ entry.record.history_date|date:"d/m/Y H:i:s" }}</span>
+        </div>
+
+        {% if entry.changes %}
+        <div class="mt-3">
+            <table class="w-full text-xs">
+                <thead>
+                    <tr class="text-slate-500 uppercase tracking-wider">
+                        <th class="text-left pb-2">Campo</th>
+                        <th class="text-left pb-2">Anterior</th>
+                        <th class="text-left pb-2">Nuevo</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {% for change in entry.changes %}
+                    <tr>
+                        <td class="py-1.5 font-medium text-slate-700">{{ change.field }}</td>
+                        <td class="py-1.5 text-red-600">{{ change.old|default:"—" }}</td>
+                        <td class="py-1.5 text-emerald-600">{{ change.new|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
+    <i class="fas fa-clock-rotate-left text-slate-300 text-4xl mb-4"></i>
+    <h3 class="text-lg font-semibold text-slate-800">Sin historial</h3>
+    <p class="mt-1 text-sm text-slate-500">No se registraron cambios para este objeto.</p>
+</div>
+{% endif %}
+
+<div class="mt-6">
+    <a href="javascript:history.back()" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+        <i class="fas fa-arrow-left mr-1"></i> Volver
+    </a>
+</div>
+{% endblock %}

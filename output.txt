@@ -1,6 +1,6 @@
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
-    import django, os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'kouxinator.settings'); django.setup(); from ventas.models import DetallePedido; d = DetallePedido.objects.get(pk=3); print(f'OK: precio={d.precio_final_cobrado}')
+    import django, os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'koux_flexible.settings'); django.setup(); from ventas.models import DetallePedido; d = DetallePedido.objects.get(pk=3); print(f'OK: precio={d.precio_final_cobrado}')
                                                                                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
   File "c:\Users\Kes\Documents\Programando\kouxinator\venv\Lib\site-packages\django\db\models\manager.py", line 87, in manager_method
     return getattr(self.get_queryset(), name)(*args, **kwargs)

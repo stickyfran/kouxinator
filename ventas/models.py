@@ -511,6 +511,12 @@ class MovimientoEnvio(models.Model):
         verbose_name="Error de la última consulta",
         help_text="Mensaje del error si la última consulta falló"
     )
+    correo_etiqueta_pdf = models.FileField(
+        upload_to='correo_etiquetas/%Y/%m/',
+        blank=True, null=True,
+        verbose_name='Etiqueta PDF de Correo Argentino',
+        help_text='PDF de la etiqueta de envío generada desde OER de Correo Argentino.',
+    )
 
     class Meta:
         verbose_name = 'Movimiento de Envío'

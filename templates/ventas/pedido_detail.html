@@ -674,6 +674,15 @@
 
                     <div class="correo-acciones-display"></div>
 
+                    <div class="correo-etiqueta-display mt-3">
+                    {% if m.correo_etiqueta_pdf %}
+                    <a href="{{ m.correo_etiqueta_pdf.url }}" target="_blank"
+                       class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg px-3 py-1.5 transition">
+                        <i class="fas fa-download"></i> Descargar etiqueta PDF
+                    </a>
+                    {% endif %}
+                    </div>
+
                     <p class="mt-2 text-[10px] text-slate-400 italic">
                         El estado del pedido sigue siendo manual: esta consulta sólo informa lo que reporta Correo Argentino.
                     </p>
@@ -1103,6 +1112,86 @@
     <span>Refrescar Correo Argentino</span>
 </button>
 {% endif %}
+
+{% if 'envios.gestionar' in user_permisos and pedido.requiere_envio %}
+<button type="button" id="correo-etiqueta-fab" onclick="openCorreoEtiquetaModal()">
+    <i class="fas fa-tag"></i>
+    <span>Generar etiqueta</span>
+</button>
+{% endif %}
+
+<style>
+{% if 'envios.gestionar' in user_permisos and not movimientos_con_seguimiento and pedido.requiere_envio %}
+#correo-etiqueta-fab {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9997 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+    border-radius: 0.75rem;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+    transition: filter 0.15s, opacity 0.15s;
+}
+#correo-etiqueta-fab:hover { filter: brightness(1.05); }
+#correo-etiqueta-fab.refreshing { pointer-events: none; opacity: 0.8; }
+{% if 'ventas.editar' in user_permisos %}
+#correo-etiqueta-fab { bottom: 100px !important; }
+{% endif %}
+@media (max-width: 768px) {
+    #correo-etiqueta-fab {
+        bottom: 16px !important; right: 16px !important;
+        padding: 0.75rem 1.25rem; font-size: 0.75rem;
+    }
+    {% if 'ventas.editar' in user_permisos %}
+    #correo-etiqueta-fab { bottom: 80px !important; }
+    {% endif %}
+}
+{% endif %}
+{% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento and pedido.requiere_envio %}
+#correo-etiqueta-fab {
+    position: fixed !important;
+    bottom: 176px !important;
+    right: 24px !important;
+    z-index: 9997 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.75rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+    border-radius: 0.75rem;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+    transition: filter 0.15s, opacity 0.15s;
+}
+#correo-etiqueta-fab:hover { filter: brightness(1.05); }
+#correo-etiqueta-fab.refreshing { pointer-events: none; opacity: 0.8; }
+{% if 'ventas.editar' in user_permisos %}
+#correo-etiqueta-fab { bottom: 252px !important; }
+{% endif %}
+@media (max-width: 768px) {
+    #correo-etiqueta-fab {
+        bottom: 144px !important; right: 16px !important;
+        padding: 0.75rem 1.25rem; font-size: 0.75rem;
+    }
+    {% if 'ventas.editar' in user_permisos %}
+    #correo-etiqueta-fab { bottom: 216px !important; }
+    {% endif %}
+}
+{% endif %}
+</style>
 
 <script>
 {% if 'envios.gestionar' in user_permisos and movimientos_con_seguimiento %}
@@ -2391,5 +2480,252 @@ enviarCorteDetallePk = null;
 document.getElementById('enviar-corte-modal').addEventListener('click', function(e) {
 if (e.target === this) closeEnviarCorteModal();
 });
+</script>
+
+<!-- ═══ MODAL GENERAR ETIQUETA CORREO ARGENTINO ═══ -->
+<div id="correo-etiqueta-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-tag text-emerald-500"></i> Generar etiqueta Correo Argentino
+            </h3>
+            <button onclick="closeCorreoEtiquetaModal()" class="text-slate-400 hover:text-slate-600 transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form id="correo-etiqueta-form" class="p-6 space-y-4">
+            {% csrf_token %}
+            <div class="text-xs text-slate-500 mb-2">
+                <i class="fas fa-circle-info text-amber-500 mr-1"></i>
+                Los datos del destinatario se completan desde el pedido. Configurá los datos del remitente en Ajustes → Integraciones.
+            </div>
+            <fieldset class="border border-slate-200 rounded-lg p-3 space-y-2">
+                <legend class="text-xs font-bold text-slate-600 px-1">Destinatario (del pedido)</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Nombre</label>
+                        <input type="text" id="correo-etiq-nombre" readonly
+                               class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Dirección</label>
+                        <input type="text" id="correo-etiq-direccion" readonly
+                               class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">CP</label>
+                        <input type="text" name="destinatario_cp" id="correo-etiq-cp"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Localidad</label>
+                        <input type="text" id="correo-etiq-localidad" readonly
+                               class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Provincia</label>
+                        <input type="text" name="destinatario_provincia" id="correo-etiq-provincia"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="CABA">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Teléfono</label>
+                        <input type="text" id="correo-etiq-telefono" readonly
+                               class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Email (opcional)</label>
+                        <input type="email" name="destinatario_email" id="correo-etiq-email"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="cliente@email.com">
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="border border-slate-200 rounded-lg p-3 space-y-2">
+                <legend class="text-xs font-bold text-slate-600 px-1">Paquete</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Peso (gramos) *</label>
+                        <input type="number" name="peso_gramos" id="correo-etiq-peso" required min="1"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Alto (cm)</label>
+                        <input type="number" name="alto_cm" step="0.1"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="15">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Ancho (cm)</label>
+                        <input type="number" name="ancho_cm" step="0.1"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="25">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Largo (cm)</label>
+                        <input type="number" name="largo_cm" step="0.1"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                               placeholder="5">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Valor declarado ($)</label>
+                        <input type="number" name="valor_declarado" step="0.01"
+                               class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400">
+                    </div>
+                </div>
+            </fieldset>
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Observaciones (opcional)</label>
+                <textarea name="observaciones" rows="2" maxlength="500"
+                          class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"></textarea>
+            </div>
+            <div id="correo-etiqueta-resultado" class="hidden p-3 rounded-lg border space-y-2"></div>
+            <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeCorreoEtiquetaModal()"
+                        class="text-xs font-semibold text-slate-600 px-4 py-2 rounded-lg hover:bg-slate-100 transition">
+                    Cancelar
+                </button>
+                <button type="submit" id="correo-etiqueta-submit"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-5 py-2 rounded-lg transition shadow-sm">
+                    <i class="fas fa-tag"></i> Generar etiqueta
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// ─── Funciones auxiliares globales para Correo Argentino ─────
+// Definidas siempre (fuera del block condicional) para evitar
+// errores cuando getCookie/escapeHtml no existen del bloque anterior.
+if (typeof window.getCookie === 'undefined') {
+    window.getCookie = function(name) {
+        var cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    };
+}
+if (typeof window.escapeHtml === 'undefined') {
+    window.escapeHtml = function(str) {
+        if (!str) return '';
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    };
+}
+
+{% if 'envios.gestionar' in user_permisos and pedido.requiere_envio %}
+// ─── GENERAR ETIQUETA CORREO ARGENTINO ─────────────────────
+var correoEtiquetaData = null;
+
+window.openCorreoEtiquetaModal = async function() {
+    var modal = document.getElementById('correo-etiqueta-modal');
+    var resultado = document.getElementById('correo-etiqueta-resultado');
+    resultado.classList.add('hidden');
+    resultado.innerHTML = '';
+    modal.classList.remove('hidden');
+
+    // Fetch data pre-filled from GET
+    try {
+        var resp = await fetch('{% url "ventas:pedido_generar_etiqueta_correo" pedido.pk %}', {
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        });
+        var data = await resp.json();
+        if (!data.ok) {
+            resultado.innerHTML = '<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> ' + window.escapeHtml(data.error || 'Error') + '</div>';
+            resultado.classList.remove('hidden');
+            return;
+        }
+        correoEtiquetaData = data;
+        document.getElementById('correo-etiq-nombre').value = data.destinatario_nombre || '';
+        document.getElementById('correo-etiq-direccion').value = data.destinatario_domicilio || '';
+        document.getElementById('correo-etiq-cp').value = data.destinatario_cp || '';
+        document.getElementById('correo-etiq-localidad').value = data.destinatario_localidad || '';
+        document.getElementById('correo-etiq-provincia').value = data.destinatario_provincia || '';
+        document.getElementById('correo-etiq-telefono').value = data.destinatario_telefono || '';
+        document.getElementById('correo-etiq-email').value = data.destinatario_email || '';
+        // Pre-llenar valor declarado con el monto total
+        var valDeclEl = document.querySelector('[name="valor_declarado"]');
+        if (valDeclEl && data.monto_total) valDeclEl.value = data.monto_total;
+    } catch(e) {
+        resultado.innerHTML = '<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> Error al cargar datos del pedido.</div>';
+        resultado.classList.remove('hidden');
+    }
+};
+
+window.closeCorreoEtiquetaModal = function() {
+    document.getElementById('correo-etiqueta-modal').classList.add('hidden');
+    document.getElementById('correo-etiqueta-resultado').classList.add('hidden');
+    document.getElementById('correo-etiqueta-resultado').innerHTML = '';
+    var btn = document.getElementById('correo-etiqueta-submit');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-tag"></i> Generar etiqueta';
+};
+
+document.getElementById('correo-etiqueta-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var btn = document.getElementById('correo-etiqueta-submit');
+    var resultado = document.getElementById('correo-etiqueta-resultado');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+    resultado.classList.add('hidden');
+    resultado.innerHTML = '';
+
+    var formData = new FormData(this);
+
+    try {
+        var resp = await fetch('{% url "ventas:pedido_generar_etiqueta_correo" pedido.pk %}', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': window.getCookie('csrftoken'),
+            },
+            body: formData,
+        });
+        var data = await resp.json();
+        if (!data.ok) {
+            resultado.innerHTML = '<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> ' + window.escapeHtml(data.error || 'Error al generar') + '</div>';
+            resultado.classList.remove('hidden');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-tag"></i> Generar etiqueta';
+            return;
+        }
+        // Éxito
+        var html = '<div class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">';
+        html += '<p><i class="fas fa-check-circle mr-1"></i> <strong>Etiqueta generada</strong></p>';
+        html += '<p class="mt-1">N° seguimiento: <strong class="font-mono">' + window.escapeHtml(data.numero_seguimiento) + '</strong></p>';
+        if (data.etiqueta_pdf_url) {
+            html += '<p class="mt-2"><a href="' + window.escapeHtml(data.etiqueta_pdf_url) + '" target="_blank" class="inline-flex items-center gap-1 font-bold text-indigo-700 hover:text-indigo-900 underline"><i class="fas fa-download"></i> Descargar etiqueta PDF</a></p>';
+        }
+        html += '</div>';
+        resultado.innerHTML = html;
+        resultado.classList.remove('hidden');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-check"></i> Generada';
+        // Recargar la sección de envío para que aparezca el nuevo movimiento
+        setTimeout(function() { window.location.reload(); }, 2000);
+    } catch(e) {
+        resultado.innerHTML = '<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> Error de red al generar etiqueta.</div>';
+        resultado.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-tag"></i> Generar etiqueta';
+    }
+});
+
+// Cerrar modal al hacer clic fuera
+document.getElementById('correo-etiqueta-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeCorreoEtiquetaModal();
+});
+{% endif %}
 </script>
 {% endblock %}

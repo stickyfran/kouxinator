@@ -1,8 +1,8 @@
-# Módulo Fiscal — Kouxinator
+# Módulo Fiscal — Koux Flexible
 
 ## Resumen
 
-El módulo fiscal integra Kouxinator con **ARCA** (ex-AFIP) para la emisión de comprobantes electrónicos (facturas, notas de crédito/débito), gestión del Libro IVA Digital, retenciones/percepciones, y presentaciones SIFERE para Convenio Multilateral.
+El módulo fiscal integra Koux Flexible con **ARCA** (ex-AFIP) para la emisión de comprobantes electrónicos (facturas, notas de crédito/débito), gestión del Libro IVA Digital, retenciones/percepciones, y presentaciones SIFERE para Convenio Multilateral.
 
 ---
 
@@ -98,10 +98,10 @@ fiscal/
 
 ```bash
 # 1. Generar clave privada RSA
-openssl genrsa -out kouxinator.key 2048
+openssl genrsa -out koux_flexible.key 2048
 
 # 2. Generar CSR (Certificate Signing Request)
-openssl req -new -key kouxinator.key -out kouxinator.csr -subj "/CN=kouxinator/O=TU_RAZON_SOCIAL/C=AR"
+openssl req -new -key koux_flexible.key -out koux_flexible.csr -subj "/CN=koux_flexible/O=TU_RAZON_SOCIAL/C=AR"
 
 # 3. Subir el CSR a ARCA:
 #    https://auth.afip.gob.ar/contribuyente/ → Administración de Certificados
@@ -111,7 +111,7 @@ openssl req -new -key kouxinator.key -out kouxinator.csr -subj "/CN=kouxinator/O
 openssl x509 -in certificado.pem -text -noout
 ```
 
-### 2. Cargar en Kouxinator
+### 2. Cargar en Koux Flexible
 
 1. Ir a **Ajustes → Gestión Fiscal → Configuración**
 2. Completar:

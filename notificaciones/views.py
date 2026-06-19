@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from .models import Notificacion, ConfiguracionAlerta, PushSubscription
 from .services import generar_alertas
-from kouxinator.roles import permiso_required
+from koux_flexible.roles import permiso_required
 
 
 @login_required

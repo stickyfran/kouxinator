@@ -1,11 +1,11 @@
 @echo off
-title Kouxinator - Trust CA Certificate
+title Koux Flexible - Trust CA Certificate
 cd /d "%~dp0"
 echo ========================================
-echo   KOUXINATOR - Trust CA Certificate
+echo   KOUX FLEXIBLE - Trust CA Certificate
 echo ========================================
 echo.
-echo Este script importa el certificado CA de Kouxinator
+echo Este script importa el certificado CA de Koux Flexible
 echo en el almacen de certificados raiz de confianza de Windows.
 echo.
 echo NOTA: Se requieren permisos de Administrador.

@@ -5,7 +5,7 @@ Seed script: carga datos iniciales para probar el sistema.
 import os
 import django
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'kouxinator.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'koux_flexible.settings')
 django.setup()
 
 from produccion.models import Taller, Modelo, UnidadFisica

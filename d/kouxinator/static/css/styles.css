@@ -1,5 +1,0 @@
-@import "tailwindcss";
-@plugin "daisyui";
-@source "../../templates/**/*.html";
-@source "../../produccion/**/*.py";
-@source "../../ventas/**/*.py";

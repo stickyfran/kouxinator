@@ -1,4 +1,4 @@
-# 🚀 Setup Kouxinator en Nueva Computadora
+# 🚀 Setup Koux Flexible en Nueva Computadora
 
 ## Requisitos Previos
 - Python 3.14+
@@ -8,7 +8,7 @@
 ## Paso 1: Clonar el repositorio
 ```bash
 git clone https://github.com/stickyfran/kouxinator.git
-cd kouxinator
+cd koux_flexible
 ```
 
 ## Paso 2: Crear y activar el entorno virtual
@@ -116,8 +116,8 @@ python manage.py migrate
 Si Django no puede escribir en `media/` o `staticfiles/`:
 ```bash
 # En PowerShell como administrador
-icacls "C:\ruta\a\kouxinator\media" /grant:r "$env:USERNAME`:`(OI`)`(CI`)F"
-icacls "C:\ruta\a\kouxinator\staticfiles" /grant:r "$env:USERNAME`:`(OI`)`(CI`)F"
+icacls "C:\ruta\a\koux_flexible\media" /grant:r "$env:USERNAME`:`(OI`)`(CI`)F"
+icacls "C:\ruta\a\koux_flexible\staticfiles" /grant:r "$env:USERNAME`:`(OI`)`(CI`)F"
 ```
 
 ---
@@ -131,7 +131,7 @@ Automático - usa `db.sqlite3`
 Edita `.env`:
 ```
 DB_ENGINE=mysql
-DB_NAME=kouxinator
+DB_NAME=koux_flexible
 DB_USER=root
 DB_PASSWORD=tu_contraseña
 DB_HOST=localhost

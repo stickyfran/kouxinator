@@ -1,0 +1,26 @@
+{
+  "name": "koux-flexible",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build:css": "postcss static/css/styles.css -o static/css/output.css",
+    "watch:css": "postcss static/css/styles.css -o static/css/output.css --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.2.0",
+    "daisyui": "^5.3.10",
+    "postcss": "^8.5.6",
+    "postcss-cli": "^11.0.1",
+    "postcss-nested": "^7.0.2",
+    "postcss-simple-vars": "^7.0.1",
+    "tailwindcss": "^4.1.16"
+  },
+  "devDependencies": {
+    "cssnano": "^7.1.3"
+  }
+}

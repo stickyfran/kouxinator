@@ -1,8 +1,0 @@
-[
-  {"model": "fiscal.alicuotaiva", "pk": 1, "fields": {"codigo_arca": 3, "descripcion": "0%", "porcentaje": "0.00", "vigente": true}},
-  {"model": "fiscal.alicuotaiva", "pk": 2, "fields": {"codigo_arca": 9, "descripcion": "2.5%", "porcentaje": "2.50", "vigente": true}},
-  {"model": "fiscal.alicuotaiva", "pk": 3, "fields": {"codigo_arca": 8, "descripcion": "5%", "porcentaje": "5.00", "vigente": true}},
-  {"model": "fiscal.alicuotaiva", "pk": 4, "fields": {"codigo_arca": 4, "descripcion": "10.5%", "porcentaje": "10.50", "vigente": true}},
-  {"model": "fiscal.alicuotaiva", "pk": 5, "fields": {"codigo_arca": 5, "descripcion": "21%", "porcentaje": "21.00", "vigente": true}},
-  {"model": "fiscal.alicuotaiva", "pk": 6, "fields": {"codigo_arca": 6, "descripcion": "27%", "porcentaje": "27.00", "vigente": true}}
-]

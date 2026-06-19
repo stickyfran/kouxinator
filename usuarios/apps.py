@@ -7,4 +7,4 @@ class UsuariosConfig(AppConfig):
     verbose_name = 'Usuarios y Roles'
 
     def ready(self):
-        import kouxinator.signals  # noqa: F401
+        import koux_flexible.signals  # noqa: F401

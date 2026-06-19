@@ -59,7 +59,7 @@ sequenceDiagram
 
 ### Fase 1: WordPress Plugin - ML Admin + OAuth
 
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php)
 
 1. **Nuevo tab "Mercado Libre"** en la pagina de admin:
    - Campos: `ml_app_id`, `ml_client_secret`, `ml_site_id` (default MLA), `ml_timeout_s`
@@ -97,7 +97,7 @@ sequenceDiagram
 
 ### Fase 2: WordPress Plugin - Almacenamiento de Ordenes ML
 
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php)
 
 1. **Crear tabla `koux_ml_orders`** en activacion del plugin:
    ```sql
@@ -124,7 +124,7 @@ sequenceDiagram
 
 ### Fase 3: WordPress Plugin - REST API para Django
 
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php)
 
 Nuevos endpoints REST (namespace `koux-sync/v1`):
 
@@ -225,7 +225,7 @@ Nuevos endpoints REST (namespace `koux-sync/v1`):
 
 ### Fase 6: WordPress Plugin - Cron para Sincronizacion Automatica
 
-**Archivo:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php)
+**Archivo:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php)
 
 1. Registrar cron job de WordPress (ej. cada 15 minutos):
    ```php
@@ -259,7 +259,7 @@ No se requiere migracion de datos existentes:
 
 | Archivo | Accion |
 |---------|--------|
-| `wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php` | Anadir tab ML, OAuth, tabla koux_ml_orders, REST endpoints, cron |
+| `wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php` | Anadir tab ML, OAuth, tabla koux_ml_orders, REST endpoints, cron |
 | `integrations/mercadolibre_pull.py` | NUEVO - Cliente Python para pull desde WP |
 | `integrations/__init__.py` | Sin cambios |
 | `integrations/mercadolibre.py` | Sin cambios - se mantiene como fallback |

@@ -36,7 +36,7 @@ class FiscalTestBase(TestCase):
         )
         # Asignar rol Admin (si existe el sistema de roles)
         try:
-            from kouxinator.roles import ROLES
+            from koux_flexible.roles import ROLES
             cls.user.perfil.rol = 'Admin'
             cls.user.perfil.save()
         except Exception:

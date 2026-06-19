@@ -27,7 +27,7 @@ from .pedido_produccion_cancel import cancelar_produccion_pedido
 from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, ClienteForm, MetodoPagoForm, EsquemaPrecioCanalFormSet, PagoPedidoForm
 from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, Taller, q_stock_disponible_local
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
-from kouxinator.roles import permiso_required, tiene_permiso
+from koux_flexible.roles import permiso_required, tiene_permiso
 
 
 logger = logging.getLogger('ventas.views')
@@ -1845,7 +1845,7 @@ def pedido_remito(request, pk):
         'ultimo_seguimiento': ultimo_seguimiento,
         'fecha_actual': timezone.now(),
         'config': config,
-        'remito_titulo': config.remito_titulo or config.nombre_app or 'Kouxinator',
+        'remito_titulo': config.remito_titulo or config.nombre_app or 'Koux Flexible',
         'qr_data': qr_data,
         'items_texto': items_texto,
         'saldo_pendiente': pedido.saldo_pendiente,
@@ -2868,7 +2868,7 @@ def venta_rapida(request, modelo_pk=None):
             a_moneda = request.POST.get(f'arreglo[{a}][moneda]', 'ARS')
             a_taller_id = request.POST.get(f'arreglo[{a}][taller_confeccion_id]', '').strip()
             a_notas = request.POST.get(f'arreglo[{a}][notas]', '').strip()
-            if a_desc and a_precio and a_taller_id:
+            if a_desc and a_precio:
                 try:
                     arreglo_items.append({
                         'descripcion': a_desc,
@@ -2876,7 +2876,7 @@ def venta_rapida(request, modelo_pk=None):
                         'cantidad': int(a_cantidad),
                         'metodo_pago': a_metodo,
                         'moneda': a_moneda,
-                        'taller_confeccion_id': int(a_taller_id),
+                        'taller_confeccion_id': int(a_taller_id) if a_taller_id else None,
                         'notas': a_notas,
                     })
                 except (ValueError, InvalidOperation):
@@ -3117,15 +3117,18 @@ def venta_rapida(request, modelo_pk=None):
                     audit_crear(request, unidad)
                     audit_crear(request, detalle)
 
-            # Crear items de arreglo (cliente trae, directo a CONFECCION)
-            talleres_arreglo = Taller.objects.in_bulk(
-                [item['taller_confeccion_id'] for item in arreglo_items]
-            )
+            # Crear items de arreglo (cliente trae, directo a CONFECCION o STOCK si no hay taller)
+            taller_ids = [item['taller_confeccion_id'] for item in arreglo_items if item['taller_confeccion_id']]
+            talleres_arreglo = Taller.objects.in_bulk(taller_ids)
             for aitem in arreglo_items:
                 mp_a, mon_a = _resolve_metodo_moneda_from_post(aitem['metodo_pago'], aitem['moneda'])
-                taller_conf = talleres_arreglo.get(aitem['taller_confeccion_id'])
-                if not taller_conf:
-                    continue
+                taller_conf = talleres_arreglo.get(aitem['taller_confeccion_id']) if aitem['taller_confeccion_id'] else None
+                if taller_conf:
+                    estado = 'CONFECCION'
+                    estado_previo = 'CONFECCION'
+                else:
+                    estado = 'STOCK'
+                    estado_previo = 'STOCK'
                 for _ in range(aitem['cantidad']):
                     unidad = UnidadFisica.objects.create(
                         modelo=None,
@@ -3133,9 +3136,9 @@ def venta_rapida(request, modelo_pk=None):
                         es_arreglo=True,
                         notas_medidas=aitem['descripcion'],
                         notas_produccion=aitem.get('notas', ''),
-                        estado_produccion='CONFECCION',
+                        estado_produccion=estado,
                         taller_confeccion=taller_conf,
-                        fecha_confeccion=timezone.now(),
+                        fecha_confeccion=timezone.now() if taller_conf else None,
                         pedido=pedido,
                     )
                     detalle = DetallePedido.objects.create(
@@ -3143,7 +3146,7 @@ def venta_rapida(request, modelo_pk=None):
                         unidad_fisica=unidad,
                         descripcion=aitem['descripcion'],
                         precio_final_cobrado=aitem['precio'],
-                        estado_previo='CONFECCION',
+                        estado_previo=estado_previo,
                         tipo_item='ARREGLO',
                         metodo_pago=mp_a,
                         moneda_pago=mon_a,
@@ -3737,6 +3740,111 @@ def pedido_correo_refresh_all(request, pk):
     return JsonResponse({'ok': True, 'resultados': resultados})
 
 
+@login_required
+@permiso_required('envios.gestionar')
+def pedido_generar_etiqueta_correo(request, pk):
+    """
+    GET:  Devuelve datos del pedido para pre-llenar el formulario de etiqueta (JSON).
+    POST: Genera una etiqueta de envío en Correo Argentino.
+
+    Recibe los datos del formulario (peso, dimensiones, servicio, etc.),
+    los combina con los datos del pedido y llama a ``generar_etiqueta()``.
+
+    Crea un ``MovimientoEnvio`` con estado=ENVIAR y el tracking number obtenido.
+    Guarda el PDF de la etiqueta y lo asocia al movimiento.
+    """
+    from .correo_argentino_service import generar_etiqueta
+    from django.core.files.base import ContentFile
+    from .models import MovimientoEnvio
+
+    pedido = get_object_or_404(Pedido, pk=pk)
+
+    if request.method == 'GET':
+        # Devolver datos del pedido para pre-llenar el formulario
+        return JsonResponse({
+            'ok': True,
+            'destinatario_nombre': pedido.nombre_comprador,
+            'destinatario_domicilio': pedido.direccion_envio,
+            'destinatario_cp': '',
+            'destinatario_localidad': pedido.localidad_envio,
+            'destinatario_provincia': '',
+            'destinatario_telefono': pedido.telefono_envio,
+            'destinatario_email': '',
+            'monto_total': str(pedido.monto_total),
+        })
+
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'Método no permitido'}, status=405)
+
+    if not pedido.requiere_envio:
+        return JsonResponse({'ok': False, 'error': 'Este pedido no requiere envío.'})
+
+    # Validar datos básicos del destinatario
+    if not pedido.nombre_comprador or not pedido.direccion_envio:
+        return JsonResponse({
+            'ok': False,
+            'error': 'El pedido no tiene datos del destinatario (nombre, dirección). '
+                     'Completalos en la edición del pedido.',
+        })
+
+    # Armar datos de envío desde POST + pedido
+    try:
+        peso_gramos = int(request.POST.get('peso_gramos', '0'))
+    except (ValueError, TypeError):
+        peso_gramos = 0
+
+    datos_envio = {
+        'destinatario_nombre': pedido.nombre_comprador,
+        'destinatario_domicilio': pedido.direccion_envio,
+        'destinatario_cp': (request.POST.get('destinatario_cp') or '').strip(),
+        'destinatario_localidad': pedido.localidad_envio,
+        'destinatario_provincia': (request.POST.get('destinatario_provincia') or '').strip(),
+        'destinatario_telefono': pedido.telefono_envio,
+        'destinatario_email': (request.POST.get('destinatario_email') or '').strip(),
+        'peso_gramos': peso_gramos,
+        'alto_cm': (request.POST.get('alto_cm') or '').strip(),
+        'ancho_cm': (request.POST.get('ancho_cm') or '').strip(),
+        'largo_cm': (request.POST.get('largo_cm') or '').strip(),
+        'servicio': (request.POST.get('servicio') or '').strip(),
+        'valor_declarado': (request.POST.get('valor_declarado') or '').strip() or str(pedido.monto_total),
+        'observaciones': (request.POST.get('observaciones') or '')[:500],
+    }
+
+    resultado = generar_etiqueta(datos_envio)
+
+    if not resultado['ok']:
+        return JsonResponse({'ok': False, 'error': resultado['error']})
+
+    # Crear MovimientoEnvio con el tracking obtenido
+    mov = MovimientoEnvio.objects.create(
+        pedido=pedido,
+        estado='ENVIAR',
+        numero_seguimiento=resultado['numero_seguimiento'],
+        correo_estado='Generada',
+        correo_eventos_json=[{
+            'fecha': resultado['consultado_en'].strftime('%d/%m/%Y %H:%M'),
+            'estado': 'Etiqueta generada',
+            'sucursal': 'Koux Flexible',
+        }],
+        correo_consultado_en=resultado['consultado_en'],
+        notas=f'Etiqueta generada automáticamente. Peso: {peso_gramos}g',
+        registrado_por=request.user,
+    )
+
+    # Guardar PDF si se pudo descargar
+    if resultado['etiqueta_pdf_bytes']:
+        pdf_name = f'correo_etiqueta_{mov.pk}.pdf'
+        mov.correo_etiqueta_pdf.save(pdf_name, ContentFile(resultado['etiqueta_pdf_bytes']), save=False)
+        mov.save(update_fields=['correo_etiqueta_pdf'])
+
+    return JsonResponse({
+        'ok': True,
+        'movimiento_id': mov.pk,
+        'numero_seguimiento': resultado['numero_seguimiento'],
+        'etiqueta_pdf_url': mov.correo_etiqueta_pdf.url if mov.correo_etiqueta_pdf else '',
+    })
+
+
 # ─── Panel de Envíos ─────────────────────────────────────────
 @login_required
 @permiso_required('envios.ver')
@@ -4148,7 +4256,7 @@ def remito_mayorista_ver(request, pk):
 
     from produccion.models import ConfiguracionSistema
     config = ConfiguracionSistema.get_solo()
-    remito_titulo = config.nombre_app if config and config.nombre_app else 'Kouxinator'
+    remito_titulo = config.nombre_app if config and config.nombre_app else 'Koux Flexible'
     app_logo_url = config.logo.url if config and config.logo else ''
 
     # Construir QR con información detallada

@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from kouxinator.roles import permiso_required
+from koux_flexible.roles import permiso_required
 from fiscal.models import (
     ConfiguracionFiscal, AlicuotaIVA, Jurisdiccion,
     ComprobanteVenta, ComprobanteCompra, RetencionSufrida,

@@ -13,7 +13,7 @@ from decimal import Decimal
 from produccion.models import Modelo, UnidadFisica, Taller, TipoCambio, CostoFijo
 from ventas.models import Pedido, DetallePedido, CanalVenta, EstadoPedido, MovimientoEnvio
 from ventas.costos_reporte import triple_costos_detalle_reporte
-from kouxinator.roles import permiso_required
+from koux_flexible.roles import permiso_required
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
@@ -1192,7 +1192,7 @@ def report_export_excel(request):
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
-    response['Content-Disposition'] = 'attachment; filename="reporte_kouxinator.xlsx"'
+    response['Content-Disposition'] = 'attachment; filename="reporte_koux_flexible.xlsx"'
     wb.save(response)
     return response
 

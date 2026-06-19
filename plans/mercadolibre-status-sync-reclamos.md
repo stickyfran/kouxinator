@@ -2,10 +2,10 @@
 
 ## Parte 1: Revision de Bugs y Problemas en el Codigo Implementado
 
-### WP Plugin (`kouxinator-woocommerce-price-sync.php`)
+### WP Plugin (`koux-flexible-woocommerce-price-sync.php`)
 
 #### BUG-1 [ALTO]: `ml_sync_orders` no actualiza ordenes existentes
-**Linea:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:827-832`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:827)
+**Linea:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:827-832`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:827)
 ```php
 $exists = $wpdb->get_var($wpdb->prepare(
     "SELECT COUNT(*) FROM {$table} WHERE ml_order_id = %s", $ml_id
@@ -16,22 +16,22 @@ if ($exists > 0) continue;  // ← BUG: nunca actualiza raw_json si cambio el st
 **Fix:** Reemplazar `continue` con un `UPDATE` del `raw_json` y `status`.
 
 #### BUG-2 [ALTO]: `rest_ml_orders_list` usa `raw_json` decodificado para `status`
-**Linea:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:903`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:903)
+**Linea:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:903`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:903)
 ```php
 'status' => $raw['status'] ?? $row['status'],
 ```
 El campo `$row['status']` es el status al momento del primer sync. `$raw['status']` es lo mismo (el JSON que se guardo). Si ML cambio el status y no se actualizo (BUG-1), el status devuelto es incorrecto.
 
 #### BUG-3 [MEDIO]: `render_sync_tab` referencia `ml_pull_api_key` que no existe
-**Linea:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:1459-1466`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:1459)
+**Linea:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:1459-1466`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:1459)
 El boton "Generar nuevas credenciales ML Pull" setea `$opts['ml_pull_api_key']` y `$opts['ml_pull_api_secret']`, pero estos campos no existen en `default_options()` ni en `sanitize_options()`. Decidimos reusar `api_key`/`api_secret` - el boton deberia eliminarse o corregirse.
 
 #### BUG-4 [BAJO]: `rest_ml_orders_list` no incluye `raw_json` en la respuesta
-**Linea:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:897-912`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:897)
+**Linea:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:897-912`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:897)
 El list endpoint devuelve un resumen parseado sin el `raw_json` completo. Esto obliga a Django a hacer un segundo request (`pull_order_detail`) por cada orden, duplicando llamadas HTTP y latencia.
 
 #### BUG-5 [BAJO]: `ml_ensure_fresh_token` guarda `ml_expires_at` como timestamp numerico, no string
-**Linea:** [`wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:652`](wp_plugins/kouxinator-woocommerce-price-sync/kouxinator-woocommerce-price-sync.php:652)
+**Linea:** [`wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:652`](wp_plugins/koux-flexible-woocommerce-price-sync/koux-flexible-woocommerce-price-sync.php:652)
 ```php
 $opts['ml_expires_at'] = time() + max($exp_in - 60, 300);
 ```

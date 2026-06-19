@@ -107,7 +107,7 @@ def generar_alertas_fiscales():
         # Module exists but function may not be available yet
         return 0
     except Exception as e:
-        logger = __import__('logging').getLogger('kouxinator.notificaciones')
+        logger = __import__('logging').getLogger('koux_flexible.notificaciones')
         logger.warning(f'Error generando alertas fiscales: {e}')
         return 0
 

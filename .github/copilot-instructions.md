@@ -1,4 +1,4 @@
-# Kouxinator — Mapa del Proyecto
+# Koux Flexible — Mapa del Proyecto
 
 Sistema de gestión de producción y ventas para una empresa de camperas.
 Stack: Django 6.0.2, Python 3.14, SQLite3 (con soporte MySQL), Tailwind CSS + DaisyUI, Node.js.
@@ -7,7 +7,7 @@ Idioma del código y UI: Español argentino (`es-ar`). Zona horaria: `America/Ar
 ## Estructura de Apps Django
 
 ```
-kouxinator/          → App principal (settings, urls, auth, context processors, branding)
+koux_flexible/          → App principal (settings, urls, auth, context processors, branding)
 produccion/          → Gestión de producción (talleres, modelos, insumos, unidades físicas, depósitos, pipeline)
 ventas/              → Gestión de ventas (clientes, pedidos, canales, métodos de pago, envíos, reportes)
 fiscal/              → Facturación electrónica ARCA/AFIP (comprobantes, libro IVA, retenciones)
@@ -98,7 +98,7 @@ Partial reutilizable: `templates/includes/pagination.html`.
 
 - **Soft Delete**: Casi todos los modelos usan `SoftDeleteMixin`. Manager por defecto filtra `is_deleted=False`. Usar `Model.all_objects` para incluir eliminados.
 - **Auditoría**: Usar `audit_crear()`, `audit_editar()`, `audit_eliminar()`, `snapshot()` de `auditoria/utils.py`.
-- **Permisos**: Decorador `@permiso_required('ventas.ver')` de `kouxinator/roles.py`. Permisos en formato `app.accion`.
+- **Permisos**: Decorador `@permiso_required('ventas.ver')` de `koux_flexible/roles.py`. Permisos en formato `app.accion`.
 - **Historial**: `django-simple-history` en modelos con `history = HistoricalRecords()`.
 - **Template tags**: `{% load ventas_tags %}` → filtro `|pesos` para formatear precios según ConfiguracionSistema.
 - **Formato de precios**: Configurable en ajustes (DOT_MIL, COMMA_MIL, etc.). Usar siempre `|pesos` en templates.
