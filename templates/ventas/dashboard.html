@@ -49,7 +49,17 @@
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
     
     {% if historial_ventas %}
-    <div class="overflow-x-auto">
+    <!-- Mobile card view (visible only on small screens) -->
+    <div class="block sm:hidden divide-y divide-slate-100">
+        {% for p in historial_ventas %}
+        {% include "ventas/includes/pedido_card.html" %}
+        {% endfor %}
+        {% if not historial_ventas %}
+        <div class="p-6 text-center text-sm text-slate-500">Sin ventas en este período.</div>
+        {% endif %}
+    </div>
+    <!-- Desktop table (hidden on mobile) -->
+    <div class="hidden sm:block overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>

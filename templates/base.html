@@ -77,6 +77,26 @@
       @media (min-width: 768px) {
         #app-main { margin-left: 16rem; width: calc(100% - 16rem); max-width: 100%; }
       }
+      /* ── Touch targets: min 44px para mobile ── */
+      .touch-target { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+      .touch-target-sm { min-height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center; }
+      @media (max-width: 640px) {
+        .mobile-touch { min-height: 44px; }
+        .mobile-touch-btn { min-height: 44px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+      }
+      /* ── Mobile filter bar: animated expand ── */
+      #mobileFilterPanel { transition: max-height 0.25s ease, opacity 0.2s ease; overflow: hidden; }
+      #mobileFilterPanel.hidden { display: none; }
+      #mobileFilterPanel.open { max-height: 400px; opacity: 1; }
+      /* ── Bottom navigation (mobile only) ── */
+      #bottom-nav { transition: transform 0.25s ease; }
+      @media (max-width: 639px) {
+        body { padding-bottom: 64px; }
+        #bottom-nav { display: flex; }
+      }
+      @media (min-width: 640px) {
+        #bottom-nav { display: none; }
+      }
 
       /* ── View Transitions: morph suave entre páginas (Chromium 111+) ─────── */
       @view-transition {
@@ -503,39 +523,49 @@
 
             <!-- Header -->
             <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shrink-0">
-              <div class="h-16 flex items-center justify-between gap-4 px-4 md:px-8">
-                <div class="flex items-center gap-4">
-                    <!-- Hamburger mobile -->
-                    <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-slate-700">
+              <div class="h-14 md:h-16 flex items-center justify-between gap-1 px-3 md:px-6">
+                <!-- Left: Hamburger + Breadcrumb -->
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-slate-700 touch-target-sm">
                         <i class="fas fa-bars text-lg"></i>
                     </button>
-                    <!-- Breadcrumb -->
-                    <span class="text-slate-500 font-medium text-sm">{% block breadcrumb %}{% endblock %}</span>
-                    <!-- Filters block (badges) -->
-                    {% block header_filters %}{% endblock %}
+                    <span class="text-slate-500 font-medium text-sm truncate">{% block breadcrumb %}{% endblock %}</span>
                 </div>
-                <div class="flex items-center gap-4 shrink-0">
-                    <!-- Search Icon (Compact) -->
-                    <button type="button" id="btnSearchToggle" class="text-slate-400 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100" title="Buscar">
+
+                <!-- Right: Filters + Actions -->
+                <div class="flex items-center gap-1 md:gap-2 shrink-0 max-w-[55%] md:max-w-none">
+                    <!-- Desktop filter badges (populated by JS, right side near search) -->
+                    <div id="desktop-filter-area" class="hidden sm:flex items-center gap-1 overflow-x-auto mr-1 max-w-[180px] xl:max-w-[320px]"></div>
+
+                    <!-- Mobile filter toggle (compact icon) -->
+                    <button id="mobileFilterToggle" type="button"
+                            class="sm:hidden relative flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition touch-target-sm"
+                            title="Filtros" aria-label="Toggle filters">
+                        <i class="fas fa-sliders-h text-sm"></i>
+                        <span id="filterActiveCount" class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[14px] h-3.5 px-0.5 rounded-full text-[8px] font-bold bg-indigo-500 text-white leading-none">0</span>
+                    </button>
+
+                    <!-- Search -->
+                    <button type="button" id="btnSearchToggle" class="text-slate-400 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 touch-target-sm" title="Buscar">
                         <i class="fas fa-search text-lg"></i>
                     </button>
                     
-                    <!-- Badge de pendientes offline (oculto por defecto) -->
+                    <!-- Offline pending badge -->
                     <span id="offline-pending-badge" class="hidden relative flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                         <i class="fas fa-cloud-arrow-up"></i>
-                        <span id="offline-pending-count">0</span> pendiente(s)
+                        <span id="offline-pending-count">0</span>
                     </span>
 
                     <!-- Search Input (Floating) -->
-                    <form method="get" action="" id="searchFormFloating" class="absolute top-16 right-4 hidden z-50">
+                    <form method="get" action="" id="searchFormFloating" class="absolute top-14 md:top-16 right-3 md:right-4 hidden z-50">
                         {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
                         {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
-                        <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
-                            <div class="flex items-center gap-2 px-3 py-2">
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden min-w-[260px]">
+                            <div class="flex items-center gap-2 px-3 py-2.5">
                                 <i class="fas fa-search text-slate-400 text-sm"></i>
                                 <input type="text" id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
                                        class="flex-1 text-sm focus:outline-none bg-transparent placeholder-slate-400" autofocus>
-                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition">
+                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition touch-target-sm">
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
@@ -543,16 +573,14 @@
                     </form>
 
                     <!-- ═══ BADGE DROPDOWNS ═══ -->
-
-                    <!-- Ventas Procesando -->
                     {% if badge_ventas_procesando %}
                     <div class="relative" id="dropdownVentas">
-                        <button type="button" onclick="toggleDropdown('dropdownVentasMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-orange-600 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition">
+                        <button type="button" onclick="toggleDropdown('dropdownVentasMenu')" class="relative flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-semibold text-orange-600 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition mobile-touch-btn">
                             <i class="fas fa-shopping-bag text-xs"></i>
                             <span class="hidden sm:inline text-xs">Procesando</span>
                             <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-orange-500 text-white">{{ badge_ventas_procesando }}</span>
                         </button>
-                        <div id="dropdownVentasMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                        <div id="dropdownVentasMenu" class="hidden absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
                             <div class="px-4 py-3 bg-orange-50 border-b border-orange-100 flex items-center justify-between">
                                 <span class="text-sm font-bold text-orange-800"><i class="fas fa-shopping-bag mr-1.5"></i>Ventas Procesando</span>
                                 <span class="text-xs font-semibold text-orange-500">{{ badge_ventas_procesando }} total{{ badge_ventas_procesando|pluralize:"es" }}</span>
@@ -578,15 +606,14 @@
                     </div>
                     {% endif %}
 
-                    <!-- Corte -->
                     {% if badge_corte %}
                     <div class="relative" id="dropdownCorte">
-                        <button type="button" onclick="toggleDropdown('dropdownCorteMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition">
+                        <button type="button" onclick="toggleDropdown('dropdownCorteMenu')" class="relative flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition mobile-touch-btn">
                             <i class="fas fa-cut text-xs"></i>
                             <span class="hidden sm:inline text-xs">Corte</span>
                             <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-slate-900" style="background-color:#fbbf24;">{{ badge_corte }}</span>
                         </button>
-                        <div id="dropdownCorteMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                        <div id="dropdownCorteMenu" class="hidden absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
                             <div class="px-4 py-3 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
                                 <span class="text-sm font-bold text-amber-800"><i class="fas fa-cut mr-1.5"></i>En Corte</span>
                                 <span class="text-xs font-semibold text-amber-500">{{ badge_corte }} unidad{{ badge_corte|pluralize:"es" }}</span>
@@ -612,15 +639,14 @@
                     </div>
                     {% endif %}
 
-                    <!-- Confección -->
                     {% if badge_confeccion %}
                     <div class="relative" id="dropdownConfeccion">
-                        <button type="button" onclick="toggleDropdown('dropdownConfeccionMenu')" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-blue-600 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition">
+                        <button type="button" onclick="toggleDropdown('dropdownConfeccionMenu')" class="relative flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-semibold text-blue-600 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition mobile-touch-btn">
                             <i class="fas fa-tshirt text-xs"></i>
                             <span class="hidden sm:inline text-xs">Confección</span>
                             <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-400 text-white">{{ badge_confeccion }}</span>
                         </button>
-                        <div id="dropdownConfeccionMenu" class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                        <div id="dropdownConfeccionMenu" class="hidden absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
                             <div class="px-4 py-3 bg-blue-50 border-b border-blue-100 flex items-center justify-between">
                                 <span class="text-sm font-bold text-blue-800"><i class="fas fa-tshirt mr-1.5"></i>En Confección</span>
                                 <span class="text-xs font-semibold text-blue-500">{{ badge_confeccion }} unidad{{ badge_confeccion|pluralize:"es" }}</span>
@@ -648,13 +674,20 @@
 
                     <!-- Nueva Venta -->
                     {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
-                    <a href="{% url 'ventas:venta_rapida' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm">
+                    <a href="{% url 'ventas:venta_rapida' %}" class="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm mobile-touch-btn">
                         <i class="fas fa-bolt"></i>
                         <span class="hidden sm:inline">Nueva Venta</span>
                     </a>
                     {% endif %}
                 </div>
-              </div><!-- /h-16 row -->
+              </div><!-- /header-row -->
+
+              <!-- Collapsible filter panel (mobile only, hidden on desktop) -->
+              <div id="mobileFilterPanel" class="hidden sm:hidden border-t border-slate-100 bg-white px-3 md:px-8 py-2.5 max-h-80 overflow-y-auto">
+                  <div class="filter-badges-content">
+                      {% block header_filters %}{% endblock %}
+                    </div>
+                </div>
             </header>
 
             <!-- Flash Messages -->
@@ -680,6 +713,42 @@
         </main>
         {% block floating_buttons %}{% endblock %}
     </div>
+
+    <!-- ═══════════ BOTTOM NAV (mobile only) ═══════════ -->
+    <nav id="bottom-nav" class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg
+                safe-area-bottom hidden sm:hidden">
+        <div class="flex items-center justify-around h-16 px-1">
+            <a href="{% url 'ventas:dashboard' %}"
+               class="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-lg transition
+                      {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}text-indigo-600{% else %}text-slate-400 hover:text-slate-600{% endif %}">
+                <i class="fas fa-chart-line text-lg"></i>
+                <span class="text-[9px] font-semibold">Dashboard</span>
+            </a>
+            <a href="{% url 'produccion:modelo_list' %}"
+               class="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-lg transition
+                      {% if 'modelos' in request.path %}text-indigo-600{% else %}text-slate-400 hover:text-slate-600{% endif %}">
+                <i class="fas fa-tshirt text-lg"></i>
+                <span class="text-[9px] font-semibold">Modelos</span>
+            </a>
+            <a href="{% url 'ventas:pedido_list' %}"
+               class="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-lg transition
+                      {% if 'pedidos' in request.path and 'produccion' not in request.path %}text-indigo-600{% else %}text-slate-400 hover:text-slate-600{% endif %}">
+                <i class="fas fa-receipt text-lg"></i>
+                <span class="text-[9px] font-semibold">Pedidos</span>
+            </a>
+            <a href="{% url 'produccion:taller_list' %}"
+               class="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-lg transition
+                      {% if 'talleres' in request.path %}text-indigo-600{% else %}text-slate-400 hover:text-slate-600{% endif %}">
+                <i class="fas fa-industry text-lg"></i>
+                <span class="text-[9px] font-semibold">Talleres</span>
+            </a>
+            <button type="button" onclick="toggleSidebar()"
+                    class="flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-lg transition text-slate-400 hover:text-slate-600">
+                <i class="fas fa-bars text-lg"></i>
+                <span class="text-[9px] font-semibold">Menú</span>
+            </button>
+        </div>
+    </nav>
 
     <script>
         function toggleSidebar(){const s=document.getElementById('sidebar'),o=document.getElementById('sidebar-overlay');s.classList.toggle('-translate-x-full');o.classList.toggle('hidden')}
@@ -842,8 +911,89 @@
                 }
             });
         }
-    </script>
 
+        /* ── MOBILE FILTER BAR ─────────────────────────────── */
+        (function() {
+            var toggleBtn = document.getElementById('mobileFilterToggle');
+            var panel = document.getElementById('mobileFilterPanel');
+            var countEl = document.getElementById('filterActiveCount');
+            var desktopArea = document.getElementById('desktop-filter-area');
+
+            if (!toggleBtn || !panel) return;
+
+            // Copy filter badges from mobile panel to desktop area
+            function syncFiltersToDesktop() {
+                if (!desktopArea || !panel) return;
+                var content = panel.querySelector(':scope > .filter-badges-content');
+                if (content && content.children.length > 0) {
+                    desktopArea.innerHTML = '';
+                    Array.from(content.children).forEach(function(child) {
+                        desktopArea.appendChild(child.cloneNode(true));
+                    });
+                }
+            }
+
+            function updateFilterCount() {
+                if (!countEl) return;
+                var badges = panel.querySelectorAll('a, button');
+                var active = 0;
+                badges.forEach(function(b) {
+                    var hasBg = b.style.backgroundColor && b.style.backgroundColor !== 'transparent' && b.style.backgroundColor !== '';
+                    var isActive = hasBg || b.classList.contains('text-white');
+                    if (isActive && (b.getAttribute('data-badge') !== undefined || b.getAttribute('href'))) {
+                        active++;
+                    } else if (b.classList.contains('text-white') && b.closest('[style*="background"]')) {
+                        active++;
+                    }
+                });
+                if (active === 0) {
+                    var allWithBg = panel.querySelectorAll('[style*="background-color"]');
+                    active = allWithBg.length;
+                }
+                countEl.textContent = active > 0 ? active : '';
+            }
+
+            toggleBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var isOpen = !panel.classList.contains('hidden');
+                panel.classList.toggle('hidden');
+                try { sessionStorage.setItem('koux-filter-open', isOpen ? '0' : '1'); } catch(e) {}
+            });
+
+            // Restore filter state from session
+            try {
+                if (sessionStorage.getItem('koux-filter-open') === '1') {
+                    panel.classList.remove('hidden');
+                }
+            } catch(e) {}
+
+            // Init: sync to desktop + update count
+            setTimeout(function() {
+                syncFiltersToDesktop();
+                updateFilterCount();
+            }, 0);
+
+            // Re-sync after any DOM change (e.g. HTMX loads)
+            if (window.htmx) {
+                document.addEventListener('htmx:afterSettle', function() {
+                    syncFiltersToDesktop();
+                    updateFilterCount();
+                });
+            }
+        })();
+
+        /* ── BOTTOM NAV: ensure visibility on mobile ── */
+        (function() {
+            var nav = document.getElementById('bottom-nav');
+            if (!nav) return;
+            // Show only on mobile
+            if (window.innerWidth < 640) {
+                nav.style.display = 'flex';
+            }
+            window.addEventListener('resize', function() {
+                nav.style.display = window.innerWidth < 640 ? 'flex' : 'none';
+            });
+        })();
     </script>
 
     <!-- Global delete confirmation modal -->

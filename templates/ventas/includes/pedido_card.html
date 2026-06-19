@@ -1,0 +1,92 @@
+{% load ventas_tags %}
+<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition active:scale-[0.98]">
+    <div class="flex items-start justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-mono font-bold text-slate-500 shrink-0">#{{ p.pk }}</span>
+            <span class="text-xs text-slate-400 font-mono">{{ p.fecha_creacion|date:"d/m/y H:i" }}</span>
+        </div>
+        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold text-white shrink-0" style="background-color: {{ p.canal.color }};">
+            <i class="fas fa-satellite-dish mr-0.5 text-[8px]"></i> {{ p.canal.nombre }}
+        </span>
+    </div>
+
+    <h3 class="font-semibold text-slate-800 text-sm truncate">{{ p.cliente.nombre|default:p.nombre_comprador|default:"—" }}</h3>
+
+    <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+        {% with prog=p.progreso_info %}
+        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style="background-color: {{ prog.fase_color }};">
+            <i class="fas {{ prog.fase_icono }} mr-0.5 text-[8px]"></i>{{ prog.fase_label }}
+        </span>
+        {% endwith %}
+        {% if p.metodo_pago %}
+        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold bg-slate-100 text-slate-500">
+            <i class="fas fa-credit-card mr-0.5"></i>{{ p.metodo_pago.nombre }}
+        </span>
+        {% endif %}
+    </div>
+
+    {% if p.items.all %}
+    <div class="mt-2 text-xs text-slate-600 line-clamp-2">
+        {% for detalle in p.items.all|slice:":3" %}
+        <span class="inline-block mr-1">
+            {% if detalle.tipo_item == 'ARREGLO' %}
+            🔧 {{ detalle.descripcion|default:"Arreglo" }}
+            {% elif detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+            {{ detalle.unidad_fisica.modelo.nombre }}
+            {% else %}
+            {{ detalle.descripcion|truncatechars:30 }}
+            {% endif %}
+        </span>
+        {% endfor %}
+        {% if p.items.all|length > 3 %}
+        <span class="text-slate-400">+{{ p.items.all|length|add:"-3" }} más</span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% with prog=p.progreso_info %}
+    {% if prog.detalle %}
+    <div class="mt-1.5 text-[10px] text-slate-500 flex items-center gap-1">
+        <i class="fas fa-info-circle text-slate-300"></i>
+        <span class="truncate">{{ prog.detalle }}</span>
+    </div>
+    {% endif %}
+    {% if prog.tracking %}
+    <div class="mt-0.5 text-[9px] font-mono text-indigo-500 truncate" title="{{ prog.tracking }}">
+        📦 {{ prog.tracking }}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <div class="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
+        <div>
+            <span class="text-sm font-bold text-green-700 tabular-nums">${{ p.monto_total|pesos }}</span>
+            {% with tp=p.total_pagado %}
+            {% if tp > 0 and p.saldo_pendiente > 0 %}
+            <div class="text-[10px] font-semibold text-red-500">Debe: ${{ p.saldo_pendiente|pesos }}</div>
+            {% endif %}
+            {% endwith %}
+        </div>
+        <div class="flex items-center gap-2">
+            {% with cbte=comprobantes_map|get_item:p.pk %}
+            {% if cbte and cbte.resultado == 'A' %}
+            <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-green-100 text-green-700">
+                <i class="fas fa-check-circle text-[7px]"></i> {{ cbte.get_tipo_display }}
+            </span>
+            {% elif cbte and cbte.resultado == 'R' %}
+            <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-red-100 text-red-600">
+                <i class="fas fa-times-circle text-[7px]"></i> Rech.
+            </span>
+            {% endif %}
+            {% endwith %}
+            <a href="{% url 'ventas:pedido_detail' p.pk %}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-semibold rounded-lg hover:bg-indigo-100 transition touch-target-sm">
+                <i class="fas fa-eye text-[10px]"></i> Ver
+            </a>
+            {% if p.estado_envio or p.tiene_produccion %}
+            <button type="button" onclick="event.stopPropagation();document.getElementById('envio-row-{{ p.pk }}').classList.toggle('hidden')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 transition touch-target-sm">
+                <i class="fas fa-chevron-down text-[9px]"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>

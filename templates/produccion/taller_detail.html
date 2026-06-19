@@ -2,24 +2,26 @@
 {% load l10n ventas_tags %}
 
 {% block title %}{{ taller.nombre }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}
-<span id="taller-badges-root" class="inline-flex items-center gap-2 text-xs font-bold ml-3 overflow-x-auto whitespace-nowrap">
-    <a href="?seccion=info" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+{% block breadcrumb %}<i class="fas fa-industry text-rose-500 mr-1.5"></i> Producción / Talleres / {{ taller.nombre }}{% endblock %}
+
+{% block header_filters %}
+<span id="taller-badges-root" class="flex items-center gap-1.5 flex-wrap">
+    <a href="?seccion=info" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
        style="{% if seccion_filter == 'info' %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
         <i class="fas fa-info-circle mr-1"></i>Info
     </a>
-    <a href="?" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+    <a href="?" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
        style="{% if not seccion_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
         Todo
     </a>
     {% if completadas %}
-    <a href="?seccion=historial" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+    <a href="?seccion=historial" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
        style="{% if seccion_filter == 'historial' %}background-color:#b45309;color:#fff;border-color:#b45309{% else %}background-color:#fffbeb;color:#b45309;border-color:#fde68a{% endif %}">
         <i class="fas fa-history mr-1"></i>Historial ({{ completadas_total }})
     </a>
     {% endif %}
     {% if historial_pagos %}
-    <a href="?seccion=pagos" class="px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+    <a href="?seccion=pagos" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
        style="{% if seccion_filter == 'pagos' %}background-color:#059669;color:#fff;border-color:#059669{% else %}background-color:#ecfdf5;color:#047857;border-color:#a7f3d0{% endif %}">
         <i class="fas fa-receipt mr-1"></i>Pagos ({{ historial_pagos_total }})
     </a>

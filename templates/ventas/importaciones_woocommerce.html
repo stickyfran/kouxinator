@@ -11,8 +11,14 @@
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
     <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
         <h1 class="text-lg font-bold text-slate-800">Pedidos WooCommerce recientes</h1>
+        <!-- Mobile filter toggle (hidden on desktop) -->
+        <button type="button" onclick="document.getElementById('filterBadges').classList.toggle('hidden');this.querySelector('i').classList.toggle('rotated')"
+                class="sm:hidden flex items-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-lg active:bg-indigo-100 transition touch-target">
+            <i class="fas fa-sliders-h"></i> Filtrar
+            <i class="fas fa-chevron-down text-[9px] transition-transform duration-200"></i>
+        </button>
         <!-- Filter badges (client-side, no reload) -->
-        <div class="flex items-center gap-1.5 flex-wrap" id="filterBadges">
+        <div class="hidden sm:flex items-center gap-1.5 flex-wrap" id="filterBadges">
             <button type="button" data-badge="pending"
                     class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
                     style="background-color:#f59e0b;border-color:#f59e0b;">
