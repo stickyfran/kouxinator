@@ -1,0 +1,86 @@
+{% for u in unidades %}
+<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+    <!-- Header: #ID + Estado -->
+    <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-mono font-bold text-slate-500">#{{ u.pk }}</span>
+        {% if u.estado_produccion == 'PENDIENTE' %}
+        <span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs font-bold">
+            <i class="fas fa-hourglass-start mr-1"></i>Pendiente
+        </span>
+        {% elif u.estado_produccion == 'CORTE' %}
+        <span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-xs font-bold">
+            <i class="fas fa-scissors mr-1"></i>En Corte
+        </span>
+        {% elif u.estado_produccion == 'CONFECCION' %}
+        <span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs font-bold">
+            <i class="fas fa-shirt mr-1"></i>Confección
+        </span>
+        {% elif u.estado_produccion == 'STOCK' %}
+        <span class="bg-green-100 text-green-700 px-2 py-0.5 rounded-full text-xs font-bold">
+            <i class="fas fa-box mr-1"></i>Stock
+        </span>
+        {% elif u.estado_produccion == 'VENDIDO' %}
+        <span class="bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full text-xs font-bold">
+            <i class="fas fa-check-circle mr-1"></i>Vendido
+        </span>
+        {% else %}
+        <span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs font-bold">{{ u.get_estado_produccion_display }}</span>
+        {% endif %}
+    </div>
+
+    <!-- Modelo -->
+    <h3 class="font-semibold text-slate-800 text-sm mb-1">{{ u.modelo }}</h3>
+
+    <!-- Talleres y costos -->
+    <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+        <div>
+            <span class="text-slate-400">Taller corte:</span>
+            <span class="font-medium text-slate-600 block truncate">{{ u.taller_corte.nombre|default:"—" }}</span>
+        </div>
+        <div>
+            <span class="text-slate-400">Costo corte:</span>
+            <span class="font-mono font-bold text-amber-700">${{ u.costo_corte|floatformat:0|default:"0" }}</span>
+        </div>
+        <div>
+            <span class="text-slate-400">Taller conf.:</span>
+            <span class="font-medium text-slate-600 block truncate">{{ u.taller_confeccion.nombre|default:"—" }}</span>
+        </div>
+        <div>
+            <span class="text-slate-400">Costo conf.:</span>
+            <span class="font-mono font-bold text-blue-700">${{ u.costo_confeccion|floatformat:0|default:"0" }}</span>
+        </div>
+    </div>
+
+    <!-- Personalizada badge -->
+    {% if u.es_personalizada %}
+    <div class="mb-2">
+        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-pink-100 text-pink-700">
+            <i class="fas fa-star"></i> Personalizada
+        </span>
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <a href="{% url 'produccion:unidad_detail' u.pk %}" class="touch-target-h inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-semibold">
+            <i class="fas fa-eye"></i> Ver
+        </a>
+        {% if u.estado_produccion != 'VENDIDO' %}
+        <form method="post" action="{% url 'produccion:unidad_avanzar' u.pk %}" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="touch-target-h inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg text-white" style="background-color: #059669;">
+                <i class="fas fa-arrow-right"></i> Avanzar
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% empty %}
+<div class="bg-white rounded-xl border border-slate-200 p-6 text-center">
+    <div class="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-2">
+        <i class="fas fa-boxes-stacked text-slate-400"></i>
+    </div>
+    <p class="text-sm text-slate-500 font-medium">Sin unidades</p>
+</div>
+{% endfor %}

@@ -8,6 +8,9 @@ class Notificacion(models.Model):
         ('RETRASO_PRODUCCION', 'Retraso en producción'),
         ('INFO', 'Información'),
         ('ALERTA', 'Alerta'),
+        ('NUEVO_PEDIDO_ML', 'Nuevo pedido Mercado Libre'),
+        ('NUEVO_PEDIDO_WOO', 'Nuevo pedido WooCommerce'),
+        ('VENCIMIENTO_FISCAL', 'Vencimiento fiscal'),
     ]
 
     tipo = models.CharField(max_length=20, choices=TIPOS, default='INFO')
@@ -37,6 +40,9 @@ class Notificacion(models.Model):
             'RETRASO_PRODUCCION': 'fa-clock text-red-500',
             'INFO': 'fa-info-circle text-blue-500',
             'ALERTA': 'fa-exclamation-triangle text-orange-500',
+            'NUEVO_PEDIDO_ML': 'fa-store text-yellow-500',
+            'NUEVO_PEDIDO_WOO': 'fa-shopping-cart text-purple-500',
+            'VENCIMIENTO_FISCAL': 'fa-calendar-exclamation text-red-500',
         }.get(self.tipo, 'fa-bell text-slate-400')
 
     @property
@@ -46,6 +52,9 @@ class Notificacion(models.Model):
             'RETRASO_PRODUCCION': 'bg-red-100 text-red-800',
             'INFO': 'bg-blue-100 text-blue-800',
             'ALERTA': 'bg-orange-100 text-orange-800',
+            'NUEVO_PEDIDO_ML': 'bg-yellow-100 text-yellow-800',
+            'NUEVO_PEDIDO_WOO': 'bg-purple-100 text-purple-800',
+            'VENCIMIENTO_FISCAL': 'bg-red-100 text-red-800',
         }.get(self.tipo, 'bg-slate-100 text-slate-800')
 
 
@@ -76,3 +85,25 @@ class ConfiguracionAlerta(models.Model):
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class PushSubscription(models.Model):
+    """Browser push notification subscription for Web Push Protocol."""
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='push_subscriptions'
+    )
+    endpoint = models.URLField(max_length=500)
+    p256dh = models.TextField()
+    auth = models.TextField()
+    user_agent = models.CharField(max_length=255, blank=True, default='')
+    creado = models.DateTimeField(auto_now_add=True)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = 'Suscripción Push'
+        verbose_name_plural = 'Suscripciones Push'
+        unique_together = ['usuario', 'endpoint']
+
+    def __str__(self):
+        return f"Push[{self.usuario}] {'activo' if self.activo else 'inactivo'}"

@@ -70,6 +70,12 @@ urlpatterns = [
     path('api/woo-pending-count/', import_views.woo_pending_count_api, name='woo_pending_count_api'),
     # API: conteo de items pendientes / reclamos abiertos de ML (local, cacheado)
     path('api/ml-pending-count/', import_views.ml_pending_count_api, name='ml_pending_count_api'),
+    # PWA API: stock summary (para cache offline SW)
+    path('api/stock-summary/', views.api_stock_summary, name='api_stock_summary'),
+    # PWA API: recent orders (para cache offline SW)
+    path('api/recent-orders/', views.api_recent_orders, name='api_recent_orders'),
+    # PWA API: offline venta rápida batch (desde background sync SW)
+    path('api/offline-sale/', views.api_offline_sale, name='api_offline_sale'),
 
     # Importaciones (WooCommerce / Mercado Libre)
     # NOTA: solo se exponen flujos de prefill (cargar datos en Venta rápida).

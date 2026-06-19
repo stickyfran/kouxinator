@@ -90,3 +90,49 @@ def generar_alertas():
             count += 1
 
     return count
+
+
+def generar_alertas_fiscales():
+    """
+    Genera notificaciones VENCIMIENTO_FISCAL para vencimientos próximos (7 días).
+    Requiere que fiscal/services/vencimientos.py tenga obtener_vencimientos_proximos().
+    """
+    from .models import Notificacion
+
+    count = 0
+    try:
+        from fiscal.services.vencimientos import proximos_vencimientos
+        vencimientos = proximos_vencimientos(meses=1)
+    except (ImportError, AttributeError):
+        # Module exists but function may not be available yet
+        return 0
+    except Exception as e:
+        logger = __import__('logging').getLogger('kouxinator.notificaciones')
+        logger.warning(f'Error generando alertas fiscales: {e}')
+        return 0
+
+    existing_titles = set(
+        Notificacion.objects.filter(
+            tipo='VENCIMIENTO_FISCAL', leida=False
+        ).values_list('titulo', flat=True)
+    )
+
+    now = timezone.now().date()
+    for v in vencimientos:
+        fecha_vto = v.get('fecha_vto')
+        if not fecha_vto:
+            continue
+        dias = (fecha_vto - now).days
+        titulo = f'Vence {v["nombre"]}'
+        if titulo in existing_titles:
+            continue
+        Notificacion.objects.create(
+            tipo='VENCIMIENTO_FISCAL',
+            titulo=titulo,
+            mensaje=f'{v["nombre"]} vence el {fecha_vto.strftime("%d/%m/%Y")} '
+                    f'(en {dias} día{"s" if dias != 1 else ""}).',
+            enlace='/fiscal/',
+        )
+        count += 1
+
+    return count

@@ -116,6 +116,7 @@ TEMPLATES = [
                 'kouxinator.context_processors.talleres_context',
                 'kouxinator.context_processors.branding_context',
                 'kouxinator.context_processors.nav_badges_context',
+                'kouxinator.context_processors.vapid_context',
             ],
             'loaders': [
                 ('django.template.loaders.cached.Loader', [
@@ -316,4 +317,11 @@ LOGGING = {
             'propagate': False,
         },
     },
+}
+
+# ─── Web Push Notifications (PWA VAPID) ──────────────────────
+WEBPUSH_VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
+WEBPUSH_VAPID_PUBLIC_KEY = os.environ.get('VAPID_PUBLIC_KEY', '')
+WEBPUSH_VAPID_CLAIMS = {
+    'sub': 'mailto:admin@kouxinator.com'
 }

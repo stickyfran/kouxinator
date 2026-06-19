@@ -57,6 +57,47 @@ def pwa_manifest(request):
         "theme_color": "#4f46e5",
         "orientation": "any",
         "icons": icons,
+        "shortcuts": [
+            {
+                "name": "Nueva Venta",
+                "short_name": "Vender",
+                "description": "Crear una venta rápida",
+                "url": "/ventas/venta-rapida/",
+                "icons": [
+                    {
+                        "src": icon_url if config.favicon else "/static/icons/icon-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                    }
+                ],
+            },
+            {
+                "name": "Ver Stock",
+                "short_name": "Stock",
+                "description": "Consultar stock disponible",
+                "url": "/produccion/modelos/",
+                "icons": [
+                    {
+                        "src": icon_url if config.favicon else "/static/icons/icon-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                    }
+                ],
+            },
+            {
+                "name": "Dashboard",
+                "short_name": "Dashboard",
+                "description": "Panel principal de ventas",
+                "url": "/ventas/dashboard/",
+                "icons": [
+                    {
+                        "src": icon_url if config.favicon else "/static/icons/icon-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                    }
+                ],
+            },
+        ],
     }
     return JsonResponse(manifest, content_type='application/manifest+json')
 

@@ -480,6 +480,13 @@
                         <i class="fas fa-moon" id="themeToggleIcon"></i>
                     </button>
 
+                    <!-- Push Notification toggle -->
+                    <button type="button" id="pushPermissionBtn" onclick="window.subscribeToPush && window.subscribeToPush()"
+                            class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
+                            title="Activar notificaciones push" aria-label="Activar notificaciones push">
+                        <i class="fas fa-bell"></i>
+                    </button>
+
                     <!-- Logout -->
                     <a href="{% url 'logout' %}" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
                         <i class="fas fa-right-from-bracket"></i>
@@ -513,6 +520,12 @@
                         <i class="fas fa-search text-lg"></i>
                     </button>
                     
+                    <!-- Badge de pendientes offline (oculto por defecto) -->
+                    <span id="offline-pending-badge" class="hidden relative flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <i class="fas fa-cloud-arrow-up"></i>
+                        <span id="offline-pending-count">0</span> pendiente(s)
+                    </span>
+
                     <!-- Search Input (Floating) -->
                     <form method="get" action="" id="searchFormFloating" class="absolute top-16 right-4 hidden z-50">
                         {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
@@ -732,7 +745,18 @@
             });
         } catch(e) {}
         document.querySelectorAll('[data-hover-bg]').forEach(el=>{const b=el.dataset.hoverBg,t=el.dataset.hoverText;el.addEventListener('mouseenter',()=>{el.style.backgroundColor=b;if(t)el.style.setProperty('color',t,'important')});el.addEventListener('mouseleave',()=>{el.style.backgroundColor='';el.style.removeProperty('color')})});
-        if('serviceWorker'in navigator){navigator.serviceWorker.register('{% static "sw.js" %}',{scope:'/'}).catch(()=>{})}
+
+        /* ── PWA: Service Worker + Background Sync + Push ── */
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('{% static "sw.js" %}', { scope: '/' })
+                .then(function(reg) {
+                    // Register background sync for offline sales
+                    if ('sync' in reg) {
+                        reg.sync.register('offline-sales').catch(function(){});
+                    }
+                })
+                .catch(function(){});
+        }
 
         /* ── View Transitions: skip animation on first load (pageswap is a real navigation) ── */
         var __vtFirstLoad = true;
@@ -898,6 +922,95 @@
         setTimeout(function(){t.style.opacity='0';t.style.transition='opacity 0.3s';setTimeout(function(){t.remove();},300);},3000);
     }
     </script>
+
+    {# ── Push Notification Subscription Script ── #}
+    <script>
+    (function() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+        var vapidKey = '{{ vapid_public_key }}';
+        if (!vapidKey) return;
+
+        function urlB64ToUint8Array(base64String) {
+            var padding = '='.repeat((4 - base64String.length % 4) % 4);
+            var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            var rawData = atob(base64);
+            return new Uint8Array([].map.call(rawData, function(c) { return c.charCodeAt(0); }));
+        }
+
+        function subscribeUserToPush() {
+            navigator.serviceWorker.ready.then(function(reg) {
+                reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlB64ToUint8Array(vapidKey)
+                }).then(function(sub) {
+                    function btoaSafe(buf) {
+                        var binary = '';
+                        var bytes = new Uint8Array(buf);
+                        for (var i = 0; i < bytes.length; i++) {
+                            binary += String.fromCharCode(bytes[i]);
+                        }
+                        return btoa(binary);
+                    }
+                    var rawKey = sub.getKey ? btoaSafe(sub.getKey('p256dh')) : '';
+                    var rawAuth = sub.getKey ? btoaSafe(sub.getKey('auth')) : '';
+                    fetch('/notificaciones/push/subscribe/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            endpoint: sub.endpoint,
+                            keys: { p256dh: rawKey, auth: rawAuth }
+                        })
+                    }).then(function(r) { return r.json(); })
+                      .then(function(d) {
+                          if (d.ok && window.showGlobalToast) showGlobalToast('Notificaciones push activadas.');
+                      });
+                }).catch(function(e) {
+                    console.warn('Push subscription failed:', e);
+                });
+            });
+        }
+
+        window.subscribeToPush = function() {
+            if (Notification.permission === 'denied') {
+                if (window.showGlobalToast) showGlobalToast('Permiso de notificaciones denegado. Cambialo en la configuración del navegador.');
+                return;
+            }
+            Notification.requestPermission().then(function(permission) {
+                if (permission === 'granted') {
+                    subscribeUserToPush();
+                }
+            });
+        };
+
+        // Auto-subscribe on load if permission already granted
+        if (Notification.permission === 'granted') {
+            subscribeUserToPush();
+        }
+    })();
+    </script>
+
+    {# ── Offline Sync Listener ── #}
+    <script>
+    (function() {
+        if (!('serviceWorker' in navigator)) return;
+        navigator.serviceWorker.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'sync-complete') {
+                var badge = document.getElementById('offline-pending-badge');
+                var countEl = document.getElementById('offline-pending-count');
+                if (!badge || !countEl) return;
+                var pending = event.data.pending || (event.data.total - event.data.count);
+                if (pending > 0) {
+                    badge.classList.remove('hidden');
+                    countEl.textContent = pending;
+                } else {
+                    badge.classList.add('hidden');
+                    if (window.showGlobalToast) showGlobalToast('Ventas sincronizadas correctamente.' + (event.data.count ? ' (' + event.data.count + ' ventas)' : ''));
+                }
+            }
+        });
+    })();
+    </script>
+
     {% block extra_js %}{% endblock %}
 </body>
 </html>

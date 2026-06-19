@@ -216,3 +216,11 @@ def branding_context(request):
             data[f'sidebar_color_{field}_rgba'] = _hex_to_rgba(hex_val)
         cache.set('branding_config', data, 300)
     return data
+
+
+def vapid_context(request):
+    """Expone la VAPID public key para el frontend de push notifications."""
+    from django.conf import settings
+    return {
+        'vapid_public_key': settings.WEBPUSH_VAPID_PUBLIC_KEY,
+    }

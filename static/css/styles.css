@@ -3,3 +3,49 @@
 @source "../../templates/**/*.html";
 @source "../../produccion/**/*.py";
 @source "../../ventas/**/*.py";
+
+@utility touch-target {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+@utility touch-target-h {
+    min-height: 44px;
+}
+
+@utility touch-target-w {
+    min-width: 44px;
+}
+
+/* ─── Card grid: responsive grid for mobile cards ──────── */
+@utility card-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+@utility card-grid-sm {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+}
+
+@utility card-grid-md {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+}
+
+/* ─── Mobile card view (replace table on <640px) ──────── */
+@utility only-mobile {
+    display: block;
+}
+
+@utility only-desktop {
+    display: none;
+}
+
+@media (min-width: 640px) {
+    .only-mobile { display: none; }
+    .only-desktop { display: block; }
+}

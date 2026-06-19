@@ -5,7 +5,8 @@ from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import JsonResponse
-from .models import Notificacion, ConfiguracionAlerta
+from django.views.decorators.csrf import csrf_exempt
+from .models import Notificacion, ConfiguracionAlerta, PushSubscription
 from .services import generar_alertas
 from kouxinator.roles import permiso_required
 
@@ -89,3 +90,57 @@ def configuracion_alertas(request):
             messages.error(request, 'Valores no válidos.')
         return redirect('notificaciones:configuracion_alertas')
     return render(request, 'notificaciones/configuracion.html', {'config': config})
+
+
+# ─── Push Subscription Endpoints ────────────────────────────
+
+@csrf_exempt
+@login_required
+def push_subscribe(request):
+    """Guarda una suscripción push del navegador."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    if not data.get('endpoint'):
+        return JsonResponse({'error': 'endpoint required'}, status=400)
+
+    keys = data.get('keys', {})
+    PushSubscription.objects.update_or_create(
+        usuario=request.user,
+        endpoint=data['endpoint'],
+        defaults={
+            'p256dh': keys.get('p256dh', ''),
+            'auth': keys.get('auth', ''),
+            'user_agent': request.META.get('HTTP_USER_AGENT', ''),
+            'activo': True,
+        }
+    )
+    return JsonResponse({'ok': True})
+
+
+@csrf_exempt
+@login_required
+def push_unsubscribe(request):
+    """Desactiva una suscripción push."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    if data.get('endpoint'):
+        PushSubscription.objects.filter(
+            usuario=request.user, endpoint=data['endpoint']
+        ).update(activo=False)
+    else:
+        # Desactivar todas las suscripciones del usuario
+        PushSubscription.objects.filter(usuario=request.user).update(activo=False)
+
+    return JsonResponse({'ok': True})

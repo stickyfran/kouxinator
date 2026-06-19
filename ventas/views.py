@@ -13,10 +13,12 @@ from django.db import transaction
 from django.utils import timezone
 from django.core.files.base import ContentFile
 from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from urllib.parse import urlparse
 import csv, json, io
+import logging
 from PIL import Image
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
 from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
@@ -27,6 +29,8 @@ from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, Taller, 
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from kouxinator.roles import permiso_required, tiene_permiso
 
+
+logger = logging.getLogger('ventas.views')
 
 def _fmt_num(val):
     """Formatea un número como string sin decimales innecesarios."""
@@ -4378,3 +4382,113 @@ def pedido_undo(request, pk):
 
     messages.success(request, 'Cambios deshechos. El pedido volvió al estado anterior.')
     return redirect('ventas:pedido_detail', pk=pk)
+
+
+# ═══════════════════════════════════════════════════════════════
+# PWA API Endpoints (lightweight JSON for offline-first caching)
+# ═══════════════════════════════════════════════════════════════
+
+@login_required
+def api_stock_summary(request):
+    """JSON liviano: stock disponible agrupado por modelo (para cache offline SW)."""
+    stock_rows = (
+        UnidadFisica.objects.filter(q_stock_disponible_local())
+        .values(
+            'modelo_id',
+            'modelo__nombre',
+            'modelo__talle',
+            'modelo__color',
+            'modelo__precio_lista',
+            'modelo__genero',
+        )
+        .annotate(stock_disponible=Count('id'))
+    )
+    data = [
+        {
+            'pk': r['modelo_id'],
+            'nombre': r['modelo__nombre'],
+            'talle': r['modelo__talle'],
+            'color': r['modelo__color'],
+            'genero': r['modelo__genero'],
+            'precio_lista': str(r['modelo__precio_lista']),
+            'stock': r['stock_disponible'],
+        }
+        for r in stock_rows
+    ]
+    data.sort(key=lambda x: (x['nombre'], x['talle'], x['color']))
+    return JsonResponse({'stock': data, 'ts': timezone.now().isoformat()})
+
+
+@login_required
+def api_recent_orders(request):
+    """JSON liviano: últimos 20 pedidos (para cache offline SW)."""
+    qs = Pedido.objects.select_related('cliente', 'canal').order_by('-fecha_creacion')[:20]
+    data = [
+        {
+            'pk': p.pk,
+            'cliente': str(p.cliente) if p.cliente else (p.nombre_comprador or ''),
+            'canal': str(p.canal) if p.canal else '',
+            'estado_envio': p.estado_envio,
+            'monto_total': str(p.monto_total),
+            'fecha': p.fecha_creacion.isoformat() if p.fecha_creacion else '',
+        }
+        for p in qs
+    ]
+    return JsonResponse({'orders': data, 'ts': timezone.now().isoformat()})
+
+
+@csrf_exempt
+@login_required
+def api_offline_sale(request):
+    """
+    Recibe una venta rápida en JSON desde el SW background sync.
+    Crea un Pedido con los datos proporcionados.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+
+    try:
+        sale_data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    try:
+        with transaction.atomic():
+            canal_pk = sale_data.get('canal')
+            canal = CanalVenta.objects.filter(pk=canal_pk).first()
+            estado_pk = sale_data.get('estado_logistico')
+            estado = EstadoPedido.objects.filter(pk=estado_pk).first() if estado_pk else None
+
+            cliente_nombre = sale_data.get('nombre_cliente_rapido', '').strip()
+            cliente = None
+            if cliente_nombre:
+                cliente, _ = Cliente.objects.get_or_create(
+                    nombre=cliente_nombre,
+                    defaults={'telefono': sale_data.get('telefono', '')}
+                )
+
+            pedido = Pedido(
+                cliente=cliente,
+                canal=canal,
+                estado_logistico=estado,
+                nombre_comprador=cliente_nombre or 'Venta offline',
+                metodo_pago_id=sale_data.get('metodo_pago') or None,
+                requiere_envio=sale_data.get('requiere_envio') == 'on' or sale_data.get('requiere_envio') == True,
+                direccion_envio=sale_data.get('direccion_envio', ''),
+                notas=sale_data.get('notas', ''),
+                monto_total=Decimal(str(sale_data.get('monto_total', '0') or '0')),
+                monto_sena=Decimal(str(sale_data.get('monto_sena', '0') or '0')),
+            )
+            pedido.save()
+
+            # Registrar en auditoria
+            try:
+                audit_crear(request, pedido)
+            except Exception:
+                pass
+
+            return JsonResponse({'ok': True, 'pk': pedido.pk}, status=201)
+
+    except Exception as e:
+        logger.exception('Error creating offline sale')
+        return JsonResponse({'error': str(e)}, status=500)
