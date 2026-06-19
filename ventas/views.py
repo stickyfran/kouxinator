@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.utils.safestring import mark_safe
-from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField, Exists
+from django.db.models import Count, Sum, Q, Subquery, OuterRef, DecimalField as DFDecimalField, Exists, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.core.cache import cache
@@ -404,13 +404,21 @@ def dashboard(request):
     if not year_filter and not month_filter:
         pedidos_qs = pedidos_qs.filter(fecha_creacion__gte=fecha_hace_3_meses)
     
+    # Prioridad: activos (producción/envío/cambio/devolución) primero, finalizados/cancelados al final
+    _priority = Case(
+        When(estado_logistico__nombre__in=['Finalizado', 'Cancelado'], then=Value(2)),
+        default=Value(1),
+        output_field=IntegerField(),
+    )
     historial_qs = pedidos_qs.select_related(
         'canal', 'estado_logistico', 'cliente', 'metodo_pago'
     ).prefetch_related(
         'items__unidad_fisica__modelo',
         'movimientos_envio__registrado_por',
         'pagos',
-    ).order_by('-fecha_creacion')
+    ).annotate(
+        _priority=_priority,
+    ).order_by('_priority', '-fecha_creacion')
 
     # Paginar ANTES de materializar (solo trae 20 de la DB)
     paginator = Paginator(historial_qs, 20)
@@ -437,6 +445,7 @@ def dashboard(request):
 
     # Pre-computar transiciones SOLO para los 20 pedidos de la pagina
     for p in page_pedidos:
+        p.progreso_info = compute_progreso(p)
         p.transiciones_inline = []
         p.accion_entregar = False
         p.tiene_produccion = False
@@ -822,6 +831,140 @@ def estado_delete(request, pk):
     return redirect('ventas:estado_list')
 
 
+# ─── Helper: Compute unified "Progreso" column data ───────────
+PROGRESO_FASES = {
+    'PRODUCCION': {'label': 'Producción', 'color': '#f59e0b', 'icono': 'fa-industry'},
+    'ENVIO':      {'label': 'Envío',      'color': '#3b82f6', 'icono': 'fa-truck'},
+    'CAMBIO':     {'label': 'Cambio',     'color': '#f97316', 'icono': 'fa-exchange-alt'},
+    'DEVOLUCION': {'label': 'Devolución', 'color': '#8b5cf6', 'icono': 'fa-undo'},
+    'FINALIZADO': {'label': 'Finalizado', 'color': '#374151', 'icono': 'fa-flag-checkered'},
+    'CANCELADO':  {'label': 'Cancelado',  'color': '#ef4444', 'icono': 'fa-ban'},
+}
+
+PROD_LABELS_CORTOS = {
+    'PENDIENTE': 'pendiente',
+    'CORTE': 'en corte',
+    'CORTE_LISTO': 'corte listo',
+    'CONFECCION': 'en confección',
+    'STOCK': 'listo',
+    'VENDIDO': 'listo',
+    'PERSONALIZADA': 'pendiente',
+}
+
+def _compute_produccion_detalle(pedido):
+    """Calcula el resumen de producción para un pedido en fase PRODUCCIÓN.
+    Ej: '2 listos · 1 en corte · 1 pendiente'"""
+    items = list(pedido.items.all())
+    if not items:
+        return "Sin ítems"
+    conteo = {}
+    sin_unidad = 0
+    for item in items:
+        u = item.unidad_fisica
+        if not u:
+            sin_unidad += 1
+            continue
+        label = PROD_LABELS_CORTOS.get(u.estado_produccion, u.estado_produccion.lower())
+        conteo[label] = conteo.get(label, 0) + 1
+    partes = []
+    for label in ['listo', 'en confección', 'corte listo', 'en corte', 'pendiente']:
+        if conteo.get(label, 0) > 0:
+            partes.append(f"{conteo[label]} {label}")
+    if sin_unidad > 0:
+        partes.append(f"{sin_unidad} sin asignar")
+    return " · ".join(partes) if partes else "Sin ítems asignados"
+
+
+def compute_progreso(pedido):
+    """Retorna dict con fase + detalle para la columna Progreso unificada.
+    
+    Returns:
+        dict con keys: fase, fase_label, fase_color, fase_icono, detalle, tracking
+    """
+    envio = pedido.estado_envio or ''
+    log_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
+    
+    # Tracking del último movimiento de envío
+    tracking = None
+    if hasattr(pedido, 'movimientos_envio'):
+        movs = list(pedido.movimientos_envio.all())
+        if movs:
+            ultimo = movs[-1]
+            if ultimo.numero_seguimiento:
+                tracking = ultimo.numero_seguimiento
+
+    # Por defecto: PRODUCCIÓN
+    fase = 'PRODUCCION'
+    detalle = 'Pendiente de inicio'
+    
+    # 1 — Cancelado
+    if log_nombre == 'Cancelado':
+        fase = 'CANCELADO'
+        detalle = 'Pedido cancelado'
+    
+    # 2 — Finalizado (pero no desde cancelado)
+    elif log_nombre == 'Finalizado':
+        fase = 'FINALIZADO'
+        if pedido.requiere_envio:
+            detalle = 'Pedido completado'
+        else:
+            detalle = 'Entrega en local'
+    
+    # 3 — Cambio
+    elif envio in ('CAMBIO', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO', 'CAMBIO_ENTREGADO') or log_nombre == 'Cambio':
+        fase = 'CAMBIO'
+        if envio == 'CAMBIO' or (not envio and log_nombre == 'Cambio'):
+            detalle = 'Cambio solicitado'
+        elif envio == 'CAMBIO_ENVIAR':
+            detalle = 'Preparando envío de cambio'
+        elif envio == 'CAMBIO_EN_CAMINO':
+            detalle = 'Cambio en camino'
+        elif envio == 'CAMBIO_ENTREGADO':
+            detalle = 'Cambio entregado'
+    
+    # 4 — Devolución
+    elif envio in ('DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX') or log_nombre == 'Devolución':
+        fase = 'DEVOLUCION'
+        if envio == 'DEVOLUCION' or (not envio and log_nombre == 'Devolución'):
+            detalle = 'Devolución solicitada'
+        elif envio == 'ENVIO_KOUX':
+            detalle = 'En camino a Koux'
+        elif envio == 'RECIBIDO_KOUX':
+            detalle = 'Recibido en Koux'
+    
+    # 5 — Envío
+    elif envio in ('ENVIAR', 'EN_CAMINO', 'ENTREGADO') or log_nombre in ('Proceso de Envío', 'Enviado', 'Entregado'):
+        fase = 'ENVIO'
+        if envio == 'ENVIAR' or log_nombre == 'Proceso de Envío':
+            detalle = 'Empaquetar'
+        elif envio == 'EN_CAMINO' or log_nombre == 'Enviado':
+            detalle = 'En camino'
+        elif envio == 'ENTREGADO' or log_nombre == 'Entregado':
+            detalle = 'Entregado'
+    
+    # 6 — Producción
+    elif log_nombre in ('En Producción', 'Listo para Entregar', 'Pendiente de Pago', 'Listo para Enviar'):
+        fase = 'PRODUCCION'
+        if log_nombre == 'Pendiente de Pago':
+            detalle = 'Esperando confirmación de pago'
+        elif log_nombre == 'En Producción':
+            detalle = _compute_produccion_detalle(pedido)
+        elif log_nombre == 'Listo para Entregar':
+            detalle = 'Todos los ítems listos'
+        elif log_nombre == 'Listo para Enviar':
+            detalle = 'Listo para despachar'
+    
+    f = PROGRESO_FASES[fase]
+    return {
+        'fase': fase,
+        'fase_label': f['label'],
+        'fase_color': f['color'],
+        'fase_icono': f['icono'],
+        'detalle': detalle,
+        'tracking': tracking,
+    }
+
+
 # ─── Pedidos ──────────────────────────────────────────────────
 @login_required
 @permiso_required('ventas.ver')
@@ -834,24 +977,23 @@ def pedido_list(request):
     canal = request.GET.get('canal')
     if canal:
         pedidos = pedidos.filter(canal_id=canal)
-    estado = request.GET.get('estado')
-    # "procesando" filtra Proceso de Envío, Devolución y Cambio juntos
-    # Single query to get both groups of IDs
-    estado_ids_map = {}
-    for ep in EstadoPedido.objects.filter(
-        nombre__in=['Proceso de Envío', 'Devolución', 'Cambio', 'Finalizado', 'Cancelado']
-    ).values_list('pk', 'nombre'):
-        estado_ids_map.setdefault(ep[1], ep[0])
-    procesando_nombres = ['Proceso de Envío', 'Devolución', 'Cambio']
-    finalizados_nombres = ['Finalizado', 'Cancelado']
-    procesando_ids = [estado_ids_map[n] for n in procesando_nombres if n in estado_ids_map]
-    finalizados_ids = [estado_ids_map[n] for n in finalizados_nombres if n in estado_ids_map]
-    if estado == 'procesando':
-        pedidos = pedidos.filter(estado_logistico_id__in=procesando_ids)
-    elif estado == 'finalizados':
-        pedidos = pedidos.filter(estado_logistico_id__in=finalizados_ids)
-    elif estado:
-        pedidos = pedidos.filter(estado_logistico_id=estado)
+    fase = request.GET.get('fase') or request.GET.get('estado')
+    
+    # Build Q filters for each fase
+    fase_qs = {
+        'produccion': Q(estado_logistico__nombre__in=['En Producción', 'Listo para Entregar', 'Pendiente de Pago', 'Listo para Enviar']),
+        'envio': Q(estado_envio__in=['ENVIAR', 'EN_CAMINO', 'ENTREGADO']) | Q(estado_logistico__nombre__in=['Proceso de Envío', 'Enviado', 'Entregado']),
+        'cambio': Q(estado_envio__in=['CAMBIO', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO', 'CAMBIO_ENTREGADO']) | Q(estado_logistico__nombre='Cambio'),
+        'devolucion': Q(estado_envio__in=['DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX']) | Q(estado_logistico__nombre='Devolución'),
+        'finalizados': Q(estado_logistico__nombre='Finalizado'),
+        'cancelados': Q(estado_logistico__nombre='Cancelado'),
+    }
+    
+    if fase in fase_qs:
+        pedidos = pedidos.filter(fase_qs[fase])
+    elif fase:
+        # Backward compat: si es un número (ID de EstadoPedido), filtrar por ese estado
+        pedidos = pedidos.filter(estado_logistico_id=fase)
 
     # Date range filter
     fecha_desde = request.GET.get('fecha_desde')
@@ -870,46 +1012,39 @@ def pedido_list(request):
     # Ordenar por fecha descendente (más reciente primero)
     pedidos = pedidos.order_by('-fecha_creacion')
     
-    # Calculate counts with aggregation (cached 30s)
+    # Calcular conteos por fase (cached 60s)
+    fase_counts = cache.get('pedido_fase_counts')
+    if fase_counts is None:
+        base = Pedido.objects.exclude(cliente__es_mayorista=True)
+        fase_counts = {}
+        for fk, fq in fase_qs.items():
+            fase_counts[fk] = base.filter(fq).count()
+        cache.set('pedido_fase_counts', fase_counts, 60)
+
+    # Conteos de canal (cached 60s)
     canal_counts = cache.get('pedido_canal_counts')
-    estado_counts = cache.get('pedido_estado_counts')
-    if canal_counts is None or estado_counts is None:
+    if canal_counts is None:
         canal_counts = dict(
             Pedido.objects.values_list('canal_id').annotate(c=Count('id')).values_list('canal_id', 'c')
         )
-        estado_counts = dict(
-            Pedido.objects.values_list('estado_logistico_id').annotate(c=Count('id')).values_list('estado_logistico_id', 'c')
-        )
         cache.set('pedido_canal_counts', canal_counts, 60)
-        cache.set('pedido_estado_counts', estado_counts, 60)
-    procesando_count = sum(estado_counts.get(eid, 0) for eid in procesando_ids)
-    finalizados_count = sum(estado_counts.get(eid, 0) for eid in finalizados_ids)
 
     paginator = Paginator(pedidos, 20)
     page = paginator.get_page(request.GET.get('page'))
+    
+    # Pre-computar progreso para cada pedido en la página
+    for p in page.object_list:
+        p.progreso_info = compute_progreso(p)
 
-    # Color del estado "En Cambio" para el botón Procesando (cached)
-    procesando_color = cache.get('procesando_color')
-    if procesando_color is None:
-        procesando_color = '#f97316'
-        en_cambio_color = EstadoPedido.objects.filter(nombre='En Cambio').values_list('color', flat=True).first()
-        if en_cambio_color:
-            procesando_color = en_cambio_color
-        cache.set('procesando_color', procesando_color, 300)
-
-    # Pre-cargar canales y estados (cache 5 min — son tablas chicas que rara vez cambian)
+    # Pre-cargar canales (cache 5 min)
     canales_all = cache.get('canales_all_cache')
     if canales_all is None:
         canales_all = list(CanalVenta.objects.all())
         cache.set('canales_all_cache', canales_all, 300)
-    estados_all = cache.get('estados_all_cache')
-    if estados_all is None:
-        estados_all = list(EstadoPedido.objects.all())
-        cache.set('estados_all_cache', estados_all, 300)
 
     # Comprobantes fiscales de los pedidos en la página actual
     from fiscal.models import ComprobanteVenta
-    page_pks = [p.pk for p in page]
+    page_pks = [p.pk for p in page.object_list]
     comprobantes_map = {}
     if page_pks:
         for cv in ComprobanteVenta.objects.filter(pedido_id__in=page_pks).select_related('jurisdiccion'):
@@ -919,19 +1054,14 @@ def pedido_list(request):
         'pedidos': page,
         'comprobantes_map': comprobantes_map,
         'canales': canales_all,
-        'estados': estados_all,
         'canal_actual': canal,
-        'estado_actual': estado,
-        'procesando_color': procesando_color,
-        'procesando_ids': procesando_ids,
-        'finalizados_ids': finalizados_ids,
+        'fase_actual': fase,
+        'fase_counts': fase_counts,
         'canal_counts': canal_counts,
-        'estado_counts': estado_counts,
-        'procesando_count': procesando_count,
-        'finalizados_count': finalizados_count,
         'fecha_desde': fecha_desde or '',
         'fecha_hasta': fecha_hasta or '',
         'q': q,
+        'PROGRESO_FASES': PROGRESO_FASES,
     })
 
 
@@ -3456,11 +3586,7 @@ def envio_avanzar(request, pk):
             'pedido_pk': pedido.pk,
             'nuevo_estado': pedido.estado_envio,
             'nuevo_estado_display': pedido.get_estado_envio_display(),
-            'estado_logistico': {
-                'nombre': pedido.estado_logistico.nombre if pedido.estado_logistico else '',
-                'color': pedido.estado_logistico.color if pedido.estado_logistico else '#94a3b8',
-                'icono': pedido.estado_logistico.icono if pedido.estado_logistico else 'fa-circle',
-            },
+            'progreso': compute_progreso(pedido),
             'transiciones': nuevas_trans,
             'ultimo_movimiento': mov_data,
         })

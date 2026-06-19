@@ -8,41 +8,70 @@
 <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
     <!-- Canal badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
-        <a href="{% url 'ventas:pedido_list' %}{% if estado_actual %}?estado={{ estado_actual }}{% endif %}"
+        <a href="{% url 'ventas:pedido_list' %}{% if fase_actual %}?fase={{ fase_actual }}{% endif %}"
            class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white{% else %}text-slate-500 hover:bg-slate-50{% endif %}"
            {% if not canal_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
         {% for c in canales %}
-        <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if estado_actual %}&estado={{ estado_actual }}{% endif %}"
+        <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if fase_actual %}&fase={{ fase_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}text-white{% else %}hover:bg-slate-50{% endif %}"
            style="{% if canal_actual == c.pk|stringformat:'d' %}background-color: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ canal_counts|get_item:c.pk }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
         </a>
         {% endfor %}
     </div>
-    <!-- Estado badges -->
+    <!-- Fase badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not estado_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
-           {% if not estado_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
-        <a href="{% url 'ventas:pedido_list' %}?estado=procesando{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'procesando' %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if estado_actual == 'procesando' %}background-color: {{ procesando_color }}; border-color: {{ procesando_color }};{% else %}color: {{ procesando_color }}; border-color: {{ procesando_color }};{% endif %}">
-            <span class="text-[9px] font-bold">{{ procesando_count }}</span> <i class="fas fa-clock mr-0.5"></i> Procesando
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not fase_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
+           {% if not fase_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
+        
+        {% with fase='produccion' fc=PROGRESO_FASES.PRODUCCION %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.produccion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
-        <a href="{% url 'ventas:pedido_list' %}?estado=finalizados{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == 'finalizados' %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if estado_actual == 'finalizados' %}background-color: #8b5cf6; border-color: #8b5cf6;{% else %}color: #8b5cf6; border-color: #8b5cf6;{% endif %}">
-            <span class="text-[9px] font-bold">{{ finalizados_count }}</span> <i class="fas fa-check-circle mr-0.5"></i> Finalizados
+        {% endwith %}
+        
+        {% with fase='envio' fc=PROGRESO_FASES.ENVIO %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.envio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
-        {% for e in estados %}
-            {% if e.pk not in procesando_ids and e.pk not in finalizados_ids %}
-            <a href="{% url 'ventas:pedido_list' %}?estado={{ e.pk }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-               class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if estado_actual == e.pk|stringformat:'d' %}text-white{% else %}hover:bg-slate-50{% endif %}"
-               style="{% if estado_actual == e.pk|stringformat:'d' %}background-color: {{ e.color }}; border-color: {{ e.color }};{% else %}color: {{ e.color }}; border-color: {{ e.color }};{% endif %}">
-                <span class="text-[9px] font-bold">{{ estado_counts|get_item:e.pk }}</span> <i class="fas {{ e.icono }} mr-0.5"></i> {{ e.nombre }}
-            </a>
-            {% endif %}
-        {% endfor %}
+        {% endwith %}
+        
+        {% with fase='cambio' fc=PROGRESO_FASES.CAMBIO %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.cambio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        {% endwith %}
+        
+        {% with fase='devolucion' fc=PROGRESO_FASES.DEVOLUCION %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.devolucion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        {% endwith %}
+        
+        {% with fase='finalizados' fc=PROGRESO_FASES.FINALIZADO %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.finalizados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        {% endwith %}
+        
+        {% with fase='cancelados' fc=PROGRESO_FASES.CANCELADO %}
+        <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
+           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.cancelados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        {% endwith %}
     </div>
 </div>
 {% endblock %}
@@ -56,9 +85,8 @@
             <tr>
                 <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Fecha</th>
                 <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Canal</th>
-                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Estado</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Progreso</th>
                 <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Cliente</th>
-                <th class="px-3 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Envío</th>
                 <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Items Vendidos</th>
                 <th class="px-3 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Monto</th>
                 <th class="px-3 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Comprobante</th>
@@ -80,49 +108,26 @@
                     </span>
                 </td>
                 <td class="px-3 py-4 text-sm">
-                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white whitespace-nowrap" style="background-color: {{ p.estado_logistico.color }};">
-                        <i class="fas {{ p.estado_logistico.icono }} mr-1 text-[10px]"></i> {{ p.estado_logistico.nombre }}
-                    </span>
+                    {% with prog=p.progreso_info %}
+                    <div class="flex flex-col items-start gap-1">
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white whitespace-nowrap"
+                              style="background-color: {{ prog.fase_color }};">
+                            <i class="fas {{ prog.fase_icono }} mr-1 text-[10px]"></i>
+                            {{ prog.fase_label }}
+                        </span>
+                        <span class="text-[11px] text-slate-500 leading-tight">
+                            {{ prog.detalle }}
+                        </span>
+                        {% if prog.tracking %}
+                        <span class="text-[10px] font-mono text-indigo-500 truncate max-w-28"
+                              title="{{ prog.tracking }}">
+                            📦 {{ prog.tracking }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% endwith %}
                 </td>
                 <td class="px-3 py-4 text-sm text-slate-600">{{ p.cliente.nombre|default:"—" }}</td>
-                <td class="px-3 py-4 text-sm text-center">
-                    {% if p.estado_envio %}
-                    <div class="flex flex-col items-center gap-1">
-                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap
-                            {% if p.estado_envio == 'ENVIAR' %}bg-yellow-100 text-yellow-700
-                            {% elif p.estado_envio == 'EN_CAMINO' %}bg-blue-100 text-blue-700
-                            {% elif p.estado_envio == 'ENTREGADO' %}bg-green-100 text-green-700
-                            {% elif p.estado_envio == 'DEVOLUCION' %}bg-orange-100 text-orange-700
-                            {% elif p.estado_envio == 'CAMBIO' %}bg-orange-100 text-orange-700
-                            {% elif p.estado_envio == 'ENVIO_KOUX' %}bg-purple-100 text-purple-700
-                            {% elif p.estado_envio == 'RECIBIDO_KOUX' %}bg-emerald-100 text-emerald-700
-                            {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-100 text-amber-700
-                            {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-cyan-100 text-cyan-700
-                            {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-100 text-green-700
-                            {% else %}bg-slate-100 text-slate-600{% endif %}">
-                            {% if p.estado_envio == 'ENVIAR' %}<i class="fas fa-box-open text-[8px]"></i>
-                            {% elif p.estado_envio == 'EN_CAMINO' %}<i class="fas fa-truck text-[8px]"></i>
-                            {% elif p.estado_envio == 'ENTREGADO' %}<i class="fas fa-check-circle text-[8px]"></i>
-                            {% elif p.estado_envio == 'DEVOLUCION' %}<i class="fas fa-undo text-[8px]"></i>
-                            {% elif p.estado_envio == 'CAMBIO' %}<i class="fas fa-exchange-alt text-[8px]"></i>
-                            {% elif p.estado_envio == 'ENVIO_KOUX' %}<i class="fas fa-truck text-[8px]"></i>
-                            {% elif p.estado_envio == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-[8px]"></i>
-                            {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-[8px]"></i>
-                            {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-[8px]"></i>
-                            {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-[8px]"></i>
-                            {% endif %}
-                            {{ p.get_estado_envio_display }}
-                        </span>
-                        {% with ultimo_mov=p.movimientos_envio.last %}
-                        {% if ultimo_mov.numero_seguimiento %}
-                        <span class="text-[9px] font-mono text-indigo-500 truncate max-w-24" title="{{ ultimo_mov.numero_seguimiento }}"><i class="fas fa-barcode mr-0.5"></i>{{ ultimo_mov.numero_seguimiento }}</span>
-                        {% endif %}
-                        {% endwith %}
-                    </div>
-                    {% else %}
-                    <span class="text-slate-300 text-xs">—</span>
-                    {% endif %}
-                </td>
                 <td class="px-3 py-4 text-sm">
                     <div class="flex flex-wrap gap-1">
                         {% for detalle in p.items.all %}
@@ -177,7 +182,7 @@
             </tr>
             <!-- Fila expandible: timeline horizontal compacta de envío -->
             <tr class="envio-detail-row hidden">
-                <td colspan="9" class="px-0 py-0">
+                <td colspan="8" class="px-0 py-0">
                     <div class="bg-gradient-to-r from-slate-50 to-white border-t border-slate-200">
                         {% with movs=p.movimientos_envio.all %}
                         {% if movs %}
@@ -269,7 +274,7 @@
 <!-- Filtros de Fecha -->
 <form method="get" class="mt-6 mb-6 flex flex-col sm:flex-row sm:items-center gap-3 justify-center">
     {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
-    {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+    {% if fase_actual %}<input type="hidden" name="fase" value="{{ fase_actual }}">{% endif %}
     {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
     <div class="flex items-center gap-2">
         <label class="text-xs font-semibold text-slate-500">Desde</label>

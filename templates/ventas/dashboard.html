@@ -57,8 +57,7 @@
                     <th class="px-4 py-3 text-left">Cliente</th>
                     <th class="px-4 py-3 text-left">Artículos</th>
                     <th class="px-4 py-3 text-center">Canal / Pago</th>
-                    <th class="px-4 py-3 text-center">Estado</th>
-                    <th class="px-4 py-3 text-center">Envío</th>
+                    <th class="px-4 py-3 text-left">Progreso</th>
                     <th class="px-4 py-3 text-right">Monto</th>
                     <th class="px-4 py-3 text-center">Comprobante</th>
                     <th class="px-4 py-3 text-center"></th>
@@ -109,50 +108,25 @@
                             {% endif %}
                         </div>
                     </td>
-                    <td class="px-4 py-4 text-center">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold text-white" style="background-color: {{ p.estado_logistico.color }};">
-                            <i class="fas {{ p.estado_logistico.icono }} mr-0.5 text-[9px]"></i> {{ p.estado_logistico.nombre }}</span>
-                    </td>
-                    <td class="px-4 py-4 text-center">
-                        {% if p.estado_envio %}
-                        <div class="flex items-center justify-center gap-1.5">
-                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap
-                                {% if p.estado_envio == 'ENTREGADO' or p.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-100 text-green-700
-                                {% elif p.estado_envio == 'EN_CAMINO' or p.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-blue-100 text-blue-700
-                                {% elif p.estado_envio == 'DEVOLUCION' or p.estado_envio == 'CAMBIO' %}bg-orange-100 text-orange-700
-                                {% elif p.estado_envio == 'ENVIAR' or p.estado_envio == 'CAMBIO_ENVIAR' %}bg-yellow-100 text-yellow-700
-                                {% elif p.estado_envio == 'RECIBIDO_KOUX' %}bg-emerald-100 text-emerald-700
-                                {% elif p.estado_envio == 'ENVIO_KOUX' %}bg-purple-100 text-purple-700
-                                {% else %}bg-slate-100 text-slate-600{% endif %}">
-                                <div class="flex items-center gap-1">
-                                    {% if p.estado_envio == 'ENVIAR' %}<i class="fas fa-box-open text-[10px]"></i><span>Empaquetar</span>
-                                    {% elif p.estado_envio == 'EN_CAMINO' %}<i class="fas fa-truck text-[10px]"></i><span>En Camino</span>
-                                    {% elif p.estado_envio == 'ENTREGADO' %}<i class="fas fa-check-circle text-[10px]"></i><span>Entregado</span>
-                                    {% elif p.estado_envio == 'DEVOLUCION' %}<i class="fas fa-undo text-[10px]"></i><span>Devolución</span>
-                                    {% elif p.estado_envio == 'CAMBIO' %}<i class="fas fa-exchange-alt text-[10px]"></i><span>Cambio</span>
-                                    {% elif p.estado_envio == 'ENVIO_KOUX' %}<i class="fas fa-truck text-[10px]"></i><span>Envío a Koux</span>
-                                    {% elif p.estado_envio == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-[10px]"></i><span>En Koux</span>
-                                    {% elif p.estado_envio == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-[10px]"></i><span>Enviar Cambio</span>
-                                    {% elif p.estado_envio == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-[10px]"></i><span>Cambio Enviado</span>
-                                    {% elif p.estado_envio == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-[10px]"></i><span>Cambio Entregado</span>
-                                    {% else %}<span>{{ p.estado_envio }}</span>
-                                    {% endif %}
-                                </div>
+                    <td class="px-4 py-4 text-left">
+                        {% with prog=p.progreso_info %}
+                        <div class="flex flex-col items-start gap-0.5">
+                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white whitespace-nowrap"
+                                  style="background-color: {{ prog.fase_color }};">
+                                <i class="fas {{ prog.fase_icono }} mr-0.5 text-[9px]"></i>
+                                {{ prog.fase_label }}
                             </span>
-                            <i class="fas fa-chevron-down text-[9px] text-slate-400"></i>
-                        </div>
-                        {% else %}
-                        {% if p.tiene_produccion %}
-                        <div class="flex items-center justify-center gap-1.5">
-                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap bg-indigo-100 text-indigo-700">
-                                <i class="fas fa-industry text-[10px]"></i><span>Producción</span>
+                            <span class="text-[10px] text-slate-500 leading-tight">
+                                {{ prog.detalle }}
                             </span>
-                            <i class="fas fa-chevron-down text-[9px] text-slate-400"></i>
+                            {% if prog.tracking %}
+                            <span class="text-[9px] font-mono text-indigo-500 truncate max-w-28"
+                                  title="{{ prog.tracking }}">
+                                📦 {{ prog.tracking }}
+                            </span>
+                            {% endif %}
                         </div>
-                        {% else %}
-                        <span class="text-slate-300 text-xs">—</span>
-                        {% endif %}
-                        {% endif %}
+                        {% endwith %}
                     </td>
                     <td class="px-4 py-4 text-right">
                         <span class="font-bold text-green-700 tabular-nums">${{ p.monto_total|pesos }}</span>
@@ -745,23 +719,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 var row = document.querySelector('tr[onclick*="envio-row-' + pk + '"]');
                 if (!row) { location.reload(); return; }
 
-                // Update estado envío badge
-                var envioCell = row.querySelectorAll('td')[5];
-                if (envioCell && d.nuevo_estado_display) {
-                    var cls = envioClass(d.nuevo_estado);
-                    var icon = envioIcon(d.nuevo_estado);
-                    envioCell.innerHTML = '<div class="flex items-center justify-center gap-1.5">' +
-                        '<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ' + cls + '">' +
-                        '<i class="fas ' + icon + ' text-[10px]"></i> ' + d.nuevo_estado_display +
-                        '</span><i class="fas fa-chevron-down text-[9px] text-slate-400"></i></div>';
-                }
-
-                // Update estado logístico badge
-                var estadoCell = row.querySelectorAll('td')[4];
-                if (estadoCell && d.estado_logistico) {
-                    var el = d.estado_logistico;
-                    estadoCell.innerHTML = '<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold text-white" style="background-color:' + el.color + ';">' +
-                        '<i class="fas ' + el.icono + ' mr-0.5 text-[9px]"></i> ' + el.nombre + '</span>';
+                // Update progreso cell (now at index 4)
+                var progresoCell = row.querySelectorAll('td')[4];
+                if (progresoCell && d.progreso) {
+                    var pr = d.progreso;
+                    progresoCell.innerHTML = '<div class="flex flex-col items-start gap-0.5">' +
+                        '<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style="background-color:' + pr.fase_color + ';">' +
+                        '<i class="fas ' + pr.fase_icono + ' mr-0.5 text-[9px]"></i> ' + pr.fase_label + '</span>' +
+                        '<span class="text-[10px] text-slate-500 leading-tight">' + pr.detalle + '</span>' +
+                        (pr.tracking ? '<span class="text-[9px] font-mono text-indigo-500 truncate max-w-28">📦 ' + pr.tracking + '</span>' : '') +
+                        '</div>';
                 }
 
                 // Update stepper: add new step
