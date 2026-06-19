@@ -102,8 +102,7 @@
                         <th class="px-4 py-3 text-center w-10">
                             <input type="checkbox" id="select-all-detail-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
                         </th>
-                        <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-left min-w-[180px]">Modelo</th>
                         <th class="px-4 py-3 text-center">Costo</th>
                         <th class="px-4 py-3 text-center">Fecha Ingreso</th>
                         <th class="px-4 py-3 text-center w-10"></th>
@@ -111,12 +110,14 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in en_corte %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-3 text-center">
-                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                        <td class="px-4 py-3 text-left whitespace-nowrap">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                            </label>
                         </td>
-                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
-                        <td class="px-4 py-3">
+                        <td class="px-4 py-3 min-w-[180px]">
                             {% if unidad.es_arreglo %}
                             <div class="font-semibold text-rose-700"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -199,8 +200,7 @@
                         <th class="px-4 py-3 text-center w-10">
                             <input type="checkbox" id="select-all-detail-corte-listo" class="h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
                         </th>
-                        <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-left min-w-[180px]">Modelo</th>
                         <th class="px-4 py-3 text-center">Costo</th>
                         <th class="px-4 py-3 text-center">Fecha Corte</th>
                         <th class="px-4 py-3 text-center">Pago</th>
@@ -210,12 +210,14 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in cortes_listos %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-3 text-center">
-                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte-listo h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                        <td class="px-4 py-3 text-left whitespace-nowrap">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte-listo h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
+                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                            </label>
                         </td>
-                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
-                        <td class="px-4 py-3">
+                        <td class="px-4 py-3 min-w-[180px]">
                             {% if unidad.es_arreglo %}
                             <div class="font-semibold text-rose-700"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -288,10 +290,36 @@
     })();
     </script>
     <script>
+    (function(){
+        var tb = document.querySelector('#form-detail-en-corte table tbody');
+        if (!tb) return;
+        tb.addEventListener('click', function(e) {
+            if (e.target.closest('a, button, input, label')) return;
+            var row = e.target.closest('tr');
+            if (!row) return;
+            var cb = row.querySelector('input[type=checkbox]');
+            if (cb) cb.click();
+        });
+    })();
+    </script>
+    <script>
     (function() {
         var el = document.getElementById('select-all-detail-corte-listo');
         if (el) el.addEventListener('change', function() {
             document.querySelectorAll('.cb-detail-corte-listo').forEach(cb => cb.checked = this.checked);
+        });
+    })();
+    </script>
+    <script>
+    (function(){
+        var tb = document.querySelector('#form-detail-corte-listo table tbody');
+        if (!tb) return;
+        tb.addEventListener('click', function(e) {
+            if (e.target.closest('a, button, input, label')) return;
+            var row = e.target.closest('tr');
+            if (!row) return;
+            var cb = row.querySelector('input[type=checkbox]');
+            if (cb) cb.click();
         });
     })();
     </script>
@@ -328,8 +356,7 @@
                         <th class="px-4 py-3 text-center w-10">
                             <input type="checkbox" id="select-all-confeccion" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
                         </th>
-                        <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Modelo</th>
+                        <th class="px-4 py-3 text-left min-w-[180px]">Modelo</th>
                         <th class="px-4 py-3 text-center">Costo</th>
                         <th class="px-4 py-3 text-center">Fecha Ingreso</th>
                         <th class="px-4 py-3 text-center w-10"></th>
@@ -337,12 +364,14 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in en_confeccion %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-3 text-center">
-                            <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                        <td class="px-4 py-3 text-left whitespace-nowrap">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                            </label>
                         </td>
-                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">#{{ unidad.pk }}</td>
-                        <td class="px-4 py-3">
+                        <td class="px-4 py-3 min-w-[180px]">
                             {% if unidad.es_arreglo %}
                             <div class="font-semibold text-rose-700 flex items-center gap-2 flex-wrap"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -393,6 +422,19 @@
         document.querySelectorAll('.cb-confeccion').forEach(cb => cb.checked = this.checked);
     });
     </script>
+    <script>
+    (function(){
+        var tb = document.querySelector('#form-bulk-a-stock table tbody');
+        if (!tb) return;
+        tb.addEventListener('click', function(e) {
+            if (e.target.closest('a, button, input, label')) return;
+            var row = e.target.closest('tr');
+            if (!row) return;
+            var cb = row.querySelector('input[type=checkbox]');
+            if (cb) cb.click();
+        });
+    })();
+    </script>
     {% endif %}
 
     <!-- Cortes Pendientes de Pago -->
@@ -427,8 +469,7 @@
                         <th class="px-3 py-2 text-center w-10">
                             <input type="checkbox" id="select-all-pago-corte" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
                         </th>
-                        <th class="px-3 py-2 text-left">ID</th>
-                        <th class="px-3 py-2 text-left">Modelo</th>
+                        <th class="px-3 py-2 text-left min-w-[180px]">Modelo</th>
                         <th class="px-3 py-2 text-center">Fecha Envío</th>
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
@@ -438,14 +479,16 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for u in cortes_pendientes_pago %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-3 py-2 text-center">
-                            <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
-                                   data-monto="{{ u.costo_corte_real|unlocalize }}"
-                                   class="cb-pago-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                        <td class="px-3 py-2 text-left whitespace-nowrap">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
+                                       data-monto="{{ u.costo_corte_real|unlocalize }}"
+                                       class="cb-pago-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+                                <span class="font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</span>
+                            </label>
                         </td>
-                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</td>
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-2 min-w-[180px]">
                             {% if u.modelo %}
                             <div class="font-semibold text-slate-800 text-xs">{{ u.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
@@ -518,6 +561,19 @@
         });
     })();
     </script>
+    <script>
+    (function(){
+        var tb = document.querySelector('#form-bulk-pagar-corte table tbody');
+        if (!tb) return;
+        tb.addEventListener('click', function(e) {
+            if (e.target.closest('a, button, input, label')) return;
+            var row = e.target.closest('tr');
+            if (!row) return;
+            var cb = row.querySelector('input[type=checkbox]');
+            if (cb) cb.click();
+        });
+    })();
+    </script>
     {% endif %}
 
     <!-- Confecciones Pendientes de Pago -->
@@ -552,8 +608,7 @@
                         <th class="px-3 py-2 text-center w-10">
                             <input type="checkbox" id="select-all-pago-conf" class="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
                         </th>
-                        <th class="px-3 py-2 text-left">ID</th>
-                        <th class="px-3 py-2 text-left">Modelo</th>
+                        <th class="px-3 py-2 text-left min-w-[180px]">Modelo</th>
                         <th class="px-3 py-2 text-center">Fecha Envío</th>
                         <th class="px-3 py-2 text-center">Fecha Fin.</th>
                         <th class="px-3 py-2 text-center">Tipo</th>
@@ -563,14 +618,16 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for u in confecciones_pendientes_pago %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-3 py-2 text-center">
-                            <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
-                                   data-monto="{{ u.costo_confeccion_real|unlocalize }}"
-                                   class="cb-pago-conf h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                        <td class="px-3 py-2 text-left whitespace-nowrap">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" name="pagar_unidad_ids" value="{{ u.pk }}"
+                                       data-monto="{{ u.costo_confeccion_real|unlocalize }}"
+                                       class="cb-pago-conf h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer">
+                                <span class="font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</span>
+                            </label>
                         </td>
-                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ u.pk }}</td>
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-2 min-w-[180px]">
                             {% if u.modelo %}
                             <div class="font-semibold text-slate-800 text-xs">{{ u.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
@@ -640,6 +697,19 @@
                 }
                 recalc();
             });
+        });
+    })();
+    </script>
+    <script>
+    (function(){
+        var tb = document.querySelector('#form-pagar-confeccion table tbody');
+        if (!tb) return;
+        tb.addEventListener('click', function(e) {
+            if (e.target.closest('a, button, input, label')) return;
+            var row = e.target.closest('tr');
+            if (!row) return;
+            var cb = row.querySelector('input[type=checkbox]');
+            if (cb) cb.click();
         });
     })();
     </script>
