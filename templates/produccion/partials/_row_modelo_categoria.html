@@ -8,6 +8,7 @@
     {% else %}style="background-color: rgba(100, 116, 139, 0.04);"{% endif %}>
     <td class="px-3 py-3 align-middle">
         <div class="flex items-center gap-2">
+            <input type="checkbox" class="bulk-checkbox w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" value="{{ r.pk }}">
             <a href="{% url 'produccion:modelo_edit' r.pk %}" class="font-semibold text-slate-800 hover:text-indigo-600 hover:underline transition-colors">
                 {{ r.label }}
             </a>
@@ -47,6 +48,22 @@
         ${{ r.costo|pesos }}
     </td>
     <td class="px-3 py-3 align-middle">
+        <span class="font-bold text-green-700" data-role="sugerido">${{ r.precio_sugerido|pesos }}</span>
+    </td>
+    <td class="px-3 py-3 align-middle">
+        <span class="font-semibold {% if r.diferencia >= 0 %}text-emerald-600{% else %}text-red-500{% endif %}">
+            {% if r.diferencia >= 0 %}+{% endif %}${{ r.diferencia|pesos }}
+        </span>
+    </td>
+    <td class="px-3 py-3 align-middle">
         <span class="font-bold text-slate-800" data-role="margen">${{ r.margen|pesos }}</span>
+    </td>
+    <td class="px-3 py-3 align-middle text-center">
+        {% if r.precio_desactualizado %}
+        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-600"
+              title="Costo subió{% if r.aumento_costo_pct %} {{ r.aumento_costo_pct }}%{% endif %} desde último ajuste">
+            <i class="fas fa-exclamation-triangle"></i>
+        </span>
+        {% endif %}
     </td>
 </tr>

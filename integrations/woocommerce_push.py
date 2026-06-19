@@ -127,6 +127,7 @@ def tarjeta_price_for_precio_lista(precio_lista: Decimal | str) -> Decimal:
     """
     Precio tarjeta = precio_lista * (1 + %/100) según EsquemaPrecioCanal.
     Canal/método: WOO_SYNC_CANAL (default Web), WOO_SYNC_METODO_PAGO (default Tarjeta).
+    Usa el porcentaje efectivo (considera margen_objetivo + ajuste).
     """
     from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
 
@@ -138,7 +139,7 @@ def tarjeta_price_for_precio_lista(precio_lista: Decimal | str) -> Decimal:
     if not metodo:
         raise WooPushError(f'No existe método de pago "{metodo_nombre}" (WOO_SYNC_METODO_PAGO).')
     esquema = EsquemaPrecioCanal.objects.filter(canal=canal, metodo_pago=metodo).first()
-    porcentaje = esquema.porcentaje if esquema else Decimal("0")
+    porcentaje = esquema.porcentaje_efectivo if esquema else Decimal("0")
     return (
         Decimal(precio_lista) * (Decimal("1") + (Decimal(porcentaje) / Decimal("100")))
     ).quantize(Decimal("0.01"))

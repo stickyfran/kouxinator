@@ -101,6 +101,41 @@
                 <div id="woo-results" class="hidden mt-4 space-y-1 text-xs"></div>
             </div>
 
+            <!-- Margen objetivo -->
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <div class="text-sm font-bold text-emerald-800">
+                            <i class="fas fa-percentage mr-1"></i> Margen objetivo
+                        </div>
+                        <div class="text-xs text-slate-600 mt-0.5">
+                            Porcentaje de ganancia sobre el costo total. El <span class="font-semibold">precio sugerido</span> se calcula como
+                            <span class="font-mono font-semibold">costo × (1 + margen/100)</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="flex items-center gap-1.5 bg-white border border-emerald-300 rounded-xl px-3 py-2">
+                            <span class="text-xs font-bold text-emerald-700">Margen:</span>
+                            <input type="text" id="margen-input"
+                                   inputmode="decimal"
+                                   value="{{ margen_objetivo }}"
+                                   class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-sm font-bold text-slate-800 text-center focus:ring-2 focus:ring-emerald-200 focus:border-emerald-400 outline-none">
+                            <span class="text-xs text-slate-500">%</span>
+                        </label>
+                        <button type="button" id="margen-save-btn"
+                                class="inline-flex items-center gap-1.5 bg-emerald-600 text-white font-bold text-sm px-3 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-check"></i> Guardar
+                        </button>
+                        <button type="button" id="bulk-apply-btn"
+                                class="inline-flex items-center gap-1.5 bg-indigo-600 text-white font-bold text-sm px-3 py-2 rounded-xl hover:bg-indigo-700 transition shadow-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled>
+                            <i class="fas fa-sync-alt"></i> Aplicar precio sugerido
+                        </button>
+                    </div>
+                </div>
+                <div id="margen-status" class="mt-2 text-xs text-emerald-700 hidden"></div>
+            </div>
+
         <div class="space-y-4" id="catalogo">
             <p class="text-sm text-slate-600">
                 No hay selección por checkbox: los precios se manejan únicamente por <span class="font-semibold">Categorías</span>.
@@ -119,19 +154,22 @@
                         <table class="min-w-full text-sm">
                             <thead class="bg-white border-b border-slate-200">
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
-                                    <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
+                                    <th class="px-3 py-3 min-w-[20rem]">Modelo</th>
                                     <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
-                                    <th class="px-3 py-3 w-44">Categoría</th>
-                                    <th class="px-3 py-3 w-44">Precio</th>
-                                    <th class="px-3 py-3 w-44">Costo</th>
-                                    <th class="px-3 py-3 w-44">Margen</th>
+                                    <th class="px-3 py-3 w-40">Categoría</th>
+                                    <th class="px-3 py-3 w-36">Precio</th>
+                                    <th class="px-3 py-3 w-36">Costo</th>
+                                    <th class="px-3 py-3 w-36">Sugerido</th>
+                                    <th class="px-3 py-3 w-32">Dif.</th>
+                                    <th class="px-3 py-3 w-36">Margen</th>
+                                    <th class="px-3 py-3 w-20 text-center">⚠</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="tbody-uncat">
                                 {% for r in rows_uncat %}
                                     {% include "produccion/partials/_row_modelo_categoria.html" with r=r categorias=categorias %}
                                 {% empty %}
-                                <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">No hay modelos sin categoría.</td></tr>
+                                <tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">No hay modelos sin categoría.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -151,19 +189,22 @@
                         <table class="min-w-full text-sm">
                             <thead class="bg-white border-b border-slate-200">
                                 <tr class="text-left text-xs uppercase tracking-wide text-slate-600">
-                                    <th class="px-3 py-3 min-w-[22rem]">Modelo</th>
+                                    <th class="px-3 py-3 min-w-[20rem]">Modelo</th>
                                     <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
-                                    <th class="px-3 py-3 w-44">Categoría</th>
-                                    <th class="px-3 py-3 w-44">Precio</th>
-                                    <th class="px-3 py-3 w-44">Costo</th>
-                                    <th class="px-3 py-3 w-44">Margen</th>
+                                    <th class="px-3 py-3 w-40">Categoría</th>
+                                    <th class="px-3 py-3 w-36">Precio</th>
+                                    <th class="px-3 py-3 w-36">Costo</th>
+                                    <th class="px-3 py-3 w-36">Sugerido</th>
+                                    <th class="px-3 py-3 w-32">Dif.</th>
+                                    <th class="px-3 py-3 w-36">Margen</th>
+                                    <th class="px-3 py-3 w-20 text-center">⚠</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" id="tbody-{{ letra }}">
                                 {% for r in lista %}
                                     {% include "produccion/partials/_row_modelo_categoria.html" with r=r categorias=categorias %}
                                 {% empty %}
-                                <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">No hay modelos en esta categoría.</td></tr>
+                                <tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">No hay modelos en esta categoría.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -505,6 +546,109 @@
         BTN_DRY.addEventListener('click', () => runWooPush(true));
         BTN_SYNC.addEventListener('click', () => runWooPush(false));
     })();
+})();
+
+// ── Margen objetivo: save ──
+(function() {
+    const input = document.getElementById('margen-input');
+    const saveBtn = document.getElementById('margen-save-btn');
+    const statusEl = document.getElementById('margen-status');
+    const bulkBtn = document.getElementById('bulk-apply-btn');
+    if (!input || !saveBtn) return;
+
+    async function saveMargen() {
+        const raw = input.value.trim().replace(',', '.');
+        const val = Number(raw);
+        if (!Number.isFinite(val) || val < 0 || val > 999.99) {
+            statusEl.className = 'mt-2 text-xs text-red-600';
+            statusEl.textContent = 'Valor inválido. Ingresá un número entre 0 y 999.99.';
+            statusEl.classList.remove('hidden');
+            return;
+        }
+        const form = new FormData();
+        form.set('margen', raw);
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+        try {
+            const res = await fetch("{% url 'produccion:margen_objetivo_update' %}", {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrf },
+                body: form,
+            });
+            const data = await res.json();
+            if (data.ok) {
+                statusEl.className = 'mt-2 text-xs text-emerald-700';
+                statusEl.textContent = 'Margen guardado. Recargá la página para ver los precios sugeridos actualizados.';
+                statusEl.classList.remove('hidden');
+            } else {
+                statusEl.className = 'mt-2 text-xs text-red-600';
+                statusEl.textContent = 'Error: ' + (data.msg || 'No se pudo guardar.');
+                statusEl.classList.remove('hidden');
+            }
+        } catch (err) {
+            statusEl.className = 'mt-2 text-xs text-red-600';
+            statusEl.textContent = 'Error de conexión: ' + (err.message || '');
+            statusEl.classList.remove('hidden');
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fas fa-check"></i> Guardar';
+        }
+    }
+
+    saveBtn.addEventListener('click', saveMargen);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveMargen(); });
+
+    // ── Bulk apply: aplicar precio sugerido a modelos seleccionados ──
+    if (bulkBtn) {
+        function updateBulkBtn() {
+            const checked = document.querySelectorAll('.bulk-checkbox:checked');
+            bulkBtn.disabled = checked.length === 0;
+            if (checked.length > 0) {
+                bulkBtn.textContent = 'Aplicar precio sugerido (' + checked.length + ')';
+            } else {
+                bulkBtn.textContent = 'Aplicar precio sugerido';
+            }
+        }
+        document.addEventListener('change', (e) => {
+            if (e.target.classList.contains('bulk-checkbox')) updateBulkBtn();
+        });
+
+        bulkBtn.addEventListener('click', async () => {
+            const checked = document.querySelectorAll('.bulk-checkbox:checked');
+            if (checked.length === 0) return;
+            const pks = Array.from(checked).map(cb => cb.value);
+            bulkBtn.disabled = true;
+            bulkBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Aplicando...';
+            const form = new FormData();
+            for (const pk of pks) form.append('rep_pks', pk);
+            try {
+                const res = await fetch("{% url 'produccion:aplicar_precio_sugerido' %}", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    statusEl.className = 'mt-2 text-xs text-emerald-700';
+                    statusEl.textContent = 'Precio sugerido aplicado a ' + data.actualizados + ' modelo(s). Recargá la página para ver los cambios.';
+                    statusEl.classList.remove('hidden');
+                    checked.forEach(cb => cb.checked = false);
+                    updateBulkBtn();
+                } else {
+                    statusEl.className = 'mt-2 text-xs text-red-600';
+                    statusEl.textContent = 'Error: ' + (data.msg || 'No se pudo aplicar.');
+                    statusEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                statusEl.className = 'mt-2 text-xs text-red-600';
+                statusEl.textContent = 'Error de conexión: ' + (err.message || '');
+                statusEl.classList.remove('hidden');
+            } finally {
+                bulkBtn.disabled = false;
+                updateBulkBtn();
+            }
+        });
+    }
 })();
 </script>
 {% endblock %}

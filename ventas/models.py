@@ -62,6 +62,12 @@ class CanalVenta(SoftDeleteMixin):
         verbose_name="Color",
         help_text="Color hexádecimal para identificar el canal (ej: #3b82f6)"
     )
+    metodo_pago_default = models.ForeignKey(
+        'MetodoPago', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='canales_default',
+        verbose_name='Método de pago por defecto',
+        help_text='Método de pago que se preselecciona al hacer una venta rápida en este canal',
+    )
 
     history = HistoricalRecords()
 
@@ -79,9 +85,18 @@ class EsquemaPrecioCanal(models.Model):
     metodo_pago = models.ForeignKey(MetodoPago, on_delete=models.CASCADE, related_name='esquemas_precio')
     porcentaje = models.DecimalField(
         max_digits=6, decimal_places=2, default=0,
-        verbose_name="% de aumento",
-        help_text="0 = precio lista. 20 = precio lista + 20%"
+        verbose_name="% de aumento (efectivo)",
+        help_text="Porcentaje efectivo aplicado al precio. 0 = precio lista, 20 = +20%"
     )
+    ajuste = models.DecimalField(
+        max_digits=6, decimal_places=2, default=0,
+        verbose_name="Ajuste respecto al margen objetivo",
+        help_text="Diferencia respecto a ConfiguracionSistema.margen_objetivo. "
+                  "porcentaje_efectivo = margen_objetivo + ajuste. "
+                  "Ej: si margen_objetivo=45 y ajuste=-10 → efectivo=35%"
+    )
+    is_deleted = models.BooleanField(default=False, verbose_name="Anulado",
+        help_text="Indica si este esquema fue anulado para este canal de venta")
 
     class Meta:
         verbose_name = 'Esquema de Precio'
@@ -91,6 +106,14 @@ class EsquemaPrecioCanal(models.Model):
 
     def __str__(self):
         return f"{self.canal} → {self.metodo_pago}: +{self.porcentaje}%"
+
+    @property
+    def porcentaje_efectivo(self):
+        """Porcentaje efectivo aplicado al precio sobre el precio lista.
+        0 = precio lista, 20 = precio lista + 20%.
+        Retorna el valor de self.porcentaje que es lo que el usuario configura
+        en el formulario de edición del canal."""
+        return self.porcentaje
 
 
 class EstadoPedido(SoftDeleteMixin):

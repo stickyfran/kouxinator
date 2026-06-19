@@ -669,8 +669,8 @@ def cliente_export(request):
 @login_required
 @permiso_required('canales.ver')
 def canal_list(request):
-    canales = CanalVenta.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False))).prefetch_related('esquemas_precio__metodo_pago')
-    return render(request, 'ventas/canal_list.html', {'canales': canales})
+    """Redirige a la página unificada de canales y métodos de pago."""
+    return redirect('produccion:canales_metodos')
 
 
 @login_required
@@ -731,8 +731,8 @@ def canal_delete(request, pk):
 @login_required
 @permiso_required('canales.ver')
 def metodo_pago_list(request):
-    metodos = MetodoPago.objects.annotate(num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)))
-    return render(request, 'ventas/metodo_pago_list.html', {'metodos': metodos})
+    """Redirige a la página unificada de canales y métodos de pago."""
+    return redirect('produccion:canales_metodos')
 
 
 @login_required
@@ -2519,7 +2519,7 @@ def venta_rapida(request, modelo_pk=None):
         else:
             stock_count = stock_qs.count()
 
-    canales = list(CanalVenta.objects.all())
+    canales = list(CanalVenta.objects.filter(is_deleted=False))
     estados = list(EstadoPedido.objects.all())
     # Sólo necesitamos los campos usados en el <select>; evita traer notas, email,
     # historial, etc. que no se renderizan.
@@ -2582,19 +2582,43 @@ def venta_rapida(request, modelo_pk=None):
         for m in todos_modelos:
             m['precio_lista'] = str(m['precio_lista'])
 
-    # Build pricing matrix for JS: {canal_pk_str: {metodo_pago_pk_str: porcentaje}}
+    # Build pricing matrix for JS: {canal_pk_str: {metodo_pago_pk_str: porcentaje_efectivo}}
     # Cacheado 10 min: rara vez cambia (solo al editar canales/metodos de pago).
     esquemas_cache_key = 'esquemas_precios_matriz'
     esquemas_precios = cache.get(esquemas_cache_key)
     if esquemas_precios is None:
-        esquemas = EsquemaPrecioCanal.objects.filter(canal__in=canales).select_related('metodo_pago')
+        esquemas = EsquemaPrecioCanal.objects.filter(canal__in=canales, is_deleted=False).select_related('metodo_pago')
         esquemas_precios = {}
         for e in esquemas:
             canal_key = str(e.canal_id)
             if canal_key not in esquemas_precios:
                 esquemas_precios[canal_key] = {}
-            esquemas_precios[canal_key][str(e.metodo_pago_id)] = float(e.porcentaje)
+            esquemas_precios[canal_key][str(e.metodo_pago_id)] = float(e.porcentaje_efectivo)
         cache.set(esquemas_cache_key, esquemas_precios, 600)
+
+    # Build default metodo_pago map: {canal_pk_str: metodo_pago_pk_str}
+    defaults_map = {}
+    for c in canales:
+        if c.metodo_pago_default_id:
+            defaults_map[str(c.pk)] = c.metodo_pago_default_id
+
+    # Build canal pills data for the new button-style selector
+    canales_pills = []
+    for c in canales:
+        modo = canal_modo_cliente(c.nombre)
+        pct_default = 0
+        canal_esquemas = esquemas_precios.get(str(c.pk), {})
+        if c.metodo_pago_default_id:
+            pct_default = int(canal_esquemas.get(str(c.metodo_pago_default_id), 0))
+        elif canal_esquemas:
+            pct_default = int(next(iter(canal_esquemas.values()), 0))
+        canales_pills.append({
+            'pk': c.pk,
+            'nombre': c.nombre,
+            'color': c.color,
+            'modo': modo,
+            'porcentaje_default': pct_default,
+        })
 
     metodos_pago = [{'pk': m.pk, 'nombre': m.nombre} for m in _metodos_pago_cached()]
 
@@ -3180,6 +3204,7 @@ def venta_rapida(request, modelo_pk=None):
         'esquemas_precios_json': json.dumps(esquemas_precios, cls=DjangoJSONEncoder),
         'metodos_pago_json': json.dumps(metodos_pago, cls=DjangoJSONEncoder),
         'metodos_pago': _metodos_pago_cached(),
+        'defaults_map_json': json.dumps(defaults_map, cls=DjangoJSONEncoder),
         'costo_envio_predeterminado': 0,  # Costo de envío por defecto
         'prefill_fields': prefill_fields,
         'prefill_canal_pk': prefill_canal_pk,
@@ -3195,6 +3220,8 @@ def venta_rapida(request, modelo_pk=None):
             [{'pk': t.pk, 'nombre': t.nombre} for t in talleres_conf],
             cls=DjangoJSONEncoder,
         ),
+        'canales_pills_json': json.dumps(canales_pills, cls=DjangoJSONEncoder),
+        'canal_seleccionado_pk': canal_sel_pk,
     })
 
 

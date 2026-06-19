@@ -143,22 +143,13 @@
         <div class="p-6">
             <p class="text-sm text-slate-600 mb-4">Configuración de canales de venta, estados de pedido y costos de envío.</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <a href="{% url 'ventas:canal_list' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">
+                <a href="{% url 'produccion:canales_metodos' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">
                     <div class="h-9 w-9 rounded-lg bg-indigo-100 group-hover:bg-indigo-200 flex items-center justify-center transition">
-                        <i class="fas fa-satellite-dish text-indigo-600 text-sm"></i>
+                        <i class="fas fa-table text-indigo-600 text-sm"></i>
                     </div>
                     <div>
-                        <span class="text-sm font-bold text-slate-800">Canales de Venta</span>
-                        <p class="text-xs text-slate-500">Instagram, MercadoLibre, etc.</p>
-                    </div>
-                </a>
-                <a href="{% url 'ventas:metodo_pago_list' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">
-                    <div class="h-9 w-9 rounded-lg bg-emerald-100 group-hover:bg-emerald-200 flex items-center justify-center transition">
-                        <i class="fas fa-credit-card text-emerald-600 text-sm"></i>
-                    </div>
-                    <div>
-                        <span class="text-sm font-bold text-slate-800">Métodos de Pago</span>
-                        <p class="text-xs text-slate-500">Transferencia, Efectivo, Tarjeta</p>
+                        <span class="text-sm font-bold text-slate-800">Canales y Métodos</span>
+                        <p class="text-xs text-slate-500">Canales, métodos y esquemas de precio</p>
                     </div>
                 </a>
                 <a href="{% url 'ventas:estado_list' %}" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 transition group">

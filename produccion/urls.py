@@ -114,6 +114,14 @@ urlpatterns = [
     path('ajustes/edicion-masiva-precios/woo-push/', views.edicion_masiva_woo_push, name='edicion_masiva_woo_push'),
     path('ajustes/edicion-masiva-precios/set-categoria/', views.set_categoria_precio, name='set_categoria_precio'),
     path('ajustes/edicion-masiva-precios/set-woocommerce-product-id/', views.set_woocommerce_product_id, name='set_woocommerce_product_id'),
+    path('ajustes/edicion-masiva-precios/margen-objetivo/', views.margen_objetivo_update, name='margen_objetivo_update'),
+    path('ajustes/edicion-masiva-precios/aplicar-precio-sugerido/', views.aplicar_precio_sugerido, name='aplicar_precio_sugerido'),
+    path('ajustes/canales-metodos/', views.canales_metodos, name='canales_metodos'),
+    path('ajustes/canales-metodos/esquema-ajuste/', views.esquema_ajuste_update, name='esquema_ajuste_update'),
+    path('ajustes/canales-metodos/sincronizar-precios/', views.sincronizar_precios_esquema, name='sincronizar_precios_esquema'),
+    path('ajustes/canales-metodos/sincronizar-todos/', views.sincronizar_todos_precios_esquema, name='sincronizar_todos_precios_esquema'),
+    path('ajustes/canales-metodos/default-metodo/', views.canal_default_metodo_update, name='canal_default_metodo_update'),
+    path('ajustes/canales-metodos/anular/', views.esquema_anular_toggle, name='esquema_anular_toggle'),
     path('ajustes/categorias-precio/', views.categorias_precio, name='categorias_precio'),
 
     # Google Sheets Export

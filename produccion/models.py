@@ -594,6 +594,16 @@ class Modelo(SoftDeleteMixin):
     precio_lista = models.DecimalField(
         max_digits=14, decimal_places=2, verbose_name="Precio de lista"
     )
+    costo_al_ajustar = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        verbose_name="Costo total al último ajuste de precio",
+        help_text="Snapshot de costo_total cuando se ajustó precio_lista por última vez"
+    )
+    ultimo_ajuste_precio_en = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name="Último ajuste de precio",
+        help_text="Cuándo se modificó precio_lista por última vez"
+    )
     woocommerce_sku = models.CharField(
         max_length=64,
         blank=True,
@@ -703,6 +713,54 @@ class Modelo(SoftDeleteMixin):
     @property
     def insumos(self):
         return self.modelo_insumos.select_related('insumo')
+
+    @property
+    def precio_desactualizado(self) -> bool:
+        """
+        True cuando el costo total ha subido >5% desde el último ajuste de precio.
+        También True si nunca se ajustó precio (costo_al_ajustar is None) y hay costo >0.
+        False si el costo total es 0 (sin insumos ni talleres configurados).
+        """
+        costo = self.costo_total
+        if costo <= 0:
+            return False
+        if self.costo_al_ajustar is None:
+            return True  # nunca se ajustó → se considera desactualizado
+        return costo > self.costo_al_ajustar * Decimal('1.05')
+
+    @property
+    def aumento_costo_pct(self) -> float | None:
+        """
+        Porcentaje de aumento del costo desde el último ajuste.
+        Returns None si no hay referencia (costo_al_ajustar es None o 0).
+        """
+        if self.costo_al_ajustar and self.costo_al_ajustar > 0:
+            diff = self.costo_total - self.costo_al_ajustar
+            return round(float(diff / self.costo_al_ajustar * 100), 1)
+        return None
+
+    @property
+    def precio_sugerido(self) -> dict:
+        """
+        Precios sugeridos por EsquemaPrecioCanal.
+        Retorna dict: { canal_nombre: { metodo_pago_nombre: precio } }
+        Calculado como costo_total * (1 + margen/100).
+        """
+        from ventas.models import EsquemaPrecioCanal
+        costo = self.costo_total
+        if costo <= 0:
+            return {}
+        esquemas = EsquemaPrecioCanal.objects.select_related('canal', 'metodo_pago').all()
+        result = {}
+        for esq in esquemas:
+            pct = esq.porcentaje_efectivo if hasattr(esq, 'porcentaje_efectivo') else esq.porcentaje
+            precio = (costo * (Decimal('1') + pct / Decimal('100'))).quantize(Decimal('0.01'))
+            result.setdefault(esq.canal.nombre, []).append({
+                'metodo': esq.metodo_pago.nombre,
+                'porcentaje': esq.porcentaje,
+                'precio': precio,
+            })
+        return result
 
 
 class ModeloInsumo(models.Model):
@@ -1156,6 +1214,12 @@ class ConfiguracionSistema(models.Model):
         default='DOT_MIL',
         verbose_name='Formato de precios',
         help_text='Cómo se muestran los precios en toda la aplicación',
+    )
+    margen_objetivo = models.DecimalField(
+        max_digits=5, decimal_places=2, default=45.00,
+        verbose_name='Margen objetivo (%)',
+        help_text='Porcentaje de margen de ganancia deseado sobre el costo total. '
+                  'Usado para calcular precio sugerido = costo × (1 + margen/100)',
     )
 
     # Branding

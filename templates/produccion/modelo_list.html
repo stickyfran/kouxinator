@@ -72,6 +72,13 @@
                         <span class="text-xs font-semibold {% if grupo.margen_pct >= 50 %}text-emerald-600{% elif grupo.margen_pct >= 20 %}text-lime-600{% else %}text-red-500{% endif %}">
                             <i class="fas fa-chart-line mr-0.5"></i>+${{ grupo.margen_pesos|pesos }} ({{ grupo.margen_pct }}%)
                         </span>
+                        {% if grupo.precio_desactualizado %}
+                        <span class="text-xs text-slate-400">·</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-600"
+                              title="Costo subió{% if grupo.aumento_costo_pct %} {{ grupo.aumento_costo_pct }}%{% endif %} desde el último ajuste de precio. Sugerimos actualizar precio_lista.">
+                            <i class="fas fa-exclamation-triangle mr-0.5"></i>Precio desactualizado
+                        </span>
+                        {% endif %}
                         {% endif %}
                     </div>
 

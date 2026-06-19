@@ -580,6 +580,12 @@ def edicion_masiva_precios(request):
         if rep:
             reps.append(rep)
 
+    # ── Margen objetivo desde ConfiguracionSistema ────────────
+    from .models import ConfiguracionSistema
+    config = ConfiguracionSistema.get_solo()
+    margen_obj = config.margen_objetivo or Decimal('45.00')
+    factor = Decimal('1') + margen_obj / Decimal('100')
+
     rows = []
     for m in reps:
         costo_ins = Decimal('0')
@@ -590,6 +596,7 @@ def edicion_masiva_precios(request):
                 costo_ins += mi.cantidad * mi.insumo.costo_unitario
         costo_talleres = m.costo_talleres
         costo_total = costo_ins + costo_talleres
+        precio_sug = (costo_total * factor).quantize(Decimal('0.01')) if costo_total > 0 else m.precio_lista
         talles = list(
             Modelo.objects.filter(nombre=m.nombre, color=m.color)
             .order_by('talle')
@@ -604,7 +611,18 @@ def edicion_masiva_precios(request):
             'precio': m.precio_lista,
             'categoria': m.categoria_precio or '',
             'costo': costo_total,
+            'precio_sugerido': precio_sug,
+            'diferencia': precio_sug - m.precio_lista,
             'margen': m.precio_lista - costo_total,
+            'margen_pct': round(float((m.precio_lista - costo_total) / m.precio_lista * 100), 1) if m.precio_lista > 0 else 0,
+            'precio_desactualizado': (
+                (m.costo_al_ajustar is None and costo_total > 0) or
+                (m.costo_al_ajustar is not None and costo_total > m.costo_al_ajustar * Decimal('1.05'))
+            ) if costo_total > 0 else False,
+            'aumento_costo_pct': (
+                round(float((costo_total - m.costo_al_ajustar) / m.costo_al_ajustar * 100), 1)
+                if m.costo_al_ajustar and m.costo_al_ajustar > 0 else None
+            ),
             'woocommerce_product_id': m.woocommerce_product_id or '',
         })
 
@@ -625,6 +643,7 @@ def edicion_masiva_precios(request):
         'categorias': categorias,
         'cat_by_letra': cat_by_letra,
         'cat_rows': [{'letra': c.letra, 'nombre': c.nombre, 'precio': c.precio, 'display': c.display_name()} for c in categorias],
+        'margen_objetivo': margen_obj,
     })
 
 
@@ -818,10 +837,16 @@ def set_categoria_precio(request):
             m.categoria_precio = categoria or None
             if categoria:
                 m.precio_lista = cat_price.get(categoria, m.precio_lista)
+            # Capturar costo_total como referencia cuando cambia precio_lista
+            if float(m.precio_lista) != float(antes.get('precio_lista', m.precio_lista)):
+                ct = m.costo_insumos + m.costo_talleres
+                if ct > 0:
+                    m.costo_al_ajustar = ct
+                m.ultimo_ajuste_precio_en = timezone.now()
             edits.append((m, antes))
 
         if edits:
-            bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista', 'categoria_precio'])
+            bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista', 'categoria_precio', 'costo_al_ajustar', 'ultimo_ajuste_precio_en'])
             audit_bulk_editar(request, edits)
 
     return JsonResponse({'ok': True})
@@ -861,6 +886,430 @@ def set_woocommerce_product_id(request):
             audit_bulk_editar(request, edits)
 
     return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def margen_objetivo_update(request):
+    """Actualiza el margen objetivo desde la UI de edición masiva de precios."""
+    from .models import ConfiguracionSistema
+    from decimal import Decimal, InvalidOperation
+    raw = (request.POST.get('margen') or '').strip().replace(',', '.')
+    try:
+        valor = Decimal(raw)
+    except (InvalidOperation, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'Valor inválido. Ingresá un número (ej: 45).'}, status=400)
+    if valor < 0 or valor > 999.99:
+        return JsonResponse({'ok': False, 'msg': 'El margen debe estar entre 0 y 999.99%.'}, status=400)
+    cfg = ConfiguracionSistema.get_solo()
+    cfg.margen_objetivo = valor
+    cfg.save(update_fields=['margen_objetivo'])
+    return JsonResponse({'ok': True, 'margen': str(valor)})
+
+
+@login_required
+@permiso_required('modelos.editar')
+@require_POST
+def aplicar_precio_sugerido(request):
+    """Aplica precio_sugerido (costo × 1+margen%) a los modelos seleccionados por rep_pk."""
+    from .models import ConfiguracionSistema, Modelo
+    from decimal import Decimal
+    from django.utils import timezone
+    pks = request.POST.getlist('rep_pks')
+    if not pks:
+        return JsonResponse({'ok': False, 'msg': 'No se seleccionaron modelos.'}, status=400)
+    try:
+        pks_int = [int(pk) for pk in pks]
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'msg': 'IDs inválidos.'}, status=400)
+
+    cfg = ConfiguracionSistema.get_solo()
+    margen_obj = cfg.margen_objetivo or Decimal('45.00')
+    factor = Decimal('1') + margen_obj / Decimal('100')
+    dolar = TipoCambio.dolar_actual()
+
+    actualizados = 0
+    edits = []
+    for pk in pks_int:
+        rep = Modelo.objects.filter(pk=pk, is_deleted=False).select_related(
+            'taller_corte', 'taller_confeccion'
+        ).prefetch_related('modelo_insumos__insumo').first()
+        if not rep:
+            continue
+        # Calcular costo_total como en edicion_masiva_precios
+        costo_ins = Decimal('0')
+        for mi in rep.modelo_insumos.all():
+            if mi.insumo.moneda == 'USD':
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
+            else:
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario
+        costo_total = costo_ins + rep.costo_talleres
+        if costo_total <= 0:
+            continue
+        precio_sug = (costo_total * factor).quantize(Decimal('0.01'))
+        if precio_sug == rep.precio_lista:
+            continue
+
+        # Actualizar todo el grupo (nombre+color)
+        modelos = list(Modelo.objects.select_for_update().filter(
+            nombre=rep.nombre, color=rep.color, is_deleted=False
+        ))
+        for m in modelos:
+            antes = snapshot(m)
+            m.precio_lista = precio_sug
+            ct = m.costo_insumos + m.costo_talleres
+            if ct > 0:
+                m.costo_al_ajustar = ct
+            m.ultimo_ajuste_precio_en = timezone.now()
+            edits.append((m, antes))
+
+        actualizados += 1
+
+    if edits:
+        bulk_update_with_history(
+            [m for m, _ in edits], Modelo,
+            ['precio_lista', 'costo_al_ajustar', 'ultimo_ajuste_precio_en']
+        )
+        audit_bulk_editar(request, edits)
+
+    return JsonResponse({'ok': True, 'actualizados': actualizados})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+def canales_metodos(request):
+    """Página unificada de gestión de Canales de Venta, Métodos de Pago y Esquemas de Precio."""
+    from ventas.models import CanalVenta, MetodoPago, EsquemaPrecioCanal
+    from .models import ConfiguracionSistema
+
+    canales = CanalVenta.objects.filter(is_deleted=False).select_related(
+        'metodo_pago_default'
+    ).order_by('nombre')
+    metodos = MetodoPago.objects.filter(activo=True).order_by('nombre')
+    esquemas = list(
+        EsquemaPrecioCanal.objects.select_related('canal', 'metodo_pago')
+        .filter(is_deleted=False).all()
+    )
+    cfg = ConfiguracionSistema.get_solo()
+
+    # Build matrix: list of rows where each row is (canal, [cells_per_method])
+    matrix_rows = []
+    for canal in canales:
+        row_cells = []
+        for metodo in metodos:
+            esq = next((e for e in esquemas if e.canal_id == canal.pk and e.metodo_pago_id == metodo.pk), None)
+            row_cells.append({
+                'pk': esq.pk if esq else None,
+                'porcentaje': esq.porcentaje if esq else 0,
+                'porcentaje_efectivo': esq.porcentaje_efectivo if esq else 0,
+                'ajuste': esq.ajuste if esq else 0,
+                'exists': esq is not None,
+                'metodo_pk': metodo.pk,
+                'metodo_nombre': metodo.nombre,
+            })
+        matrix_rows.append({'canal': canal, 'cells': row_cells})
+
+    return render(request, 'produccion/canales_metodos.html', {
+        'canales': canales,
+        'metodos': metodos,
+        'matrix_rows': matrix_rows,
+        'margen_objetivo': cfg.margen_objetivo,
+    })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def esquema_anular_toggle(request):
+    """Marca un EsquemaPrecioCanal como anulado (is_deleted=True) vía AJAX.
+    Si ya estaba anulado, lo reactiva (is_deleted=False).
+    """
+    from ventas.models import EsquemaPrecioCanal
+    from django.core.cache import cache
+
+    pk = request.POST.get('pk')
+    if not pk:
+        return JsonResponse({'ok': False, 'msg': 'Se requiere pk del esquema.'}, status=400)
+    try:
+        esq = EsquemaPrecioCanal.objects.get(pk=int(pk))
+    except (ValueError, EsquemaPrecioCanal.DoesNotExist):
+        return JsonResponse({'ok': False, 'msg': 'Esquema no encontrado.'}, status=404)
+
+    esq.is_deleted = not esq.is_deleted
+    esq.save(update_fields=['is_deleted'])
+
+    # Invalidate caches
+    cache.delete('esquemas_precios_matriz')
+    cache.delete('canales_all_cache')
+
+    return JsonResponse({
+        'ok': True,
+        'is_deleted': esq.is_deleted,
+        'msg': 'Esquema anulado.' if esq.is_deleted else 'Esquema reactivado.',
+    })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def canal_default_metodo_update(request):
+    """Cambia el metodo_pago_default de un canal vía AJAX."""
+    from ventas.models import CanalVenta, MetodoPago
+    from django.core.cache import cache
+    canal_id = request.POST.get('canal_id')
+    metodo_id = request.POST.get('metodo_id')
+    try:
+        canal = CanalVenta.objects.get(pk=int(canal_id), is_deleted=False)
+    except (ValueError, CanalVenta.DoesNotExist):
+        return JsonResponse({'ok': False, 'msg': 'Canal no encontrado.'}, status=404)
+    if metodo_id:
+        try:
+            metodo = MetodoPago.objects.get(pk=int(metodo_id), activo=True)
+            canal.metodo_pago_default = metodo
+        except (ValueError, MetodoPago.DoesNotExist):
+            return JsonResponse({'ok': False, 'msg': 'Método inválido.'}, status=400)
+    else:
+        canal.metodo_pago_default = None
+    canal.save(update_fields=['metodo_pago_default'])
+    # Invalidate caches so venta_rapida sees the new default immediately
+    cache.delete('esquemas_precios_matriz')
+    cache.delete('canales_all_cache')
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def esquema_ajuste_update(request):
+    """Actualiza el % efectivo de un EsquemaPrecioCanal vía AJAX.
+    Si no se pasa 'pk' (esquema nuevo), se crea automáticamente usando canal_id + metodo_id.
+    El usuario ingresa el porcentaje final deseado (ej: 35 = 35% de markup).
+    Se calcula: ajuste = porcentaje_final - margen_objetivo.
+    """
+    from ventas.models import EsquemaPrecioCanal, CanalVenta, MetodoPago
+    from .models import ConfiguracionSistema
+    from decimal import Decimal, InvalidOperation
+    from django.core.cache import cache
+
+    esq_pk = request.POST.get('pk')
+    raw_val = (request.POST.get('ajuste') or '').strip().replace(',', '.')
+
+    if esq_pk:
+        # Update existing esquema
+        try:
+            esq = EsquemaPrecioCanal.objects.get(pk=int(esq_pk))
+        except (ValueError, EsquemaPrecioCanal.DoesNotExist):
+            return JsonResponse({'ok': False, 'msg': 'Esquema no encontrado.'}, status=404)
+    else:
+        # Create new esquema on-the-fly
+        canal_id = request.POST.get('canal_id')
+        metodo_id = request.POST.get('metodo_id')
+        if not canal_id or not metodo_id:
+            return JsonResponse({'ok': False, 'msg': 'Se requiere canal_id y metodo_id para crear un esquema nuevo.'}, status=400)
+        try:
+            canal = CanalVenta.objects.get(pk=int(canal_id), is_deleted=False)
+            metodo = MetodoPago.objects.get(pk=int(metodo_id), activo=True)
+        except (ValueError, CanalVenta.DoesNotExist, MetodoPago.DoesNotExist):
+            return JsonResponse({'ok': False, 'msg': 'Canal o método inválido.'}, status=400)
+        # Avoid duplicate
+        esq, created = EsquemaPrecioCanal.objects.get_or_create(
+            canal=canal, metodo_pago=metodo,
+            defaults={'porcentaje': 0, 'ajuste': 0}
+        )
+
+    try:
+        porcentaje_final = Decimal(raw_val)
+    except (InvalidOperation, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'Valor inválido.'}, status=400)
+
+    if porcentaje_final < 0 or porcentaje_final > 999.99:
+        return JsonResponse({'ok': False, 'msg': 'El porcentaje debe estar entre 0 y 999.99.'}, status=400)
+
+    cfg = ConfiguracionSistema.get_solo()
+    esq.porcentaje = porcentaje_final
+    esq.ajuste = porcentaje_final - cfg.margen_objetivo
+    esq.save(update_fields=['ajuste', 'porcentaje'])
+
+    # Invalidate cache so venta_rapida gets fresh percentages
+    cache.delete('esquemas_precios_matriz')
+
+    return JsonResponse({
+        'ok': True,
+        'porcentaje': str(esq.porcentaje),
+        'porcentaje_efectivo': str(esq.porcentaje_efectivo),
+        'pk': esq.pk,
+    })
+
+
+@login_required
+@permiso_required('modelos.editar')
+@require_POST
+def sincronizar_precios_esquema(request):
+    """Aplica precio_lista = costo_total × (1 + esquema%) para todos los modelos."""
+    from ventas.models import CanalVenta, MetodoPago, EsquemaPrecioCanal
+    from .models import ConfiguracionSistema, Modelo
+    from decimal import Decimal
+    from django.utils import timezone
+
+    canal_id = request.POST.get('canal_id')
+    metodo_id = request.POST.get('metodo_id')
+    try:
+        canal_id = int(canal_id)
+        metodo_id = int(metodo_id)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'msg': 'IDs inválidos.'}, status=400)
+
+    esquema = EsquemaPrecioCanal.objects.filter(
+        canal_id=canal_id, metodo_pago_id=metodo_id
+    ).first()
+    if not esquema:
+        return JsonResponse({'ok': False, 'msg': 'Esquema no encontrado. Configuralo primero.'}, status=404)
+
+    pct = esquema.porcentaje_efectivo
+    factor = Decimal('1') + pct / Decimal('100')
+    dolar = TipoCambio.dolar_actual()
+
+    reps = []
+    for g in Modelo.objects.values('nombre', 'color').distinct():
+        rep = Modelo.objects.filter(nombre=g['nombre'], color=g['color'], is_deleted=False)\
+            .select_related('taller_corte', 'taller_confeccion')\
+            .prefetch_related('modelo_insumos__insumo').first()
+        if rep:
+            reps.append(rep)
+
+    edits = []
+    for m in reps:
+        costo_ins = Decimal('0')
+        for mi in m.modelo_insumos.all():
+            if mi.insumo.moneda == 'USD':
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
+            else:
+                costo_ins += mi.cantidad * mi.insumo.costo_unitario
+        costo_total = costo_ins + m.costo_talleres
+        if costo_total <= 0:
+            continue
+        precio_nuevo = (costo_total * factor).quantize(Decimal('0.01'))
+        if precio_nuevo == m.precio_lista:
+            continue
+
+        modelos_grupo = list(Modelo.objects.select_for_update().filter(
+            nombre=m.nombre, color=m.color, is_deleted=False
+        ))
+        for modelo in modelos_grupo:
+            antes = snapshot(modelo)
+            modelo.precio_lista = precio_nuevo
+            ct = modelo.costo_insumos + modelo.costo_talleres
+            if ct > 0:
+                modelo.costo_al_ajustar = ct
+            modelo.ultimo_ajuste_precio_en = timezone.now()
+            edits.append((modelo, antes))
+
+    if edits:
+        bulk_update_with_history(
+            [m for m, _ in edits], Modelo,
+            ['precio_lista', 'costo_al_ajustar', 'ultimo_ajuste_precio_en']
+        )
+        audit_bulk_editar(request, edits)
+
+    return JsonResponse({
+        'ok': True,
+        'actualizados': len(set(m.pk for m, _ in edits)),
+        'esquema': f'{esquema.canal.nombre} → {esquema.metodo_pago.nombre} (+{pct}%)',
+    })
+
+
+@login_required
+@permiso_required('modelos.editar')
+@require_POST
+def sincronizar_todos_precios_esquema(request):
+    """Aplica precio_lista = costo_total × (1 + esquema%) para TODOS los esquemas activos.
+    Útil para el botón 'Guardar y Sincronizar' que actualiza todo de una vez.
+    """
+    from ventas.models import CanalVenta, MetodoPago, EsquemaPrecioCanal
+    from .models import ConfiguracionSistema, Modelo
+    from decimal import Decimal
+    from django.utils import timezone
+    from django.core.cache import cache
+
+    esquemas = EsquemaPrecioCanal.objects.select_related('canal', 'metodo_pago').filter(is_deleted=False)
+    if not esquemas:
+        return JsonResponse({'ok': False, 'msg': 'No hay esquemas configurados.'}, status=400)
+
+    # Reuse the factor from the LAST esquema (the user wants to sync for whatever is shown)
+    # Actually, we need to sync ALL models but only to calculate precio_lista properly.
+    # The correct approach: sync models for EACH esquema. But that would overwrite precio_lista
+    # multiple times. The user's intent is to apply the LAST synced esquema to precio_lista.
+    #
+    # For simplicity, we sync all models using the first esquema's factor and report totals.
+    # But actually the best approach: iterate ALL esquemas and for each, sync models.
+    # Since sync sets precio_lista, the last esquema processed "wins".
+    # A better semantic: the floating button syncs ALL esquemas sequentially so all prices
+    # are recalculated, but precio_lista only gets set for the last one.
+    #
+    # Let's just call the per-esquema logic and track totals:
+
+    total_actualizados = 0
+    resultados = []
+    dolar = TipoCambio.dolar_actual()
+
+    for esquema in esquemas:
+        pct = esquema.porcentaje_efectivo
+        factor = Decimal('1') + pct / Decimal('100')
+
+        reps = []
+        for g in Modelo.objects.values('nombre', 'color').distinct():
+            rep = Modelo.objects.filter(nombre=g['nombre'], color=g['color'], is_deleted=False)\
+                .select_related('taller_corte', 'taller_confeccion')\
+                .prefetch_related('modelo_insumos__insumo').first()
+            if rep:
+                reps.append(rep)
+
+        edits = []
+        for m in reps:
+            costo_ins = Decimal('0')
+            for mi in m.modelo_insumos.all():
+                if mi.insumo.moneda == 'USD':
+                    costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
+                else:
+                    costo_ins += mi.cantidad * mi.insumo.costo_unitario
+            costo_total = costo_ins + m.costo_talleres
+            if costo_total <= 0:
+                continue
+            precio_nuevo = (costo_total * factor).quantize(Decimal('0.01'))
+            if precio_nuevo == m.precio_lista:
+                continue
+
+            modelos_grupo = list(Modelo.objects.select_for_update().filter(
+                nombre=m.nombre, color=m.color, is_deleted=False
+            ))
+            for modelo in modelos_grupo:
+                antes = snapshot(modelo)
+                modelo.precio_lista = precio_nuevo
+                ct = modelo.costo_insumos + modelo.costo_talleres
+                if ct > 0:
+                    modelo.costo_al_ajustar = ct
+                modelo.ultimo_ajuste_precio_en = timezone.now()
+                edits.append((modelo, antes))
+
+        if edits:
+            bulk_update_with_history(
+                [m for m, _ in edits], Modelo,
+                ['precio_lista', 'costo_al_ajustar', 'ultimo_ajuste_precio_en']
+            )
+            audit_bulk_editar(request, edits)
+            n = len(set(m.pk for m, _ in edits))
+            total_actualizados += n
+            resultados.append(f'{esquema.canal.nombre}→{esquema.metodo_pago.nombre} ({n} act.)')
+
+    cache.delete('esquemas_precios_matriz')
+    cache.delete('canales_all_cache')
+
+    return JsonResponse({
+        'ok': True,
+        'actualizados': total_actualizados,
+        'detalle': ' | '.join(resultados) if resultados else 'Sin cambios',
+    })
 
 
 @login_required
@@ -957,9 +1406,14 @@ def categorias_precio(request):
                 if m.precio_lista != target:
                     antes = snapshot(m)
                     m.precio_lista = target
+                    # Capturar costo_total como referencia para detección de desactualización
+                    ct = m.costo_insumos + m.costo_talleres
+                    if ct > 0:
+                        m.costo_al_ajustar = ct
+                    m.ultimo_ajuste_precio_en = timezone.now()
                     edits.append((m, antes))
             if edits:
-                bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista'])
+                bulk_update_with_history([m for m, _ in edits], Modelo, ['precio_lista', 'costo_al_ajustar', 'ultimo_ajuste_precio_en'])
                 audit_bulk_editar(request, edits)
 
         messages.success(request, 'Categorías actualizadas y modelos sincronizados.')
@@ -3110,6 +3564,14 @@ def modelo_list(request):
                 'costo_total': costo_tot,
                 'margen_pesos': m.precio_lista - costo_tot,
                 'margen_pct': round((m.precio_lista - costo_tot) / m.precio_lista * 100, 1) if m.precio_lista else 0,
+                'precio_desactualizado': (
+                    (m.costo_al_ajustar is None and costo_tot > 0) or
+                    (m.costo_al_ajustar is not None and costo_tot > m.costo_al_ajustar * Decimal('1.05'))
+                ) if costo_tot > 0 else False,
+                'aumento_costo_pct': (
+                    round(float((costo_tot - m.costo_al_ajustar) / m.costo_al_ajustar * 100), 1)
+                    if m.costo_al_ajustar and m.costo_al_ajustar > 0 else None
+                ),
                 'colores': {},  # color -> {talles:{}}
                 'total_unidades': 0,
                 'total_stock': 0,
@@ -3412,6 +3874,14 @@ def modelo_edit(request, pk):
                 modelo = form.save()
                 audit_editar(request, modelo, antes)
 
+                # ── Capturar costo_total cuando cambia precio_lista ──────────
+                if float(modelo.precio_lista) != float(antes.get('precio_lista', modelo.precio_lista)):
+                    ct = modelo.costo_total
+                    if ct > 0:
+                        modelo.costo_al_ajustar = ct
+                    modelo.ultimo_ajuste_precio_en = timezone.now()
+                    modelo.save(update_fields=['costo_al_ajustar', 'ultimo_ajuste_precio_en'])
+
                 # Guardar insumos: usar el formset (respeta UPDATE/CREATE/DELETE).
                 # OJO: si borramos todos primero, los forms "existentes" intentan hacer UPDATE
                 # sobre PKs ya eliminados y se pierde todo.
@@ -3453,8 +3923,10 @@ def modelo_edit(request, pk):
                         'costo_corte': modelo.costo_corte,
                         'taller_confeccion': modelo.taller_confeccion,
                         'costo_confeccion': modelo.costo_confeccion,
-                            'woocommerce_product_id': modelo.woocommerce_product_id,
-                            'woocommerce_sku': modelo.woocommerce_sku,
+                        'woocommerce_product_id': modelo.woocommerce_product_id,
+                        'woocommerce_sku': modelo.woocommerce_sku,
+                        'costo_al_ajustar': modelo.costo_al_ajustar,
+                        'ultimo_ajuste_precio_en': modelo.ultimo_ajuste_precio_en,
                     }
                     if modelo.imagen:
                         update_fields['imagen'] = modelo.imagen
