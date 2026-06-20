@@ -65,12 +65,18 @@ class PedidoForm(forms.ModelForm):
         label='Seña',
         widget=forms.TextInput(attrs={'inputmode': 'numeric', 'data-pf': '', 'class': _INP}),
     )
+    moneda_sena = forms.ChoiceField(
+        required=False,
+        choices=Pedido.MONEDA_CHOICES,
+        label='Moneda seña',
+        initial='ARS',
+    )
 
     class Meta:
         model = Pedido
         fields = [
             'canal', 'cliente', 'nombre_comprador',
-            'monto_sena',
+            'monto_sena', 'moneda_sena',
             'telefono_envio', 'direccion_envio', 'localidad_envio',
             'requiere_envio', 'notas',
         ]
@@ -148,7 +154,8 @@ class DetallePedidoForm(forms.ModelForm):
 class PagoPedidoForm(forms.ModelForm):
     class Meta:
         model = PagoPedido
-        fields = ['monto', 'metodo_pago', 'notas']
+        fields = ['monto', 'metodo_pago', 'moneda', 'notas']
         widgets = {
+            'moneda': forms.Select(choices=Pedido.MONEDA_CHOICES),
             'notas': forms.TextInput(attrs={'placeholder': 'Ej: Seña inicial, Saldo parcial...'}),
         }

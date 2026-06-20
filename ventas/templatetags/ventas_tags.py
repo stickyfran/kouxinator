@@ -1,4 +1,5 @@
 from django import template
+from django.utils.safestring import mark_safe
 from django.core.cache import cache
 from decimal import Decimal, InvalidOperation
 
@@ -74,3 +75,42 @@ def split_first_arrow(label):
     if len(parts) == 2:
         return [parts[0].strip(), parts[1].strip()]
     return [label, '']
+
+
+@register.filter
+def multiply(value, arg):
+    """Multiply a value by an argument. Usage: {{ value|multiply:factor }}"""
+    try:
+        return Decimal(str(value)) * Decimal(str(arg))
+    except (ValueError, TypeError, InvalidOperation):
+        return Decimal('0')
+
+
+@register.simple_tag
+def currency_prefix(moneda):
+    """Return 'U$S' for USD, '$' for anything else."""
+    if moneda == 'USD':
+        return 'U$S'
+    return '$'
+
+
+@register.simple_tag
+def format_breakdown(breakdown, tipo_cambio=None):
+    """Render a currency breakdown: '$1.000' | 'U$S 50' | '$1.000 + U$S 50 (~$ARS)'.
+    `breakdown` is a dict from Pedido.moneda_breakdown.
+    """
+    ars_val = Decimal(str(breakdown.get('ARS', 0)))
+    usd_val = Decimal(str(breakdown.get('USD', 0)))
+    parts = []
+    if ars_val > 0:
+        fmt = '${:,.0f}'.format(float(ars_val)).replace(',', '.')
+        parts.append(fmt)
+    if usd_val > 0:
+        fmt = 'U$S{:,.0f}'.format(float(usd_val)).replace(',', '.')
+        parts.append(fmt)
+    result = ' + '.join(parts)
+    if breakdown.get('mixto') and tipo_cambio and usd_val > 0:
+        ars_eq = int(usd_val * Decimal(str(tipo_cambio)))
+        eq_fmt = '${:,}'.format(ars_eq).replace(',', '.')
+        result += f' <span class="text-[10px] text-slate-400">(~{eq_fmt} ARS)</span>'
+    return mark_safe(result)

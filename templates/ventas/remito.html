@@ -290,9 +290,9 @@ window.addEventListener('afterprint', function () {
                 <!-- Total -->
                 <div class="total-row">
                     {% if pedido.monto_sena %}
-                    <span class="sena-val">Total Seña: ${{ pedido.monto_sena|pesos }}</span>
+                    <span class="sena-val">Total Seña: {% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span>
                     {% if saldo_pendiente > 0 %}
-                    <span class="sena-val">Resta abonar: ${{ saldo_pendiente|pesos }}</span>
+                    <span class="sena-val">Resta abonar: {% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ saldo_pendiente|pesos }}</span>
                     {% endif %}
                     {% endif %}
                     <span class="total-lbl">Total{% if remito_cobro.total_usd_suffix %} USD{% elif remito_cobro.moneda_mixed %} (mixto){% endif %}:</span>
@@ -403,7 +403,7 @@ function buildZpl() {
     
     {% if pedido.monto_sena %}
     itemY += 32;
-    lines.push('^FO16,' + itemY + '^A0N,12,12^FDSe\u00F1a: ${{ pedido.monto_sena|pesos }}^FS');
+    lines.push('^FO16,' + itemY + '^A0N,12,12^FDSe\u00F1a: {% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}^FS');
     itemY += 14;
     {% else %}
     itemY += 32;

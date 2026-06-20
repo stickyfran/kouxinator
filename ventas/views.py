@@ -1055,6 +1055,9 @@ def pedido_list(request):
         for cv in ComprobanteVenta.objects.filter(pedido_id__in=page_pks).select_related('jurisdiccion'):
             comprobantes_map[cv.pedido_id] = cv
 
+    from produccion.models import TipoCambio
+    tipo_cambio = float(TipoCambio.dolar_actual())
+
     return render(request, 'ventas/pedido_list.html', {
         'pedidos': page,
         'comprobantes_map': comprobantes_map,
@@ -1067,6 +1070,7 @@ def pedido_list(request):
         'fecha_hasta': fecha_hasta or '',
         'q': q,
         'PROGRESO_FASES': PROGRESO_FASES,
+        'tipo_cambio': tipo_cambio,
     })
 
 
@@ -1142,6 +1146,7 @@ def pedido_detail(request, pk):
             'cliente_id': pedido.cliente_id,
             'nombre_comprador': pedido.nombre_comprador or '',
             'monto_sena': str(pedido.monto_sena),
+            'moneda_sena': pedido.moneda_sena or 'ARS',
             'telefono_envio': pedido.telefono_envio or '',
             'direccion_envio': pedido.direccion_envio or '',
             'localidad_envio': pedido.localidad_envio or '',
@@ -1192,6 +1197,7 @@ def pedido_detail(request, pk):
                 'cliente_id': 'Mayorista',
                 'nombre_comprador': 'Nombre comprador',
                 'monto_sena': 'Seña',
+                'moneda_sena': 'Moneda seña',
                 'telefono_envio': 'Teléfono (envío)',
                 'direccion_envio': 'Dirección (envío)',
                 'localidad_envio': 'Localidad',
@@ -1476,6 +1482,9 @@ def pedido_detail(request, pk):
     # ── ML Claims ──
     ml_claims = pedido.ml_claims.all()[:10]
 
+    from produccion.models import TipoCambio
+    tipo_cambio = float(TipoCambio.dolar_actual())
+
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
         'detalles': detalles,
@@ -1510,6 +1519,7 @@ def pedido_detail(request, pk):
             ).order_by('nombre')
         ),
         'ml_claims': ml_claims,
+        'tipo_cambio': tipo_cambio,
     })
 
 
@@ -2916,6 +2926,9 @@ def venta_rapida(request, modelo_pk=None):
             monto_sena = Decimal(monto_sena_str) if monto_sena_str else Decimal('0')
         except InvalidOperation:
             monto_sena = Decimal('0')
+        moneda_sena = (request.POST.get('moneda_sena', 'ARS') or 'ARS').strip().upper()
+        if moneda_sena not in ('ARS', 'USD'):
+            moneda_sena = 'ARS'
 
         if not items_data and not custom_items and not producir_items and not arreglo_items:
             messages.error(request, 'Agregá al menos un item al pedido.')
@@ -3000,6 +3013,7 @@ def venta_rapida(request, modelo_pk=None):
                 metodo_pago=metodo_pago,
                 moneda_pago=moneda_pago,
                 monto_sena=monto_sena,
+                moneda_sena=moneda_sena,
                 telefono_envio=telefono,
                 direccion_envio=direccion,
                 localidad_envio=localidad,
@@ -4513,6 +4527,7 @@ def pedido_undo(request, pk):
         pedido.cliente_id = pedido_data.get('cliente_id')
         pedido.nombre_comprador = pedido_data.get('nombre_comprador', '')
         pedido.monto_sena = Decimal(pedido_data.get('monto_sena', '0') or '0')
+        pedido.moneda_sena = (pedido_data.get('moneda_sena', 'ARS') or 'ARS').strip().upper()
         pedido.telefono_envio = pedido_data.get('telefono_envio', '')
         pedido.direccion_envio = pedido_data.get('direccion_envio', '')
         pedido.localidad_envio = pedido_data.get('localidad_envio', '')
@@ -4640,6 +4655,7 @@ def api_offline_sale(request):
                 notas=sale_data.get('notas', ''),
                 monto_total=Decimal(str(sale_data.get('monto_total', '0') or '0')),
                 monto_sena=Decimal(str(sale_data.get('monto_sena', '0') or '0')),
+                moneda_sena=(sale_data.get('moneda_sena', 'ARS') or 'ARS').strip().upper(),
             )
             pedido.save()
 

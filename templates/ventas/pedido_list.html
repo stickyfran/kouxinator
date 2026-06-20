@@ -145,7 +145,24 @@
                         {% endfor %}
                     </div>
                 </td>
-                <td class="px-3 py-4 text-sm text-right font-bold text-emerald-600">${{ p.monto_total }}</td>
+                <td class="px-3 py-4 text-sm text-right font-bold text-emerald-600">
+                    {% with bd=p.moneda_breakdown %}
+                    {% if bd.mixto %}
+                    <div class="tabular-nums">
+                        {% format_breakdown bd tipo_cambio %}
+                    </div>
+                    {% elif bd.solo_usd %}
+                    <div class="tabular-nums">
+                        U$S {{ bd.USD|pesos }}
+                        {% if tipo_cambio %}
+                        <div class="text-[9px] text-slate-400 font-normal mt-0.5">~${{ bd.USD|multiply:tipo_cambio|pesos }}</div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    ${{ p.monto_total }}
+                    {% endif %}
+                    {% endwith %}
+                </td>
                 <td class="px-3 py-4 text-center text-sm" onclick="event.stopPropagation()">
                     {% with cbte=comprobantes_map|get_item:p.pk %}
                     {% if cbte %}

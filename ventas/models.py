@@ -175,6 +175,10 @@ class Pedido(SoftDeleteMixin):
         max_digits=15, decimal_places=2, default=0,
         verbose_name="Seña", help_text="Monto de seña/pago parcial"
     )
+    moneda_sena = models.CharField(
+        max_length=3, choices=MONEDA_CHOICES, default='ARS', blank=True,
+        verbose_name="Moneda de la seña",
+    )
     # Datos de envío
     telefono_envio = models.CharField(
         max_length=50, blank=True, default='',
@@ -229,6 +233,41 @@ class Pedido(SoftDeleteMixin):
     @property
     def saldo_pendiente(self):
         return self.monto_total - self.total_pagado
+
+    @property
+    def subtotal_ars(self):
+        """Suma de precios de items activos en ARS."""
+        total = Decimal('0')
+        for it in self.items.all():
+            if getattr(it, 'is_deleted', False):
+                continue
+            if (it.moneda_pago or 'ARS') == 'ARS':
+                total += it.precio_final_cobrado or Decimal('0')
+        return total
+
+    @property
+    def subtotal_usd(self):
+        """Suma de precios de items activos en USD."""
+        total = Decimal('0')
+        for it in self.items.all():
+            if getattr(it, 'is_deleted', False):
+                continue
+            if it.moneda_pago == 'USD':
+                total += it.precio_final_cobrado or Decimal('0')
+        return total
+
+    @property
+    def moneda_breakdown(self):
+        """Returns dict: {'ARS': Decimal, 'USD': Decimal, 'mixto': bool}"""
+        ars = self.subtotal_ars
+        usd = self.subtotal_usd
+        return {
+            'ARS': ars,
+            'USD': usd,
+            'mixto': ars > 0 and usd > 0,
+            'solo_ars': ars > 0 and usd == 0,
+            'solo_usd': usd > 0 and ars == 0,
+        }
 
 
 class DetallePedido(SoftDeleteMixin):
@@ -306,6 +345,10 @@ class PagoPedido(models.Model):
         MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
         verbose_name="Método de pago"
     )
+    moneda = models.CharField(
+        max_length=3, choices=Pedido.MONEDA_CHOICES, default='ARS', blank=True,
+        verbose_name="Moneda del pago",
+    )
     notas = models.CharField(max_length=255, blank=True, default='', verbose_name="Notas")
     fecha = models.DateTimeField(auto_now_add=True)
     registrado_por = models.ForeignKey(
@@ -319,7 +362,7 @@ class PagoPedido(models.Model):
         ordering = ['fecha']
 
     def __str__(self):
-        return f"Pago ${self.monto} — Pedido #{self.pedido_id}"
+        return f"Pago {self.get_moneda_display()} ${self.monto} — Pedido #{self.pedido_id}"
 
 
 class ImagenPedido(models.Model):

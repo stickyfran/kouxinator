@@ -456,7 +456,6 @@ body #app-main > section {
   transform: translateY(-50%);
   font-size: 0.9375rem;
   font-weight: 700;
-  color: #94a3b8;
   pointer-events: auto;
   cursor: pointer;
   user-select: none;
@@ -470,17 +469,43 @@ body #app-main > section {
   min-width: 2rem;
   text-align: center;
 }
+.vr-price-sign.ars { color: #38bdf8; }    /* celeste */
+.vr-price-sign.usd { color: #34d399; }    /* green */
 .vr-price-sign:hover {
   background: rgba(99,102,241,0.08);
 }
 .vr-price-sign:active {
   transform: translateY(-50%) scale(0.85);
-  color: #6366f1;
   background: rgba(99,102,241,0.12);
 }
+.vr-price-sign.ars:active { color: #0ea5e9; }
+.vr-price-sign.usd:active { color: #10b981; }
 
 /* Hide the moneda select — currency is toggled via $/U$S click */
 .item-moneda {
+  display: none !important;
+}
+
+/* Seña currency sign — clickable toggle like vr-price-sign */
+.vr-sena-sign {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  padding: 0.25rem 0.375rem;
+  border-radius: 6px;
+  transition: background var(--t-fast), color var(--t-fast);
+  line-height: 1;
+}
+.vr-sena-sign.ars { color: #38bdf8; }
+.vr-sena-sign.usd { color: #34d399; }
+.vr-sena-sign:hover { background: rgba(99,102,241,0.08); }
+.vr-sena-sign:active { transform: scale(0.85); }
+.vr-sena-sign.ars:active { color: #0ea5e9; }
+.vr-sena-sign.usd:active { color: #10b981; }
+
+/* Hide the sena moneda select — toggled via AR$/U$S click */
+.sena-moneda {
   display: none !important;
 }
 .vr-price-row .item-precio {
@@ -1288,6 +1313,60 @@ body.vr-active #bottom-nav { display: none !important; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
+   METODO CHIPS — button-style payment method selectors
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-metodo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-metodo-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vr-metodo-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.vr-metodo-chip:active { transform: scale(0.95); }
+.vr-metodo-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+
+/* Desktop: show chips, hide native select */
+@media (min-width: 768px) {
+  .vr-price-row .item-metodo {
+    display: none !important;
+  }
+}
+
+/* Mobile: hide chips, show native select */
+@media (max-width: 767px) {
+  .vr-metodo-chips {
+    display: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    CASCADE ROW — desktop: colors left, talles right in same row
    ═══════════════════════════════════════════════════════════════════ */
 .vr-cascade-row,
@@ -1408,9 +1487,8 @@ html.dark .vr-price-row .item-moneda {
   background: var(--vr-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
 }
 
-html.dark .vr-price-sign {
-  color: #94a3b8;
-}
+html.dark .vr-price-sign.ars { color: #7dd3fc; }   /* celeste claro */
+html.dark .vr-price-sign.usd { color: #6ee7b7; }   /* verde claro */
 html.dark .vr-price-sign:hover {
   background: rgba(148,163,184,0.1);
 }
@@ -1618,6 +1696,22 @@ html.dark .vr-talle-chip.active {
   color: #fff;
 }
 
+/* Metodo chips - dark mode */
+html.dark .vr-metodo-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .vr-metodo-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .vr-metodo-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
 /* Prefill banner */
 html.dark .vr-prefill-banner {
   background: #1e1b4b;
@@ -1810,6 +1904,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
                 <span class="vr-price-sign">$</span>
                 <input type="text" inputmode="decimal" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf class="item-precio" placeholder="0">
               </div>
+              <div class="vr-metodo-chips"></div>
               <select name="items[0][metodo_pago]" class="item-metodo">
                 {% for mp in metodos_pago %}
                 <option value="{{ mp.pk }}" {% if forloop.first %}selected{% endif %}>{{ mp.nombre }}</option>
@@ -1835,8 +1930,12 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       <!-- Seña (visible with production items) -->
       <div id="senaContainer" class="hidden">
         <label><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</label>
-        <span id="senaCurrencySign" class="text-sm font-bold text-slate-500">$</span>
+        <span id="senaCurrencySign" class="vr-sena-sign ars">AR$</span>
         <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0">
+        <select name="moneda_sena" id="monedaSena" class="sena-moneda">
+          <option value="ARS" selected>ARS</option>
+          <option value="USD">USD</option>
+        </select>
       </div>
 
     </div>
@@ -1949,7 +2048,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     <div class="vr-total-section">
       <div>
         <div class="vr-total-label">Total estimado</div>
-        <div class="vr-total-amount" id="totalEstimado">{% if modelo %}${{ modelo.precio_lista|unlocalize }}{% else %}$0{% endif %}</div>
+        <div class="vr-total-amount" id="totalEstimado">{% if modelo %}AR$ {{ modelo.precio_lista|unlocalize }}{% else %}AR$ 0{% endif %}</div>
       </div>
       <div class="vr-item-count" id="vrItemCount">0 items</div>
     </div>
@@ -2095,14 +2194,16 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
 
   // ── RECALC TOTAL ──────────────────────────────
   function recalcTotal() {
-    let total = 0;
+    let totalArs = 0, totalUsd = 0;
     let itemCount = 0;
     const itemLabels = [];
     document.querySelectorAll('.item-row').forEach(row => {
       const precio = PrecioFormatter.parse(row.querySelector('.item-precio')?.value || '0');
       const cantidad = parseInt(row.querySelector('.item-cantidad')?.value || 1);
+      const moneda = row.querySelector('.item-moneda')?.value || 'ARS';
       if (!isNaN(precio) && !isNaN(cantidad)) {
-        total += precio * cantidad;
+        if (moneda === 'USD') totalUsd += precio * cantidad;
+        else totalArs += precio * cantidad;
         if (row.querySelector('.item-precio')?.value) {
           itemCount += cantidad;
           const label = row.dataset.itemLabel;
@@ -2118,91 +2219,92 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     if (reqEnvChk && reqEnvChk.checked) {
       costoEnvio = PrecioFormatter.parse(document.querySelector('input[name="costo_envio"]')?.value || '0');
     }
-    if (!isNaN(costoEnvio)) total += costoEnvio;
+    if (!isNaN(costoEnvio)) totalArs += costoEnvio; // shipping always ARS
 
     // ── Seña / Restante ──
     const senaInput = document.getElementById('montoSena');
     const senaSection = document.getElementById('vrSenaSection');
     const senaAmount = document.getElementById('vrSenaAmount');
     const restanteAmount = document.getElementById('vrRestanteAmount');
+    const senaMonedaSelect = document.getElementById('monedaSena');
+    const senaCurrency = senaMonedaSelect ? senaMonedaSelect.value : 'ARS';
     let sena = 0;
     if (senaInput) {
       sena = PrecioFormatter.parse(senaInput.value || '0');
     }
     if (isNaN(sena)) sena = 0;
 
-    const restante = Math.max(0, total - sena);
-
     // Update seña section visibility
     if (senaSection) {
       senaSection.classList.toggle('visible', sena > 0);
     }
-    const currency = getDominantCurrency();
-    const sym = currencySymbol(currency);
-    if (senaAmount) {
-      senaAmount.textContent = sym + Math.round(sena).toLocaleString('es-AR');
-    }
-    if (restanteAmount) {
-      restanteAmount.textContent = sym + Math.round(restante).toLocaleString('es-AR');
+
+    const senaFmt = function(v) { return Math.round(v).toLocaleString('es-AR'); };
+
+    if (senaCurrency === 'USD') {
+      // Seña en USD — restante y bottom bar en USD
+      const restante = Math.max(0, totalUsd - sena);
+      if (senaAmount) {
+        senaAmount.textContent = 'U$S ' + senaFmt(sena);
+      }
+      if (restanteAmount) {
+        restanteAmount.textContent = 'U$S ' + senaFmt(restante);
+      }
+    } else {
+      // Seña en ARS (default)
+      const restante = Math.max(0, totalArs - sena);
+      if (senaAmount) {
+        senaAmount.textContent = 'AR$ ' + senaFmt(sena);
+      }
+      if (restanteAmount) {
+        restanteAmount.textContent = 'AR$ ' + senaFmt(restante);
+      }
     }
 
     // Update seña input label
     const senaLabel = document.getElementById('senaCurrencySign');
-    if (senaLabel) senaLabel.textContent = sym;
+    if (senaLabel) {
+      senaLabel.textContent = senaCurrency === 'USD' ? 'U$S' : 'AR$';
+      senaLabel.classList.toggle('ars', senaCurrency === 'ARS');
+      senaLabel.classList.toggle('usd', senaCurrency === 'USD');
+    }
 
+    // ── Total display (disaggregated when mixed) ──
     const totalEl = document.getElementById('totalEstimado');
     const countEl = document.getElementById('vrItemCount');
-    // Extract prev numeric total regardless of currency symbol
-    var prevTotal = 0;
-    if (totalEl) {
-      var prevStr = totalEl.textContent.replace(/[^0-9]/g, '');
-      prevTotal = parseInt(prevStr, 10) || 0;
+    const fmt = function(v) { return Math.round(v).toLocaleString('es-AR'); };
+
+    if (totalUsd > 0 && totalArs > 0) {
+      // Mixed currencies — show both totals
+      totalEl.innerHTML = '<span class="total-ars" style="color:#38bdf8">AR$ ' + fmt(totalArs) + '</span>'
+        + ' <span style="color:#94a3b8;font-size:0.75rem">|</span> '
+        + '<span class="total-usd" style="color:#34d399">U$S ' + fmt(totalUsd) + '</span>';
+    } else if (totalUsd > 0) {
+      totalEl.textContent = 'U$S ' + fmt(totalUsd);
+    } else {
+      totalEl.textContent = 'AR$ ' + fmt(totalArs);
     }
-    const totalStr = sym + Math.round(total).toLocaleString('es-AR');
-    if (totalEl) totalEl.textContent = totalStr;
+
     if (countEl) {
       if (!isMobile() && itemLabels.length > 0) {
-        // Desktop: show item details
         if (itemLabels.length === 1) {
           countEl.textContent = itemLabels[0];
         } else {
           countEl.textContent = itemCount + ' items: ' + itemLabels.join(', ');
         }
       } else {
-        // Mobile: simple count
         countEl.textContent = itemCount + ' item' + (itemCount !== 1 ? 's' : '');
       }
     }
 
-    if (Math.round(total) !== prevTotal) popTotal();
+    popTotal();
   }
   window.recalcTotal = recalcTotal;
 
   // ── METHODS OF PAYMENT FILTER ────────────────
   function filterMetodosByCanal() {
-    const canalEl = document.getElementById('id_canal');
-    const canalId = canalEl ? String(canalEl.value) : '';
-    const canalEsquemas = esquemasPrecios[canalId] || {};
-    const metodosDisponibles = new Set(Object.keys(canalEsquemas));
-    const metodoDefaultStr = String(defaultsMap[canalId] || '');
-
-    document.querySelectorAll('.item-row .item-metodo').forEach(function(sel) {
-      const oldVal = String(sel.value);
-      var newHtml = '';
-      metodosPago.forEach(function(m) {
-        var pkStr = String(m.pk);
-        if (metodosDisponibles.has(pkStr)) {
-          newHtml += '<option value="' + pkStr + '">' + m.nombre + '</option>';
-        }
-      });
-      sel.innerHTML = newHtml;
-      if (oldVal && metodosDisponibles.has(oldVal)) {
-        sel.value = oldVal;
-      } else if (metodoDefaultStr && metodosDisponibles.has(metodoDefaultStr)) {
-        sel.value = metodoDefaultStr;
-      } else if (newHtml) {
-        sel.selectedIndex = 0;
-      }
+    document.querySelectorAll('.item-row').forEach(function(row) {
+      renderMetodoChips(row);
     });
   }
 
@@ -2469,14 +2571,22 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     });
   }
 
-  // ── CURRENCY TOGGLE — click $/U$S to toggle ARS/USD ──
-  function setupCurrencyToggle(row) {
-    const sign = row.querySelector('.vr-price-sign');
-    const moneda = row.querySelector('.item-moneda');
+  // ── SEÑA CURRENCY TOGGLE — click AR$/U$S to toggle ARS/USD ──
+  function setupSenaCurrencyToggle() {
+    const sign = document.getElementById('senaCurrencySign');
+    const moneda = document.getElementById('monedaSena');
     if (!sign || !moneda) return;
 
     function syncSign() {
-      sign.textContent = moneda.value === 'USD' ? 'U$S' : '$';
+      if (moneda.value === 'USD') {
+        sign.textContent = 'U$S';
+        sign.classList.add('usd');
+        sign.classList.remove('ars');
+      } else {
+        sign.textContent = 'AR$';
+        sign.classList.add('ars');
+        sign.classList.remove('usd');
+      }
     }
 
     sign.addEventListener('click', function(e) {
@@ -2494,20 +2604,37 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     syncSign();
   }
 
-  // ── GET DOMINANT CURRENCY for total bar ──
-  function getDominantCurrency() {
-    var ars = false, usd = false;
-    document.querySelectorAll('.item-row .item-moneda').forEach(function(sel) {
-      if (sel.value === 'USD') usd = true;
-      else ars = true;
-    });
-    // If mixed or none, default to ARS
-    if (usd && !ars) return 'USD';
-    return 'ARS';
-  }
+  // ── CURRENCY TOGGLE — click $/U$S to toggle ARS/USD ──
+  function setupCurrencyToggle(row) {
+    const sign = row.querySelector('.vr-price-sign');
+    const moneda = row.querySelector('.item-moneda');
+    if (!sign || !moneda) return;
 
-  function currencySymbol(currency) {
-    return currency === 'USD' ? 'U$S' : '$';
+    function syncSign() {
+      if (moneda.value === 'USD') {
+        sign.textContent = 'U$S';
+        sign.classList.add('usd');
+        sign.classList.remove('ars');
+      } else {
+        sign.textContent = 'AR$';
+        sign.classList.add('ars');
+        sign.classList.remove('usd');
+      }
+    }
+
+    sign.addEventListener('click', function(e) {
+      e.preventDefault();
+      moneda.value = moneda.value === 'USD' ? 'ARS' : 'USD';
+      syncSign();
+      moneda.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    moneda.addEventListener('change', function() {
+      syncSign();
+      recalcTotal();
+    });
+
+    syncSign();
   }
 
   // ── REMOVE ITEM WITH ANIMATION ────────────────
@@ -2770,6 +2897,117 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     }
   }
 
+  // ── METODO CHIP HELPERS ──────────────────────
+  // Deterministic color for a payment method based on its name.
+  function getMetodoColor(nombre) {
+    const palette = [
+      '#059669', '#2563eb', '#d97706', '#dc2626',
+      '#7c3aed', '#0891b2', '#be185d', '#65a30d'
+    ];
+    var hash = 0;
+    for (var i = 0; i < nombre.length; i++) {
+      hash = ((hash << 5) - hash) + nombre.charCodeAt(i);
+      hash |= 0;
+    }
+    return palette[Math.abs(hash) % palette.length];
+  }
+
+  // Render (or refresh) metodo chips in a row and sync with the hidden <select>.
+  // The hidden select keeps the form value; chips are the visual UI on desktop.
+  function renderMetodoChips(row) {
+    const canalEl = document.getElementById('id_canal');
+    const canalId = canalEl ? String(canalEl.value) : '';
+    const canalEsquemas = esquemasPrecios[canalId] || {};
+    const metodosDisponibles = new Set(Object.keys(canalEsquemas));
+
+    const metodoSelect = row.querySelector('.item-metodo');
+    if (!metodoSelect) return;
+
+    // Sync select options (visible on mobile, also holds form value)
+    const oldVal = String(metodoSelect.value || '');
+    var newHtml = '';
+    metodosPago.forEach(function(m) {
+      var pkStr = String(m.pk);
+      if (metodosDisponibles.has(pkStr)) {
+        newHtml += '<option value="' + pkStr + '">' + m.nombre + '</option>';
+      }
+    });
+    metodoSelect.innerHTML = newHtml;
+    if (oldVal && metodosDisponibles.has(oldVal)) {
+      metodoSelect.value = oldVal;
+    }
+
+    // Find or create the chips container
+    let chipsContainer = row.querySelector('.vr-metodo-chips');
+    if (!chipsContainer) {
+      chipsContainer = document.createElement('div');
+      chipsContainer.className = 'vr-metodo-chips';
+      metodoSelect.parentNode.insertBefore(chipsContainer, metodoSelect);
+    }
+    chipsContainer.innerHTML = '';
+
+    const currentVal = String(metodoSelect.value || '');
+    const defaultPk = String(getDefaultMetodo() || '');
+
+    metodosPago.forEach(function(m) {
+      var pkStr = String(m.pk);
+      var available = metodosDisponibles.has(pkStr);
+      if (!available) return;  // Skip unavailable methods in chips
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-metodo-chip';
+      btn.dataset.pk = pkStr;
+      var color = getMetodoColor(m.nombre);
+      btn.textContent = m.nombre;
+      btn.style.setProperty('--chip-color', color);
+      btn.style.borderColor = color;
+      btn.style.color = color;
+      if (pkStr === currentVal) {
+        btn.classList.add('active');
+        btn.style.borderColor = '#4f46e5';
+        btn.style.color = '#fff';
+        btn.style.background = '#4f46e5';
+      }
+      btn.addEventListener('click', function() {
+        // Deselect siblings, select this
+        chipsContainer.querySelectorAll('.vr-metodo-chip').forEach(function(c) {
+          c.classList.remove('active');
+          var cColor = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent);
+          c.style.borderColor = cColor;
+          c.style.color = cColor;
+          c.style.background = '';
+        });
+        this.classList.add('active');
+        this.style.borderColor = '#4f46e5';
+        this.style.color = '#fff';
+        this.style.background = '#4f46e5';
+        // Sync hidden select + trigger price recalculation
+        metodoSelect.value = pkStr;
+        metodoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      chipsContainer.appendChild(btn);
+    });
+
+    // If no selection and there's a default, apply default
+    if (!currentVal || !metodosDisponibles.has(currentVal)) {
+      var targetPk = defaultPk && metodosDisponibles.has(defaultPk) ? defaultPk : '';
+      if (!targetPk && metodosDisponibles.size > 0) {
+        targetPk = metodosDisponibles.values().next().value;
+      }
+      if (targetPk) {
+        metodoSelect.value = targetPk;
+        var targetChip = chipsContainer.querySelector('[data-pk="' + targetPk + '"]');
+        if (targetChip) {
+          chipsContainer.querySelectorAll('.vr-metodo-chip').forEach(function(c) { c.classList.remove('active'); c.style.background = ''; c.style.color = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent); c.style.borderColor = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent); });
+          targetChip.classList.add('active');
+          targetChip.style.borderColor = '#4f46e5';
+          targetChip.style.color = '#fff';
+          targetChip.style.background = '#4f46e5';
+        }
+      }
+    }
+  }
+
   // ── ADD STOCK ITEM ────────────────────────────
   function addStockItem(prefillModelo) {
     const idx = itemIndex++;
@@ -2814,6 +3052,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
             <span class="vr-price-sign">$</span>
             <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" data-pf placeholder="0" class="item-precio">
           </div>
+          <div class="vr-metodo-chips"></div>
           <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2934,6 +3173,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
             <span class="vr-price-sign">$</span>
             <input type="text" inputmode="decimal" name="custom[${cidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
           </div>
+          <div class="vr-metodo-chips"></div>
           <select name="custom[${cidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="custom[${cidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2998,6 +3238,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
             <span class="vr-price-sign">$</span>
             <input type="text" inputmode="decimal" name="producir[${pidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
           </div>
+          <div class="vr-metodo-chips"></div>
           <select name="producir[${pidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="producir[${pidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -3131,6 +3372,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
             <span class="vr-price-sign">$</span>
             <input type="text" inputmode="decimal" name="arreglo[${aidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
           </div>
+          <div class="vr-metodo-chips"></div>
           <select name="arreglo[${aidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="arreglo[${aidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -3233,6 +3475,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
                 <span class="vr-price-sign">$</span>
                 <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="${ref.precio}" data-pf class="item-precio">
               </div>
+              <div class="vr-metodo-chips"></div>
               <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
               <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
             </div>
@@ -3554,6 +3797,8 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
 
     // Setup currency toggle on existing rows (Django-preloaded or prefill)
     document.querySelectorAll('#itemsContainer .item-row').forEach(setupCurrencyToggle);
+    // Setup seña currency toggle
+    setupSenaCurrencyToggle();
   });
 
 })();

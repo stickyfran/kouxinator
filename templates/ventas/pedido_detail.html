@@ -45,6 +45,20 @@
             {% endif %}
             </div>
             {% endif %}
+            {% with bd=pedido.moneda_breakdown %}
+            {% if bd.mixto or bd.solo_usd %}
+            <div class="text-[10px] text-slate-400">
+                {% if bd.mixto %}
+                <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                    <i class="fas fa-exchange-alt text-[8px]"></i> Mixto
+                </span>
+                <span class="ml-1">ARS {% format_breakdown bd tipo_cambio %}</span>
+                {% elif bd.solo_usd %}
+                Moneda: <strong>USD</strong>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endwith %}
             {% endwith %}
             <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-stretch sm:justify-end gap-3 sm:gap-4 w-full">
                 {% if pedido.estado_logistico.nombre != 'Cancelado' %}
@@ -189,7 +203,10 @@
                     {% endif %}
                 </td>
                 <td class="px-6 py-4 text-sm text-right">
-                    <div class="font-bold text-emerald-600 tabular-nums">${{ d.precio_final_cobrado|pesos }}</div>
+                    <div class="font-bold text-emerald-600 tabular-nums">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</div>
+                    {% if d.moneda_pago == 'USD' and tipo_cambio %}
+                    <div class="text-[10px] text-slate-400 font-normal tabular-nums">~${{ d.precio_final_cobrado|multiply:tipo_cambio|pesos }}</div>
+                    {% endif %}
                     {% if 'ventas.editar' in user_permisos and not d.is_deleted %}
                     <div class="mt-2 flex flex-col items-end gap-2">
                         <div class="flex flex-wrap items-center justify-end gap-2">
@@ -260,12 +277,13 @@
         <div class="flex flex-wrap items-center gap-2 min-h-[2.25rem]">
             {% if 'ventas.editar' in user_permisos %}
             <label for="{{ edit_form.monto_sena.id_for_label }}" class="text-sm font-semibold text-purple-600 whitespace-nowrap"><i class="fas fa-hand-holding-usd mr-1"></i>{{ edit_form.monto_sena.label }}:</label>
-            <span class="text-sm font-bold text-slate-500">$</span>
+            <span class="text-sm font-bold text-slate-500">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}</span>
             {% render_field edit_form.monto_sena form="pedidoEditForm" class="w-28 border border-purple-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" %}
+            {% render_field edit_form.moneda_sena form="pedidoEditForm" class="ml-1 border border-purple-300 rounded-lg px-2 py-1.5 text-xs font-semibold text-purple-700 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-white" %}
             {% for error in edit_form.monto_sena.errors %}<span class="text-xs text-red-600">{{ error }}</span>{% endfor %}
             {% elif pedido.monto_sena %}
             <span class="text-sm font-semibold text-purple-600 whitespace-nowrap"><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</span>
-            <span class="text-lg font-bold text-purple-700 tabular-nums">${{ pedido.monto_sena|pesos }}</span>
+            <span class="text-lg font-bold text-purple-700 tabular-nums">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span>
             {% endif %}
         </div>
         <div class="flex items-center gap-3 ml-auto">
@@ -361,7 +379,7 @@
             {% if pedido.monto_sena %}
             <div class="flex items-center justify-between bg-purple-50 rounded-lg px-4 py-2.5 border border-purple-200">
                 <div>
-                    <span class="text-sm font-bold text-purple-700">${{ pedido.monto_sena|pesos }}</span>
+                    <span class="text-sm font-bold text-purple-700">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span>
                     <span class="text-xs text-purple-500 ml-2">Seña original</span>
                 </div>
                 <span class="text-xs text-slate-400">{{ pedido.fecha_creacion|date:"d/m/y H:i" }}</span>
@@ -370,8 +388,9 @@
             {% for pago in pagos_pedido %}
             <div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-200">
                 <div>
-                    <span class="text-sm font-bold text-indigo-700">${{ pago.monto|pesos }}</span>
+                    <span class="text-sm font-bold text-indigo-700">{% if pago.moneda == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ pago.monto|pesos }}</span>
                     {% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}
+                    {% if pago.moneda and pago.moneda != 'ARS' %}<span class="text-xs text-amber-600 font-semibold ml-1">{{ pago.moneda }}</span>{% endif %}
                     {% if pago.notas %}<span class="text-xs text-slate-400 ml-2">· {{ pago.notas }}</span>{% endif %}
                 </div>
                 <div class="flex items-center gap-3">
@@ -408,6 +427,13 @@
                 </select>
             </div>
             <div class="flex-1 mb-2 sm:mb-0">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+                <select name="moneda" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">
+                    <option value="ARS">ARS</option>
+                    <option value="USD">USD</option>
+                </select>
+            </div>
+            <div class="flex-1 mb-2 sm:mb-0">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Nota</label>
                 <input type="text" name="notas" placeholder="Ej: Seña, Saldo..." maxlength="255"
                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">
@@ -440,7 +466,7 @@
             <tr class="bg-white/60">
                 <td class="px-6 py-3 text-sm font-bold text-slate-500">{% if d.unidad_fisica %}#{{ d.unidad_fisica.pk }}{% else %}—{% endif %}</td>
                 <td class="px-6 py-3 text-sm text-slate-500">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} · {{ d.unidad_fisica.modelo.talle }} · {{ d.unidad_fisica.modelo.color }}{% elif d.unidad_fisica %}{{ d.descripcion|default:d.unidad_fisica.notas_medidas|default:"Personalizada" }}{% else %}{{ d.descripcion }}{% endif %}</td>
-                <td class="px-6 py-3 text-sm text-right font-bold text-slate-400">${{ d.precio_final_cobrado|pesos }}</td>
+                <td class="px-6 py-3 text-sm text-right font-bold text-slate-400">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</td>
             </tr>
             {% endfor %}
         </tbody>
