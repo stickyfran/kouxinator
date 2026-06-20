@@ -19,6 +19,7 @@ from datetime import timedelta
 from urllib.parse import urlparse
 import csv, json, io
 import logging
+import socket
 from PIL import Image
 from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
 from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
@@ -2499,11 +2500,37 @@ def object_history(request, modelo_nombre, pk):
     })
 
 
+def _check_internet():
+    """Check if there's internet connectivity by attempting to reach a reliable host."""
+    hosts = [('1.1.1.1', 443), ('8.8.8.8', 53)]
+    for host, port in hosts:
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(2)
+            s.connect((host, port))
+            s.close()
+            return True
+        except (socket.timeout, OSError):
+            continue
+    return False
+
+
 # ─── Venta Rápida ────────────────────────────────────────────
 @login_required
 @permiso_required('ventas.crear')
 def venta_rapida(request, modelo_pk=None):
-    """Quick-sale form. Can be triggered from stock or opened directly."""
+    """Quick-sale form. Can be triggered from stock or opened directly.
+    Blocks access if there's no internet connection."""
+    # Block if no internet connection
+    if not _check_internet():
+        messages.error(
+            request,
+            'Sin conexión a Internet. Necesitás estar conectado para realizar una venta.',
+        )
+        if modelo_pk:
+            return redirect('produccion:modelo_list')
+        return redirect('ventas:dashboard')
+
     modelo = None
     stock_count = 0
     if modelo_pk:

@@ -444,12 +444,51 @@ body #app-main > section {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+.vr-price-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.vr-price-sign {
+  position: absolute;
+  left: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #94a3b8;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  z-index: 1;
+  line-height: 1;
+  transition: transform var(--t-fast), color var(--t-fast);
+  padding: 0.5rem 0.375rem;
+  border-radius: 6px;
+  min-width: 2rem;
+  text-align: center;
+}
+.vr-price-sign:hover {
+  background: rgba(99,102,241,0.08);
+}
+.vr-price-sign:active {
+  transform: translateY(-50%) scale(0.85);
+  color: #6366f1;
+  background: rgba(99,102,241,0.12);
+}
+
+/* Hide the moneda select — currency is toggled via $/U$S click */
+.item-moneda {
+  display: none !important;
+}
 .vr-price-row .item-precio {
   min-height: var(--touch-md);
   width: 7rem;
   border: 1px solid #cbd5e1;
   border-radius: var(--r-input);
-  padding: 0.5rem 0.625rem;
+  padding: 0.5rem 0.625rem 0.5rem 1.5rem;
   font-size: 0.9375rem;
   font-weight: 700;
   text-align: right;
@@ -1112,6 +1151,17 @@ body.vr-active #bottom-nav { display: none !important; }
   }
 }
 
+/* Bottom bar — desktop: item count with details */
+@media (min-width: 1024px) {
+  .vr-bottom-bar .vr-item-count {
+    font-size: 0.8125rem;
+    max-width: 380px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    EMPTY STATE
    ═══════════════════════════════════════════════════════════════════ */
@@ -1180,22 +1230,6 @@ body.vr-active #bottom-nav { display: none !important; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   OFFLINE INDICATOR
-   ═══════════════════════════════════════════════════════════════════ */
-
-.vr-offline-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 999px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  background: #fef3c7;
-  color: #d97706;
-}
-
-/* ═══════════════════════════════════════════════════════════════════
    RESPONSIVE TWEAKS
    ═══════════════════════════════════════════════════════════════════ */
 @media (max-width: 767px) {
@@ -1251,6 +1285,36 @@ body.vr-active #bottom-nav { display: none !important; }
   opacity: 0.35;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CASCADE ROW — desktop: colors left, talles right in same row
+   ═══════════════════════════════════════════════════════════════════ */
+.vr-cascade-row,
+.vr-producir-cascade {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .vr-cascade-row,
+  .vr-producir-cascade {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .vr-cascade-row > div:first-child,
+  .vr-producir-cascade > div:first-child {
+    flex-shrink: 0;
+    padding-right: 1rem;
+    border-right: 1px solid #e2e8f0;
+  }
+  .vr-cascade-row > div:last-child,
+  .vr-producir-cascade > div:last-child {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 /* Color chips */
@@ -1342,6 +1406,13 @@ html.dark .vr-client-select,
 html.dark .vr-price-row .item-metodo,
 html.dark .vr-price-row .item-moneda {
   background: var(--vr-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+}
+
+html.dark .vr-price-sign {
+  color: #94a3b8;
+}
+html.dark .vr-price-sign:hover {
+  background: rgba(148,163,184,0.1);
 }
 
 html.dark .vr-price-row .item-precio {
@@ -1506,12 +1577,6 @@ html.dark .stock-row-highlight {
 /* Toast */
 html.dark .vr-toast-error { background: #991b1b; }
 
-/* Offline badge */
-html.dark .vr-offline-badge {
-  background: #422006;
-  color: #fbbf24;
-}
-
 /* Image buttons */
 html.dark .vr-img-btn {
   background: #1e293b;
@@ -1636,11 +1701,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     <span id="vrToastErrorText">Revisá los errores antes de confirmar</span>
   </div>
 
-  <!-- ═══════ OFFLINE BADGE ═══════ -->
-  <div id="vrOfflineBadge" class="vr-offline-badge hidden">
-    <i class="fas fa-wifi-slash"></i> Sin conexión — stock puede variar
-  </div>
-
   <!-- ═══════ PREFILL BANNER ═══════ -->
   {% if has_venta_prefill %}
   <div class="vr-prefill-banner">
@@ -1723,7 +1783,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       <div id="itemsContainer" class="space-y-3">
         {% if modelo %}
         <!-- Item principal (pre-cargado) -->
-        <div class="item-row type-stock" data-index="0">
+        <div class="item-row type-stock" data-index="0" data-item-label="{{ modelo.nombre }} · {{ modelo.color }} · {% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}">
           <div class="card-header">
             <i class="fas fa-box"></i> Stock
             <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
@@ -1738,7 +1798,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           </div>
           <div class="card-footer">
             <div class="vr-qty-row">
-              <span class="text-xs text-slate-500 font-semibold">Cant:</span>
               <div class="vr-stepper">
                 <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
                 <span class="stepper-value">1</span>
@@ -1747,8 +1806,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
               <input type="hidden" name="items[0][cantidad]" value="1" class="item-cantidad">
             </div>
             <div class="vr-price-row">
-              <span class="text-xs text-slate-500 font-semibold">$</span>
-              <input type="text" inputmode="decimal" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf class="item-precio" placeholder="0">
+              <div class="vr-price-input-wrap">
+                <span class="vr-price-sign">$</span>
+                <input type="text" inputmode="decimal" name="items[0][precio]" value="{{ modelo.precio_lista|unlocalize }}" data-pf class="item-precio" placeholder="0">
+              </div>
               <select name="items[0][metodo_pago]" class="item-metodo">
                 {% for mp in metodos_pago %}
                 <option value="{{ mp.pk }}" {% if forloop.first %}selected{% endif %}>{{ mp.nombre }}</option>
@@ -1774,7 +1835,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       <!-- Seña (visible with production items) -->
       <div id="senaContainer" class="hidden">
         <label><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</label>
-        <span class="text-sm font-bold text-slate-500">$</span>
+        <span id="senaCurrencySign" class="text-sm font-bold text-slate-500">$</span>
         <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0">
       </div>
 
@@ -2036,12 +2097,19 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
   function recalcTotal() {
     let total = 0;
     let itemCount = 0;
+    const itemLabels = [];
     document.querySelectorAll('.item-row').forEach(row => {
       const precio = PrecioFormatter.parse(row.querySelector('.item-precio')?.value || '0');
       const cantidad = parseInt(row.querySelector('.item-cantidad')?.value || 1);
       if (!isNaN(precio) && !isNaN(cantidad)) {
         total += precio * cantidad;
-        if (row.querySelector('.item-precio')?.value) itemCount += cantidad;
+        if (row.querySelector('.item-precio')?.value) {
+          itemCount += cantidad;
+          const label = row.dataset.itemLabel;
+          if (label) {
+            for (let i = 0; i < cantidad; i++) itemLabels.push(label);
+          }
+        }
       }
     });
 
@@ -2069,19 +2137,42 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     if (senaSection) {
       senaSection.classList.toggle('visible', sena > 0);
     }
+    const currency = getDominantCurrency();
+    const sym = currencySymbol(currency);
     if (senaAmount) {
-      senaAmount.textContent = '$' + Math.round(sena).toLocaleString('es-AR');
+      senaAmount.textContent = sym + Math.round(sena).toLocaleString('es-AR');
     }
     if (restanteAmount) {
-      restanteAmount.textContent = '$' + Math.round(restante).toLocaleString('es-AR');
+      restanteAmount.textContent = sym + Math.round(restante).toLocaleString('es-AR');
     }
+
+    // Update seña input label
+    const senaLabel = document.getElementById('senaCurrencySign');
+    if (senaLabel) senaLabel.textContent = sym;
 
     const totalEl = document.getElementById('totalEstimado');
     const countEl = document.getElementById('vrItemCount');
-    const prevTotal = totalEl ? PrecioFormatter.parse(totalEl.textContent.replace(/[^0-9]/g,'')) : 0;
-    const totalStr = '$' + Math.round(total).toLocaleString('es-AR');
+    // Extract prev numeric total regardless of currency symbol
+    var prevTotal = 0;
+    if (totalEl) {
+      var prevStr = totalEl.textContent.replace(/[^0-9]/g, '');
+      prevTotal = parseInt(prevStr, 10) || 0;
+    }
+    const totalStr = sym + Math.round(total).toLocaleString('es-AR');
     if (totalEl) totalEl.textContent = totalStr;
-    if (countEl) countEl.textContent = itemCount + ' item' + (itemCount !== 1 ? 's' : '');
+    if (countEl) {
+      if (!isMobile() && itemLabels.length > 0) {
+        // Desktop: show item details
+        if (itemLabels.length === 1) {
+          countEl.textContent = itemLabels[0];
+        } else {
+          countEl.textContent = itemCount + ' items: ' + itemLabels.join(', ');
+        }
+      } else {
+        // Mobile: simple count
+        countEl.textContent = itemCount + ' item' + (itemCount !== 1 ? 's' : '');
+      }
+    }
 
     if (Math.round(total) !== prevTotal) popTotal();
   }
@@ -2335,10 +2426,36 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     if (!decBtn || !incBtn || !valueEl || !hiddenInput) return;
 
     function getVal() { return parseInt(hiddenInput.value || '1', 10); }
+
+    function getMaxStock() {
+      // For stock items, limit to available stock
+      if (row.classList.contains('type-stock') && !row.classList.contains('producir-row')) {
+        const pkInput = row.querySelector('.item-modelo-pk-input');
+        if (pkInput && pkInput.value) {
+          const pkStr = String(pkInput.value).trim();
+          if (pkStr) {
+            const committed = getCommittedQtyByModeloPk();
+            const m = modelosStock.find(function(x) { return String(x.pk) === pkStr; });
+            if (m) {
+              const used = committed.get(pkStr) || 0;
+              // Don't count this row's own qty in "used" since we're about to change it
+              const ownQty = getVal();
+              const totalUsed = used - ownQty; // subtract own row to get others' usage
+              return m.stock_disponible - totalUsed;
+            }
+          }
+        }
+      }
+      return Infinity;
+    }
+
     function setVal(v) {
-      const val = Math.max(1, v);
+      const maxStock = getMaxStock();
+      const val = Math.min(Math.max(1, v), maxStock);
       hiddenInput.value = val;
       valueEl.textContent = val;
+      // Visual feedback on the inc button when at max
+      incBtn.disabled = val >= maxStock;
       recalcTotal();
     }
 
@@ -2350,6 +2467,47 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       e.preventDefault();
       setVal(getVal() + 1);
     });
+  }
+
+  // ── CURRENCY TOGGLE — click $/U$S to toggle ARS/USD ──
+  function setupCurrencyToggle(row) {
+    const sign = row.querySelector('.vr-price-sign');
+    const moneda = row.querySelector('.item-moneda');
+    if (!sign || !moneda) return;
+
+    function syncSign() {
+      sign.textContent = moneda.value === 'USD' ? 'U$S' : '$';
+    }
+
+    sign.addEventListener('click', function(e) {
+      e.preventDefault();
+      moneda.value = moneda.value === 'USD' ? 'ARS' : 'USD';
+      syncSign();
+      moneda.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    moneda.addEventListener('change', function() {
+      syncSign();
+      recalcTotal();
+    });
+
+    syncSign();
+  }
+
+  // ── GET DOMINANT CURRENCY for total bar ──
+  function getDominantCurrency() {
+    var ars = false, usd = false;
+    document.querySelectorAll('.item-row .item-moneda').forEach(function(sel) {
+      if (sel.value === 'USD') usd = true;
+      else ars = true;
+    });
+    // If mixed or none, default to ARS
+    if (usd && !ars) return 'USD';
+    return 'ARS';
+  }
+
+  function currencySymbol(currency) {
+    return currency === 'USD' ? 'U$S' : '$';
   }
 
   // ── REMOVE ITEM WITH ANIMATION ────────────────
@@ -2641,11 +2799,9 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           </div>
           <div class="vr-talle-chips vr-talle-select" style="display:none"></div>
         </div>
-        <div class="vr-selected-chips" id="vrChips${idx}"></div>
       </div>
       <div class="card-footer">
         <div class="vr-qty-row">
-          <span class="text-xs text-slate-500 font-semibold">Cant:</span>
           <div class="vr-stepper">
             <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
             <span class="stepper-value">1</span>
@@ -2654,8 +2810,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           <input type="hidden" name="items[${idx}][cantidad]" value="1" class="item-cantidad">
         </div>
         <div class="vr-price-row">
-          <span class="text-xs text-slate-500 font-semibold">$</span>
-          <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
           <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2663,6 +2821,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     `;
     document.getElementById('itemsContainer').appendChild(row);
     PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
     filterMetodosByCanal();
     toggleSenaVisibility();
     updateEmptyState();
@@ -2670,7 +2829,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     const precioInput = row.querySelector('.item-precio');
     const metodoSel = row.querySelector('.item-metodo');
     const pkInput = row.querySelector('.item-modelo-pk-input');
-    const chipsDiv = document.getElementById('vrChips' + idx);
     const acInput = row.querySelector('.vr-modelo-ac');
     const colorChips = row.querySelector('.vr-color-select');
     const talleChips = row.querySelector('.vr-talle-select');
@@ -2691,24 +2849,30 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       _selectedColor = '';
       pkInput.value = '';
       precioInput.value = '';
-      chipsDiv.innerHTML = '';
       cascadeRow.style.display = '';
       talleChips.innerHTML = '';
       talleChips.style.display = 'none';
       acInput.value = nombre;
+      row.dataset.itemLabel = '';
       // Populate color chips
       updateColorChips(colorChips, modelosStock, nombre, genero, function(color) {
         _selectedColor = color;
         talleChips.innerHTML = '';
+        // Reset quantity to 1 when color changes (talle list reloads)
+        const qtyInput = row.querySelector('.item-cantidad');
+        const qtyDisplay = row.querySelector('.stepper-value');
+        if (qtyInput) { qtyInput.value = 1; }
+        if (qtyDisplay) { qtyDisplay.textContent = 1; }
         updateTalleChips(talleChips, modelosStock, _selectedNombre, _selectedGenero, color,
           function(pk, precioLista, talle) {
             pkInput.value = pk;
             const metodoId = metodoSel ? metodoSel.value : '';
             PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
+            // Reset quantity to 1 when talle changes
+            if (qtyInput) { qtyInput.value = 1; }
+            if (qtyDisplay) { qtyDisplay.textContent = 1; }
             recalcTotal();
-            chipsDiv.innerHTML = '<span class="vr-chip">' + _selectedNombre + '</span>'
-              + '<span class="vr-chip">' + _selectedColor + '</span>'
-              + '<span class="vr-chip">' + talle + '</span>';
           }
         );
       });
@@ -2758,7 +2922,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       </div>
       <div class="card-footer">
         <div class="vr-qty-row">
-          <span class="text-xs text-slate-500 font-semibold">Cant:</span>
           <div class="vr-stepper">
             <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
             <span class="stepper-value">1</span>
@@ -2767,8 +2930,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           <input type="hidden" name="custom[${cidx}][cantidad]" value="1" class="item-cantidad">
         </div>
         <div class="vr-price-row">
-          <span class="text-xs text-slate-500 font-semibold">$</span>
-          <input type="text" inputmode="decimal" name="custom[${cidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="custom[${cidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
           <select name="custom[${cidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="custom[${cidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2780,6 +2945,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     `;
     document.getElementById('itemsContainer').appendChild(row);
     PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
     filterMetodosByCanal();
     toggleSenaVisibility();
     updateEmptyState();
@@ -2817,11 +2983,9 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           </div>
           <div class="vr-talle-chips vr-producir-talle" style="display:none"></div>
         </div>
-        <div class="vr-selected-chips" id="producirChips${pidx}"></div>
       </div>
       <div class="card-footer">
         <div class="vr-qty-row">
-          <span class="text-xs text-slate-500 font-semibold">Cant:</span>
           <div class="vr-stepper">
             <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
             <span class="stepper-value">1</span>
@@ -2830,8 +2994,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           <input type="hidden" name="producir[${pidx}][cantidad]" value="1" class="item-cantidad">
         </div>
         <div class="vr-price-row">
-          <span class="text-xs text-slate-500 font-semibold">$</span>
-          <input type="text" inputmode="decimal" name="producir[${pidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="producir[${pidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
           <select name="producir[${pidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="producir[${pidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2843,6 +3009,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     `;
     document.getElementById('itemsContainer').appendChild(row);
     PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
     filterMetodosByCanal();
     toggleSenaVisibility();
     updateEmptyState();
@@ -2851,7 +3018,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     const metodoSel = row.querySelector('.item-metodo');
     const pkInput = row.querySelector('.producir-modelo-pk-input');
     const refInput = row.querySelector('.producir-ref-modelo-pk-input');
-    const chipsDiv = document.getElementById('producirChips' + pidx);
     const acInput = row.querySelector('.vr-producir-ac');
     const colorChips = row.querySelector('.vr-producir-color');
     const talleChips = row.querySelector('.vr-producir-talle');
@@ -2878,25 +3044,31 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       pkInput.value = '';
       refInput.value = '';
       precioInput.value = '';
-      chipsDiv.innerHTML = '';
       cascadeRow.style.display = '';
       talleChips.innerHTML = '';
       talleChips.style.display = 'none';
       acInput.value = nombre;
+      row.dataset.itemLabel = '';
       // Color chips with auto-populate talle
       updateColorChips(colorChips, prodTodos, nombre, genero, function(color) {
         _selectedColor = color;
         talleChips.innerHTML = '';
+        // Reset quantity to 1 when color changes (talle list reloads)
+        const prodQtyInput = row.querySelector('.item-cantidad');
+        const prodQtyDisplay = row.querySelector('.stepper-value');
+        if (prodQtyInput) { prodQtyInput.value = 1; }
+        if (prodQtyDisplay) { prodQtyDisplay.textContent = 1; }
         updateTalleChips(talleChips, prodTodos, _selectedNombre, _selectedGenero, color,
           function(pk, precioLista, talle) {
             pkInput.value = pk;
             refInput.value = '';
             const metodoId = metodoSel ? metodoSel.value : '';
             PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
+            // Reset quantity to 1 when talle changes
+            if (prodQtyInput) { prodQtyInput.value = 1; }
+            if (prodQtyDisplay) { prodQtyDisplay.textContent = 1; }
             recalcTotal();
-            chipsDiv.innerHTML = '<span class="vr-chip">' + _selectedNombre + '</span>'
-              + '<span class="vr-chip">' + _selectedColor + '</span>'
-              + '<span class="vr-chip">' + talle + '</span>';
           }
         );
       });
@@ -2947,7 +3119,6 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       </div>
       <div class="card-footer">
         <div class="vr-qty-row">
-          <span class="text-xs text-slate-500 font-semibold">Cant:</span>
           <div class="vr-stepper">
             <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
             <span class="stepper-value">1</span>
@@ -2956,8 +3127,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
           <input type="hidden" name="arreglo[${aidx}][cantidad]" value="1" class="item-cantidad">
         </div>
         <div class="vr-price-row">
-          <span class="text-xs text-slate-500 font-semibold">$</span>
-          <input type="text" inputmode="decimal" name="arreglo[${aidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="arreglo[${aidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
           <select name="arreglo[${aidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
           <select name="arreglo[${aidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
         </div>
@@ -2980,6 +3153,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     `;
     document.getElementById('itemsContainer').appendChild(row);
     PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
     filterMetodosByCanal();
     toggleSenaVisibility();
     updateEmptyState();
@@ -3009,14 +3183,9 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
         if (pkInput) pkInput.value = modelo.pk;
         const metodoId = metodoSel ? metodoSel.value : '';
         PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, metodoId));
+        const talleLabel = modelo.talle === 'UNI' ? 'Único' : modelo.talle;
+        row.dataset.itemLabel = modelo.nombre + ' · ' + modelo.color + ' · ' + talleLabel;
         recalcTotal();
-        const chipsDiv = row.querySelector('.vr-selected-chips');
-        if (chipsDiv) {
-          const talleLabel = modelo.talle === 'UNI' ? 'Único' : modelo.talle;
-          chipsDiv.innerHTML = '<span class="vr-chip">' + modelo.nombre + '</span>'
-            + '<span class="vr-chip">' + modelo.color + '</span>'
-            + '<span class="vr-chip">' + talleLabel + '</span>';
-        }
       }
     }
     prefillRefIdx++;
@@ -3042,22 +3211,16 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
 
       // Prefilled cards use same structure as new cascading cards, but cascading fields are hidden since data is complete
       const html = `
-        <div class="item-row type-stock" data-index="${idx}">
+        <div class="item-row type-stock" data-index="${idx}" data-item-label="${modelo.nombre} · ${modelo.color} · ${talleLabel}">
           <div class="card-header">
             <i class="fas fa-box"></i> Stock
             <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
           </div>
           <div class="card-body">
             <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="${modelo.pk}">
-            <div class="vr-selected-chips">
-              <span class="vr-chip">${modelo.nombre}</span>
-              <span class="vr-chip">${modelo.color}</span>
-              <span class="vr-chip">${talleLabel}</span>
-            </div>
           </div>
           <div class="card-footer">
             <div class="vr-qty-row">
-              <span class="text-xs text-slate-500 font-semibold">Cant:</span>
               <div class="vr-stepper">
                 <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
                 <span class="stepper-value">${ref.cantidad}</span>
@@ -3066,8 +3229,10 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
               <input type="hidden" name="items[${idx}][cantidad]" value="${ref.cantidad}" class="item-cantidad">
             </div>
             <div class="vr-price-row">
-              <span class="text-xs text-slate-500 font-semibold">$</span>
-              <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="${ref.precio}" data-pf class="item-precio">
+              <div class="vr-price-input-wrap">
+                <span class="vr-price-sign">$</span>
+                <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="${ref.precio}" data-pf class="item-precio">
+              </div>
               <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
               <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
             </div>
@@ -3077,6 +3242,7 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
       container.insertAdjacentHTML('beforeend', html);
       const row = container.querySelector(`.item-row[data-index="${idx}"]`);
       PrecioFormatter.init(row);
+      setupCurrencyToggle(row);
       filterMetodosByCanal();
       row.querySelector('.item-precio').addEventListener('input', recalcTotal);
       row.querySelector('.item-metodo').addEventListener('change', updatePricesByCanal);
@@ -3386,16 +3552,8 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
     // Init PrecioFormatter on all data-pf inputs
     PrecioFormatter.init();
 
-    // Check for offline
-    if (!navigator.onLine) {
-      document.getElementById('vrOfflineBadge')?.classList.remove('hidden');
-    }
-    window.addEventListener('offline', function() {
-      document.getElementById('vrOfflineBadge')?.classList.remove('hidden');
-    });
-    window.addEventListener('online', function() {
-      document.getElementById('vrOfflineBadge')?.classList.add('hidden');
-    });
+    // Setup currency toggle on existing rows (Django-preloaded or prefill)
+    document.querySelectorAll('#itemsContainer .item-row').forEach(setupCurrencyToggle);
   });
 
 })();
