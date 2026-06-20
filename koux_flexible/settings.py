@@ -266,10 +266,13 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     X_FRAME_OPTIONS = 'DENY'
-    SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 31536000
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    # Don't redirect to HTTPS on localhost (Django dev server doesn't support SSL)
+    _is_localhost = any(h in ('localhost', '127.0.0.1') for h in ALLOWED_HOSTS)
+    if not _is_localhost:
+        SECURE_SSL_REDIRECT = True
+        SECURE_HSTS_SECONDS = 31536000
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+        SECURE_HSTS_PRELOAD = True
 
 # ─── Performance ──────────────────────────────────────────────
 # Use cache-backed sessions: reads from cache, writes to cache + DB
