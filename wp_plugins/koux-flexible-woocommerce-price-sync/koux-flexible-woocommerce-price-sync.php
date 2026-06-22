@@ -20,7 +20,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-class Koux Flexible_WC_Integration {
+class KouxFlexible_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
     const OPT_KEY = 'koux_wc_sync_options';
     const REST_NS = 'koux-sync/v1';
@@ -2300,4 +2300,4 @@ class Koux Flexible_WC_Integration {
     }
 }
 
-Koux Flexible_WC_Integration::init();
+KouxFlexible_WC_Integration::init();

@@ -1461,6 +1461,18 @@ class ConfiguracionIntegraciones(models.Model):
         help_text='Ej: Paquete Postal, Encomienda Clásica, etc.',
     )
 
+    # ── Correo Argentino (auto-sync de tracking) ─────────────────
+    correo_sync_enabled = models.BooleanField(
+        default=False,
+        verbose_name='Sincronización automática habilitada',
+        help_text='Actualiza automáticamente el tracking de Correo Argentino para todos los movimientos con número de seguimiento.',
+    )
+    correo_sync_interval_minutes = models.PositiveSmallIntegerField(
+        default=60,
+        verbose_name='Intervalo de sincronización (minutos)',
+        help_text='Cada cuántos minutos se consulta Correo Argentino. Default: 60 (1 hora). Se usa desde el management command sync_correo_tracking.',
+    )
+
     class Meta:
         verbose_name = 'Configuración de Integraciones'
         verbose_name_plural = 'Configuración de Integraciones'

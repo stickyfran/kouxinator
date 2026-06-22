@@ -108,8 +108,20 @@ Body:
 
 ```
 koux-flexible-woocommerce-price-sync/
-├── koux-flexible-woocommerce-price-sync.php   # Plugin principal (clase Koux Flexible_WC_Integration)
+├── koux-flexible-woocommerce-price-sync.php   # Plugin principal (clase KouxFlexible_WC_Integration)
 ├── templates/
 │   └── order-tracking.php                  # Template público de seguimiento
 └── README.md                               # Este archivo
 ```
+
+## Migración desde KouXinator
+
+Si estás actualizando desde el plugin anterior `kouxinator-woocommerce-price-sync`:
+
+1. **Opciones de WordPress**: Se mantienen automáticamente. La clave de opciones (`koux_wc_sync_options`) es la misma que antes. Simplemente desactivá el plugin viejo y activá el nuevo.
+
+2. **Tablas de Mercado Libre**: Las tablas `wp_koux_ml_orders` y `wp_koux_ml_claims` se conservan y reutilizan sin migración adicional.
+
+3. **Conexión MySQL (Django)**: La configuración de host/puerto/base/usuario/contraseña se preserva en las opciones de WordPress.
+
+> ⚠️ **Importante**: Si activaste el nuevo plugin y falló, desactiválo y activálo de nuevo después de actualizar los archivos para que el hook de activación se ejecute correctamente.

@@ -563,6 +563,15 @@ def ajustes(request):
         intcfg.correo_oer_url = request.POST.get('correo_oer_url', '').strip()[:300]
         intcfg.correo_servicio_tipo = request.POST.get('correo_servicio_tipo', '').strip()[:50]
 
+        # Correo Argentino — auto-sync de tracking
+        intcfg.correo_sync_enabled = request.POST.get('correo_sync_enabled') == '1'
+        try:
+            intcfg.correo_sync_interval_minutes = int(request.POST.get('correo_sync_interval_minutes', '60'))
+        except (ValueError, TypeError):
+            intcfg.correo_sync_interval_minutes = 60
+        if intcfg.correo_sync_interval_minutes < 5:
+            intcfg.correo_sync_interval_minutes = 5
+
         intcfg.save()
         messages.success(request, 'Configuración de integraciones externas actualizada.')
         return redirect('produccion:ajustes')

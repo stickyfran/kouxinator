@@ -25,11 +25,11 @@ $django = ['found' => false, 'data' => null, 'error' => ''];
 $garantia = null;
 $terminos_garantia = '';
 
-if (class_exists('Koux Flexible_WC_Integration')) {
-    $django = Koux Flexible_WC_Integration::resolve_order_by_pedido_direct($pedido_id);
+if (class_exists('KouxFlexible_WC_Integration')) {
+    $django = KouxFlexible_WC_Integration::resolve_order_by_pedido_direct($pedido_id);
 
     if ($django['found'] && !empty($django['data']['fecha_creacion'])) {
-        $garantia = Koux Flexible_WC_Integration::calcular_garantia($django['data']['fecha_creacion']);
+        $garantia = KouxFlexible_WC_Integration::calcular_garantia($django['data']['fecha_creacion']);
     }
 
     $opts = get_option('koux_wc_sync_options', []);
@@ -55,7 +55,7 @@ $d = $django['data'] ?? [];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
-<title><?php echo esc_html('KouX — Pedido #' . $pedido_id); ?></title>
+<title><?php echo esc_html('Koux Argentina — Pedido #' . $pedido_id); ?></title>
 <style>
 :root {
     --koux-bg: #f8fafc;
@@ -134,7 +134,7 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
 <div class="koux-track-wrap">
 
     <div class="koux-track-header">
-        <h1>🧵 KouX — Seguimiento de tu Pedido</h1>
+        <h1>🧵 Koux Argentina — Seguimiento de tu Pedido</h1>
         <p class="subtitle">Pedido <strong>#<?php echo $pedido_id; ?></strong></p>
     </div>
 
@@ -247,8 +247,8 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                 <div class="koux-tl-item">
                     <div class="koux-tl-dot"></div>
                     <div class="koux-tl-state"><?php
-                    if (class_exists('Koux Flexible_WC_Integration')) {
-                        echo esc_html(Koux Flexible_WC_Integration::estado_envio_label($t['estado']));
+                    if (class_exists('KouxFlexible_WC_Integration')) {
+                        echo esc_html(KouxFlexible_WC_Integration::estado_envio_label($t['estado']));
                     } else {
                         echo esc_html($t['estado']);
                     }
@@ -264,6 +264,11 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                         </a>
                         <?php if (!empty($t['correo_estado'])): ?>
                         · <span style="font-weight:600;"><?php echo esc_html($t['correo_estado']); ?></span>
+                        <?php else: ?>
+                        · <span style="font-weight:400;color:var(--koux-muted);">⏳ Consultando estado automáticamente…</span>
+                        <?php endif; ?>
+                        <?php if (!empty($t['correo_consultado_en'])): ?>
+                        <br><span style="font-size:0.75rem;color:var(--koux-muted);">Última actualización: <?php echo esc_html(koux_fmt_datetime_ar($t['correo_consultado_en'])); ?></span>
                         <?php endif; ?>
                     </div>
                     <?php endif; ?>
@@ -319,8 +324,8 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                 <div class="koux-tl-item" style="opacity:0.5;">
                     <div class="koux-tl-dot pending"></div>
                     <div class="koux-tl-state"><?php
-                    if (class_exists('Koux Flexible_WC_Integration')) {
-                        echo esc_html(Koux Flexible_WC_Integration::estado_envio_label($ep));
+                    if (class_exists('KouxFlexible_WC_Integration')) {
+                        echo esc_html(KouxFlexible_WC_Integration::estado_envio_label($ep));
                     } else { echo esc_html($ep); }
                     ?></div>
                     <div class="koux-tl-date">Pendiente</div>
