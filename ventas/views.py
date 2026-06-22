@@ -3221,7 +3221,7 @@ def venta_rapida(request, modelo_pk=None):
             request,
             f'{msg_tipo} Pedido #{pedido.pk} por ${pedido.monto_total}'
         )
-        return redirect('ventas:dashboard')
+        return redirect('ventas:pedido_detail', pk=pedido.pk)
 
     # ── GET ──
     canal_sel_pk = prefill_canal_pk or (canal_local.pk if canal_local else None)

@@ -5569,7 +5569,7 @@ def transferir_del_deposito(request, pk):
 
     if not unidad.deposito:
         messages.error(request, 'Esta unidad no está en ningún depósito.')
-        return redirect('produccion:unidad_detail', pk=pk)
+        return redirect('produccion:unidad_edit', pk=pk)
 
     if request.method == 'POST':
         deposito = unidad.deposito
