@@ -4,7 +4,7 @@
 {% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
 {% block content %}
 <style>
-:root{--pd-type-stock:#4f46e5;--pd-type-stock-bg:#eef2ff;--pd-type-producir:#9333ea;--pd-type-producir-bg:#faf5ff;--pd-type-arreglo:#e11d48;--pd-type-arreglo-bg:#fff1f2;--touch-sm:44px;--touch-md:48px;--touch-lg:56px;--r-card:.875rem;--r-btn:.625rem;--r-input:.625rem;--r-pill:9999px;--t-fast:.15s ease;--t-normal:.25s ease}
+:root{--pd-type-stock:#4f46e5;--pd-type-stock-bg:#eef2ff;--pd-type-custom:#d97706;--pd-type-custom-bg:#fffbeb;--pd-type-producir:#9333ea;--pd-type-producir-bg:#faf5ff;--pd-type-arreglo:#e11d48;--pd-type-arreglo-bg:#fff1f2;--touch-sm:44px;--touch-md:48px;--touch-lg:56px;--r-card:.875rem;--r-btn:.625rem;--r-input:.625rem;--r-pill:9999px;--t-fast:.15s ease;--t-normal:.25s ease}
 body #app-main>section{contain:layout style;content-visibility:visible}
 .pd-page{max-width:1200px;margin:0 auto;padding-bottom:6rem}
 .pd-grid{display:grid;grid-template-columns:1fr;gap:1rem;align-items:start}
@@ -20,10 +20,14 @@ body #app-main>section{contain:layout style;content-visibility:visible}
 .pd-action-btn:active{transform:scale(.96)}
 .pd-item-row{border-radius:var(--r-card);overflow:hidden}
 .pd-item-row.type-stock{border:1px solid #c7d2fe;background:#fff}
+.pd-item-row.type-custom{border:1px solid #fde68a;background:#fff}
 .pd-item-row.type-producir{border:1px solid #d8b4fe;background:#fff}
+.pd-item-row.type-arreglo{border:1px solid #fecdd3;background:#fff}
 .pd-item-row .pd-card-header{display:flex;align-items:center;gap:.5rem;padding:.5rem .875rem;font-size:.6875rem;font-weight:700;text-transform:uppercase;border-bottom:1px solid rgba(0,0,0,.04);min-height:var(--touch-sm)}
 .pd-item-row.type-stock .pd-card-header{background:var(--pd-type-stock-bg);color:var(--pd-type-stock)}
+.pd-item-row.type-custom .pd-card-header{background:var(--pd-type-custom-bg);color:var(--pd-type-custom)}
 .pd-item-row.type-producir .pd-card-header{background:var(--pd-type-producir-bg);color:var(--pd-type-producir)}
+.pd-item-row.type-arreglo .pd-card-header{background:var(--pd-type-arreglo-bg);color:var(--pd-type-arreglo)}
 .pd-item-row .pd-card-body{padding:.75rem .875rem}
 .pd-item-row .pd-card-footer{padding:.5rem .875rem .75rem;border-top:1px solid #e2e8f0}
 .pd-item-actions{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.5rem}
@@ -34,6 +38,7 @@ body #app-main>section{contain:layout style;content-visibility:visible}
 .pd-add-btn-stock{background:#eef2ff;color:#4f46e5;border-color:#c7d2fe}
 .pd-add-btn-custom{background:#fffbeb;color:#d97706;border-color:#fde68a}
 .pd-add-btn-producir{background:#faf5ff;color:#9333ea;border-color:#d8b4fe}
+.pd-add-btn-arreglo{background:#fff1f2;color:#e11d48;border-color:#fecdd3}
 .pd-panel{background:#fff;border-radius:var(--r-card);border:1px solid #e2e8f0;overflow:hidden}
 .pd-panel-header{display:flex;align-items:center;gap:.5rem;padding:.75rem 1rem;font-size:.8125rem;font-weight:700;color:#334155;cursor:pointer;min-height:var(--touch-md);border-bottom:1px solid #e2e8f0}
 .pd-panel-header:hover{background:#f8fafc}
@@ -78,15 +83,193 @@ body #app-main>section{contain:layout style;content-visibility:visible}
 .pd-history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.625rem 1rem;border-bottom:1px solid #e2e8f0;font-size:.75rem}
 .pd-history-changes{padding:.75rem 1rem}
 .pd-empty-state{text-align:center;padding:2.5rem 1rem;color:#94a3b8}
-html.dark{--pd-panel-bg:#1e293b;--pd-type-stock-bg:#1e1b4b;--pd-type-producir-bg:#2e1065;color-scheme:dark}
-html.dark .pd-input,html.dark .pd-client-field{background:#1e293b;border-color:#475569;color:#e2e8f0}
-html.dark .pd-panel{background:#1e293b;border-color:#334155}
-html.dark .pd-panel-header{color:#94a3b8;border-bottom-color:#334155}
-html.dark .pd-item-row.type-stock,html.dark .pd-item-row.type-producir{background:#1e293b}
-html.dark .pd-chip{background:#334155;color:#cbd5e1}
-html.dark .pd-modal-content{background:#1e293b}
-html.dark .pd-modal-header{border-bottom-color:#334155}
+html.dark{--pd-panel-bg:#1e293b;--pd-type-stock-bg:#1e1b4b;--pd-type-custom-bg:#422006;--pd-type-producir-bg:#2e1065;--pd-type-arreglo-bg:#4c0519;--pd-divider:#334155;--pd-input-bg:#1e293b;--pd-input-border:#475569;--pd-input-text:#e2e8f0;--pd-input-placeholder:#64748b;--pd-surface:#0f172a;color-scheme:dark}
+/* Layout backgrounds */
+html.dark .bg-white{background:#1e293b!important}
+html.dark .border-slate-200,html.dark .border-slate-100{border-color:var(--pd-divider)!important}
+html.dark .text-slate-800,html.dark .text-slate-700,html.dark .h1,html.dark h1{color:#e2e8f0}
+html.dark .text-slate-500,html.dark .text-slate-400,html.dark .text-slate-600{color:#94a3b8!important}
+/* Inputs */
+html.dark .pd-input,html.dark .pd-client-field,html.dark input.border-slate-300{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+html.dark .pd-input::placeholder{color:var(--pd-input-placeholder)}
+html.dark .pd-select,html.dark select.border-slate-300{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+html.dark .pd-select,html.dark select.border-slate-300{background:var(--pd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right .5rem center/12px}
+/* Cards & Items */
+html.dark .pd-panel{background:var(--pd-panel-bg);border-color:var(--pd-divider)}
+html.dark .pd-panel-header{color:#94a3b8;border-bottom-color:var(--pd-divider)}
+html.dark .pd-panel-header:hover{background:var(--pd-surface)}
+html.dark .pd-item-row.type-stock,html.dark .pd-item-row.type-custom,html.dark .pd-item-row.type-producir,html.dark .pd-item-row.type-arreglo{background:var(--pd-panel-bg)}
+html.dark .pd-item-row.type-stock .pd-card-header{background:#4f46e5;color:#fff;border-bottom-color:#6366f1}
+html.dark .pd-item-row.type-custom .pd-card-header{background:#d97706;color:#fff;border-bottom-color:#f59e0b}
+html.dark .pd-item-row.type-producir .pd-card-header{background:#9333ea;color:#fff;border-bottom-color:#a855f7}
+html.dark .pd-item-row.type-arreglo .pd-card-header{background:#e11d48;color:#fff;border-bottom-color:#f43f5e}
+html.dark .pd-item-row .pd-card-footer,html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!important}
+html.dark .bg-slate-50,html.dark details.rounded-xl.border.border-slate-200{background:var(--pd-surface)!important;border-color:var(--pd-divider)!important}
+/* Price */
+html.dark .pd-price{color:#7dd3fc}
+html.dark .pd-price-usd{color:#6ee7b7}
+/* Chips */
+html.dark .pd-chip,html.dark span.bg-slate-100{background:#334155;color:#cbd5e1}
+/* Add buttons — colorful filled style in dark mode */
+html.dark .pd-add-btn-stock{background:#4f46e5;color:#fff;border-color:#6366f1}
+html.dark .pd-add-btn-stock:hover{background:#4338ca}
+html.dark .pd-add-btn-stock:active{background:#3730a3}
+html.dark .pd-add-btn-custom{background:#d97706;color:#fff;border-color:#f59e0b}
+html.dark .pd-add-btn-custom:hover{background:#b45309}
+html.dark .pd-add-btn-custom:active{background:#92400e}
+html.dark .pd-add-btn-producir{background:#9333ea;color:#fff;border-color:#a855f7}
+html.dark .pd-add-btn-producir:hover{background:#7e22ce}
+html.dark .pd-add-btn-producir:active{background:#6b21a8}
+html.dark .pd-add-btn-arreglo{background:#e11d48;color:#fff;border-color:#f43f5e}
+html.dark .pd-add-btn-arreglo:hover{background:#be123c}
+html.dark .pd-add-btn-arreglo:active{background:#9f1239}
+/* Correo tracking */
+html.dark .pd-correo-card{background:var(--pd-surface);border-color:var(--pd-divider)}
+html.dark .pd-correo-tracking{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
+/* History */
+html.dark .pd-history-entry,html.dark .pd-history-meta{border-color:var(--pd-divider)}
+html.dark .pd-history-meta{background:var(--pd-surface);border-bottom-color:var(--pd-divider)}
+html.dark .pd-history-changes{background:var(--pd-panel-bg)}
+/* Modals */
+html.dark .pd-modal-content{background:var(--pd-panel-bg)}
+html.dark .pd-modal-header{border-bottom-color:var(--pd-divider)}
 html.dark .pd-modal-header h3{color:#e2e8f0}
+html.dark .pd-modal-footer,html.dark .border-t.border-slate-200{border-top-color:var(--pd-divider)!important}
+html.dark .pd-modal-close:hover{background:#334155;color:#cbd5e1}
+html.dark .pd-modal-body,.pd-modal-content .pd-modal-body{background:var(--pd-panel-bg)}
+/* Images */
+html.dark .pd-img-item{background:var(--pd-surface);border-color:var(--pd-divider)}
+/* Items edit fields */
+html.dark input.w-24,html.dark select.max-w-\[8rem\],html.dark select[name="moneda"]{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+/* Empty state */
+html.dark .pd-empty-state i{color:#334155}
+html.dark .pd-empty-state p{color:#64748b}
+/* Timeline */
+html.dark .pd-timeline-label{color:#94a3b8}
+html.dark .pd-timeline-date{color:#64748b}
+html.dark .pd-timeline-connector .pd-timeline-line{background:#334155}
+/* Next step cards */
+html.dark .pd-next-step-card input,html.dark .pd-next-step-card select{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+/* Pagos section */
+html.dark .bg-purple-50{background:#3b0764!important;border-color:#581c87!important}
+html.dark .text-purple-700,html.dark .text-purple-600{color:#c084fc!important}
+html.dark .text-amber-700,html.dark .text-amber-600{color:#fbbf24!important}
+html.dark .text-indigo-700,html.dark .text-indigo-600{color:#a5b4fc!important}
+html.dark .text-emerald-700,html.dark .text-emerald-600{color:#6ee7b7!important}
+html.dark .bg-indigo-50{background:#1e1b4b!important;border-color:#3730a3!important}
+html.dark .bg-amber-50{background:#422006!important;border-color:#78350f!important}
+html.dark .bg-emerald-50{background:#064e3b!important;border-color:#065f46!important}
+html.dark .bg-slate-50{background:var(--pd-surface)!important}
+/* Item action buttons */
+html.dark .pd-item-action-btn[style*="background:#fef3c7"]{background:#422006!important;color:#fbbf24!important;border-color:#78350f!important}
+html.dark .pd-item-action-btn[style*="background:#f3e8ff"]{background:#2e1065!important;color:#c084fc!important;border-color:#581c87!important}
+html.dark .pd-item-action-btn[style*="background:#fce7f3"]{background:#4c0519!important;color:#fda4af!important;border-color:#881337!important}
+html.dark .pd-item-action-btn[style*="background:#fef2f2"]{background:#4c0519!important;color:#fca5a5!important;border-color:#881337!important}
+html.dark .pd-item-action-btn[style*="background:#d1fae5"]{background:#064e3b!important;color:#6ee7b7!important;border-color:#065f46!important}
+/* Modals inner elements */
+html.dark .bg-amber-50.border.border-amber-200{background:#422006!important;border-color:#78350f!important}
+html.dark .text-amber-800{color:#fbbf24!important}
+/* BADGES - Production status badges in item cards */
+html.dark .bg-amber-100.text-amber-700{background:#78350f!important;color:#fbbf24!important}
+html.dark .bg-yellow-100.text-yellow-700{background:#713f12!important;color:#fde047!important}
+html.dark .bg-blue-100.text-blue-700{background:#1e3a5f!important;color:#93c5fd!important}
+html.dark .bg-emerald-100.text-emerald-700{background:#064e3b!important;color:#6ee7b7!important}
+html.dark .bg-green-100.text-green-700{background:#064e3b!important;color:#6ee7b7!important}
+/* Badges that match specific text */
+html.dark span[class*="bg-amber-100"][class*="text-amber-700"]{background:#78350f!important;color:#fbbf24!important}
+html.dark span[class*="bg-yellow-100"][class*="text-yellow-700"]{background:#713f12!important;color:#fde047!important}
+/* Labels inline */
+html.dark .text-slate-500{color:#94a3b8!important}
+html.dark .text-slate-600,html.dark label.text-\[11px\]{color:#94a3b8!important}
+html.dark .text-slate-700{color:#cbd5e1!important}
+/* Details/Summary */
+html.dark details summary .text-slate-700{color:#94a3b8!important}
+html.dark details summary:hover{background:rgba(51,65,85,0.7)!important}
+/* Production notes */
+html.dark .bg-purple-50{background:#2e1065!important;border-color:#581c87!important}
+html.dark .text-purple-900{color:#c084fc!important}
+html.dark .border-purple-100{border-color:#581c87!important}
+html.dark .text-purple-700{color:#c084fc!important}
+/* Links */
+html.dark a.text-indigo-600{color:#a5b4fc!important}
+html.dark a.text-indigo-600:hover{color:#c7d2fe!important}
+html.dark a.text-purple-600{color:#c084fc!important}
+html.dark a.text-purple-600:hover{color:#d8b4fe!important}
+/* Camperas cambiadas items */
+html.dark .border-orange-100,html.dark .border-orange-200{border-color:#78350f!important}
+html.dark .bg-orange-50{background:#422006!important}
+html.dark .text-orange-800,html.dark .text-orange-500{color:#fbbf24!important}
+html.dark .bg-orange-100{background:#78350f!important}
+/* Timeline step dots */
+html.dark .pd-timeline-dot.bg-yellow-50{background:#713f12!important}
+html.dark .pd-timeline-dot.bg-blue-50{background:#1e3a5f!important}
+html.dark .pd-timeline-dot.bg-green-50{background:#064e3b!important}
+html.dark .pd-timeline-dot.bg-orange-50{background:#78350f!important}
+html.dark .pd-timeline-dot.bg-purple-50{background:#2e1065!important}
+html.dark .pd-timeline-dot.bg-emerald-50{background:#064e3b!important}
+html.dark .pd-timeline-dot.bg-amber-50{background:#78350f!important}
+html.dark .pd-timeline-dot.bg-cyan-50{background:#164e63!important}
+/* Timeline dot icons */
+html.dark .pd-timeline-dot i.text-yellow-600{color:#fbbf24!important}
+html.dark .pd-timeline-dot i.text-blue-600{color:#93c5fd!important}
+html.dark .pd-timeline-dot i.text-green-600{color:#6ee7b7!important}
+html.dark .pd-timeline-dot i.text-orange-600{color:#fb923c!important}
+html.dark .pd-timeline-dot i.text-purple-600{color:#c084fc!important}
+html.dark .pd-timeline-dot i.text-emerald-600{color:#6ee7b7!important}
+html.dark .pd-timeline-dot i.text-amber-600{color:#fbbf24!important}
+/* Next step cards */
+html.dark .bg-green-50.border-green-200{background:#064e3b!important;border-color:#065f46!important}
+html.dark .text-green-800{color:#6ee7b7!important}
+html.dark .bg-blue-50.border-blue-200{background:#1e3a5f!important;border-color:#1e40af!important}
+html.dark .text-blue-800{color:#93c5fd!important}
+html.dark .bg-amber-50.border-amber-200{background:#78350f!important;border-color:#92400e!important}
+html.dark .text-amber-800{color:#fbbf24!important}
+html.dark .bg-slate-50.border-slate-200{background:var(--pd-surface)!important;border-color:var(--pd-divider)!important}
+/* Envio state header */
+html.dark .bg-yellow-50,html.dark .bg-cyan-50{background:#713f12!important}
+html.dark .text-yellow-600{color:#fbbf24!important}
+/* General backgrounds for specific sections */
+html.dark .bg-slate-100{background:var(--pd-surface)!important}
+html.dark .text-slate-300{color:#475569!important}
+html.dark .text-slate-400{color:#94a3b8!important}
+/* Tooltips */
+html.dark [title]{color:inherit}
+/* Focus rings for dark mode */
+html.dark .focus\:ring-emerald-500:focus{--tw-ring-color:#10b981!important}
+html.dark .focus\:ring-indigo-500:focus{--tw-ring-color:#6366f1!important}
+html.dark .focus\:ring-purple-500:focus{--tw-ring-color:#a855f7!important}
+html.dark .focus\:border-emerald-500:focus{border-color:#10b981!important}
+html.dark .focus\:border-indigo-500:focus{border-color:#6366f1!important}
+html.dark .focus\:border-purple-500:focus{border-color:#a855f7!important}
+/* Correo tracking inner elements */
+html.dark .pd-correo-card .text-rose-700{color:#fca5a5!important}
+html.dark .pd-correo-card .bg-rose-50{background:#4c0519!important;border-color:#881337!important}
+html.dark .pd-correo-card .border-rose-200{border-color:#881337!important}
+/* Calendar and cliente pills (inline styles) */
+html.dark span.pd-pill[style*="background:#f1f5f9"]{background:#1e293b!important;color:#94a3b8!important;border-color:#334155!important}
+/* Fiscal section */
+html.dark .border-b.border-slate-100{border-bottom-color:var(--pd-divider)!important}
+/* Historial price table */
+html.dark .bg-slate-50.table-header,html.dark thead.bg-slate-50{background:var(--pd-surface)!important}
+html.dark thead.bg-slate-50 tr th{color:#94a3b8!important}
+html.dark .divide-y.divide-slate-100>*{border-color:var(--pd-divider)!important}
+/* Select option backgrounds */
+html.dark select option{background:#1e293b;color:#e2e8f0}
+/* Correo eventos table */
+html.dark .bg-slate-100.text-\[10px\]{background:var(--pd-surface)!important}
+/* Chart colors and dividers */
+html.dark hr,html.dark .divide-slate-100>*{border-color:var(--pd-divider)!important}
+/* ML Claims */
+html.dark .bg-amber-50.rounded-lg.px-4.py-3.border.border-amber-200{background:#422006!important;border-color:#78350f!important}
+html.dark .text-slate-800{color:#e2e8f0!important}
+/* Labels on costo inputs */
+html.dark label[class*="text-slate-600"]{color:#94a3b8!important}
+/* Sena input area */
+html.dark .border-purple-300{border-color:#581c87!important}
+html.dark .text-purple-600{color:#c084fc!important}
+/* Border colors for section separators */
+html.dark .border-slate-200{border-color:var(--pd-divider)!important}
+html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!important}
 </style>
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
   <div class="sm:flex sm:items-start sm:justify-between gap-4">
@@ -157,13 +340,13 @@ html.dark .pd-modal-header h3{color:#e2e8f0}
   </div></div>
 </div>
 {% elif u and not u.modelo %}
-<div class="pd-item-row type-producir">
-  <div class="pd-card-header"><i class="fas fa-industry"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-auto">#{{ u.pk }}</span></div>
+<div class="pd-item-row {% if u.es_arreglo %}type-arreglo{% else %}type-producir{% endif %}">
+  <div class="pd-card-header"><i class="fas {% if u.es_arreglo %}fa-tools{% else %}fa-industry{% endif %}"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-auto">#{{ u.pk }}</span></div>
   <div class="pd-card-body"><div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2"><div class="min-w-0 flex-1"><a href="{% url 'ventas:unidad_historial' u.pk %}" class="font-bold text-sm text-purple-600 hover:text-purple-800 hover:underline">{{ d.descripcion|default:u.notas_medidas|default:"Personalizada" }}</a>{% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}</div><div class="text-right shrink-0"><div class="pd-price">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
   <div class="pd-card-footer"><div class="pd-item-actions justify-end">{% if d.metodo_pago %}<span class="text-[10px] text-slate-500 mr-1 self-center">{{ d.metodo_pago.nombre }}</span>{% endif %}<a href="{% url 'ventas:detalle_delete' d.pk %}" class="pd-item-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Quitar</a></div></div>
 </div>
 {% else %}
-<div class="pd-item-row type-producir"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre</div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800">{{ d.descripcion|default:"Item libre" }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
+<div class="pd-item-row type-custom"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre</div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800">{{ d.descripcion|default:"Item libre" }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
 {% endif %}{% endwith %}{% endfor %}
 </div>{% else %}<div class="pd-empty-state"><i class="fas fa-box-open"></i><p>Este pedido aun no tiene items.</p><p class="mt-1 text-xs text-slate-400">Agregue unidades desde los botones de arriba.</p></div>{% endif %}
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">

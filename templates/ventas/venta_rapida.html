@@ -1429,6 +1429,66 @@ body.vr-active #bottom-nav { display: none !important; }
   box-shadow: 0 2px 8px rgba(79,70,229,0.25);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   TYPE-SPECIFIC OVERRIDES — chips & autocomplete inherit item type color
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Producir: color chips ── */
+.item-row.type-producir .vr-color-chip:hover {
+  border-color: #a855f7;
+  background: #faf5ff;
+}
+.item-row.type-producir .vr-color-chip.active {
+  border-color: #9333ea;
+  background: #9333ea;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(147,51,234,0.25);
+}
+
+/* ── Producir: talle chips ── */
+.item-row.type-producir .vr-talle-chip:hover {
+  border-color: #a855f7;
+  background: #faf5ff;
+}
+.item-row.type-producir .vr-talle-chip.active {
+  border-color: #9333ea;
+  background: #9333ea;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(147,51,234,0.25);
+}
+
+/* ── Producir: autocomplete option highlight ── */
+.item-row.type-producir .vr-autocomplete-option:hover,
+.item-row.type-producir .vr-autocomplete-option.highlighted {
+  background: #faf5ff;
+}
+
+/* ── Producir: autocomplete input focus ── */
+.item-row.type-producir .vr-ac-input:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.15);
+}
+
+/* ── Producir: bottom sheet option active ── */
+.item-row.type-producir .vr-bottom-sheet-option:active {
+  background: #faf5ff;
+}
+
+/* ── Custom / Libre: input focus (amber) ── */
+.item-row.type-custom .vr-input:focus,
+.item-row.type-custom .item-precio:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(217,119,6,0.15);
+}
+
+/* ── Arreglo: input & select focus (rose) ── */
+.item-row.type-arreglo .vr-input:focus,
+.item-row.type-arreglo .item-precio:focus,
+.item-row.type-arreglo .vr-select:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(225,29,72,0.15);
+}
+
 /* ── MISC ── */
 .vr-gender-dot {
   display: inline-block;
@@ -1518,8 +1578,25 @@ html.dark .item-row.type-producir,
 html.dark .item-row.type-arreglo {
   background: var(--vr-panel-bg);
 }
-html.dark .item-row .card-header {
-  border-bottom-color: var(--vr-divider);
+html.dark .item-row.type-stock .card-header {
+  background: #4f46e5;
+  color: #fff;
+  border-bottom-color: #6366f1;
+}
+html.dark .item-row.type-custom .card-header {
+  background: #d97706;
+  color: #fff;
+  border-bottom-color: #f59e0b;
+}
+html.dark .item-row.type-producir .card-header {
+  background: #9333ea;
+  color: #fff;
+  border-bottom-color: #a855f7;
+}
+html.dark .item-row.type-arreglo .card-header {
+  background: #e11d48;
+  color: #fff;
+  border-bottom-color: #f43f5e;
 }
 
 /* Chips */
@@ -1696,6 +1773,89 @@ html.dark .vr-talle-chip.active {
   color: #fff;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC OVERRIDES (Producir)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Producir: color chips */
+html.dark .item-row.type-producir .vr-color-chip:hover {
+  border-color: #a855f7;
+  background: #2e1065;
+}
+html.dark .item-row.type-producir .vr-color-chip.active {
+  border-color: #a855f7;
+  background: #9333ea;
+  color: #fff;
+}
+
+/* Producir: talle chips */
+html.dark .item-row.type-producir .vr-talle-chip:hover {
+  border-color: #a855f7;
+  background: #2e1065;
+}
+html.dark .item-row.type-producir .vr-talle-chip.active {
+  border-color: #a855f7;
+  background: #9333ea;
+  color: #fff;
+}
+
+/* Producir: autocomplete option highlight */
+html.dark .item-row.type-producir .vr-autocomplete-option:hover,
+html.dark .item-row.type-producir .vr-autocomplete-option.highlighted {
+  background: #2e1065;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC FOCUS RINGS FOR ALL TYPES
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Stock: focus rings (indigo) */
+html.dark .item-row.type-stock .vr-input:focus,
+html.dark .item-row.type-stock .item-precio:focus,
+html.dark .item-row.type-stock .vr-select:focus,
+html.dark .item-row.type-stock .vr-ac-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.3);
+}
+
+/* Custom / Libre: focus rings (amber) */
+html.dark .item-row.type-custom .vr-input:focus,
+html.dark .item-row.type-custom .item-precio:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(217,119,6,0.3);
+}
+
+/* Producir: focus rings (purple) */
+html.dark .item-row.type-producir .vr-input:focus,
+html.dark .item-row.type-producir .item-precio:focus,
+html.dark .item-row.type-producir .vr-ac-input:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.3);
+}
+
+/* Arreglo: focus rings (rose) */
+html.dark .item-row.type-arreglo .vr-input:focus,
+html.dark .item-row.type-arreglo .item-precio:focus,
+html.dark .item-row.type-arreglo .vr-select:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(225,29,72,0.3);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC AUTOCOMPLETE & SHEET HIGHLIGHTS
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Stock: autocomplete highlight (indigo dark) */
+html.dark .item-row.type-stock .vr-autocomplete-option:hover,
+html.dark .item-row.type-stock .vr-autocomplete-option.highlighted {
+  background: #1e1b4b;
+}
+
+/* Arreglo: bottom sheet option active */
+html.dark .item-row.type-arreglo .vr-bottom-sheet-option:active {
+  background: #4c0519;
+}
+
 /* Metodo chips - dark mode */
 html.dark .vr-metodo-chip {
   background: #1e293b;
@@ -1772,6 +1932,57 @@ html.dark .bg-indigo-50.border-indigo-200 {
 /* Prefill table row dividers */
 html.dark .divide-indigo-50 > :where(:not(:first-child)) {
   border-color: #1e293b !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — COLORFUL ADD BUTTONS (Stock, Libre, Producir, Arreglo)
+   ═══════════════════════════════════════════════════════════════════ */
+html.dark .vr-add-btn-stock {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #6366f1;
+}
+html.dark .vr-add-btn-stock:hover {
+  background: #4338ca;
+}
+html.dark .vr-add-btn-stock:active {
+  background: #3730a3;
+}
+
+html.dark .vr-add-btn-custom {
+  background: #d97706;
+  color: #fff;
+  border-color: #f59e0b;
+}
+html.dark .vr-add-btn-custom:hover {
+  background: #b45309;
+}
+html.dark .vr-add-btn-custom:active {
+  background: #92400e;
+}
+
+html.dark .vr-add-btn-producir {
+  background: #9333ea;
+  color: #fff;
+  border-color: #a855f7;
+}
+html.dark .vr-add-btn-producir:hover {
+  background: #7e22ce;
+}
+html.dark .vr-add-btn-producir:active {
+  background: #6b21a8;
+}
+
+html.dark .vr-add-btn-arreglo {
+  background: #e11d48;
+  color: #fff;
+  border-color: #f43f5e;
+}
+html.dark .vr-add-btn-arreglo:hover {
+  background: #be123c;
+}
+html.dark .vr-add-btn-arreglo:active {
+  background: #9f1239;
 }
 
 </style>
