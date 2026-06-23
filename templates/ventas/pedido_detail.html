@@ -4,272 +4,792 @@
 {% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
 {% block content %}
 <style>
-:root{--pd-type-stock:#4f46e5;--pd-type-stock-bg:#eef2ff;--pd-type-custom:#d97706;--pd-type-custom-bg:#fffbeb;--pd-type-producir:#9333ea;--pd-type-producir-bg:#faf5ff;--pd-type-arreglo:#e11d48;--pd-type-arreglo-bg:#fff1f2;--touch-sm:44px;--touch-md:48px;--touch-lg:56px;--r-card:.875rem;--r-btn:.625rem;--r-input:.625rem;--r-pill:9999px;--t-fast:.15s ease;--t-normal:.25s ease}
-body #app-main>section{contain:layout style;content-visibility:visible}
-.pd-page{max-width:1200px;margin:0 auto;padding-bottom:6rem}
-.pd-grid{display:grid;grid-template-columns:1fr;gap:1rem;align-items:start}
-@media(min-width:1024px){.pd-grid{grid-template-columns:1fr 360px;gap:1.25rem}}
-.pd-input{width:100%;min-height:var(--touch-md);border:1px solid #cbd5e1;border-radius:var(--r-input);padding:.5rem .75rem;font-size:.9375rem;outline:none;background:#fff;transition:border-color var(--t-fast),box-shadow var(--t-fast)}
-.pd-input:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.15)}
-.pd-select{min-height:var(--touch-md);border:1px solid #cbd5e1;border-radius:var(--r-input);padding:.5rem 2rem .5rem .75rem;font-size:.875rem;outline:none;background:#fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right .5rem center/12px;width:100%}
-.pd-select:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.15)}
-.pd-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:var(--touch-md);padding:.5rem 1rem;border-radius:var(--r-btn);font-weight:700;font-size:.875rem;cursor:pointer;border:1.5px solid transparent;transition:all var(--t-fast)}
-.pd-btn:active{transform:scale(.97)}
-.pd-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--r-pill);border:2px solid transparent;font-size:.8125rem;font-weight:600;white-space:nowrap}
-.pd-action-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:var(--touch-md);padding:.625rem 1rem;border-radius:var(--r-btn);font-size:.8125rem;font-weight:700;cursor:pointer;border:1.5px solid transparent;transition:all var(--t-fast)}
-.pd-action-btn:active{transform:scale(.96)}
-.pd-item-row{border-radius:var(--r-card);overflow:hidden}
-.pd-item-row.type-stock{border:1px solid #c7d2fe;background:#fff}
-.pd-item-row.type-custom{border:1px solid #fde68a;background:#fff}
-.pd-item-row.type-producir{border:1px solid #d8b4fe;background:#fff}
-.pd-item-row.type-arreglo{border:1px solid #fecdd3;background:#fff}
-.pd-item-row .pd-card-header{display:flex;align-items:center;gap:.5rem;padding:.5rem .875rem;font-size:.6875rem;font-weight:700;text-transform:uppercase;border-bottom:1px solid rgba(0,0,0,.04);min-height:var(--touch-sm)}
-.pd-item-row.type-stock .pd-card-header{background:var(--pd-type-stock-bg);color:var(--pd-type-stock)}
-.pd-item-row.type-custom .pd-card-header{background:var(--pd-type-custom-bg);color:var(--pd-type-custom)}
-.pd-item-row.type-producir .pd-card-header{background:var(--pd-type-producir-bg);color:var(--pd-type-producir)}
-.pd-item-row.type-arreglo .pd-card-header{background:var(--pd-type-arreglo-bg);color:var(--pd-type-arreglo)}
-.pd-item-row .pd-card-body{padding:.75rem .875rem}
-.pd-item-row .pd-card-footer{padding:.5rem .875rem .75rem;border-top:1px solid #e2e8f0}
-.pd-item-actions{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.5rem}
-.pd-item-action-btn{display:inline-flex;align-items:center;gap:.25rem;padding:.375rem .625rem;border-radius:.5rem;font-size:.6875rem;font-weight:600;cursor:pointer;border:1px solid transparent}
-.pd-add-row{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-@media(min-width:480px){.pd-add-row{grid-template-columns:repeat(3,1fr)}}
-.pd-add-btn{display:flex;align-items:center;justify-content:center;gap:.375rem;min-height:var(--touch-lg);padding:.625rem .75rem;border-radius:var(--r-card);font-size:.8125rem;font-weight:700;border:1.5px solid transparent;cursor:pointer}
-.pd-add-btn-stock{background:#eef2ff;color:#4f46e5;border-color:#c7d2fe}
-.pd-add-btn-custom{background:#fffbeb;color:#d97706;border-color:#fde68a}
-.pd-add-btn-producir{background:#faf5ff;color:#9333ea;border-color:#d8b4fe}
-.pd-add-btn-arreglo{background:#fff1f2;color:#e11d48;border-color:#fecdd3}
-.pd-panel{background:#fff;border-radius:var(--r-card);border:1px solid #e2e8f0;overflow:hidden}
-.pd-panel-header{display:flex;align-items:center;gap:.5rem;padding:.75rem 1rem;font-size:.8125rem;font-weight:700;color:#334155;cursor:pointer;min-height:var(--touch-md);border-bottom:1px solid #e2e8f0}
-.pd-panel-header:hover{background:#f8fafc}
-.pd-panel-chevron{margin-left:auto;transition:transform var(--t-fast);font-size:.75rem;color:#94a3b8}
-.pd-panel-header.open .pd-panel-chevron{transform:rotate(180deg)}
-.pd-panel-body{display:none}
-.pd-panel-body.open{display:block}
-.pd-panel-body-inner{padding:.75rem 1rem 1rem}
-.pd-panel-badge{font-size:.625rem;font-weight:600;color:#94a3b8;background:#f1f5f9;padding:.125rem .5rem;border-radius:var(--r-pill)}
-.pd-chips{display:flex;flex-wrap:wrap;gap:.375rem}
-.pd-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .625rem;border-radius:var(--r-pill);font-size:.75rem;font-weight:600;background:#f1f5f9;color:#334155;min-height:28px}
-.pd-price{font-weight:800;font-size:1.125rem;color:#059669}
-.pd-price-usd{color:#d97706}
-.pd-bottom-bar{position:fixed;bottom:.75rem;left:calc(var(--sidebar-offset,0)+1rem);right:1rem;z-index:1000;background:linear-gradient(135deg,#059669,#047857);padding:.75rem 1.25rem;display:flex;align-items:center;justify-content:space-between;box-shadow:0 -4px 20px rgba(0,0,0,.18);border-radius:1.25rem}
-.pd-bottom-bar .pd-bar-label{color:rgba(255,255,255,.75);font-size:.6875rem;font-weight:600;text-transform:uppercase}
-.pd-bottom-bar .pd-bar-amount{color:#fff;font-size:1.25rem;font-weight:800}
-.pd-bar-btn{min-height:var(--touch-lg);background:rgba(255,255,255,.2);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:var(--r-btn);padding:.5rem 1.25rem;font-weight:700;font-size:.875rem;cursor:pointer}
-.pd-bar-btn:active{transform:scale(.97)}
-.pd-bar-btn-primary{background:rgba(255,255,255,.25);border-color:rgba(255,255,255,.5)}
-@media(max-width:640px){.pd-bottom-bar{flex-direction:column;padding:.75rem;gap:.5rem;border-radius:1rem;left:.75rem;right:.75rem;bottom:.5rem}.pd-bottom-bar .pd-bar-amount{font-size:1.125rem}}
-.pd-timeline{display:flex;overflow-x:auto;padding-bottom:1rem}
-.pd-timeline-step{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:7rem;width:7rem;flex-shrink:0}
-.pd-timeline-dot{width:2.5rem;height:2.5rem;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid}
-.pd-timeline-label{margin-top:.375rem;font-size:.625rem;font-weight:700;color:#334155}
-.pd-timeline-connector{display:flex;align-items:center;height:2.5rem}
-.pd-timeline-connector .pd-timeline-line{width:1.5rem;height:2px;background:#cbd5e1}
-.pd-correo-card{border:1px solid #e2e8f0;border-radius:var(--r-card);background:#f8fafc;padding:1rem}
-.pd-correo-tracking{font-family:monospace;font-size:.875rem;font-weight:700;color:#4f46e5;background:#eef2ff;border:1px solid #c7d2fe;border-radius:.5rem;padding:.25rem .625rem;display:inline-block;user-select:all}
-.pd-modal-content{background:#fff;border-radius:var(--r-card);box-shadow:0 20px 60px rgba(0,0,0,.2);width:100%;max-width:32rem;margin:0 1rem;max-height:90vh;overflow-y:auto}
-.pd-modal-header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid #e2e8f0}
-.pd-modal-header h3{font-size:1.0625rem;font-weight:700;color:#1e293b}
-.pd-modal-close{width:var(--touch-sm);height:var(--touch-sm);display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill);color:#94a3b8;cursor:pointer;border:none}
-.pd-modal-body{padding:1.25rem}
-.pd-modal-footer{display:flex;align-items:center;justify-content:flex-end;gap:.75rem;padding:1rem 1.25rem;border-top:1px solid #e2e8f0}
-.pd-img-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
-@media(min-width:640px){.pd-img-grid{grid-template-columns:repeat(3,1fr)}}
-.pd-img-item{position:relative;border-radius:.75rem;overflow:hidden;border:1px solid #e2e8f0;aspect-ratio:1}
-.pd-img-item img{width:100%;height:100%;object-fit:cover}
-.pd-img-delete{position:absolute;top:.375rem;right:.375rem;width:1.75rem;height:1.75rem;border-radius:var(--r-pill);background:rgba(239,68,68,.8);color:#fff;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;opacity:0;font-size:.75rem}
-.pd-img-item:hover .pd-img-delete{opacity:1}
-.pd-history-entry{border:1px solid #e2e8f0;border-radius:var(--r-card);overflow:hidden}
-.pd-history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.625rem 1rem;border-bottom:1px solid #e2e8f0;font-size:.75rem}
-.pd-history-changes{padding:.75rem 1rem}
-.pd-empty-state{text-align:center;padding:2.5rem 1rem;color:#94a3b8}
-html.dark{--pd-panel-bg:#1e293b;--pd-type-stock-bg:#1e1b4b;--pd-type-custom-bg:#422006;--pd-type-producir-bg:#2e1065;--pd-type-arreglo-bg:#4c0519;--pd-divider:#334155;--pd-input-bg:#1e293b;--pd-input-border:#475569;--pd-input-text:#e2e8f0;--pd-input-placeholder:#64748b;--pd-surface:#0f172a;color-scheme:dark}
+/* ═══════════════════════════════════════════════════════════════════
+   CSS VARIABLES
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --pd-type-stock: #4f46e5;
+  --pd-type-stock-bg: #eef2ff;
+  --pd-type-custom: #d97706;
+  --pd-type-custom-bg: #fffbeb;
+  --pd-type-producir: #9333ea;
+  --pd-type-producir-bg: #faf5ff;
+  --pd-type-arreglo: #e11d48;
+  --pd-type-arreglo-bg: #fff1f2;
+  /* Touch targets */
+  --touch-sm: 44px;
+  --touch-md: 48px;
+  --touch-lg: 56px;
+  /* Radius */
+  --r-card: 0.875rem;
+  --r-btn: 0.625rem;
+  --r-input: 0.625rem;
+  --r-pill: 9999px;
+  /* Transitions */
+  --t-fast: 0.15s ease;
+  --t-normal: 0.25s ease;
+  --t-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+body #app-main > section {
+  contain: layout style;
+  content-visibility: visible;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PAGE LAYOUT
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-page { max-width: 1200px; margin: 0 auto; padding-bottom: 6rem; }
+.pd-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .pd-grid { grid-template-columns: 1fr 360px; gap: 1.25rem; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   INPUTS & SELECTS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+  background: #fff;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.pd-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+.pd-input::placeholder { color: #94a3b8; }
+
+.pd-select {
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--t-fast);
+  width: 100%;
+}
+.pd-select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BUTTONS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-md);
+  padding: 0.5rem 1rem;
+  border-radius: var(--r-btn);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-btn:active { transform: scale(0.97); }
+.pd-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+.pd-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-md);
+  padding: 0.625rem 1rem;
+  border-radius: var(--r-btn);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-action-btn:active { transform: scale(0.96); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   PILLS (Canal, Cliente, Estado pills in header)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  border: 2px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADD BUTTONS ROW
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-add-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+@media (min-width: 480px) {
+  .pd-add-row { grid-template-columns: repeat(4, 1fr); }
+}
+.pd-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--touch-lg);
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-card);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-add-btn:active { transform: scale(0.96); }
+.pd-add-btn-stock { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
+.pd-add-btn-custom { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+.pd-add-btn-producir { background: #faf5ff; color: #9333ea; border-color: #d8b4fe; }
+.pd-add-btn-arreglo { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ITEM CARDS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-item-row {
+  border-radius: var(--r-card);
+  overflow: hidden;
+  transition: box-shadow var(--t-fast), border-color var(--t-fast), opacity var(--t-normal), transform var(--t-normal);
+  animation: pdItemAppear 0.35s ease-out;
+}
+.pd-item-row.removing {
+  opacity: 0;
+  transform: translateX(100%);
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  transition: opacity 0.2s, transform 0.25s, max-height 0.35s 0.2s, margin 0.35s 0.2s, padding 0.35s 0.2s;
+}
+.pd-item-row.shake-error {
+  animation: pdShake 0.4s ease-in-out;
+}
+.pd-item-row.type-stock { border: 1px solid #c7d2fe; background: #fff; }
+.pd-item-row.type-custom { border: 1px solid #fde68a; background: #fff; }
+.pd-item-row.type-producir { border: 1px solid #d8b4fe; background: #fff; }
+.pd-item-row.type-arreglo { border: 1px solid #fecdd3; background: #fff; }
+
+/* Card header */
+.pd-item-row .pd-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid rgba(0,0,0,0.04);
+  min-height: var(--touch-sm);
+}
+.pd-item-row.type-stock .pd-card-header { background: var(--pd-type-stock-bg); color: var(--pd-type-stock); }
+.pd-item-row.type-custom .pd-card-header { background: var(--pd-type-custom-bg); color: var(--pd-type-custom); }
+.pd-item-row.type-producir .pd-card-header { background: var(--pd-type-producir-bg); color: var(--pd-type-producir); }
+.pd-item-row.type-arreglo .pd-card-header { background: var(--pd-type-arreglo-bg); color: var(--pd-type-arreglo); }
+
+.pd-item-row .pd-card-body { padding: 0.75rem 0.875rem; }
+.pd-item-row .pd-card-footer {
+  padding: 0.5rem 0.875rem 0.75rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* Item action buttons row (inside card footer) */
+.pd-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+.pd-item-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CHIPS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.pd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  min-height: 28px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   METHOD OF PAYMENT CHIPS — visual chip selectors
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-metodo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.pd-metodo-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pd-metodo-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.pd-metodo-chip:active { transform: scale(0.95); }
+.pd-metodo-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+/* Hide metodo chips on mobile, show native select */
+@media (max-width: 767px) {
+  .pd-metodo-chips { display: none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PRICE DISPLAY
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-price { font-weight: 800; font-size: 1.125rem; color: #059669; }
+.pd-price-usd { color: #d97706; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   BOTTOM BAR
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-bottom-bar {
+  position: fixed;
+  bottom: 0.75rem;
+  left: calc(var(--sidebar-offset, 0) + 1rem);
+  right: 1rem;
+  z-index: 1000;
+  background: linear-gradient(135deg, #059669, #047857);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.18);
+  border-radius: 1.25rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+}
+.pd-bottom-bar .pd-bar-label {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pd-bottom-bar .pd-bar-amount {
+  color: #fff;
+  font-size: 1.375rem;
+  font-weight: 800;
+  transition: transform var(--t-fast);
+}
+.pd-bottom-bar .pd-bar-amount.pop { transform: scale(1.08); }
+.pd-bar-btn {
+  min-height: var(--touch-lg);
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: var(--r-btn);
+  padding: 0.5rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pd-bar-btn:active { transform: scale(0.97); }
+.pd-bar-btn-primary { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.5); }
+@media (max-width: 640px) {
+  .pd-bottom-bar {
+    flex-direction: column;
+    padding: 0.75rem;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.5rem;
+  }
+  .pd-bottom-bar .pd-total-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .pd-bottom-bar .pd-bar-amount { font-size: 1.125rem; }
+  .pd-page { padding-bottom: 9rem; }
+  .pd-bar-actions { width: 100%; }
+  .pd-bar-actions .pd-bar-btn { width: 100%; justify-content: center; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANELS (Accordion)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.pd-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  min-height: var(--touch-md);
+  transition: background var(--t-fast);
+}
+.pd-panel-header:hover { background: #f8fafc; }
+.pd-panel-chevron {
+  margin-left: auto;
+  transition: transform var(--t-normal);
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.pd-panel-header.open .pd-panel-chevron { transform: rotate(180deg); }
+.pd-panel-body {
+  overflow: hidden;
+  transition: max-height var(--t-slow);
+  max-height: 0;
+  display: block;
+}
+.pd-panel-body.open {
+  max-height: 2000px;
+}
+.pd-panel-body-inner { padding: 0.75rem 1rem 1rem; }
+.pd-panel-badge {
+  font-size: 0.625rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: #e2e8f0;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TIMELINE (Envio steps)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-timeline { display: flex; overflow-x: auto; padding-bottom: 1rem; }
+.pd-timeline-step { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 7rem; width: 7rem; flex-shrink: 0; }
+.pd-timeline-dot { width: 2.5rem; height: 2.5rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid; }
+.pd-timeline-label { margin-top: 0.375rem; font-size: 0.625rem; font-weight: 700; color: #334155; }
+.pd-timeline-connector { display: flex; align-items: center; height: 2.5rem; }
+.pd-timeline-connector .pd-timeline-line { width: 1.5rem; height: 2px; background: #cbd5e1; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   CORREO ARGENTINO
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-correo-card { border: 1px solid #e2e8f0; border-radius: var(--r-card); background: #f8fafc; padding: 1rem; }
+.pd-correo-tracking { font-family: monospace; font-size: 0.875rem; font-weight: 700; color: #4f46e5; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 0.5rem; padding: 0.25rem 0.625rem; display: inline-block; user-select: all; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   MODALS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-modal-content { background: #fff; border-radius: var(--r-card); box-shadow: 0 20px 60px rgba(0,0,0,0.2); width: 100%; max-width: 32rem; margin: 0 1rem; max-height: 90vh; overflow-y: auto; }
+.pd-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; }
+.pd-modal-header h3 { font-size: 1.0625rem; font-weight: 700; color: #1e293b; line-height: 1.3; }
+.pd-modal-close { width: var(--touch-sm); height: var(--touch-sm); display: flex; align-items: center; justify-content: center; border-radius: var(--r-pill); color: #94a3b8; cursor: pointer; border: none; background: transparent; transition: background var(--t-fast); }
+.pd-modal-close:hover { background: #f1f5f9; color: #64748b; }
+.pd-modal-body { padding: 1.25rem; }
+.pd-modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   IMAGES
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-img-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+@media (min-width: 640px) { .pd-img-grid { grid-template-columns: repeat(3, 1fr); } }
+.pd-img-item { position: relative; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0; aspect-ratio: 1; }
+.pd-img-item img { width: 100%; height: 100%; object-fit: cover; }
+.pd-img-delete { position: absolute; top: 0.375rem; right: 0.375rem; width: 1.75rem; height: 1.75rem; border-radius: var(--r-pill); background: rgba(239,68,68,0.8); color: #fff; display: flex; align-items: center; justify-content: center; border: none; cursor: pointer; opacity: 0; font-size: 0.75rem; transition: opacity var(--t-fast); }
+.pd-img-item:hover .pd-img-delete { opacity: 1; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   HISTORY
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-history-entry { border: 1px solid #e2e8f0; border-radius: var(--r-card); overflow: hidden; }
+.pd-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border-bottom: 1px solid #e2e8f0; font-size: 0.75rem; }
+.pd-history-changes { padding: 0.75rem 1rem; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   EMPTY STATE
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-empty-state { text-align: center; padding: 2.5rem 1rem; color: #94a3b8; }
+.pd-empty-state i { font-size: 2.5rem; margin-bottom: 0.75rem; opacity: 0.5; }
+.pd-empty-state p { font-size: 0.9375rem; margin: 0; }
+.pd-empty-state .pd-empty-sub { font-size: 0.75rem; margin-top: 0.5rem; opacity: 0.7; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ANIMATIONS
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes pdItemAppear {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pdShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE
+   ═══════════════════════════════════════════════════════════════════ */
+html.dark {
+  --pd-panel-bg: #1e293b;
+  --pd-panel-border: #334155;
+  --pd-input-bg: #1e293b;
+  --pd-input-border: #475569;
+  --pd-input-text: #e2e8f0;
+  --pd-input-placeholder: #64748b;
+  --pd-surface: #0f172a;
+  --pd-divider: #334155;
+  --pd-type-stock-bg: #1e1b4b;
+  --pd-type-custom-bg: #422006;
+  --pd-type-producir-bg: #2e1065;
+  --pd-type-arreglo-bg: #4c0519;
+  color-scheme: dark;
+}
+
 /* Layout backgrounds */
-html.dark .bg-white{background:#1e293b!important}
-html.dark .border-slate-200,html.dark .border-slate-100{border-color:var(--pd-divider)!important}
-html.dark .text-slate-800,html.dark .text-slate-700,html.dark .h1,html.dark h1{color:#e2e8f0}
-html.dark .text-slate-500,html.dark .text-slate-400,html.dark .text-slate-600{color:#94a3b8!important}
+html.dark .bg-white { background: #1e293b !important; }
+html.dark .border-slate-200, html.dark .border-slate-100 { border-color: var(--pd-divider) !important; }
+html.dark .text-slate-800, html.dark h1 { color: #e2e8f0; }
+html.dark .text-slate-500, html.dark .text-slate-400, html.dark .text-slate-600 { color: #94a3b8 !important; }
+html.dark .text-slate-700 { color: #cbd5e1 !important; }
+
 /* Inputs */
-html.dark .pd-input,html.dark .pd-client-field,html.dark input.border-slate-300{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
-html.dark .pd-input::placeholder{color:var(--pd-input-placeholder)}
-html.dark .pd-select,html.dark select.border-slate-300{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
-html.dark .pd-select,html.dark select.border-slate-300{background:var(--pd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right .5rem center/12px}
-/* Cards & Items */
-html.dark .pd-panel{background:var(--pd-panel-bg);border-color:var(--pd-divider)}
-html.dark .pd-panel-header{color:#94a3b8;border-bottom-color:var(--pd-divider)}
-html.dark .pd-panel-header:hover{background:var(--pd-surface)}
-html.dark .pd-item-row.type-stock,html.dark .pd-item-row.type-custom,html.dark .pd-item-row.type-producir,html.dark .pd-item-row.type-arreglo{background:var(--pd-panel-bg)}
-html.dark .pd-item-row.type-stock .pd-card-header{background:#4f46e5;color:#fff;border-bottom-color:#6366f1}
-html.dark .pd-item-row.type-custom .pd-card-header{background:#d97706;color:#fff;border-bottom-color:#f59e0b}
-html.dark .pd-item-row.type-producir .pd-card-header{background:#9333ea;color:#fff;border-bottom-color:#a855f7}
-html.dark .pd-item-row.type-arreglo .pd-card-header{background:#e11d48;color:#fff;border-bottom-color:#f43f5e}
-html.dark .pd-item-row .pd-card-footer,html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!important}
-html.dark .bg-slate-50,html.dark details.rounded-xl.border.border-slate-200{background:var(--pd-surface)!important;border-color:var(--pd-divider)!important}
-/* Price */
-html.dark .pd-price{color:#7dd3fc}
-html.dark .pd-price-usd{color:#6ee7b7}
-/* Chips */
-html.dark .pd-chip,html.dark span.bg-slate-100{background:#334155;color:#cbd5e1}
-/* Add buttons — colorful filled style in dark mode */
-html.dark .pd-add-btn-stock{background:#4f46e5;color:#fff;border-color:#6366f1}
-html.dark .pd-add-btn-stock:hover{background:#4338ca}
-html.dark .pd-add-btn-stock:active{background:#3730a3}
-html.dark .pd-add-btn-custom{background:#d97706;color:#fff;border-color:#f59e0b}
-html.dark .pd-add-btn-custom:hover{background:#b45309}
-html.dark .pd-add-btn-custom:active{background:#92400e}
-html.dark .pd-add-btn-producir{background:#9333ea;color:#fff;border-color:#a855f7}
-html.dark .pd-add-btn-producir:hover{background:#7e22ce}
-html.dark .pd-add-btn-producir:active{background:#6b21a8}
-html.dark .pd-add-btn-arreglo{background:#e11d48;color:#fff;border-color:#f43f5e}
-html.dark .pd-add-btn-arreglo:hover{background:#be123c}
-html.dark .pd-add-btn-arreglo:active{background:#9f1239}
-/* Correo tracking */
-html.dark .pd-correo-card{background:var(--pd-surface);border-color:var(--pd-divider)}
-html.dark .pd-correo-tracking{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
-/* History */
-html.dark .pd-history-entry,html.dark .pd-history-meta{border-color:var(--pd-divider)}
-html.dark .pd-history-meta{background:var(--pd-surface);border-bottom-color:var(--pd-divider)}
-html.dark .pd-history-changes{background:var(--pd-panel-bg)}
-/* Modals */
-html.dark .pd-modal-content{background:var(--pd-panel-bg)}
-html.dark .pd-modal-header{border-bottom-color:var(--pd-divider)}
-html.dark .pd-modal-header h3{color:#e2e8f0}
-html.dark .pd-modal-footer,html.dark .border-t.border-slate-200{border-top-color:var(--pd-divider)!important}
-html.dark .pd-modal-close:hover{background:#334155;color:#cbd5e1}
-html.dark .pd-modal-body,.pd-modal-content .pd-modal-body{background:var(--pd-panel-bg)}
-/* Images */
-html.dark .pd-img-item{background:var(--pd-surface);border-color:var(--pd-divider)}
+html.dark .pd-input, html.dark .pd-client-field, html.dark input.border-slate-300 {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+html.dark .pd-input::placeholder { color: var(--pd-input-placeholder); }
+html.dark .pd-select, html.dark select.border-slate-300 {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+html.dark .pd-select { background: var(--pd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px; }
+
 /* Items edit fields */
-html.dark input.w-24,html.dark select.max-w-\[8rem\],html.dark select[name="moneda"]{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+html.dark input.w-24, html.dark select.max-w-\[8rem\], html.dark select[name="moneda"] {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+
+/* Cards & Items */
+html.dark .pd-panel { background: var(--pd-panel-bg); border-color: var(--pd-panel-border); }
+html.dark .pd-panel-header { color: #94a3b8; border-bottom-color: var(--pd-divider); }
+html.dark .pd-panel-header:hover { background: var(--pd-surface); }
+html.dark .pd-item-row.type-stock, html.dark .pd-item-row.type-custom, html.dark .pd-item-row.type-producir, html.dark .pd-item-row.type-arreglo { background: var(--pd-panel-bg); }
+html.dark .pd-item-row.type-stock .pd-card-header { background: #4f46e5; color: #fff; border-bottom-color: #6366f1; }
+html.dark .pd-item-row.type-custom .pd-card-header { background: #d97706; color: #fff; border-bottom-color: #f59e0b; }
+html.dark .pd-item-row.type-producir .pd-card-header { background: #9333ea; color: #fff; border-bottom-color: #a855f7; }
+html.dark .pd-item-row.type-arreglo .pd-card-header { background: #e11d48; color: #fff; border-bottom-color: #f43f5e; }
+html.dark .pd-item-row .pd-card-footer, html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
+
+/* Price */
+html.dark .pd-price { color: #7dd3fc; }
+html.dark .pd-price-usd { color: #6ee7b7; }
+
+/* Chips */
+html.dark .pd-chip, html.dark span.bg-slate-100 { background: #334155; color: #cbd5e1; }
+
+/* Metodo chips */
+html.dark .pd-metodo-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .pd-metodo-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .pd-metodo-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
+/* Add buttons — colorful filled style in dark mode */
+html.dark .pd-add-btn-stock { background: #4f46e5; color: #fff; border-color: #6366f1; }
+html.dark .pd-add-btn-stock:hover { background: #4338ca; }
+html.dark .pd-add-btn-stock:active { background: #3730a3; }
+html.dark .pd-add-btn-custom { background: #d97706; color: #fff; border-color: #f59e0b; }
+html.dark .pd-add-btn-custom:hover { background: #b45309; }
+html.dark .pd-add-btn-custom:active { background: #92400e; }
+html.dark .pd-add-btn-producir { background: #9333ea; color: #fff; border-color: #a855f7; }
+html.dark .pd-add-btn-producir:hover { background: #7e22ce; }
+html.dark .pd-add-btn-producir:active { background: #6b21a8; }
+html.dark .pd-add-btn-arreglo { background: #e11d48; color: #fff; border-color: #f43f5e; }
+html.dark .pd-add-btn-arreglo:hover { background: #be123c; }
+html.dark .pd-add-btn-arreglo:active { background: #9f1239; }
+
+/* Bottom bar */
+@media (max-width: 640px) {
+  html.dark .pd-bottom-bar { background: linear-gradient(135deg, #047857, #065f46); }
+}
+
+/* Correo tracking */
+html.dark .pd-correo-card { background: var(--pd-surface); border-color: var(--pd-divider); }
+html.dark .pd-correo-tracking { background: #1e1b4b; color: #a5b4fc; border-color: #3730a3; }
+
+/* History */
+html.dark .pd-history-entry, html.dark .pd-history-meta { border-color: var(--pd-divider); }
+html.dark .pd-history-meta { background: var(--pd-surface); border-bottom-color: var(--pd-divider); }
+html.dark .pd-history-changes { background: var(--pd-panel-bg); }
+
+/* Modals */
+html.dark .pd-modal-content { background: var(--pd-panel-bg); }
+html.dark .pd-modal-header { border-bottom-color: var(--pd-divider); }
+html.dark .pd-modal-header h3 { color: #e2e8f0; }
+html.dark .pd-modal-footer { border-top-color: var(--pd-divider) !important; }
+html.dark .pd-modal-close:hover { background: #334155; color: #cbd5e1; }
+html.dark .pd-modal-body { background: var(--pd-panel-bg); }
+
+/* Images */
+html.dark .pd-img-item { background: var(--pd-surface); border-color: var(--pd-divider); }
+
 /* Empty state */
-html.dark .pd-empty-state i{color:#334155}
-html.dark .pd-empty-state p{color:#64748b}
+html.dark .pd-empty-state i { color: #334155; }
+html.dark .pd-empty-state p { color: #64748b; }
+
 /* Timeline */
-html.dark .pd-timeline-label{color:#94a3b8}
-html.dark .pd-timeline-date{color:#64748b}
-html.dark .pd-timeline-connector .pd-timeline-line{background:#334155}
+html.dark .pd-timeline-label { color: #94a3b8; }
+html.dark .pd-timeline-date { color: #64748b; }
+html.dark .pd-timeline-connector .pd-timeline-line { background: #334155; }
+
 /* Next step cards */
-html.dark .pd-next-step-card input,html.dark .pd-next-step-card select{background:var(--pd-input-bg);border-color:var(--pd-input-border);color:var(--pd-input-text)}
+html.dark .pd-next-step-card input, html.dark .pd-next-step-card select { background: var(--pd-input-bg); border-color: var(--pd-input-border); color: var(--pd-input-text); }
+
 /* Pagos section */
-html.dark .bg-purple-50{background:#3b0764!important;border-color:#581c87!important}
-html.dark .text-purple-700,html.dark .text-purple-600{color:#c084fc!important}
-html.dark .text-amber-700,html.dark .text-amber-600{color:#fbbf24!important}
-html.dark .text-indigo-700,html.dark .text-indigo-600{color:#a5b4fc!important}
-html.dark .text-emerald-700,html.dark .text-emerald-600{color:#6ee7b7!important}
-html.dark .bg-indigo-50{background:#1e1b4b!important;border-color:#3730a3!important}
-html.dark .bg-amber-50{background:#422006!important;border-color:#78350f!important}
-html.dark .bg-emerald-50{background:#064e3b!important;border-color:#065f46!important}
-html.dark .bg-slate-50{background:var(--pd-surface)!important}
+html.dark .bg-purple-50 { background: #3b0764 !important; border-color: #581c87 !important; }
+html.dark .text-purple-700, html.dark .text-purple-600 { color: #c084fc !important; }
+html.dark .text-amber-700, html.dark .text-amber-600 { color: #fbbf24 !important; }
+html.dark .text-indigo-700, html.dark .text-indigo-600 { color: #a5b4fc !important; }
+html.dark .text-emerald-700, html.dark .text-emerald-600 { color: #6ee7b7 !important; }
+html.dark .bg-indigo-50 { background: #1e1b4b !important; border-color: #3730a3 !important; }
+html.dark .bg-amber-50 { background: #422006 !important; border-color: #78350f !important; }
+html.dark .bg-emerald-50 { background: #064e3b !important; border-color: #065f46 !important; }
+html.dark .bg-slate-50 { background: var(--pd-surface) !important; }
+
 /* Item action buttons */
-html.dark .pd-item-action-btn[style*="background:#fef3c7"]{background:#422006!important;color:#fbbf24!important;border-color:#78350f!important}
-html.dark .pd-item-action-btn[style*="background:#f3e8ff"]{background:#2e1065!important;color:#c084fc!important;border-color:#581c87!important}
-html.dark .pd-item-action-btn[style*="background:#fce7f3"]{background:#4c0519!important;color:#fda4af!important;border-color:#881337!important}
-html.dark .pd-item-action-btn[style*="background:#fef2f2"]{background:#4c0519!important;color:#fca5a5!important;border-color:#881337!important}
-html.dark .pd-item-action-btn[style*="background:#d1fae5"]{background:#064e3b!important;color:#6ee7b7!important;border-color:#065f46!important}
-/* Modals inner elements */
-html.dark .bg-amber-50.border.border-amber-200{background:#422006!important;border-color:#78350f!important}
-html.dark .text-amber-800{color:#fbbf24!important}
+html.dark .pd-item-action-btn[style*="background:#fef3c7"] { background: #422006 !important; color: #fbbf24 !important; border-color: #78350f !important; }
+html.dark .pd-item-action-btn[style*="background:#f3e8ff"] { background: #2e1065 !important; color: #c084fc !important; border-color: #581c87 !important; }
+html.dark .pd-item-action-btn[style*="background:#fce7f3"] { background: #4c0519 !important; color: #fda4af !important; border-color: #881337 !important; }
+html.dark .pd-item-action-btn[style*="background:#fef2f2"] { background: #4c0519 !important; color: #fca5a5 !important; border-color: #881337 !important; }
+html.dark .pd-item-action-btn[style*="background:#d1fae5"] { background: #064e3b !important; color: #6ee7b7 !important; border-color: #065f46 !important; }
+
 /* BADGES - Production status badges in item cards */
-html.dark .bg-amber-100.text-amber-700{background:#78350f!important;color:#fbbf24!important}
-html.dark .bg-yellow-100.text-yellow-700{background:#713f12!important;color:#fde047!important}
-html.dark .bg-blue-100.text-blue-700{background:#1e3a5f!important;color:#93c5fd!important}
-html.dark .bg-emerald-100.text-emerald-700{background:#064e3b!important;color:#6ee7b7!important}
-html.dark .bg-green-100.text-green-700{background:#064e3b!important;color:#6ee7b7!important}
-/* Badges that match specific text */
-html.dark span[class*="bg-amber-100"][class*="text-amber-700"]{background:#78350f!important;color:#fbbf24!important}
-html.dark span[class*="bg-yellow-100"][class*="text-yellow-700"]{background:#713f12!important;color:#fde047!important}
+html.dark .bg-amber-100.text-amber-700 { background: #78350f !important; color: #fbbf24 !important; }
+html.dark .bg-yellow-100.text-yellow-700 { background: #713f12 !important; color: #fde047 !important; }
+html.dark .bg-blue-100.text-blue-700 { background: #1e3a5f !important; color: #93c5fd !important; }
+html.dark .bg-emerald-100.text-emerald-700 { background: #064e3b !important; color: #6ee7b7 !important; }
+html.dark .bg-green-100.text-green-700 { background: #064e3b !important; color: #6ee7b7 !important; }
+
 /* Labels inline */
-html.dark .text-slate-500{color:#94a3b8!important}
-html.dark .text-slate-600,html.dark label.text-\[11px\]{color:#94a3b8!important}
-html.dark .text-slate-700{color:#cbd5e1!important}
+html.dark label.text-\[11px\] { color: #94a3b8 !important; }
+
 /* Details/Summary */
-html.dark details summary .text-slate-700{color:#94a3b8!important}
-html.dark details summary:hover{background:rgba(51,65,85,0.7)!important}
+html.dark details summary .text-slate-700 { color: #94a3b8 !important; }
+html.dark details summary:hover { background: rgba(51,65,85,0.7) !important; }
+
 /* Production notes */
-html.dark .bg-purple-50{background:#2e1065!important;border-color:#581c87!important}
-html.dark .text-purple-900{color:#c084fc!important}
-html.dark .border-purple-100{border-color:#581c87!important}
-html.dark .text-purple-700{color:#c084fc!important}
+html.dark .bg-purple-50 { background: #2e1065 !important; border-color: #581c87 !important; }
+html.dark .text-purple-900 { color: #c084fc !important; }
+html.dark .border-purple-100 { border-color: #581c87 !important; }
+html.dark .text-purple-700 { color: #c084fc !important; }
+
 /* Links */
-html.dark a.text-indigo-600{color:#a5b4fc!important}
-html.dark a.text-indigo-600:hover{color:#c7d2fe!important}
-html.dark a.text-purple-600{color:#c084fc!important}
-html.dark a.text-purple-600:hover{color:#d8b4fe!important}
-/* Camperas cambiadas items */
-html.dark .border-orange-100,html.dark .border-orange-200{border-color:#78350f!important}
-html.dark .bg-orange-50{background:#422006!important}
-html.dark .text-orange-800,html.dark .text-orange-500{color:#fbbf24!important}
-html.dark .bg-orange-100{background:#78350f!important}
+html.dark a.text-indigo-600 { color: #a5b4fc !important; }
+html.dark a.text-indigo-600:hover { color: #c7d2fe !important; }
+html.dark a.text-purple-600 { color: #c084fc !important; }
+html.dark a.text-purple-600:hover { color: #d8b4fe !important; }
+
+/* Cambio & Camperas cambiadas items — panels with inline amber/orange styles */
+html.dark #pedido-cambio.pd-panel { border-color: #78350f !important; }
+html.dark #pedido-cambio .pd-panel-header { background: #422006 !important; border-bottom-color: #78350f !important; }
+html.dark #pedido-cambio .pd-panel-header i { color: #fbbf24 !important; }
+html.dark #pedido-cambio .pd-panel-header span { color: #fde68a !important; }
+html.dark .border-orange-100, html.dark .border-orange-200 { border-color: #78350f !important; }
+html.dark .bg-orange-50 { background: #422006 !important; }
+html.dark .text-orange-800, html.dark .text-orange-500 { color: #fbbf24 !important; }
+html.dark .bg-orange-100 { background: #78350f !important; }
+
 /* Timeline step dots */
-html.dark .pd-timeline-dot.bg-yellow-50{background:#713f12!important}
-html.dark .pd-timeline-dot.bg-blue-50{background:#1e3a5f!important}
-html.dark .pd-timeline-dot.bg-green-50{background:#064e3b!important}
-html.dark .pd-timeline-dot.bg-orange-50{background:#78350f!important}
-html.dark .pd-timeline-dot.bg-purple-50{background:#2e1065!important}
-html.dark .pd-timeline-dot.bg-emerald-50{background:#064e3b!important}
-html.dark .pd-timeline-dot.bg-amber-50{background:#78350f!important}
-html.dark .pd-timeline-dot.bg-cyan-50{background:#164e63!important}
+html.dark .pd-timeline-dot.bg-yellow-50 { background: #713f12 !important; }
+html.dark .pd-timeline-dot.bg-blue-50 { background: #1e3a5f !important; }
+html.dark .pd-timeline-dot.bg-green-50 { background: #064e3b !important; }
+html.dark .pd-timeline-dot.bg-orange-50 { background: #78350f !important; }
+html.dark .pd-timeline-dot.bg-purple-50 { background: #2e1065 !important; }
+html.dark .pd-timeline-dot.bg-emerald-50 { background: #064e3b !important; }
+html.dark .pd-timeline-dot.bg-amber-50 { background: #78350f !important; }
+html.dark .pd-timeline-dot.bg-cyan-50 { background: #164e63 !important; }
+
 /* Timeline dot icons */
-html.dark .pd-timeline-dot i.text-yellow-600{color:#fbbf24!important}
-html.dark .pd-timeline-dot i.text-blue-600{color:#93c5fd!important}
-html.dark .pd-timeline-dot i.text-green-600{color:#6ee7b7!important}
-html.dark .pd-timeline-dot i.text-orange-600{color:#fb923c!important}
-html.dark .pd-timeline-dot i.text-purple-600{color:#c084fc!important}
-html.dark .pd-timeline-dot i.text-emerald-600{color:#6ee7b7!important}
-html.dark .pd-timeline-dot i.text-amber-600{color:#fbbf24!important}
+html.dark .pd-timeline-dot i.text-yellow-600 { color: #fbbf24 !important; }
+html.dark .pd-timeline-dot i.text-blue-600 { color: #93c5fd !important; }
+html.dark .pd-timeline-dot i.text-green-600 { color: #6ee7b7 !important; }
+html.dark .pd-timeline-dot i.text-orange-600 { color: #fb923c !important; }
+html.dark .pd-timeline-dot i.text-purple-600 { color: #c084fc !important; }
+html.dark .pd-timeline-dot i.text-emerald-600 { color: #6ee7b7 !important; }
+html.dark .pd-timeline-dot i.text-amber-600 { color: #fbbf24 !important; }
+
 /* Next step cards */
-html.dark .bg-green-50.border-green-200{background:#064e3b!important;border-color:#065f46!important}
-html.dark .text-green-800{color:#6ee7b7!important}
-html.dark .bg-blue-50.border-blue-200{background:#1e3a5f!important;border-color:#1e40af!important}
-html.dark .text-blue-800{color:#93c5fd!important}
-html.dark .bg-amber-50.border-amber-200{background:#78350f!important;border-color:#92400e!important}
-html.dark .text-amber-800{color:#fbbf24!important}
-html.dark .bg-slate-50.border-slate-200{background:var(--pd-surface)!important;border-color:var(--pd-divider)!important}
+html.dark .bg-green-50.border-green-200 { background: #064e3b !important; border-color: #065f46 !important; }
+html.dark .text-green-800 { color: #6ee7b7 !important; }
+html.dark .bg-blue-50.border-blue-200 { background: #1e3a5f !important; border-color: #1e40af !important; }
+html.dark .text-blue-800 { color: #93c5fd !important; }
+html.dark .bg-amber-50.border-amber-200 { background: #78350f !important; border-color: #92400e !important; }
+html.dark .text-amber-800 { color: #fbbf24 !important; }
+html.dark .bg-slate-50.border-slate-200 { background: var(--pd-surface) !important; border-color: var(--pd-divider) !important; }
+
 /* Envio state header */
-html.dark .bg-yellow-50,html.dark .bg-cyan-50{background:#713f12!important}
-html.dark .text-yellow-600{color:#fbbf24!important}
+html.dark .bg-yellow-50, html.dark .bg-cyan-50 { background: #713f12 !important; }
+html.dark .text-yellow-600 { color: #fbbf24 !important; }
+
 /* General backgrounds for specific sections */
-html.dark .bg-slate-100{background:var(--pd-surface)!important}
-html.dark .text-slate-300{color:#475569!important}
-html.dark .text-slate-400{color:#94a3b8!important}
+html.dark .bg-slate-100 { background: var(--pd-surface) !important; }
+html.dark .text-slate-300 { color: #475569 !important; }
+html.dark .text-slate-400 { color: #94a3b8 !important; }
+html.dark .text-slate-800 { color: #e2e8f0 !important; }
+
 /* Tooltips */
-html.dark [title]{color:inherit}
+html.dark [title] { color: inherit; }
+
 /* Focus rings for dark mode */
-html.dark .focus\:ring-emerald-500:focus{--tw-ring-color:#10b981!important}
-html.dark .focus\:ring-indigo-500:focus{--tw-ring-color:#6366f1!important}
-html.dark .focus\:ring-purple-500:focus{--tw-ring-color:#a855f7!important}
-html.dark .focus\:border-emerald-500:focus{border-color:#10b981!important}
-html.dark .focus\:border-indigo-500:focus{border-color:#6366f1!important}
-html.dark .focus\:border-purple-500:focus{border-color:#a855f7!important}
+html.dark .focus\:ring-emerald-500:focus { --tw-ring-color: #10b981 !important; }
+html.dark .focus\:ring-indigo-500:focus { --tw-ring-color: #6366f1 !important; }
+html.dark .focus\:ring-purple-500:focus { --tw-ring-color: #a855f7 !important; }
+html.dark .focus\:border-emerald-500:focus { border-color: #10b981 !important; }
+html.dark .focus\:border-indigo-500:focus { border-color: #6366f1 !important; }
+html.dark .focus\:border-purple-500:focus { border-color: #a855f7 !important; }
+
 /* Correo tracking inner elements */
-html.dark .pd-correo-card .text-rose-700{color:#fca5a5!important}
-html.dark .pd-correo-card .bg-rose-50{background:#4c0519!important;border-color:#881337!important}
-html.dark .pd-correo-card .border-rose-200{border-color:#881337!important}
+html.dark .pd-correo-card .text-rose-700 { color: #fca5a5 !important; }
+html.dark .pd-correo-card .bg-rose-50 { background: #4c0519 !important; border-color: #881337 !important; }
+html.dark .pd-correo-card .border-rose-200 { border-color: #881337 !important; }
+
 /* Calendar and cliente pills (inline styles) */
-html.dark span.pd-pill[style*="background:#f1f5f9"]{background:#1e293b!important;color:#94a3b8!important;border-color:#334155!important}
+html.dark span.pd-pill[style*="background:#f1f5f9"] { background: #1e293b !important; color: #94a3b8 !important; border-color: #334155 !important; }
+
 /* Fiscal section */
-html.dark .border-b.border-slate-100{border-bottom-color:var(--pd-divider)!important}
+html.dark .border-b.border-slate-100 { border-bottom-color: var(--pd-divider) !important; }
+
 /* Historial price table */
-html.dark .bg-slate-50.table-header,html.dark thead.bg-slate-50{background:var(--pd-surface)!important}
-html.dark thead.bg-slate-50 tr th{color:#94a3b8!important}
-html.dark .divide-y.divide-slate-100>*{border-color:var(--pd-divider)!important}
+html.dark .bg-slate-50.table-header, html.dark thead.bg-slate-50 { background: var(--pd-surface) !important; }
+html.dark thead.bg-slate-50 tr th { color: #94a3b8 !important; }
+html.dark .divide-y.divide-slate-100 > * { border-color: var(--pd-divider) !important; }
+
 /* Select option backgrounds */
-html.dark select option{background:#1e293b;color:#e2e8f0}
+html.dark select option { background: #1e293b; color: #e2e8f0; }
+
 /* Correo eventos table */
-html.dark .bg-slate-100.text-\[10px\]{background:var(--pd-surface)!important}
+html.dark .bg-slate-100.text-\[10px\] { background: var(--pd-surface) !important; }
+
 /* Chart colors and dividers */
-html.dark hr,html.dark .divide-slate-100>*{border-color:var(--pd-divider)!important}
+html.dark hr, html.dark .divide-slate-100 > * { border-color: var(--pd-divider) !important; }
+
 /* ML Claims */
-html.dark .bg-amber-50.rounded-lg.px-4.py-3.border.border-amber-200{background:#422006!important;border-color:#78350f!important}
-html.dark .text-slate-800{color:#e2e8f0!important}
+html.dark .bg-amber-50.rounded-lg.px-4.py-3.border.border-amber-200 { background: #422006 !important; border-color: #78350f !important; }
+
 /* Labels on costo inputs */
-html.dark label[class*="text-slate-600"]{color:#94a3b8!important}
+html.dark label[class*="text-slate-600"] { color: #94a3b8 !important; }
+
 /* Sena input area */
-html.dark .border-purple-300{border-color:#581c87!important}
-html.dark .text-purple-600{color:#c084fc!important}
+html.dark .border-purple-300 { border-color: #581c87 !important; }
+html.dark .text-purple-600 { color: #c084fc !important; }
+
 /* Border colors for section separators */
-html.dark .border-slate-200{border-color:var(--pd-divider)!important}
-html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!important}
+html.dark .border-slate-200 { border-color: var(--pd-divider) !important; }
+html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
 </style>
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
   <div class="sm:flex sm:items-start sm:justify-between gap-4">
@@ -300,10 +820,17 @@ html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!importan
 </div>
 <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="edit_pedido" value="1"></form>
 <div class="pd-page"><div class="pd-grid"><div class="space-y-3">
+{% if pedido.estado_envio %}<div id="pedido-envio" class="pd-panel"><div class="pd-panel-header open" onclick="this.classList.toggle('open');var b=this.nextElementSibling;b.classList.toggle('open');"><i class="fas fa-shipping-fast" style="color:#0284c7;"></i><span>Flujo de Envio</span><span class="pd-panel-badge">{{ pedido.get_estado_envio_display }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-4">
+<div class="rounded-xl p-4 text-sm font-bold {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-50 text-green-800 border border-green-200{% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-blue-50 text-blue-800 border border-blue-200{% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}bg-orange-50 text-orange-800 border border-orange-200{% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-slate-50 text-slate-700 border border-slate-200{% endif %}"><i class="fas fa-info-circle mr-1.5"></i> Estado actual: <strong>{{ pedido.get_estado_envio_display }}</strong>{% if movimientos %}<span class="ml-2 text-xs opacity-60 font-normal">({{ movimientos|length }} movimiento{{ movimientos|length|pluralize:'s' }})</span>{% endif %}</div>
+{% if movimientos %}<div class="pd-timeline">{% for m in movimientos %}<div class="pd-timeline-step"><div class="pd-timeline-dot {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400{% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400{% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500{% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400{% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400{% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400{% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400{% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400{% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400{% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500{% else %}bg-slate-50 border-slate-300{% endif %}">{% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-sm"></i>{% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-circle text-slate-400 text-sm"></i>{% endif %}</div><span class="pd-timeline-label">{{ m.get_estado_display }}</span><span class="pd-timeline-date">{{ m.fecha|date:"d/m H:i" }}</span>{% if m.costo > 0 %}<span class="pd-timeline-cost">${{ m.costo|pesos }}</span>{% endif %}</div>{% if not forloop.last %}<div class="pd-timeline-connector"><div class="pd-timeline-line"></div><i class="fas fa-chevron-right"></i></div>{% endif %}{% endfor %}</div>{% endif %}
+{% if movimientos_con_seguimiento %}<div class="border-t border-slate-200 pt-4 space-y-3"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-mail-bulk text-amber-500"></i> Seguimiento Correo Argentino</h4>{% for m in movimientos_con_seguimiento %}<div class="pd-correo-card correo-movimiento-card" data-movimiento-id="{{ m.pk }}"><div class="flex items-start justify-between gap-3 flex-wrap"><div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="pd-correo-tracking">{{ m.numero_seguimiento }}</span><form method="post" action="{% url 'ventas:movimiento_correo_refresh' m.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-envio"><button type="submit" class="pd-item-action-btn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;"><i class="fas fa-sync-alt"></i> Refrescar</button></form></div><p class="mt-1.5 text-[11px] text-slate-500 correo-consulta-display">{% if m.correo_consultado_en %}Ultima consulta: <span class="font-semibold text-slate-700">{{ m.correo_consultado_en|date:"d/m/Y H:i" }}</span>{% else %}<span class="italic text-slate-400">Aun no se consulto.</span>{% endif %}</p></div><div class="correo-estado-display text-right shrink-0">{% if m.correo_estado %}<div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Ultimo estado</div><div class="text-sm font-bold text-emerald-700 max-w-[16rem]">{{ m.correo_estado }}</div>{% endif %}</div></div><div class="correo-error-display">{% if m.correo_error %}<div class="mt-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> {{ m.correo_error }}</div>{% endif %}</div><div class="correo-eventos-display mt-2">{% if m.correo_eventos_json %}<details><summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800"><i class="fas fa-list-ul mr-1"></i> Ver eventos ({{ m.correo_eventos_json|length }})</summary><div class="mt-2 overflow-hidden rounded-lg border border-slate-200"><table class="w-full text-xs"><thead class="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2 text-left">Fecha</th><th class="px-3 py-2 text-left">Estado</th><th class="px-3 py-2 text-left">Ubicacion</th></tr></thead><tbody class="divide-y divide-slate-100 bg-white">{% for ev in m.correo_eventos_json %}<tr><td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">{{ ev.fecha|default:"--" }}</td><td class="px-3 py-1.5 text-slate-800 font-semibold">{{ ev.estado|default:"--" }}</td><td class="px-3 py-1.5 text-slate-500">{{ ev.sucursal|default:"--" }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}</div><div class="correo-acciones-display mt-2"></div>{% if m.correo_etiqueta_pdf %}<div class="mt-2"><a href="{{ m.correo_etiqueta_pdf.url }}" target="_blank" class="pd-item-action-btn" style="background:#d1fae5;color:#065f46;border-color:#a7f3d0;"><i class="fas fa-download"></i> Descargar etiqueta PDF</a></div>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% if transiciones_posibles %}<div class="border-t border-slate-200 pt-4 space-y-2"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-forward text-indigo-500"></i> Siguiente paso</h4>{% for t in transiciones_posibles %}<form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="pd-next-step-card {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/50 hover:border-green-300{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/50 hover:border-orange-300{% elif t.key == 'RECIBIDO_KOUX' %}border-emerald-200 bg-emerald-50/50 hover:border-emerald-300{% elif t.key == 'ENVIO_KOUX' %}border-purple-200 bg-purple-50/50 hover:border-purple-300{% elif t.key == 'CAMBIO_ENVIAR' %}border-amber-200 bg-amber-50/50 hover:border-amber-300{% else %}border-slate-200 bg-slate-50/50 hover:border-indigo-300{% endif %}">{% csrf_token %}<input type="hidden" name="nuevo_estado" value="{{ t.key }}"><div class="flex items-center gap-3 flex-wrap"><div class="flex items-center gap-2 shrink-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}bg-green-100{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}bg-orange-100{% elif t.key == 'RECIBIDO_KOUX' %}bg-emerald-100{% elif t.key == 'ENVIO_KOUX' %}bg-purple-100{% elif t.key == 'CAMBIO_ENVIAR' %}bg-amber-100{% else %}bg-slate-100{% endif %}">{% if t.key == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif t.key == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif t.key == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif t.key == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif t.key == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif t.key == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif t.key == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-arrow-right text-slate-500 text-sm"></i>{% endif %}</div><span class="text-sm font-bold text-slate-800">{{ t.label }}</span></div>{% if t.tramo %}<div class="w-24"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span><input type="text" inputmode="numeric" name="costo" value="{{ t.costo_std }}" data-pf class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right outline-none bg-white"></div></div>{% endif %}{% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}<div class="flex-1 min-w-36"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-barcode text-xs"></i></span><input type="text" name="numero_seguimiento" placeholder="N° de seguimiento..." class="w-full border border-slate-300 rounded-lg pl-7 pr-2 py-1.5 text-sm font-bold outline-none bg-white"></div></div>{% endif %}<button type="submit" class="pd-btn ml-auto" style="background:#4f46e5;color:#fff;"><i class="fas fa-arrow-right"></i> {{ t.label }}</button></div></form>{% endfor %}</div>{% endif %}
+</div></div></div>{% endif %}
 <div class="pd-add-row">
   <button type="button" class="pd-add-btn pd-add-btn-stock" onclick="openAgregarItemModal('stock')"><i class="fas fa-box"></i> Stock</button>
   <button type="button" class="pd-add-btn pd-add-btn-custom" onclick="openAgregarItemModal('libre')"><i class="fas fa-edit"></i> Libre</button>
   <button type="button" class="pd-add-btn pd-add-btn-producir" onclick="openAgregarItemModal('producir')"><i class="fas fa-industry"></i> Producir</button>
+  <button type="button" class="pd-add-btn pd-add-btn-arreglo" onclick="openAgregarItemModal('arreglo')"><i class="fas fa-tools"></i> Arreglo</button>
 </div>
 {% if detalles %}<div class="space-y-2.5" id="itemsContainer">
 {% for d in detalles %}{% with u=d.unidad_fisica %}
@@ -355,12 +882,6 @@ html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!importan
 </div>
 {% if items_cambiados %}<div class="pd-panel" style="border-color:#fed7aa;"><div class="pd-panel-header" style="background:#fff7ed;border-bottom-color:#fed7aa;cursor:default;"><i class="fas fa-exchange-alt" style="color:#ea580c;"></i><span style="color:#9a3412;">Camperas cambiadas</span><span class="pd-panel-badge">{{ items_cambiados|length }}</span></div><div class="p-3 space-y-2">{% for d in items_cambiados %}<div class="flex items-center justify-between bg-white rounded-lg border border-orange-100 px-4 py-2.5 text-sm"><div><span class="font-bold text-slate-500">#{{ d.unidad_fisica.pk }}</span><span class="text-slate-500 ml-2">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} &middot; {{ d.unidad_fisica.modelo.talle }} &middot; {{ d.unidad_fisica.modelo.color }}{% else %}{{ d.descripcion|default:"Personalizada" }}{% endif %}</span></div><span class="font-bold text-slate-400">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</span></div>{% endfor %}</div></div>{% endif %}
 <div id="pedido-cambio" class="pd-panel" style="border-color:#fde68a;"><div class="pd-panel-header" style="background:#fffbeb;border-bottom-color:#fde68a;cursor:default;"><i class="fas fa-exchange-alt" style="color:#d97706;"></i><span style="color:#78350f;">Cambio</span><span class="text-xs text-slate-500 font-normal ml-1">Reemplazar unidad</span></div><div class="p-4">{% if unidades_disponibles_cambio %}<form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">{% csrf_token %}<input type="hidden" name="nuevo_estado" value="CAMBIO_ENVIAR"><input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-cambio"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Unidad de reemplazo</label><select name="unidad_cambio" required class="pd-select"><option value="">-- Seleccionar --</option>{% for u in unidades_disponibles_cambio %}<option value="{{ u.pk }}">#{{ u.pk }} -- {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Notas (opcional)</label><input type="text" name="notas" class="pd-input" placeholder="Ej: cambio por talle"></div><div class="flex md:justify-end"><button type="submit" class="pd-btn" style="background:#d97706;color:#fff;"><i class="fas fa-exchange-alt"></i> Hacer cambio</button></div></form>{% else %}<div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">No hay unidades disponibles en stock para asignar como reemplazo.</div>{% endif %}</div></div>
-{% if pedido.estado_envio %}<div id="pedido-envio" class="pd-panel"><div class="pd-panel-header open" onclick="this.classList.toggle('open');var b=this.nextElementSibling;b.classList.toggle('open');"><i class="fas fa-shipping-fast" style="color:#0284c7;"></i><span>Flujo de Envio</span><span class="pd-panel-badge">{{ pedido.get_estado_envio_display }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-4">
-<div class="rounded-xl p-4 text-sm font-bold {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-50 text-green-800 border border-green-200{% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-blue-50 text-blue-800 border border-blue-200{% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}bg-orange-50 text-orange-800 border border-orange-200{% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-slate-50 text-slate-700 border border-slate-200{% endif %}"><i class="fas fa-info-circle mr-1.5"></i> Estado actual: <strong>{{ pedido.get_estado_envio_display }}</strong>{% if movimientos %}<span class="ml-2 text-xs opacity-60 font-normal">({{ movimientos|length }} movimiento{{ movimientos|length|pluralize:'s' }})</span>{% endif %}</div>
-{% if movimientos %}<div class="pd-timeline">{% for m in movimientos %}<div class="pd-timeline-step"><div class="pd-timeline-dot {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400{% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400{% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500{% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400{% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400{% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400{% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400{% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400{% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400{% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500{% else %}bg-slate-50 border-slate-300{% endif %}">{% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-sm"></i>{% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-circle text-slate-400 text-sm"></i>{% endif %}</div><span class="pd-timeline-label">{{ m.get_estado_display }}</span><span class="pd-timeline-date">{{ m.fecha|date:"d/m H:i" }}</span>{% if m.costo > 0 %}<span class="pd-timeline-cost">${{ m.costo|pesos }}</span>{% endif %}</div>{% if not forloop.last %}<div class="pd-timeline-connector"><div class="pd-timeline-line"></div><i class="fas fa-chevron-right"></i></div>{% endif %}{% endfor %}</div>{% endif %}
-{% if movimientos_con_seguimiento %}<div class="border-t border-slate-200 pt-4 space-y-3"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-mail-bulk text-amber-500"></i> Seguimiento Correo Argentino</h4>{% for m in movimientos_con_seguimiento %}<div class="pd-correo-card correo-movimiento-card" data-movimiento-id="{{ m.pk }}"><div class="flex items-start justify-between gap-3 flex-wrap"><div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="pd-correo-tracking">{{ m.numero_seguimiento }}</span><form method="post" action="{% url 'ventas:movimiento_correo_refresh' m.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-envio"><button type="submit" class="pd-item-action-btn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;"><i class="fas fa-sync-alt"></i> Refrescar</button></form></div><p class="mt-1.5 text-[11px] text-slate-500 correo-consulta-display">{% if m.correo_consultado_en %}Ultima consulta: <span class="font-semibold text-slate-700">{{ m.correo_consultado_en|date:"d/m/Y H:i" }}</span>{% else %}<span class="italic text-slate-400">Aun no se consulto.</span>{% endif %}</p></div><div class="correo-estado-display text-right shrink-0">{% if m.correo_estado %}<div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Ultimo estado</div><div class="text-sm font-bold text-emerald-700 max-w-[16rem]">{{ m.correo_estado }}</div>{% endif %}</div></div><div class="correo-error-display">{% if m.correo_error %}<div class="mt-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> {{ m.correo_error }}</div>{% endif %}</div><div class="correo-eventos-display mt-2">{% if m.correo_eventos_json %}<details><summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800"><i class="fas fa-list-ul mr-1"></i> Ver eventos ({{ m.correo_eventos_json|length }})</summary><div class="mt-2 overflow-hidden rounded-lg border border-slate-200"><table class="w-full text-xs"><thead class="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2 text-left">Fecha</th><th class="px-3 py-2 text-left">Estado</th><th class="px-3 py-2 text-left">Ubicacion</th></tr></thead><tbody class="divide-y divide-slate-100 bg-white">{% for ev in m.correo_eventos_json %}<tr><td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">{{ ev.fecha|default:"--" }}</td><td class="px-3 py-1.5 text-slate-800 font-semibold">{{ ev.estado|default:"--" }}</td><td class="px-3 py-1.5 text-slate-500">{{ ev.sucursal|default:"--" }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}</div><div class="correo-acciones-display mt-2"></div>{% if m.correo_etiqueta_pdf %}<div class="mt-2"><a href="{{ m.correo_etiqueta_pdf.url }}" target="_blank" class="pd-item-action-btn" style="background:#d1fae5;color:#065f46;border-color:#a7f3d0;"><i class="fas fa-download"></i> Descargar etiqueta PDF</a></div>{% endif %}</div>{% endfor %}</div>{% endif %}
-{% if transiciones_posibles %}<div class="border-t border-slate-200 pt-4 space-y-2"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-forward text-indigo-500"></i> Siguiente paso</h4>{% for t in transiciones_posibles %}<form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="pd-next-step-card {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/50 hover:border-green-300{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/50 hover:border-orange-300{% elif t.key == 'RECIBIDO_KOUX' %}border-emerald-200 bg-emerald-50/50 hover:border-emerald-300{% elif t.key == 'ENVIO_KOUX' %}border-purple-200 bg-purple-50/50 hover:border-purple-300{% elif t.key == 'CAMBIO_ENVIAR' %}border-amber-200 bg-amber-50/50 hover:border-amber-300{% else %}border-slate-200 bg-slate-50/50 hover:border-indigo-300{% endif %}">{% csrf_token %}<input type="hidden" name="nuevo_estado" value="{{ t.key }}"><div class="flex items-center gap-3 flex-wrap"><div class="flex items-center gap-2 shrink-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}bg-green-100{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}bg-orange-100{% elif t.key == 'RECIBIDO_KOUX' %}bg-emerald-100{% elif t.key == 'ENVIO_KOUX' %}bg-purple-100{% elif t.key == 'CAMBIO_ENVIAR' %}bg-amber-100{% else %}bg-slate-100{% endif %}">{% if t.key == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif t.key == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif t.key == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif t.key == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif t.key == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif t.key == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif t.key == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-arrow-right text-slate-500 text-sm"></i>{% endif %}</div><span class="text-sm font-bold text-slate-800">{{ t.label }}</span></div>{% if t.tramo %}<div class="w-24"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span><input type="text" inputmode="numeric" name="costo" value="{{ t.costo_std }}" data-pf class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right outline-none bg-white"></div></div>{% endif %}{% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}<div class="flex-1 min-w-36"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-barcode text-xs"></i></span><input type="text" name="numero_seguimiento" placeholder="N° de seguimiento..." class="w-full border border-slate-300 rounded-lg pl-7 pr-2 py-1.5 text-sm font-bold outline-none bg-white"></div></div>{% endif %}<button type="submit" class="pd-btn ml-auto" style="background:#4f46e5;color:#fff;"><i class="fas fa-arrow-right"></i> {{ t.label }}</button></div></form>{% endfor %}</div>{% endif %}
-</div></div></div>{% endif %}
 </div><div class="space-y-3">
 <div class="pd-panel" id="pdPanelDatos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-user text-indigo-500"></i> Datos del Pedido<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% with modo=pedido_canal_modo_cliente %}{% if 'ventas.editar' in user_permisos %}<div><label class="block text-xs font-semibold text-slate-600 mb-1">Canal</label>{% render_field edit_form.canal form="pedidoEditForm" class+="pd-select" %}</div><div id="bloque-uruguay-pedido" class="{% if modo != 'uruguay' %}hidden{% endif %}"><span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-sm font-bold text-indigo-700"><i class="fas fa-globe-americas"></i> Uruguay</span></div><div id="bloque-select-mayorista-pedido" class="{% if modo != 'mayorista' %}hidden{% endif %}"><label class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label>{% render_field edit_form.cliente form="pedidoEditForm" class+="pd-select" %}</div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre comprador</label>{% render_field edit_form.nombre_comprador form="pedidoEditForm" class+="pd-input" placeholder="Nombre del comprador..." %}</div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Telefono</label>{% render_field edit_form.telefono_envio form="pedidoEditForm" class+="pd-input" placeholder="Telefono..." %}</div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Localidad</label>{% render_field edit_form.localidad_envio form="pedidoEditForm" class+="pd-input" placeholder="Localidad..." %}</div></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Direccion</label>{% render_field edit_form.direccion_envio form="pedidoEditForm" class+="pd-input" placeholder="Direccion..." %}</div><div class="flex items-center gap-3"><label class="flex items-center gap-2 cursor-pointer">{% render_field edit_form.requiere_envio form="pedidoEditForm" class+="h-4 w-4 rounded border-slate-300 text-indigo-600" %}<span class="text-sm font-semibold text-slate-700"><i class="fas fa-truck text-slate-500 mr-1"></i>Requiere envio</span></label></div>{% else %}<div class="space-y-2 text-sm">{% if pedido.canal %}<div class="flex justify-between"><span class="text-slate-500">Canal:</span><span class="font-semibold">{{ pedido.canal.nombre }}</span></div>{% endif %}{% if pedido.cliente %}<div class="flex justify-between"><span class="text-slate-500">Mayorista:</span><span class="font-semibold">{{ pedido.cliente.nombre }}</span></div>{% endif %}{% if pedido.nombre_comprador %}<div class="flex justify-between"><span class="text-slate-500">Comprador:</span><span class="font-semibold">{{ pedido.nombre_comprador }}</span></div>{% endif %}{% if pedido.telefono_envio %}<div class="flex justify-between"><span class="text-slate-500">Telefono:</span><span class="font-semibold">{{ pedido.telefono_envio }}</span></div>{% endif %}{% if pedido.direccion_envio %}<div class="flex justify-between"><span class="text-slate-500">Direccion:</span><span class="font-semibold">{{ pedido.direccion_envio }}</span></div>{% endif %}{% if pedido.localidad_envio %}<div class="flex justify-between"><span class="text-slate-500">Localidad:</span><span class="font-semibold">{{ pedido.localidad_envio }}</span></div>{% endif %}<div class="flex justify-between"><span class="text-slate-500">Requiere envio:</span><span class="font-semibold">{% if pedido.requiere_envio %}Si{% else %}No{% endif %}</span></div></div>{% endif %}{% endwith %}</div></div></div>
 <div class="pd-panel" id="pdPanelPagos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-money-bill-wave text-indigo-400"></i> Pagos<span class="pd-panel-badge">{{ pagos_pedido|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% if pedido.monto_sena or pagos_pedido %}<div class="space-y-2">{% if pedido.monto_sena %}<div class="flex items-center justify-between bg-purple-50 rounded-lg px-4 py-2.5 border border-purple-200"><div><span class="text-sm font-bold text-purple-700">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span><span class="text-xs text-purple-500 ml-2">Sena original</span></div><span class="text-xs text-slate-400">{{ pedido.fecha_creacion|date:"d/m/y H:i" }}</span></div>{% endif %}{% for pago in pagos_pedido %}<div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-200"><div><span class="text-sm font-bold text-indigo-700">{% if pago.moneda == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ pago.monto|pesos }}</span>{% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}{% if pago.notas %}<span class="text-xs text-slate-400 ml-2"> &middot; {{ pago.notas }}</span>{% endif %}</div><div class="flex items-center gap-2"><span class="text-xs text-slate-400">{{ pago.fecha|date:"d/m/y H:i" }}</span><form method="post" action="{% url 'ventas:pago_pedido_delete' pago.pk %}" class="inline" onsubmit="return confirm('Eliminar este pago?')">{% csrf_token %}<button type="submit" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago"><i class="fas fa-times text-xs"></i></button></form></div></div>{% endfor %}</div>{% else %}<p class="text-sm text-slate-400 italic">Sin pagos registrados</p>{% endif %}<form method="post" action="{% url 'ventas:pago_pedido_add' pedido.pk %}" class="space-y-2 pt-2 border-t border-slate-100">{% csrf_token %}<div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Monto</label><input type="text" name="monto" required inputmode="numeric" data-pf placeholder="0" class="pd-input"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Metodo</label><select name="metodo_pago" class="pd-select"><option value="">--</option>{% for mp in metodos_pago %}<option value="{{ mp.pk }}">{{ mp.nombre }}</option>{% endfor %}</select></div></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label><select name="moneda" class="pd-select"><option value="ARS">ARS</option><option value="USD">USD</option></select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nota</label><input type="text" name="notas" placeholder="Ej: Sena, Saldo..." maxlength="255" class="pd-input"></div></div><button type="submit" class="pd-btn" style="background:#4f46e5;color:#fff;width:100%;"><i class="fas fa-plus"></i> Agregar pago</button></form></div></div></div>
@@ -372,9 +893,16 @@ html.dark .border-t.border-slate-100{border-top-color:var(--pd-divider)!importan
 <div class="pd-panel" id="pdPanelHistorial"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-history text-slate-400"></i> Historial<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-6"><div><div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Cambios en los datos del pedido</div>{% if pedido_historial_diff %}<ol class="space-y-3">{% for h in pedido_historial_diff %}<li class="pd-history-entry"><div class="pd-history-meta"><span class="font-mono text-slate-500">{{ h.history_date|date:"d/m/Y H:i" }}</span><span class="text-slate-300">&middot;</span><span class="text-slate-700 font-semibold">{% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</span><span class="text-slate-300">&middot;</span>{% if h.history_type == '+' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"><i class="fas fa-plus text-[9px]"></i> Creado</span>{% elif h.history_type == '~' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full"><i class="fas fa-pen text-[9px]"></i> Editado</span>{% else %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-trash text-[9px]"></i> Eliminado</span>{% endif %}</div><div class="pd-history-changes">{% if h.changes %}<ul class="space-y-1.5 text-sm">{% for c in h.changes %}<li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-xs font-bold text-slate-600 min-w-[8rem]">{{ c.label }}:</span><span class="line-through text-rose-600 break-words">{{ c.old_display }}</span><i class="fas fa-arrow-right text-[10px] text-slate-400"></i><span class="font-semibold text-emerald-700 break-words">{{ c.new_display }}</span></li>{% endfor %}</ul>{% elif h.history_type == '+' %}<p class="text-xs text-slate-500 italic">Pedido creado.</p>{% else %}<p class="text-xs text-slate-500 italic">Sin cambios detectables.</p>{% endif %}</div></li>{% endfor %}</ol>{% else %}<p class="text-sm text-slate-500">Sin movimientos registrados aun.</p>{% endif %}</div></div></div></div>
 {% if ml_claims %}<div class="pd-panel" style="border-color:#fde68a;"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-exclamation-triangle" style="color:#f59e0b;"></i> Reclamos de Mercado Libre<span class="pd-panel-badge">{{ ml_claims|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="p-3 space-y-2">{% for claim in ml_claims %}<div class="flex items-center justify-between bg-amber-50 rounded-lg px-4 py-3 border border-amber-200"><div class="flex items-center gap-3"><span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {% if claim.status == 'open' or claim.status == 'under_review' %}bg-red-100 text-red-700{% elif claim.status == 'resolved' %}bg-green-100 text-green-700{% else %}bg-slate-100 text-slate-700{% endif %}">{{ claim.get_status_display|default:claim.status }}</span><span class="text-sm font-medium text-slate-800">{% if claim.claim_type == 'cancel_order' %}Cancelacion{% elif claim.claim_type == 'return' %}Devolucion{% elif claim.claim_type == 'exchange' %}Cambio{% else %}{{ claim.claim_type }}{% endif %}</span></div><span class="text-xs text-slate-500">ML Claim #{{ claim.ml_claim_id }}</span></div>{% endfor %}</div></div></div>{% endif %}
 </div></div>
-<div class="pd-bottom-bar" id="pdBottomBar"><div><div class="pd-bar-label">Pedido #{{ pedido.pk }}</div><div class="pd-bar-amount">${{ pedido.monto_total|pesos }}</div></div><div class="pd-bar-actions">{% if 'ventas.editar' in user_permisos %}<button type="submit" form="pedidoEditForm" class="pd-bar-btn pd-bar-btn-primary"><i class="fas fa-save"></i> Guardar</button>{% endif %}</div></div>
+<div class="pd-bottom-bar" id="pdBottomBar"><div class="pd-total-section"><div><div class="pd-bar-label">Pedido #{{ pedido.pk }}</div><div class="pd-bar-amount" id="pdBarAmount">${{ pedido.monto_total|pesos }}</div></div></div><div class="pd-bar-actions">{% if 'ventas.editar' in user_permisos %}<button type="submit" form="pedidoEditForm" class="pd-bar-btn pd-bar-btn-primary"><i class="fas fa-save"></i> Guardar</button>{% endif %}</div></div>
 <script>
-function togglePanel(h){h.classList.toggle('open');var b=h.nextElementSibling;if(b)b.classList.toggle('open');}
+/* ── Panel accordion toggle with max-height animation ── */
+function togglePanel(h) {
+  h.classList.toggle('open');
+  var b = h.nextElementSibling;
+  if (b) b.classList.toggle('open');
+}
+
+/* ── Modal helpers ── */
 function openAgregarItemModal(m){document.getElementById('agregar-item-modal').classList.remove('hidden');if(typeof initAgregarItemCascada==='function')initAgregarItemCascada(m);}
 function closeAgregarItemModal(){document.getElementById('agregar-item-modal').classList.add('hidden');}
 function confirmarAgregarItem(){if(typeof submitAgregarItem==='function')submitAgregarItem();}
@@ -388,6 +916,79 @@ function openConvertirArregloModal(p){document.getElementById('convertir-arreglo
 function closeConvertirArregloModal(){document.getElementById('convertir-arreglo-modal').classList.add('hidden');}
 function openCorreoEtiquetaModal(){document.getElementById('correo-etiqueta-modal').classList.remove('hidden');if(typeof loadCorreoEtiquetaForm==='function')loadCorreoEtiquetaForm();}
 function closeCorreoEtiquetaModal(){document.getElementById('correo-etiqueta-modal').classList.add('hidden');}
+
+/* ── Metodo de pago chips ── */
+function initMetodoChips() {
+  var colorPalette = ['#059669','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2','#be185d','#65a30d'];
+  function getColor(name) {
+    var hash = 0;
+    for (var i = 0; i < name.length; i++) { hash = ((hash << 5) - hash) + name.charCodeAt(i); hash |= 0; }
+    return colorPalette[Math.abs(hash) % colorPalette.length];
+  }
+  // Find each item edit section that has a metodo_pago select
+  document.querySelectorAll('select[name$="_metodo_pago"]').forEach(function(select) {
+    if (select.closest('.pd-metodo-chips')) return; // already initialized
+    var container = document.createElement('div');
+    container.className = 'pd-metodo-chips';
+    select.parentNode.insertBefore(container, select);
+    var options = select.querySelectorAll('option');
+    options.forEach(function(opt) {
+      if (!opt.value) return; // skip "-- Metodo --" placeholder
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'pd-metodo-chip';
+      chip.dataset.value = opt.value;
+      chip.textContent = opt.text;
+      var color = getColor(opt.text);
+      chip.style.setProperty('--chip-color', color);
+      chip.style.borderColor = color;
+      chip.style.color = color;
+      if (opt.selected) {
+        chip.classList.add('active');
+        chip.style.background = '#4f46e5';
+        chip.style.borderColor = '#4f46e5';
+        chip.style.color = '#fff';
+      }
+      chip.addEventListener('click', function() {
+        container.querySelectorAll('.pd-metodo-chip').forEach(function(c) {
+          c.classList.remove('active');
+          var cColor = c.style.getPropertyValue('--chip-color') || getColor(c.textContent);
+          c.style.borderColor = cColor;
+          c.style.color = cColor;
+          c.style.background = '';
+        });
+        this.classList.add('active');
+        this.style.background = '#4f46e5';
+        this.style.borderColor = '#4f46e5';
+        this.style.color = '#fff';
+        select.value = this.dataset.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      container.appendChild(chip);
+    });
+  });
+}
+
+/* ── Move bottom bar to body (fix position:fixed inside contain:paint) ── */
+function moveBottomBarToBody() {
+  var bar = document.getElementById('pdBottomBar');
+  if (bar && bar.parentNode && bar.parentNode !== document.body) {
+    document.body.appendChild(bar);
+  }
+}
+
+/* ── Init on DOM ready ── */
+(function() {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      initMetodoChips();
+      moveBottomBarToBody();
+    });
+  } else {
+    initMetodoChips();
+    moveBottomBarToBody();
+  }
+})();
 </script>
 <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40"><div class="pd-modal-content" style="max-width:24rem;"><div class="pd-modal-body text-center"><div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center mx-auto mb-4"><i class="fas fa-trash text-red-600 text-xl"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Eliminar Pedido</h3><p class="text-sm text-slate-500 mb-6">Estas seguro de eliminar el pedido <strong>#{{ pedido.pk }}</strong>?</p><div class="flex items-center justify-center gap-3"><button onclick="document.getElementById('delete-modal').classList.add('hidden')" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><form method="post" action="{% url 'ventas:pedido_delete' pedido.pk %}">{% csrf_token %}<button type="submit" class="pd-btn" style="background:#dc2626;color:#fff;"><i class="fas fa-trash"></i> Eliminar</button></form></div></div></div></div>
 <div id="arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-tools text-amber-500 mr-2"></i>Enviar a Arreglo</h3><button onclick="closeArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="arreglo-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body space-y-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f59e0b;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Notas de produccion (opcional)</label><textarea name="notas" rows="3" placeholder="Ej: Corregir costura..." class="pd-input resize-none"></textarea></div></div><div class="pd-modal-footer"><button type="button" onclick="closeArregloModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#d97706;color:#fff;"><i class="fas fa-tools"></i> Enviar a Arreglo</button></div></form></div></div>
