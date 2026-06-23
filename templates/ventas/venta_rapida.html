@@ -1188,6 +1188,32 @@ body.vr-active #bottom-nav { display: none !important; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
+   ITEMS CONTAINER — scroll interno en desktop (≥1024px)
+   ═══════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 1024px) {
+  #itemsContainer {
+    max-height: 65vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 0.25rem;
+  }
+  #itemsContainer::-webkit-scrollbar {
+    width: 5px;
+  }
+  #itemsContainer::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #itemsContainer::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+  }
+  #itemsContainer::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    EMPTY STATE
    ═══════════════════════════════════════════════════════════════════ */
 
