@@ -86,25 +86,25 @@ class Koux_Invoice_Admin {
             <h1>Facturas y Pagos</h1>
 
             <nav class="nav-tab-wrapper koux-nav-tab-wrapper">
-                <a href="?page=koux-invoices&tab=dashboard"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard"
                    class="nav-tab <?php echo $tab === 'dashboard' ? 'nav-tab-active' : ''; ?>">
                    📊 Dashboard</a>
-                <a href="?page=koux-invoices&tab=emails"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=emails"
                    class="nav-tab <?php echo $tab === 'emails' ? 'nav-tab-active' : ''; ?>">
                    📧 Emails</a>
-                <a href="?page=koux-invoices&tab=rules"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=rules"
                    class="nav-tab <?php echo $tab === 'rules' ? 'nav-tab-active' : ''; ?>">
                    ⚙️ Reglas</a>
-                <a href="?page=koux-invoices&tab=prompt"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=prompt"
                    class="nav-tab <?php echo $tab === 'prompt' ? 'nav-tab-active' : ''; ?>">
                    🤖 Prompt</a>
-                <a href="?page=koux-invoices&tab=queue"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue"
                    class="nav-tab <?php echo $tab === 'queue' ? 'nav-tab-active' : ''; ?>">
                    📄 Cola de Facturas</a>
-                <a href="?page=koux-invoices&tab=payments"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=payments"
                    class="nav-tab <?php echo $tab === 'payments' ? 'nav-tab-active' : ''; ?>">
                    💳 Órdenes de Pago</a>
-                <a href="?page=koux-invoices&tab=settings"
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=settings"
                    class="nav-tab <?php echo $tab === 'settings' ? 'nav-tab-active' : ''; ?>">
                    🔧 Configuración</a>
             </nav>
@@ -317,7 +317,7 @@ class Koux_Invoice_Admin {
         $accounts = $wpdb->get_results("SELECT * FROM {$table} ORDER BY name ASC");
         ?>
         <div style="margin-top:16px;">
-            <a href="?page=koux-invoices&tab=emails&add=1" class="button button-primary">
+            <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=emails&add=1" class="button button-primary">
                 + Añadir Cuenta IMAP
             </a>
 
@@ -348,7 +348,7 @@ class Koux_Invoice_Admin {
                                 <?php echo esc_html($a->last_error ?: '—'); ?>
                             </td>
                             <td>
-                                <a href="?page=koux-invoices&tab=emails&edit=<?php echo $a->id; ?>" class="button button-small">✏️</a>
+                                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=emails&edit=<?php echo $a->id; ?>" class="button button-small">✏️</a>
                                 <form method="post" action="<?php echo admin_url('admin-post.php'); ?>" style="display:inline;">
                                     <input type="hidden" name="action" value="koux_imap_delete" />
                                     <input type="hidden" name="id" value="<?php echo $a->id; ?>" />
@@ -434,7 +434,7 @@ class Koux_Invoice_Admin {
 
                 <p class="submit">
                     <button type="submit" class="button button-primary"><?php echo $is_edit ? 'Actualizar' : 'Crear Cuenta'; ?></button>
-                    <a href="?page=koux-invoices&tab=emails" class="button">Cancelar</a>
+                    <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=emails" class="button">Cancelar</a>
                 </p>
             </form>
         </div>
@@ -533,7 +533,7 @@ class Koux_Invoice_Admin {
         ?>
         <div style="margin-top:16px;">
             <p class="description">Define reglas para automatizar el procesamiento según el dominio del remitente. Si una regla tiene tipo "auto", DeepSeek clasificará automáticamente.</p>
-            <a href="?page=koux-invoices&tab=rules&add=1" class="button button-primary">+ Añadir Regla</a>
+            <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=rules&add=1" class="button button-primary">+ Añadir Regla</a>
 
             <table class="widefat striped" style="margin-top:16px;">
                 <thead>
@@ -562,7 +562,7 @@ class Koux_Invoice_Admin {
                             <td><?php echo intval($r->priority); ?></td>
                             <td><?php echo $r->is_active ? '✅' : '❌'; ?></td>
                             <td>
-                                <a href="?page=koux-invoices&tab=rules&edit=<?php echo $r->id; ?>" class="button button-small">✏️</a>
+                                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=rules&edit=<?php echo $r->id; ?>" class="button button-small">✏️</a>
                                 <form method="post" action="<?php echo admin_url('admin-post.php'); ?>" style="display:inline;">
                                     <input type="hidden" name="action" value="koux_rule_delete" />
                                     <input type="hidden" name="id" value="<?php echo $r->id; ?>" />
@@ -658,7 +658,7 @@ class Koux_Invoice_Admin {
 
                 <p class="submit">
                     <button type="submit" class="button button-primary"><?php echo $is_edit ? 'Actualizar' : 'Crear Regla'; ?></button>
-                    <a href="?page=koux-invoices&tab=rules" class="button">Cancelar</a>
+                    <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=rules" class="button">Cancelar</a>
                 </p>
             </form>
         </div>
@@ -835,7 +835,7 @@ class Koux_Invoice_Admin {
             </table>
 
             <p class="description" style="margin-top:8px;">
-                También puedes <a href="?page=koux-invoices&tab=prompt&step=process">subir JSON manualmente</a>
+                También puedes <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=prompt&step=process">subir JSON manualmente</a>
                 sin usar la cola de facturas.
             </p>
 
@@ -858,7 +858,7 @@ class Koux_Invoice_Admin {
         $selected = $_GET['items'] ?? [];
         if (empty($selected) || !is_array($selected)) {
             echo '<div class="notice notice-error"><p>No seleccionaste ninguna factura.</p></div>';
-            echo '<p><a href="?page=koux-invoices&tab=prompt&step=select" class="button">← Volver</a></p>';
+            echo '<p><a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=prompt&step=select" class="button">← Volver</a></p>';
             return;
         }
 
@@ -1080,11 +1080,11 @@ class Koux_Invoice_Admin {
         ?>
         <div style="margin-top:16px;">
             <div style="margin-bottom:12px;">
-                <a href="?page=koux-invoices&tab=queue" class="button button-small <?php echo empty($status_filter) ? 'button-primary' : ''; ?>">Todas</a>
-                <a href="?page=koux-invoices&tab=queue&status=pending" class="button button-small <?php echo $status_filter === 'pending' ? 'button-primary' : ''; ?>">Pendientes</a>
-                <a href="?page=koux-invoices&tab=queue&status=done" class="button button-small <?php echo $status_filter === 'done' ? 'button-primary' : ''; ?>">Procesadas</a>
-                <a href="?page=koux-invoices&tab=queue&status=error" class="button button-small <?php echo $status_filter === 'error' ? 'button-primary' : ''; ?>">Errores</a>
-                <a href="?page=koux-invoices&tab=queue&status=skipped" class="button button-small <?php echo $status_filter === 'skipped' ? 'button-primary' : ''; ?>">Omitidas</a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue" class="button button-small <?php echo empty($status_filter) ? 'button-primary' : ''; ?>">Todas</a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue&status=pending" class="button button-small <?php echo $status_filter === 'pending' ? 'button-primary' : ''; ?>">Pendientes</a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue&status=done" class="button button-small <?php echo $status_filter === 'done' ? 'button-primary' : ''; ?>">Procesadas</a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue&status=error" class="button button-small <?php echo $status_filter === 'error' ? 'button-primary' : ''; ?>">Errores</a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=queue&status=skipped" class="button button-small <?php echo $status_filter === 'skipped' ? 'button-primary' : ''; ?>">Omitidas</a>
             </div>
 
             <table class="widefat striped">
@@ -1135,7 +1135,7 @@ class Koux_Invoice_Admin {
         ?>
         <div style="margin-top:16px;">
             <p>Las órdenes de pago se gestionan desde la sección de WordPress:</p>
-            <a href="<?php echo esc_url($edit_link); ?>" class="button button-primary" target="_blank">
+            <a href="<?php echo esc_url($edit_link); ?>" class="button button-primary">
                 Ir a Órdenes de Pago →
             </a>
             <p class="description" style="margin-top:8px;">También puedes acceder desde el menú lateral: <strong>WooCommerce → Facturas y Pagos → 💳 Órdenes de Pago</strong></p>

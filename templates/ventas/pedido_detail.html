@@ -518,6 +518,30 @@ body #app-main > section {
 }
 
 /* ═══════════════════════════════════════════════════════════════════
+   REMOVE BUTTON — X button in card header (like venta_rapida)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-item-row .btn-remove-item {
+  margin-left: auto;
+  color: #f87171;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  border-radius: 9999px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  transition: all var(--t-fast);
+}
+.pd-item-row .btn-remove-item:hover { color: #dc2626; background: rgba(220,38,38,0.08); }
+.pd-item-row .btn-remove-item:active { background: rgba(220,38,38,0.15); }
+
+/* ═══════════════════════════════════════════════════════════════════
    DARK MODE
    ═══════════════════════════════════════════════════════════════════ */
 html.dark {
@@ -836,7 +860,7 @@ html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !impo
 {% for d in detalles %}{% with u=d.unidad_fisica %}
 {% if u and u.modelo %}
 <div class="pd-item-row type-stock">
-  <div class="pd-card-header"><i class="fas fa-box"></i> Stock {% if u %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span>{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}{% if u.fecha_corte %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-yellow-100 text-yellow-700" title="Cortada: {{ u.fecha_corte|date:'d/m/Y H:i' }}"><i class="fas fa-cut text-[8px]"></i> {{ u.fecha_corte|date:"d/m" }}</span>{% endif %}{% if u.fecha_confeccion %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700" title="Confeccionada: {{ u.fecha_confeccion|date:'d/m/Y H:i' }}"><i class="fas fa-tshirt text-[8px]"></i> {{ u.fecha_confeccion|date:"d/m" }}</span>{% endif %}{% if u.fecha_stock %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700" title="Stock: {{ u.fecha_stock|date:'d/m/Y H:i' }}"><i class="fas fa-warehouse text-[8px]"></i> {{ u.fecha_stock|date:"d/m" }}</span>{% endif %}{% if u.fecha_vendido %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700" title="Vendida: {{ u.fecha_vendido|date:'d/m/Y H:i' }}"><i class="fas fa-check-circle text-[8px]"></i> {{ u.fecha_vendido|date:"d/m" }}</span>{% endif %}</div>
+  <div class="pd-card-header"><i class="fas fa-box"></i> Stock {% if u %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span>{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}{% if u.fecha_corte %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-yellow-100 text-yellow-700" title="Cortada: {{ u.fecha_corte|date:'d/m/Y H:i' }}"><i class="fas fa-cut text-[8px]"></i> {{ u.fecha_corte|date:"d/m" }}</span>{% endif %}{% if u.fecha_confeccion %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700" title="Confeccionada: {{ u.fecha_confeccion|date:'d/m/Y H:i' }}"><i class="fas fa-tshirt text-[8px]"></i> {{ u.fecha_confeccion|date:"d/m" }}</span>{% endif %}{% if u.fecha_stock %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700" title="Stock: {{ u.fecha_stock|date:'d/m/Y H:i' }}"><i class="fas fa-warehouse text-[8px]"></i> {{ u.fecha_stock|date:"d/m" }}</span>{% endif %}{% if u.fecha_vendido %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700" title="Vendida: {{ u.fecha_vendido|date:'d/m/Y H:i' }}"><i class="fas fa-check-circle text-[8px]"></i> {{ u.fecha_vendido|date:"d/m" }}</span>{% endif %}<button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div>
   <div class="pd-card-body">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
       <div class="min-w-0 flex-1"><a href="{% url 'ventas:unidad_historial' u.pk %}" class="font-bold text-sm text-indigo-600 hover:text-indigo-800 hover:underline">{{ u.modelo }}</a><div class="pd-chips mt-1"><span class="pd-chip">{{ u.modelo.talle|default:"--" }}</span><span class="pd-chip">{{ u.modelo.color }}</span>{% if u.modelo.genero %}<span class="pd-chip">{% if u.modelo.genero == 'M' %}Hombre{% elif u.modelo.genero == 'F' %}Mujer{% else %}Unisex{% endif %}</span>{% endif %}</div>{% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}</div>
@@ -863,17 +887,16 @@ html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !impo
     {% if u and u.estado_produccion == 'VENDIDO' and 'ventas.editar' in user_permisos %}<button type="button" onclick="openArregloModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;"><i class="fas fa-tools"></i> Arreglo</button>{% endif %}
     {% if u and u.estado_produccion == 'PENDIENTE' and not u.taller_corte_id and 'ventas.editar' in user_permisos %}<button type="button" onclick="openEnviarCorteModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn" style="background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe;"><i class="fas fa-cut"></i> Corte</button>{% endif %}
     {% if d.tipo_item == 'ARREGLO' and u and 'ventas.editar' in user_permisos %}<button type="button" onclick="openReasignarTallerModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn" style="background:#fce7f3;color:#9d174d;border-color:#f9a8d4;"><i class="fas fa-exchange-alt"></i> Taller</button>{% endif %}
-    <a href="{% url 'ventas:detalle_delete' d.pk %}" class="pd-item-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Quitar</a>
   </div></div>
 </div>
 {% elif u and not u.modelo %}
 <div class="pd-item-row {% if u.es_arreglo %}type-arreglo{% else %}type-producir{% endif %}">
-  <div class="pd-card-header"><i class="fas {% if u.es_arreglo %}fa-tools{% else %}fa-industry{% endif %}"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-auto">#{{ u.pk }}</span></div>
+  <div class="pd-card-header"><i class="fas {% if u.es_arreglo %}fa-tools{% else %}fa-industry{% endif %}"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span><button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div>
   <div class="pd-card-body"><div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2"><div class="min-w-0 flex-1"><a href="{% url 'ventas:unidad_historial' u.pk %}" class="font-bold text-sm text-purple-600 hover:text-purple-800 hover:underline">{{ d.descripcion|default:u.notas_medidas|default:"Personalizada" }}</a>{% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}</div><div class="text-right shrink-0"><div class="pd-price">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
-  <div class="pd-card-footer"><div class="pd-item-actions justify-end">{% if d.metodo_pago %}<span class="text-[10px] text-slate-500 mr-1 self-center">{{ d.metodo_pago.nombre }}</span>{% endif %}<a href="{% url 'ventas:detalle_delete' d.pk %}" class="pd-item-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Quitar</a></div></div>
+  <div class="pd-card-footer"><div class="pd-item-actions justify-end">{% if d.metodo_pago %}<span class="text-[10px] text-slate-500 mr-1 self-center">{{ d.metodo_pago.nombre }}</span>{% endif %}</div></div>
 </div>
 {% else %}
-<div class="pd-item-row type-custom"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre</div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800">{{ d.descripcion|default:"Item libre" }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
+<div class="pd-item-row type-custom"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre<button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800">{{ d.descripcion|default:"Item libre" }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
 {% endif %}{% endwith %}{% endfor %}
 </div>{% else %}<div class="pd-empty-state"><i class="fas fa-box-open"></i><p>Este pedido aun no tiene items.</p><p class="mt-1 text-xs text-slate-400">Agregue unidades desde los botones de arriba.</p></div>{% endif %}
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -989,6 +1012,45 @@ function moveBottomBarToBody() {
     moveBottomBarToBody();
   }
 })();
+
+/* ── Eliminar ítem inline con AJAX + animación (como venta_rapida) ── */
+function eliminarItem(btn, detallePk) {
+  if (!confirm('¿Quitar este ítem del pedido?')) return;
+
+  var row = btn.closest('.pd-item-row');
+  if (!row) return;
+
+  row.classList.add('removing');
+
+  fetch('/ventas/detalles/' + detallePk + '/eliminar/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.ok) {
+      setTimeout(function() {
+        row.remove();
+        actualizarTotalPedido();
+      }, 450);
+    } else {
+      row.classList.remove('removing');
+      alert('Error al eliminar: ' + (data.msg || 'Error desconocido'));
+    }
+  })
+  .catch(function(err) {
+    row.classList.remove('removing');
+    alert('Error de conexión: ' + err.message);
+  });
+}
+
+/* ── Recargar página para actualizar total después de eliminar ── */
+function actualizarTotalPedido() {
+  location.reload();
+}
 </script>
 <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40"><div class="pd-modal-content" style="max-width:24rem;"><div class="pd-modal-body text-center"><div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center mx-auto mb-4"><i class="fas fa-trash text-red-600 text-xl"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Eliminar Pedido</h3><p class="text-sm text-slate-500 mb-6">Estas seguro de eliminar el pedido <strong>#{{ pedido.pk }}</strong>?</p><div class="flex items-center justify-center gap-3"><button onclick="document.getElementById('delete-modal').classList.add('hidden')" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><form method="post" action="{% url 'ventas:pedido_delete' pedido.pk %}">{% csrf_token %}<button type="submit" class="pd-btn" style="background:#dc2626;color:#fff;"><i class="fas fa-trash"></i> Eliminar</button></form></div></div></div></div>
 <div id="arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-tools text-amber-500 mr-2"></i>Enviar a Arreglo</h3><button onclick="closeArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="arreglo-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body space-y-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f59e0b;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Notas de produccion (opcional)</label><textarea name="notas" rows="3" placeholder="Ej: Corregir costura..." class="pd-input resize-none"></textarea></div></div><div class="pd-modal-footer"><button type="button" onclick="closeArregloModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#d97706;color:#fff;"><i class="fas fa-tools"></i> Enviar a Arreglo</button></div></form></div></div>
