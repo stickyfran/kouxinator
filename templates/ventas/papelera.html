@@ -106,7 +106,7 @@
                 <td class="p-4 text-slate-500">{{ p.deleted_at|date:"d/m/Y H:i" }}</td>
                 <td class="p-4 text-slate-500">{{ p.deleted_by|default:"—" }}</td>
                 <td class="p-4 text-right">
-                    <form method="post" action="{% url 'ventas:restore_item' 'pedido' p.pk %}" class="inline">
+                    <form method="post" action="{% url 'ventas:pedido_restore' p.pk %}" class="inline">
                         {% csrf_token %}
                         <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
                     </form>

@@ -331,6 +331,15 @@ class RegistroAuditoria(models.Model):
                 'icono': 'fa-receipt',
             })
 
+            # Si el pedido está soft-deleteado y la acción fue eliminar,
+            # ofrecer enlace para restaurar (lleva a confirmación vía GET)
+            if pedido.is_deleted and self.accion == 'ELIMINAR':
+                links.append({
+                    'label': f'Restaurar Pedido #{pedido.pk}',
+                    'url': f'/ventas/pedidos/{pedido.pk}/restaurar/',
+                    'icono': 'fa-rotate-left',
+                })
+
             items = self._get_pedido_items(pedido.pk)
 
             cliente_str = pedido.cliente.nombre if pedido.cliente else pedido.nombre_comprador or '—'

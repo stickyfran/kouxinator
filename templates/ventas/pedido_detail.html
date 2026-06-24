@@ -814,6 +814,112 @@ html.dark .text-purple-600 { color: #c084fc !important; }
 /* Border colors for section separators */
 html.dark .border-slate-200 { border-color: var(--pd-divider) !important; }
 html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
+/* ── DELETE MODAL (moved to body to avoid contain:layout conflicts) ── */
+.delete-modal-overlay {
+  position: fixed; inset: 0; z-index: 9998;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.delete-modal-box {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  background: #fff;
+  border-radius: var(--r-card, 0.875rem);
+  box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+  width: calc(100% - 2rem); max-width: 22rem;
+  padding: 2rem 1.5rem 1.5rem;
+  text-align: center;
+  animation: deleteModalIn 0.2s ease-out;
+}
+@keyframes deleteModalIn {
+  from { opacity: 0; transform: translate(-50%,-50%) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+}
+.delete-modal-icon-wrap {
+  width: 3.5rem; height: 3.5rem;
+  border-radius: 1rem;
+  background: #fef2f2;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 1rem;
+}
+.delete-modal-icon-wrap i { font-size: 1.375rem; color: #dc2626; }
+.delete-modal-title {
+  font-size: 1.125rem; font-weight: 800; color: #1e293b;
+  margin-bottom: 0.5rem;
+}
+.delete-modal-desc {
+  font-size: 0.875rem; color: #64748b; line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+.delete-modal-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 0.75rem;
+  font-size: 1.25rem; font-weight: 800; text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-appearance: none; appearance: none;
+  letter-spacing: 0.1em;
+  color: #1e293b; background: #fff;
+}
+.delete-modal-input:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.12);
+}
+.delete-modal-input::placeholder { color: #cbd5e1; font-weight: 600; }
+.delete-modal-input.error-shake { animation: pdShake 0.4s ease-in-out; }
+.delete-modal-buttons {
+  display: flex; gap: 0.75rem; margin-top: 1.5rem;
+}
+.delete-btn-cancel, .delete-btn-confirm {
+  flex: 1;
+  min-height: var(--touch-md, 48px);
+  border-radius: 0.75rem;
+  font-weight: 700; font-size: 0.875rem;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.delete-btn-cancel {
+  background: #f1f5f9; color: #475569; border-color: #e2e8f0;
+}
+.delete-btn-cancel:hover { background: #e2e8f0; }
+.delete-btn-cancel:active { transform: scale(0.97); }
+.delete-btn-confirm {
+  background: #dc2626; color: #fff; border-color: #dc2626;
+}
+.delete-btn-confirm:hover:not(:disabled) { background: #b91c1c; }
+.delete-btn-confirm:active:not(:disabled) { transform: scale(0.97); }
+.delete-btn-confirm:disabled {
+  opacity: 0.4; cursor: not-allowed; pointer-events: none;
+}
+
+/* Dark mode */
+html.dark .delete-modal-box {
+  background: #1e293b;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+}
+html.dark .delete-modal-title { color: #e2e8f0; }
+html.dark .delete-modal-desc { color: #94a3b8; }
+html.dark .delete-modal-icon-wrap { background: #4c0519; }
+html.dark .delete-modal-icon-wrap i { color: #fca5a5; }
+html.dark .delete-modal-input {
+  background: #0f172a; border-color: #475569; color: #e2e8f0;
+}
+html.dark .delete-modal-input:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.2);
+}
+html.dark .delete-modal-input::placeholder { color: #475569; }
+html.dark .delete-btn-cancel {
+  background: #334155; color: #cbd5e1; border-color: #475569;
+}
+html.dark .delete-btn-cancel:hover { background: #475569; }
 </style>
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
   <div class="sm:flex sm:items-start sm:justify-between gap-4">
@@ -837,7 +943,7 @@ html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !impo
         {% if pedido.estado_logistico.nombre != 'Cancelado' %}{% if pedido.estado_logistico.nombre == 'Finalizado' %}<span class="pd-action-btn" style="background:#d1fae5;color:#047857;border-color:#a7f3d0;"><i class="fas fa-check-circle"></i> Entregado</span>{% elif 'ventas.editar' in user_permisos %}<form method="post" action="{% url 'ventas:pedido_marcar_entregado' pedido.pk %}" onsubmit="return confirm('¿Confirmar entrega?');" class="m-0">{% csrf_token %}<button type="submit" class="pd-action-btn" style="background:#059669;color:#fff;border-color:#059669;"><i class="fas fa-handshake"></i> Marcar entregado</button></form>{% endif %}{% endif %}
         <a href="#pedido-cambio" class="pd-action-btn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;"><i class="fas fa-exchange-alt"></i> Cambio</a>
         <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank" class="pd-action-btn" style="background:#d1fae5;color:#065f46;border-color:#a7f3d0;"><i class="fas fa-file-alt"></i> Remito</a>
-        <button type="button" onclick="document.getElementById('delete-modal').classList.remove('hidden')" class="pd-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Eliminar</button>
+        <button type="button" onclick="openDeleteModal()" class="pd-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Eliminar</button>
       </div>
     </div>
   </div>
@@ -1051,8 +1157,83 @@ function eliminarItem(btn, detallePk) {
 function actualizarTotalPedido() {
   location.reload();
 }
+
+/* ── Delete modal ── */
+function openDeleteModal() {
+  var modal = document.getElementById('delete-modal');
+  if (!modal) return;
+  // Move to body if not already there (avoids contain:layout issues)
+  if (modal.parentNode !== document.body) {
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'block';
+  var input = document.getElementById('delete-confirm-input');
+  if (input) {
+    input.value = '';
+    input.classList.remove('error-shake');
+    input.focus();
+    // Attach event listeners once
+    if (!input._deleteInit) {
+      input._deleteInit = true;
+      input.addEventListener('input', validateDeleteInput);
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var btn = document.getElementById('delete-confirm-btn');
+          if (btn && !btn.disabled) {
+            document.getElementById('delete-form').submit();
+          }
+        }
+      });
+    }
+  }
+  var btn = document.getElementById('delete-confirm-btn');
+  if (btn) btn.disabled = true;
+}
+function closeDeleteModal() {
+  var modal = document.getElementById('delete-modal');
+  if (modal) modal.style.display = 'none';
+}
+function validateDeleteInput() {
+  var input = document.getElementById('delete-confirm-input');
+  var btn = document.getElementById('delete-confirm-btn');
+  if (!input || !btn) return;
+  var expected = input.getAttribute('data-pedido-pk') || '';
+  var match = input.value.trim() === expected;
+  btn.disabled = !match;
+  if (match) {
+    input.classList.remove('error-shake');
+  }
+}
 </script>
-<div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40"><div class="pd-modal-content" style="max-width:24rem;"><div class="pd-modal-body text-center"><div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center mx-auto mb-4"><i class="fas fa-trash text-red-600 text-xl"></i></div><h3 class="text-lg font-bold text-slate-800 mb-2">Eliminar Pedido</h3><p class="text-sm text-slate-500 mb-6">Estas seguro de eliminar el pedido <strong>#{{ pedido.pk }}</strong>?</p><div class="flex items-center justify-center gap-3"><button onclick="document.getElementById('delete-modal').classList.add('hidden')" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><form method="post" action="{% url 'ventas:pedido_delete' pedido.pk %}">{% csrf_token %}<button type="submit" class="pd-btn" style="background:#dc2626;color:#fff;"><i class="fas fa-trash"></i> Eliminar</button></form></div></div></div></div>
+<div id="delete-modal" style="display:none;">
+  <div class="delete-modal-overlay" onclick="closeDeleteModal()"></div>
+  <div class="delete-modal-box" role="dialog" aria-modal="true">
+    <div class="delete-modal-icon-wrap"><i class="fas fa-trash"></i></div>
+    <h3 class="delete-modal-title">Eliminar Pedido</h3>
+    <p class="delete-modal-desc">
+      Esta acci&oacute;n no se puede deshacer.<br>
+      Para confirmar, ingres&aacute; el n&uacute;mero de pedido
+      <strong>#{{ pedido.pk }}</strong>:
+    </p>
+    <input type="text" id="delete-confirm-input"
+           class="delete-modal-input"
+           placeholder="Ej: {{ pedido.pk }}"
+           data-pedido-pk="{{ pedido.pk }}"
+           autocomplete="off"
+           inputmode="numeric"
+           pattern="[0-9]*">
+    <div class="delete-modal-buttons">
+      <button type="button" onclick="closeDeleteModal()" class="delete-btn-cancel">Cancelar</button>
+      <form method="post" action="{% url 'ventas:pedido_delete' pedido.pk %}" id="delete-form">
+        {% csrf_token %}
+        <button type="submit" id="delete-confirm-btn" class="delete-btn-confirm" disabled>
+          <i class="fas fa-trash"></i> Eliminar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
 <div id="arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-tools text-amber-500 mr-2"></i>Enviar a Arreglo</h3><button onclick="closeArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="arreglo-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body space-y-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f59e0b;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Notas de produccion (opcional)</label><textarea name="notas" rows="3" placeholder="Ej: Corregir costura..." class="pd-input resize-none"></textarea></div></div><div class="pd-modal-footer"><button type="button" onclick="closeArregloModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#d97706;color:#fff;"><i class="fas fa-tools"></i> Enviar a Arreglo</button></div></form></div></div>
 <div id="enviar-corte-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-cut text-purple-500 mr-2"></i>Enviar a Corte</h3><button onclick="closeEnviarCorteModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="enviar-corte-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de corte</label><select name="taller_corte_id" required class="pd-select" style="border-color:#9333ea;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_corte %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_corte %} (${{ tc.precio_estandar_corte }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeEnviarCorteModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#9333ea;color:#fff;"><i class="fas fa-cut"></i> Enviar a Corte</button></div></form></div></div>
 <div id="reasignar-taller-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-exchange-alt text-rose-500 mr-2"></i>Reasignar Taller</h3><button onclick="closeReasignarTallerModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="reasignar-taller-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Nuevo taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f43f5e;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeReasignarTallerModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#e11d48;color:#fff;"><i class="fas fa-exchange-alt"></i> Reasignar</button></div></form></div></div>

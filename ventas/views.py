@@ -1968,6 +1968,118 @@ def pedido_delete(request, pk):
 
 
 @login_required
+@permiso_required('ventas.eliminar')
+def pedido_restore(request, pk):
+    """Restaura un pedido soft-deleteado, sus detalles y unidades físicas.
+
+    Validación por ítem:
+    - Unidad soft-deleteada (PENDIENTE/PERSONALIZADA): se restaura y re-vincula.
+    - Unidad restaurada a STOCK (era VENDIDO): verifica que siga disponible.
+      Si fue re-asignada/vendida → se omite ese ítem y se reporta.
+    - Item sin unidad ("Libre"): siempre se restaura.
+    """
+    pedido = get_object_or_404(Pedido.all_objects, pk=pk, is_deleted=True)
+
+    if request.method == 'POST':
+        resultados = {'restaurados': 0, 'errores': []}
+
+        detalles = DetallePedido.all_objects.filter(
+            pedido=pedido, is_deleted=True
+        ).select_related('unidad_fisica')
+
+        with transaction.atomic():
+            for detalle in detalles:
+                unidad = detalle.unidad_fisica
+                puede_restaurarse = True
+
+                if unidad:
+                    if unidad.is_deleted:
+                        # Caso A: Unidad soft-deleteada (estaba en producción temprana).
+                        # Verificar que ningún otro detalle activo la tenga asignada.
+                        otro = DetallePedido.objects.filter(
+                            unidad_fisica=unidad, is_deleted=False
+                        ).exclude(pk=detalle.pk).exists()
+                        if otro:
+                            puede_restaurarse = False
+                            resultados['errores'].append(
+                                f'Unidad #{unidad.pk} ya asignada a otro pedido'
+                            )
+                    else:
+                        # Caso B: Unidad restaurada a STOCK al eliminar el pedido.
+                        # Verificar que siga disponible (no re-vendida ni re-asignada).
+                        if unidad.estado_produccion != 'STOCK':
+                            puede_restaurarse = False
+                            resultados['errores'].append(
+                                f'Unidad #{unidad.pk} ya no está disponible '
+                                f'(estado: {unidad.get_estado_produccion_display()})'
+                            )
+                        otro = DetallePedido.objects.filter(
+                            unidad_fisica=unidad, is_deleted=False
+                        ).exclude(pk=detalle.pk).exists()
+                        if otro:
+                            puede_restaurarse = False
+                            resultados['errores'].append(
+                                f'Unidad #{unidad.pk} ya asignada a otro detalle'
+                            )
+
+                if puede_restaurarse:
+                    if unidad:
+                        antes_u = snapshot(unidad)
+
+                        if unidad.is_deleted:
+                            # Restaurar unidad soft-deleteada (mantiene estado_produccion original)
+                            unidad.restore(user=request.user)
+                            unidad.pedido = pedido
+                            unidad.save(update_fields=['pedido'])
+                        else:
+                            # Unidad estaba en STOCK → volver a VENDIDO
+                            unidad.estado_produccion = 'VENDIDO'
+                            unidad.fecha_vendido = timezone.now()
+                            unidad.pedido = pedido
+                            unidad.deposito = None
+                            unidad.save(update_fields=[
+                                'estado_produccion', 'fecha_vendido',
+                                'pedido', 'deposito',
+                            ])
+
+                        audit_editar(request, unidad, antes_u)
+
+                    # Restaurar detalle
+                    antes_d = snapshot(detalle)
+                    detalle.restore(user=request.user)
+                    audit_editar(request, detalle, antes_d)
+                    resultados['restaurados'] += 1
+
+            # Restaurar el pedido
+            antes_p = snapshot(pedido)
+            pedido.restore(user=request.user)
+            audit_editar(request, pedido, antes_p)
+            pedido.calcular_total()
+
+        # Mensajes al usuario
+        if resultados['restaurados']:
+            msj = (
+                f'Pedido #{pedido.pk} restaurado con '
+                f'{resultados["restaurados"]} ítem(s).'
+            )
+            messages.success(request, msj)
+        for err in resultados['errores']:
+            messages.warning(request, err)
+        if not resultados['restaurados']:
+            messages.error(
+                request,
+                f'No se pudo restaurar ningún ítem del pedido #{pedido.pk}.',
+            )
+
+        return redirect('ventas:papelera')
+
+    return render(request, 'ventas/confirm_restore.html', {
+        'objeto': pedido,
+        'tipo': 'Pedido',
+    })
+
+
+@login_required
 @permiso_required('ventas.editar')
 def detalle_delete(request, pk):
     detalle = get_object_or_404(DetallePedido.all_objects, pk=pk)
