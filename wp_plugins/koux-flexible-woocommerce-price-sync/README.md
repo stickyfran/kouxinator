@@ -125,3 +125,32 @@ Si estás actualizando desde el plugin anterior `kouxinator-woocommerce-price-sy
 3. **Conexión MySQL (Django)**: La configuración de host/puerto/base/usuario/contraseña se preserva en las opciones de WordPress.
 
 > ⚠️ **Importante**: Si activaste el nuevo plugin y falló, desactiválo y activálo de nuevo después de actualizar los archivos para que el hook de activación se ejecute correctamente.
+
+## Catálogo Mayorista / Wholesale
+
+El plugin permite crear una vista alternativa del catálogo completo con **precios con descuento** y **sin mostrar cuotas / precio en tarjeta**.
+
+### Configuración
+
+1. Ir a WooCommerce → **Koux Flexible Sync** → **Precios y Descuentos**.
+2. En la sección **"Mayorista / Wholesale"**, activar la opción y configurar:
+   - **% de descuento**: Porcentaje de descuento sobre el precio de lista (default: 20%)
+   - **URL Slug**: Prefijo de URL (default: `mayorista`)
+   - **Etiqueta**: Texto que acompaña al precio (default: "Precio mayorista")
+   - **Color**: Color del precio mayorista
+
+### URLs
+
+| URL | Descripción |
+|-----|-------------|
+| `https://www.koux.com.ar/mayorista/` | Catálogo completo con precios mayoristas |
+| `https://www.koux.com.ar/mayorista/masculino/` | Categoría "Masculino" con precios mayoristas |
+| `https://www.koux.com.ar/mayorista/femenino/` | Categoría "Femenino" con precios mayoristas |
+
+### Comportamiento
+
+- Los precios se muestran con el descuento configurado aplicado
+- **No se muestra** el precio en tarjeta, cuotas ni el inflado de Mercado Pago
+- Los links de categorías se reescriben automáticamente a `/mayorista/{categoria}/`
+- Los breadcrumbs muestran "Mayorista" como raíz
+- El carrito **no** se modifica (los productos se agregan con el precio original)

@@ -1,15 +1,16 @@
 <?php
 /**
  * Plugin Name: Koux Flexible WooCommerce Integration
- * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos.
- * Version: 0.3.0
- * Author: KouX
+ * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI).
+ * Version: 0.6.0
+ * Author: Koux Argentina
  *
  * Funcionalidades:
  * 1. Recibe pushes de precios desde Koux Flexible y actualiza productos/variaciones en WooCommerce.
  * 2. Integración con Mercado Libre (OAuth, fetch de órdenes) → expone REST para Django.
  * 3. Página pública /pedidos/AA{nro} para que los clientes vean el estado de su pedido,
  *    estado de producción, tracking de envío, garantía, etc.
+ * 4. Catálogo mayorista /mayorista/ con precios con descuento configurable, sin cuotas ni precio en tarjeta.
  *
  * Seguridad/handshake (precios y ML pull):
  * - Koux Flexible llama al plugin con headers:
@@ -20,6 +21,17 @@
 
 if (!defined('ABSPATH')) { exit; }
 
+// ─── Invoice Automation module includes ───
+require_once __DIR__ . '/includes/class-invoice-automation.php';
+require_once __DIR__ . '/includes/class-imap-email.php';
+require_once __DIR__ . '/includes/class-pdf-extractor.php';
+require_once __DIR__ . '/includes/class-deepseek-api.php';
+require_once __DIR__ . '/includes/class-invoice-processor.php';
+require_once __DIR__ . '/includes/class-payment-manager.php';
+require_once __DIR__ . '/includes/class-stats-webhook.php';
+require_once __DIR__ . '/includes/class-invoice-admin.php';
+require_once __DIR__ . '/includes/class-prompt-generator.php';
+
 class KouxFlexible_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
     const OPT_KEY = 'koux_wc_sync_options';
@@ -28,6 +40,9 @@ class KouxFlexible_WC_Integration {
     // ─── Query vars para tracking público ───
     const QV_YEAR = 'koux_order_year';
     const QV_ORDER = 'koux_order_id';
+
+    // ─── Query var para modo mayorista ───
+    const QV_WHOLESALE = 'koux_wholesale';
 
     // ─── Conexión MySQL (lazy, una por request) ───
     private static $mysqli = null;
@@ -58,9 +73,48 @@ class KouxFlexible_WC_Integration {
         // ── Tracking público (muy temprano: parse_request, antes de redirects) ──
         add_action('parse_request', [__CLASS__, 'tracking_redirect'], 0);
 
+        // ── Wholesale / Mayorista: intercept URL via parse_request (como tracking) ──
+        add_action('parse_request', [__CLASS__, 'wholesale_redirect'], 1);
+        add_filter('query_vars', [__CLASS__, 'wholesale_query_vars']);
+
         // ── Cron: sync ML orders cada 15 min ──
         add_filter('cron_schedules', [__CLASS__, 'ml_cron_schedules']);
         add_action('koux_ml_sync_cron', [__CLASS__, 'ml_sync_orders']);
+
+        // ── Invoice Automation: init modules ──
+        Koux_Invoice_Automation::init();
+        Koux_Payment_Manager::register();
+        Koux_Invoice_Admin::init();
+
+        // ── Wholesale price hooks (only when enabled) ──
+        $all_opts = self::get_options();
+        if (!empty($all_opts['wholesale_enabled'])) {
+            add_filter('woocommerce_product_get_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+            add_filter('woocommerce_product_get_regular_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+            add_filter('woocommerce_product_get_sale_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+            add_filter('woocommerce_get_price_html', [__CLASS__, 'wholesale_format_price_html'], 1000, 2);
+            add_filter('woocommerce_available_variation', [__CLASS__, 'wholesale_available_variation'], 999, 3);
+            add_filter('term_link', [__CLASS__, 'wholesale_term_link'], 999, 3);
+            add_filter('woocommerce_breadcrumb_defaults', [__CLASS__, 'wholesale_breadcrumb_defaults']);
+            add_filter('woocommerce_get_breadcrumb', [__CLASS__, 'wholesale_breadcrumb'], 10, 2);
+            add_filter('wp_nav_menu_objects', [__CLASS__, 'wholesale_nav_menu_objects'], 999, 2);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'wholesale_enqueue_styles']);
+        }
+
+        // ── Pricing / Discount Illusion hooks ──
+        $pricing_opts = self::get_options();
+        if (!empty($pricing_opts['pricing_enabled'])) {
+            if (!empty($pricing_opts['pricing_enable_cart'])) {
+                add_action('woocommerce_before_calculate_totals', [__CLASS__, 'pricing_inflate_cart_prices'], 10, 1);
+                add_action('woocommerce_cart_calculate_fees', [__CLASS__, 'pricing_apply_cash_discount'], 20, 1);
+                add_action('wp_footer', [__CLASS__, 'pricing_checkout_refresh_script']);
+            }
+            if (!empty($pricing_opts['pricing_enable_frontend'])) {
+                add_filter('woocommerce_get_price_html', [__CLASS__, 'pricing_format_price_html'], 999, 2);
+                add_action('wp_enqueue_scripts', [__CLASS__, 'pricing_enqueue_styles']);
+                add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
+            }
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -74,6 +128,8 @@ class KouxFlexible_WC_Integration {
         if (!wp_next_scheduled('koux_ml_sync_cron')) {
             wp_schedule_event(time(), 'koux_ml_every_15min', 'koux_ml_sync_cron');
         }
+        // Invoice Automation: create tables + schedule cron
+        Koux_Invoice_Automation::plugin_activate();
     }
 
     /**
@@ -100,12 +156,23 @@ class KouxFlexible_WC_Integration {
         if ($ts) {
             wp_unschedule_event($ts, 'koux_ml_sync_cron');
         }
+        // Invoice Automation: unschedule cron
+        Koux_Invoice_Automation::plugin_deactivate();
     }
 
     public static function ml_cron_schedules($schedules) {
         $schedules['koux_ml_every_15min'] = [
             'interval' => 900,
             'display'  => 'Cada 15 minutos (KouX ML Sync)',
+        ];
+        // Invoice Automation schedules
+        $schedules['koux_invoice_every_15min'] = [
+            'interval' => 900,
+            'display'  => 'Cada 15 minutos (KouX Facturas)',
+        ];
+        $schedules['koux_stats_daily'] = [
+            'interval' => 86400,
+            'display'  => 'Cada 24 horas (KouX Estadísticas)',
         ];
         return $schedules;
     }
@@ -216,6 +283,34 @@ class KouxFlexible_WC_Integration {
             'ml_refresh_token'     => '',
             'ml_expires_at'        => 0,
             'ml_seller_id'         => '',
+            // Pricing / Discount Illusion
+            'pricing_enabled'              => true,
+            'pricing_enable_cart'          => true,
+            'pricing_enable_frontend'      => true,
+            'pricing_inflation_factor'     => '1.42857',
+            'pricing_cash_discount'        => 30,
+            'pricing_installments'         => 6,
+            'pricing_mp_methods'           => 'woo-mercado-pago-basic,woo-mercado-pago-custom,woo-mercado-pago-ticket',
+            'pricing_cash_label'           => 'en efectivo',
+            'pricing_installment_prefix'   => 'pagos de',
+            'pricing_total_prefix'         => '(',
+            'pricing_total_suffix'         => ')',
+            'pricing_cash_color'           => '#a8f0c6',
+            'pricing_installment_color'    => '#FFD700',
+            'pricing_text_color'           => '#ffffff',
+            // Mayorista / Wholesale
+            'wholesale_enabled'            => false,
+            'wholesale_slug'               => 'mayorista',
+            'wholesale_discount_percent'   => 20,
+            'wholesale_label'              => 'Precio mayorista',
+            'wholesale_price_color'        => '#00d4aa',
+            'wholesale_menu_items'         => '',
+            // Invoice Automation
+            'deepseek_api_key'             => '',
+            'stats_webhook_url'            => '',
+            'stats_webhook_api_key'        => '',
+            'stats_webhook_api_secret'     => '',
+            'invoice_temp_dir'             => '',
         ];
     }
 
@@ -257,6 +352,43 @@ class KouxFlexible_WC_Integration {
         $clean['ml_refresh_token'] = $opts['ml_refresh_token'] ?? '';
         $clean['ml_expires_at']    = intval($opts['ml_expires_at'] ?? 0);
         $clean['ml_seller_id']     = sanitize_text_field(trim($opts['ml_seller_id'] ?? ''));
+
+        // Pricing / Discount Illusion
+        $clean['pricing_enabled']            = !empty($opts['pricing_enabled']);
+        $clean['pricing_enable_cart']        = !empty($opts['pricing_enable_cart']);
+        $clean['pricing_enable_frontend']    = !empty($opts['pricing_enable_frontend']);
+        $clean['pricing_inflation_factor']   = str_replace(',', '.', trim(strval($opts['pricing_inflation_factor'] ?? '1.42857')));
+        $factor = floatval($clean['pricing_inflation_factor']);
+        if ($factor <= 0) $factor = 1.42857;
+        $clean['pricing_inflation_factor']   = (string) $factor;
+        $clean['pricing_cash_discount']      = intval($opts['pricing_cash_discount'] ?? 30);
+        if ($clean['pricing_cash_discount'] < 0 || $clean['pricing_cash_discount'] > 100) $clean['pricing_cash_discount'] = 30;
+        $clean['pricing_installments']       = max(1, intval($opts['pricing_installments'] ?? 6));
+        $clean['pricing_mp_methods']         = sanitize_text_field(trim($opts['pricing_mp_methods'] ?? ''));
+        $clean['pricing_cash_label']         = sanitize_text_field(trim($opts['pricing_cash_label'] ?? 'en efectivo'));
+        $clean['pricing_installment_prefix'] = sanitize_text_field(trim($opts['pricing_installment_prefix'] ?? 'pagos de'));
+        $clean['pricing_total_prefix']       = sanitize_text_field(trim($opts['pricing_total_prefix'] ?? '('));
+        $clean['pricing_total_suffix']       = sanitize_text_field(trim($opts['pricing_total_suffix'] ?? ')'));
+        $clean['pricing_cash_color']         = sanitize_hex_color($opts['pricing_cash_color'] ?? '#a8f0c6') ?: '#a8f0c6';
+        $clean['pricing_installment_color']  = sanitize_hex_color($opts['pricing_installment_color'] ?? '#FFD700') ?: '#FFD700';
+        $clean['pricing_text_color']         = sanitize_hex_color($opts['pricing_text_color'] ?? '#ffffff') ?: '#ffffff';
+
+        // Mayorista / Wholesale
+        $clean['wholesale_enabled']          = !empty($opts['wholesale_enabled']);
+        $clean['wholesale_slug']             = sanitize_title_with_dashes(trim($opts['wholesale_slug'] ?? 'mayorista'));
+        if (empty($clean['wholesale_slug'])) $clean['wholesale_slug'] = 'mayorista';
+        $clean['wholesale_discount_percent'] = intval($opts['wholesale_discount_percent'] ?? 20);
+        if ($clean['wholesale_discount_percent'] < 0 || $clean['wholesale_discount_percent'] > 100) $clean['wholesale_discount_percent'] = 20;
+        $clean['wholesale_label']            = sanitize_text_field(trim($opts['wholesale_label'] ?? 'Precio mayorista'));
+        $clean['wholesale_price_color']      = sanitize_hex_color($opts['wholesale_price_color'] ?? '#00d4aa') ?: '#00d4aa';
+        $clean['wholesale_menu_items']       = sanitize_textarea_field($opts['wholesale_menu_items'] ?? '');
+
+        // Invoice Automation
+        $clean['deepseek_api_key']         = sanitize_text_field(trim($opts['deepseek_api_key'] ?? ''));
+        $clean['stats_webhook_url']        = esc_url_raw(trim($opts['stats_webhook_url'] ?? ''));
+        $clean['stats_webhook_api_key']    = sanitize_text_field(trim($opts['stats_webhook_api_key'] ?? ''));
+        $clean['stats_webhook_api_secret'] = sanitize_text_field(trim($opts['stats_webhook_api_secret'] ?? ''));
+        $clean['invoice_temp_dir']         = sanitize_text_field(trim($opts['invoice_temp_dir'] ?? ''));
 
         return $clean;
     }
@@ -346,6 +478,16 @@ class KouxFlexible_WC_Integration {
             self::$mysqli = null;
         }
         self::$mysqli_error = '';
+    }
+
+    /**
+     * Public accessor for the lazy MySQL connection (Django).
+     * Used by Invoice Automation module classes.
+     *
+     * @return mysqli|null
+     */
+    public static function get_db_connection() {
+        return self::db_connect();
     }
 
     public static function test_db_connection() {
@@ -1788,16 +1930,33 @@ class KouxFlexible_WC_Integration {
                    class="nav-tab <?php echo $active_tab === 'tracking' ? 'nav-tab-active' : ''; ?>">
                    📦 Seguimiento de Pedidos
                 </a>
+                <a href="?page=koux-flexible-sync&tab=wholesale"
+                   class="nav-tab <?php echo $active_tab === 'wholesale' ? 'nav-tab-active' : ''; ?>">
+                   🏬 Mayorista
+                </a>
                 <a href="?page=koux-flexible-sync&tab=mercadolibre"
                    class="nav-tab <?php echo $active_tab === 'mercadolibre' ? 'nav-tab-active' : ''; ?>">
                    🔌 Mercado Libre
                 </a>
+                <a href="?page=koux-flexible-sync&tab=pricing"
+                   class="nav-tab <?php echo $active_tab === 'pricing' ? 'nav-tab-active' : ''; ?>">
+                   💰 Precios y Descuentos
+                </a>
+                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard"
+                   class="nav-tab <?php echo $active_tab === 'invoices' ? 'nav-tab-active' : ''; ?>">
+                   📋 Facturas</a>
             </nav>
 
             <?php if ($active_tab === 'sync'): ?>
                 <?php self::render_sync_tab($opts); ?>
+            <?php elseif ($active_tab === 'wholesale'): ?>
+                <?php self::render_wholesale_tab($opts); ?>
             <?php elseif ($active_tab === 'mercadolibre'): ?>
                 <?php self::render_mercadolibre_tab($opts); ?>
+            <?php elseif ($active_tab === 'pricing'): ?>
+                <?php self::render_pricing_tab($opts); ?>
+            <?php elseif ($active_tab === 'invoices'): ?>
+                <?php Koux_Invoice_Admin::render_inline_page(); ?>
             <?php else: ?>
                 <?php self::render_tracking_tab($opts); ?>
             <?php endif; ?>
@@ -2297,6 +2456,866 @@ class KouxFlexible_WC_Integration {
             'message' => 'Tracking actualizado en Mercado Libre.',
             'data'    => json_decode($resp_body, true),
         ]);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PRICING / DISCOUNT ILLUSION – HELPERS
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Formateador de precios sin decimales con separador de miles (formato ARS).
+     */
+    private static function pricing_format_number($price) {
+        return number_format((float) $price, 0, ',', '.');
+    }
+
+    /**
+     * Obtener las opciones de pricing con defaults.
+     */
+    private static function pricing_opts() {
+        return self::get_options();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  WHOLESALE / MAYORISTA
+    // ═══════════════════════════════════════════════════════════
+
+    const WHOLESALE_QUERY_VAR = 'koux_wholesale';
+
+    /**
+     * Intercepta /mayorista/ y /mayorista/{categoria}/ via parse_request
+     * (mismo mecanismo que el tracking público).
+     */
+    public static function wholesale_redirect($wp) {
+        $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        $opts = self::get_options();
+        $slug = !empty($opts['wholesale_slug']) ? sanitize_title($opts['wholesale_slug']) : 'mayorista';
+
+        // Match /mayorista/ (shop/catalog)
+        if (preg_match('#^/' . preg_quote($slug, '#') . '/?$#', $request_uri)) {
+            $shop_page_id = wc_get_page_id('shop');
+            if ($shop_page_id > 0) {
+                $wp->query_vars = [
+                    'page_id' => $shop_page_id,
+                    'post_type' => 'product',
+                    self::WHOLESALE_QUERY_VAR => '1',
+                ];
+                status_header(200);
+                nocache_headers();
+                return;
+            }
+        }
+
+        // Match /mayorista/{category_slug}/
+        if (preg_match('#^/' . preg_quote($slug, '#') . '/([^/]+)/?$#', $request_uri, $matches)) {
+            $category_slug = sanitize_title($matches[1]);
+            $wp->query_vars = [
+                'product_cat' => $category_slug,
+                self::WHOLESALE_QUERY_VAR => '1',
+            ];
+            status_header(200);
+            nocache_headers();
+            return;
+        }
+    }
+
+    /**
+     * Registrar query var para modo mayorista.
+     */
+    public static function wholesale_query_vars($qvars) {
+        $qvars[] = self::WHOLESALE_QUERY_VAR;
+        return $qvars;
+    }
+
+    /**
+     * Hook cuando se guardan las opciones del plugin: no necesita flush
+     * porque wholesale_redirect usa parse_request, no rewrite rules.
+     */
+    public static function wholesale_on_option_update($old_value, $value) {
+        // No-op: wholesale usa parse_request, no rewrite rules
+    }
+
+    /**
+     * Detectar si la request actual está en modo mayorista.
+     */
+    private static function is_wholesale_mode(): bool {
+        $val = get_query_var(self::WHOLESALE_QUERY_VAR);
+        return $val === '1' || $val === true || $val === 1;
+    }
+
+    /**
+     * Aplicar descuento mayorista al precio de un producto.
+     */
+    public static function wholesale_product_get_price($price, $product) {
+        if (!self::is_wholesale_mode()) {
+            return $price;
+        }
+        $opts = self::get_options();
+        $discount = intval($opts['wholesale_discount_percent'] ?? 20);
+        if ($discount <= 0) {
+            return $price;
+        }
+        $float_price = floatval($price);
+        if ($float_price <= 0) {
+            return $price;
+        }
+        $discounted = $float_price * (100 - $discount) / 100;
+        return (string) round($discounted, 2);
+    }
+
+    /**
+     * Generar HTML de precio mayorista (solo precio con descuento, sin cuotas/tarjeta).
+     */
+    public static function wholesale_format_price_html($price_html, $product) {
+        if (!self::is_wholesale_mode()) {
+            return $price_html;
+        }
+        if (is_admin() || !$product->is_purchasable()) {
+            return $price_html;
+        }
+
+        $opts = self::get_options();
+        $currency = get_woocommerce_currency_symbol();
+        $label = $opts['wholesale_label'] ?? 'Precio mayorista';
+        $color = $opts['wholesale_price_color'] ?? '#00d4aa';
+
+        if ($product->get_type() === 'variable') {
+            $min = (float) $product->get_variation_price('min');
+            $max = (float) $product->get_variation_price('max');
+            $discount = intval($opts['wholesale_discount_percent'] ?? 20);
+            $min_disc = $min * (100 - $discount) / 100;
+            $max_disc = $max * (100 - $discount) / 100;
+
+            if ($min_disc === $max_disc) {
+                return sprintf(
+                    '<span class="woocommerce-Price-amount amount" style="display:block;">
+                        <strong style="color:%s;font-weight:700;font-size:24px;">%s%s</strong>
+                        <span style="font-size:14px;color:%s;">%s</span>
+                    </span>',
+                    esc_attr($color),
+                    $currency,
+                    self::pricing_format_number($min_disc),
+                    esc_attr($color),
+                    esc_html($label)
+                );
+            }
+            return sprintf(
+                '<span class="woocommerce-Price-amount amount" style="display:block;">
+                    <strong style="color:%s;font-weight:700;font-size:24px;">%s%s – %s%s</strong>
+                    <span style="font-size:14px;color:%s;">%s</span>
+                </span>',
+                esc_attr($color),
+                $currency,
+                self::pricing_format_number($min_disc),
+                $currency,
+                self::pricing_format_number($max_disc),
+                esc_attr($color),
+                esc_html($label)
+            );
+        }
+
+        $precio = (float) $product->get_price();
+        return sprintf(
+            '<span class="woocommerce-Price-amount amount" style="display:block;">
+                <strong style="color:%s;font-weight:700;font-size:24px;">%s%s</strong>
+                <span style="font-size:14px;color:%s;">%s</span>
+            </span>',
+            esc_attr($color),
+            $currency,
+            self::pricing_format_number($precio),
+            esc_attr($color),
+            esc_html($label)
+        );
+    }
+
+    /**
+     * Modificar datos de variación vía JS en modo mayorista.
+     */
+    public static function wholesale_available_variation($variation_data, $product, $variation) {
+        if (!self::is_wholesale_mode()) {
+            return $variation_data;
+        }
+        $opts = self::get_options();
+        $discount = intval($opts['wholesale_discount_percent'] ?? 20);
+
+        if (isset($variation_data['display_price'])) {
+            $variation_data['display_price'] = round(
+                floatval($variation_data['display_price']) * (100 - $discount) / 100,
+                2
+            );
+        }
+        if (isset($variation_data['display_regular_price'])) {
+            $variation_data['display_regular_price'] = round(
+                floatval($variation_data['display_regular_price']) * (100 - $discount) / 100,
+                2
+            );
+        }
+        return $variation_data;
+    }
+
+    /**
+     * Reescribir links de categorías dentro del modo mayorista.
+     */
+    public static function wholesale_term_link($url, $term, $taxonomy) {
+        if (!self::is_wholesale_mode()) {
+            return $url;
+        }
+        if ($taxonomy !== 'product_cat') {
+            return $url;
+        }
+
+        $opts = self::get_options();
+        $slug = !empty($opts['wholesale_slug']) ? sanitize_title($opts['wholesale_slug']) : 'mayorista';
+        $term_slug = is_object($term) ? $term->slug : (is_string($term) ? $term : '');
+
+        return home_url('/' . $slug . '/' . $term_slug . '/');
+    }
+
+    /**
+     * Modificar defaults del breadcrumb para modo mayorista.
+     */
+    public static function wholesale_breadcrumb_defaults($defaults) {
+        if (!self::is_wholesale_mode()) {
+            return $defaults;
+        }
+        $opts = self::get_options();
+        $defaults['home'] = 'Mayorista';
+        return $defaults;
+    }
+
+    /**
+     * Modificar breadcrumbs en modo mayorista.
+     */
+    public static function wholesale_breadcrumb($crumbs, $breadcrumb) {
+        if (!self::is_wholesale_mode()) {
+            return $crumbs;
+        }
+        // Replace first (home) crumb with link to mayorista
+        $opts = self::get_options();
+        $slug = !empty($opts['wholesale_slug']) ? sanitize_title($opts['wholesale_slug']) : 'mayorista';
+        if (!empty($crumbs)) {
+            $crumbs[0][0] = 'Mayorista';
+            $crumbs[0][1] = home_url('/' . $slug . '/');
+        }
+        return $crumbs;
+    }
+
+    /**
+     * Inyectar estilos CSS para el modo mayorista.
+     */
+    public static function wholesale_enqueue_styles() {
+        if (!self::is_wholesale_mode()) {
+            return;
+        }
+        $opts = self::get_options();
+        $color = esc_attr($opts['wholesale_price_color'] ?? '#00d4aa');
+
+        $css = "
+            .woocommerce-Price-amount.amount strong {
+                color: {$color} !important;
+            }
+            .koux-wholesale-badge {
+                display: inline-block;
+                background: {$color};
+                color: #000;
+                padding: 2px 10px;
+                border-radius: 4px;
+                font-size: 12px;
+                font-weight: 700;
+                text-transform: uppercase;
+                margin-bottom: 8px;
+            }
+        ";
+        wp_add_inline_style('woocommerce-general', $css);
+    }
+
+    /**
+     * Reescribir URLs del menú de navegación en modo mayorista.
+     * Si hay ítems configurados en wholesale_menu_items, los usa.
+     * Si no, reescribe /categoria-producto/{slug} → /mayorista/{slug}
+     */
+    public static function wholesale_nav_menu_objects($items, $args) {
+        if (!self::is_wholesale_mode()) {
+            return $items;
+        }
+        $opts = self::get_options();
+        $slug = !empty($opts['wholesale_slug']) ? sanitize_title($opts['wholesale_slug']) : 'mayorista';
+        $menu_config = trim($opts['wholesale_menu_items'] ?? '');
+
+        // If custom menu items are configured, replace all items
+        if (!empty($menu_config)) {
+            $lines = explode("\n", $menu_config);
+            $new_items = [];
+            $i = 0;
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if (empty($line)) continue;
+                $parts = explode('|', $line, 2);
+                if (count($parts) < 2) continue;
+                $label = trim($parts[0]);
+                $url = trim($parts[1]);
+                if (empty($label) || empty($url)) continue;
+
+                // Convert relative URLs to absolute
+                if (strpos($url, 'http') !== 0 && strpos($url, '//') !== 0) {
+                    $url = home_url($url);
+                }
+
+                // Find matching original item by position, or create new stdClass item
+                if (isset($items[$i])) {
+                    $items[$i]->title = $label;
+                    $items[$i]->url = $url;
+                }
+                $i++;
+            }
+            return $items;
+        }
+
+        // Default: rewrite /categoria-producto/{slug} → /mayorista/{slug}
+        $home_url = home_url('/');
+        $cat_base = '/' . sanitize_title(get_option('woocommerce_permalinks', [])['category_base'] ?? 'categoria-producto') . '/';
+
+        foreach ($items as $item) {
+            if (empty($item->url)) continue;
+            $url = $item->url;
+
+            if (preg_match('#^' . preg_quote($home_url, '#') . preg_quote(trim($cat_base, '/'), '#') . '/([^/]+)/?$#', $url, $m)) {
+                $item->url = home_url('/' . $slug . '/' . $m[1] . '/');
+            }
+        }
+        return $items;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PARTE 1: LÓGICA DE CARRITO Y CHECKOUT
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * 1. Inflar el precio base en el carrito según el factor configurado.
+     */
+    public static function pricing_inflate_cart_prices($cart) {
+        if (is_admin() && !defined('DOING_AJAX')) return;
+
+        $opts = self::pricing_opts();
+        $factor = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        if ($factor <= 0) $factor = 1.42857;
+
+        foreach ($cart->get_cart() as $cart_item) {
+            $precio_real = $cart_item['data']->get_price();
+            $cart_item['data']->set_price($precio_real * $factor);
+        }
+    }
+
+    /**
+     * 2. Aplicar el descuento simulado en los demás medios de pago (Efectivo/Transferencia).
+     */
+    public static function pricing_apply_cash_discount($cart) {
+        if (is_admin() && !defined('DOING_AJAX')) return;
+
+        $opts = self::pricing_opts();
+        $metodo_pago_elegido = WC()->session->get('chosen_payment_method');
+        $metodos_mp = array_map('trim', explode(',', $opts['pricing_mp_methods'] ?? ''));
+        $descuento = intval($opts['pricing_cash_discount'] ?? 30);
+
+        if (!empty($metodo_pago_elegido) && !in_array($metodo_pago_elegido, $metodos_mp)) {
+            $subtotal_carrito = $cart->get_cart_contents_total();
+            $monto_descuento = $subtotal_carrito * ($descuento / 100);
+            $cart->add_fee('Descuento en efectivo', -$monto_descuento, true, '');
+        }
+    }
+
+    /**
+     * 3. Refrescar totales en checkout al cambiar de método de pago.
+     */
+    public static function pricing_checkout_refresh_script() {
+        if (!is_checkout() || is_wc_endpoint_url()) return;
+        ?>
+        <script type="text/javascript">
+            jQuery(function($) {
+                $(document.body).on('change', 'input[name="payment_method"]', function() {
+                    $('body').trigger('update_checkout');
+                });
+            });
+        </script>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PARTE 2: DISEÑO FRONTEND DE PRECIOS
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * 4. Cambiar el HTML del precio en la tienda y páginas de producto.
+     */
+    public static function pricing_format_price_html($price_html, $product) {
+        // En modo mayorista no mostramos el formato de cuotas
+        if (self::is_wholesale_mode()) return $price_html;
+        if (is_admin() || !$product->is_purchasable()) return $price_html;
+
+        $opts = self::pricing_opts();
+        $factor = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        if ($factor <= 0) $factor = 1.42857;
+        $installments = max(1, intval($opts['pricing_installments'] ?? 6));
+        $cash_label = $opts['pricing_cash_label'] ?? 'en efectivo';
+        $installment_prefix = $opts['pricing_installment_prefix'] ?? 'pagos de';
+        $total_prefix = $opts['pricing_total_prefix'] ?? '(';
+        $total_suffix = $opts['pricing_total_suffix'] ?? ')';
+
+        // El precio configurado en WooCommerce se considera precio EFECTIVO
+        $precio_efectivo = (float) $product->get_price();
+        $precio_mp = $precio_efectivo * $factor;
+        $valor_cuota = $precio_mp / $installments;
+        $currency = get_woocommerce_currency_symbol();
+
+        return sprintf(
+            '<span class="woocommerce-Price-amount amount" style="display: block;">
+                <span class="full-price-row" style="display: block; margin-bottom: 4px;">
+                    <strong style="color: %s !important; font-weight: 700 !important; font-size: 24px;">%s%s</strong>
+                    <span style="font-size: 16px; font-weight: 400; color: %s;">%s</span>
+                </span>
+                <span class="installment-info-row" style="display: block; font-size: 16px;">
+                    <strong style="color: %s !important; font-weight: 700 !important;">%s %s%s</strong>
+                    <i style="font-style: italic; font-weight: 400; color: %s;">%s%s%s%s</i>
+                </span>
+            </span>',
+            esc_attr($opts['pricing_cash_color'] ?? '#a8f0c6'),
+            $currency,
+            self::pricing_format_number($precio_efectivo),
+            esc_attr($opts['pricing_text_color'] ?? '#ffffff'),
+            esc_html($cash_label),
+            esc_attr($opts['pricing_installment_color'] ?? '#FFD700'),
+            esc_html($installment_prefix),
+            $currency,
+            self::pricing_format_number($valor_cuota),
+            esc_attr($opts['pricing_text_color'] ?? '#ffffff'),
+            esc_html($total_prefix),
+            $currency,
+            self::pricing_format_number($precio_mp),
+            esc_html($total_suffix)
+        );
+    }
+
+    /**
+     * 5. Inyectar los estilos CSS para precios.
+     */
+    public static function pricing_enqueue_styles() {
+        $opts = self::pricing_opts();
+        $cash_color = esc_attr($opts['pricing_cash_color'] ?? '#a8f0c6');
+        $installment_color = esc_attr($opts['pricing_installment_color'] ?? '#FFD700');
+        $text_color = esc_attr($opts['pricing_text_color'] ?? '#ffffff');
+
+        $custom_css = "
+            .woocommerce-Price-amount.amount {
+                display: block !important;
+            }
+            .full-price-row strong {
+                color: {$cash_color} !important;
+            }
+            .installment-info-row strong {
+                color: {$installment_color} !important;
+            }
+            .full-price-row span,
+            .installment-info-row i {
+                color: {$text_color} !important;
+            }
+            @media (max-width: 768px) {
+                .full-price-row strong { font-size: 20px !important; }
+                .full-price-row span { font-size: 14px !important; }
+                .installment-info-row,
+                .installment-info-row strong,
+                .installment-info-row i { font-size: 14px !important; }
+            }
+        ";
+        wp_add_inline_style('woocommerce-general', $custom_css);
+    }
+
+    /**
+     * 6. Actualizar precios dinámicamente vía JS (Productos variables).
+     */
+    public static function pricing_variation_script() {
+        // En modo mayorista no inyectamos el script de cuotas/inflado
+        if (self::is_wholesale_mode()) return;
+        if (!is_product()) return;
+
+        $opts = self::pricing_opts();
+        $factor = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        if ($factor <= 0) $factor = 1.42857;
+        $installments = max(1, intval($opts['pricing_installments'] ?? 6));
+        $cash_label = esc_js($opts['pricing_cash_label'] ?? 'en efectivo');
+        $installment_prefix = esc_js($opts['pricing_installment_prefix'] ?? 'pagos de');
+        $total_prefix = esc_js($opts['pricing_total_prefix'] ?? '(');
+        $total_suffix = esc_js($opts['pricing_total_suffix'] ?? ')');
+        $cash_color = esc_js($opts['pricing_cash_color'] ?? '#a8f0c6');
+        $installment_color = esc_js($opts['pricing_installment_color'] ?? '#FFD700');
+        $text_color = esc_js($opts['pricing_text_color'] ?? '#ffffff');
+        $currency = get_woocommerce_currency_symbol();
+
+        ?>
+        <script>
+        jQuery(document).ready(function($) {
+            $(document).on('found_variation', function(event, variation) {
+                var precioEfectivo = variation.display_price;
+                var precioMP = precioEfectivo * <?php echo $factor; ?>;
+                var cuota = precioMP / <?php echo $installments; ?>;
+                var currency = '<?php echo $currency; ?>';
+
+                var formatNumber = function(num) {
+                    return Math.round(num).toLocaleString('es-ES');
+                };
+
+                var htmlString =
+                    '<span class="full-price-row" style="display: block; margin-bottom: 4px;">' +
+                        '<strong style="color: <?php echo $cash_color; ?> !important; font-weight: 700 !important; font-size: 24px;">' +
+                            currency + formatNumber(precioEfectivo) +
+                        '</strong> ' +
+                        '<span style="font-size: 16px; font-weight: 400; color: <?php echo $text_color; ?>;"><?php echo $cash_label; ?></span>' +
+                    '</span>' +
+                    '<span class="installment-info-row" style="display: block; font-size: 16px;">' +
+                        '<strong style="color: <?php echo $installment_color; ?> !important; font-weight: 700 !important;">' +
+                            '<?php echo $installment_prefix; ?> ' + currency + formatNumber(cuota) +
+                        '</strong> ' +
+                        '<i style="font-style: italic; font-weight: 400; color: <?php echo $text_color; ?>;">' +
+                            '<?php echo $total_prefix; ?>' + currency + formatNumber(precioMP) + '<?php echo $total_suffix; ?>' +
+                        '</i>' +
+                    '</span>';
+
+                $('.woocommerce-Price-amount.amount').html(htmlString);
+            });
+        });
+        </script>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN – PRICING TAB
+    // ═══════════════════════════════════════════════════════════
+
+    private static function render_pricing_tab($opts) {
+        $enabled        = !empty($opts['pricing_enabled']);
+        $enable_cart    = !empty($opts['pricing_enable_cart']);
+        $enable_front   = !empty($opts['pricing_enable_frontend']);
+        $factor         = $opts['pricing_inflation_factor'] ?? '1.42857';
+        $discount       = intval($opts['pricing_cash_discount'] ?? 30);
+        $installments   = intval($opts['pricing_installments'] ?? 6);
+        $mp_methods     = $opts['pricing_mp_methods'] ?? '';
+        $cash_label     = $opts['pricing_cash_label'] ?? 'en efectivo';
+        $inst_prefix    = $opts['pricing_installment_prefix'] ?? 'pagos de';
+        $total_prefix   = $opts['pricing_total_prefix'] ?? '(';
+        $total_suffix   = $opts['pricing_total_suffix'] ?? ')';
+        $cash_color     = $opts['pricing_cash_color'] ?? '#a8f0c6';
+        $inst_color     = $opts['pricing_installment_color'] ?? '#FFD700';
+        $text_color     = $opts['pricing_text_color'] ?? '#ffffff';
+        $currency       = get_woocommerce_currency_symbol();
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>💰 Precios y Descuentos</h2>
+            <p>Configuración de la ilusión de descuento: inflado de precios en carrito para Mercado Pago + descuento simulado para otros medios de pago + formato visual en tienda.</p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h3>⚙️ Estado General</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="pricing_enabled">Activar lógica de precios</label></th>
+                        <td>
+                            <label>
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_enabled]" type="checkbox" value="1" <?php checked($enabled); ?> />
+                                Habilitar todas las funciones de precios (inflado, descuento y formato visual)
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_enable_cart">Lógica de carrito</label></th>
+                        <td>
+                            <label>
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_enable_cart]" type="checkbox" value="1" <?php checked($enable_cart); ?> />
+                                Inflar precios en carrito y aplicar descuento simulado
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_enable_frontend">Formato visual en tienda</label></th>
+                        <td>
+                            <label>
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_enable_frontend]" type="checkbox" value="1" <?php checked($enable_front); ?> />
+                                Mostrar precio en efectivo + cuotas en páginas de producto
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>🛒 Lógica de Carrito</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="pricing_inflation_factor">Factor de inflación</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_inflation_factor]" id="pricing_inflation_factor"
+                                   type="text" value="<?php echo esc_attr($factor); ?>" class="small-text" />
+                            <p class="description">Ej: 1.42857 = 42.857% de incremento. Usar punto como separador decimal. El precio en WooCommerce se multiplica por este valor en el carrito.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_cash_discount">Descuento por efectivo (%)</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_cash_discount]" id="pricing_cash_discount"
+                                   type="number" min="0" max="100" step="1"
+                                   value="<?php echo esc_attr($discount); ?>" class="small-text" />
+                            <p class="description">Porcentaje de descuento que se aplica al subtotal del carrito cuando NO se paga con Mercado Pago.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_mp_methods">Métodos de Mercado Pago</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_mp_methods]" id="pricing_mp_methods"
+                                   type="text" value="<?php echo esc_attr($mp_methods); ?>" class="regular-text" />
+                            <p class="description">IDs de métodos de pago separados por coma. Estos métodos NO recibirán el descuento simulado.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>🎨 Visualización en Tienda</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="pricing_installments">Cantidad de cuotas</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installments]" id="pricing_installments"
+                                   type="number" min="1" max="24" step="1"
+                                   value="<?php echo esc_attr($installments); ?>" class="small-text" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_cash_label">Texto "en efectivo"</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_cash_label]" id="pricing_cash_label"
+                                   type="text" value="<?php echo esc_attr($cash_label); ?>" class="regular-text" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_installment_prefix">Texto antes de cuota</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installment_prefix]" id="pricing_installment_prefix"
+                                   type="text" value="<?php echo esc_attr($inst_prefix); ?>" class="regular-text" />
+                            <p class="description">Ej: "pagos de" → mostrará "6 pagos de $XXXX"</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_total_prefix">Prefijo del total</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_total_prefix]" id="pricing_total_prefix"
+                                   type="text" value="<?php echo esc_attr($total_prefix); ?>" class="small-text" />
+                            <p class="description">Texto antes del total con tarjeta. Ej: "(" → mostrará "($XXXX)"</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_total_suffix">Sufijo del total</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_total_suffix]" id="pricing_total_suffix"
+                                   type="text" value="<?php echo esc_attr($total_suffix); ?>" class="small-text" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_cash_color">Color del precio en efectivo</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_cash_color]" id="pricing_cash_color"
+                                   type="text" value="<?php echo esc_attr($cash_color); ?>" class="regular-text" style="max-width:120px;" />
+                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($cash_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_installment_color">Color de las cuotas</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installment_color]" id="pricing_installment_color"
+                                   type="text" value="<?php echo esc_attr($inst_color); ?>" class="regular-text" style="max-width:120px;" />
+                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($inst_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="pricing_text_color">Color del texto complementario</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_text_color]" id="pricing_text_color"
+                                   type="text" value="<?php echo esc_attr($text_color); ?>" class="regular-text" style="max-width:120px;" />
+                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($text_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button('Guardar configuración de Precios'); ?>
+            </form>
+
+            <h3>👁️ Vista Previa — Precios Normales</h3>
+            <?php
+            $precio_ejemplo = 10000;
+            $precio_mp_ejemplo = $precio_ejemplo * floatval($factor);
+            $cuota_ejemplo = $precio_mp_ejemplo / $installments;
+            ?>
+            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
+                <span style="display:block;margin-bottom:4px;">
+                    <strong style="color:<?php echo esc_attr($cash_color); ?>;font-weight:700;font-size:24px;">
+                        <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>
+                    </strong>
+                    <span style="font-size:16px;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
+                        <?php echo esc_html($cash_label); ?>
+                    </span>
+                </span>
+                <span style="display:block;font-size:16px;">
+                    <strong style="color:<?php echo esc_attr($inst_color); ?>;font-weight:700;">
+                        <?php echo esc_html($installments . ' ' . $inst_prefix . ' ' . $currency . self::pricing_format_number($cuota_ejemplo)); ?>
+                    </strong>
+                    <i style="font-style:italic;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
+                        <?php echo esc_html($total_prefix . $currency . self::pricing_format_number($precio_mp_ejemplo) . $total_suffix); ?>
+                    </i>
+                </span>
+                <p style="color:#888;font-size:12px;margin-top:8px;">
+                    Basado en un precio de <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?> en WooCommerce.
+                </p>
+            </div>
+
+        </div>
+        <?php
+    }
+
+    /**
+     * Pestaña de configuración del catálogo mayorista.
+     */
+    private static function render_wholesale_tab($opts) {
+        $ws_enabled     = !empty($opts['wholesale_enabled']);
+        $ws_slug        = $opts['wholesale_slug'] ?? 'mayorista';
+        $ws_discount    = intval($opts['wholesale_discount_percent'] ?? 20);
+        $ws_label       = $opts['wholesale_label'] ?? 'Precio mayorista';
+        $ws_color       = $opts['wholesale_price_color'] ?? '#00d4aa';
+        $currency       = get_woocommerce_currency_symbol();
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>🏬 Mayorista / Wholesale</h2>
+            <p>Configuración del catálogo mayorista. Al activarlo, se crearán las rutas:</p>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li><code>/<?php echo esc_html($ws_slug); ?>/</code> — Catálogo completo con precios mayoristas</li>
+                <li><code>/<?php echo esc_html($ws_slug); ?>/{categoria}/</code> — Categoría específica (ej: <code>/<?php echo esc_html($ws_slug); ?>/masculino/</code>)</li>
+            </ul>
+            <p>En estas vistas:
+                <strong>✅</strong> Precios con descuento aplicado |
+                <strong>✅</strong> Sin cuotas / precio en tarjeta |
+                <strong>✅</strong> Links de categorías reescritos a <code>/<?php echo esc_html($ws_slug); ?>/</code>
+            </p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h3>⚙️ Configuración</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="wholesale_enabled">Activar catálogo mayorista</label></th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_enabled]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_enabled]" type="checkbox" value="1" <?php checked($ws_enabled); ?> />
+                                Habilitar <code>/<?php echo esc_html($ws_slug); ?>/</code>
+                            </label>
+                            <p class="description">Al activar/desactivar, se actualiza el catálogo inmediatamente.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wholesale_slug">URL Slug</label></th>
+                        <td>
+                            <code>/</code><input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_slug]" id="wholesale_slug"
+                                   type="text" value="<?php echo esc_attr($ws_slug); ?>" class="small-text" /><code>/</code>
+                            <p class="description">Ej: <code>mayorista</code> → <code>/mayorista/</code>, <code>wholesale</code> → <code>/wholesale/</code></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wholesale_discount_percent">% de descuento mayorista</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_discount_percent]" id="wholesale_discount_percent"
+                                   type="number" min="0" max="100" step="1"
+                                   value="<?php echo esc_attr($ws_discount); ?>" class="small-text" /> %
+                            <p class="description">Porcentaje de descuento sobre el precio de lista. Ej: 20 = 20% OFF.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wholesale_label">Etiqueta del precio</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_label]" id="wholesale_label"
+                                   type="text" value="<?php echo esc_attr($ws_label); ?>" class="regular-text" />
+                            <p class="description">Texto que se muestra junto al precio (ej: "Precio mayorista").</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wholesale_price_color">Color del precio mayorista</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_price_color]" id="wholesale_price_color"
+                                   type="text" value="<?php echo esc_attr($ws_color); ?>" class="regular-text" style="max-width:120px;" />
+                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($ws_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wholesale_menu_items">Menú de navegación mayorista</label></th>
+                        <td>
+                            <textarea name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_menu_items]" id="wholesale_menu_items"
+                                      rows="6" class="large-text code"><?php echo esc_textarea($opts['wholesale_menu_items'] ?? ''); ?></textarea>
+                            <p class="description">
+                                Personaliza los elementos del menú de navegación cuando se está en modo mayorista.
+                                Cada línea: <code>Etiqueta | URL</code>
+                            </p>
+                            <p class="description">Ejemplo:</p>
+                            <pre style="background:#f0f0f1;padding:8px;border-radius:4px;font-size:12px;">BOLSOS Y CARTERAS | /<?php echo esc_html($ws_slug); ?>/bolsos/
+MASCULINO           | /<?php echo esc_html($ws_slug); ?>/masculino/
+FEMENINO            | /<?php echo esc_html($ws_slug); ?>/femenino/
+PREGUNTAS FREC.     | /preguntasfrecuentes</pre>
+                            <p class="description">La URL puede ser absoluta (https://...) o relativa (/pagina/). Las URLs relativas se convierten automáticamente.</p>
+                            <p class="description">Dejá vacío para mantener el menú original (solo se reescriben las URLs de categorías a /<?php echo esc_html($ws_slug); ?>/{slug}/).</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button('Guardar configuración Mayorista'); ?>
+            </form>
+
+            <hr />
+
+            <h3>👁️ Vista Previa</h3>
+            <?php
+            $precio_ejemplo = 10000;
+            $precio_ws = $precio_ejemplo * (100 - $ws_discount) / 100;
+            ?>
+            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
+                <span style="display:block;margin-bottom:4px;">
+                    <strong style="color:<?php echo esc_attr($ws_color); ?>;font-weight:700;font-size:24px;">
+                        <?php echo $currency . self::pricing_format_number($precio_ws); ?>
+                    </strong>
+                    <span style="font-size:14px;color:<?php echo esc_attr($ws_color); ?>;">
+                        <?php echo esc_html($ws_label); ?>
+                    </span>
+                </span>
+                <p style="color:#888;font-size:12px;margin-top:8px;">
+                    <?php echo esc_html($ws_discount); ?>% OFF — Sin cuotas / precio en tarjeta.
+                    Basado en un precio de <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>.
+                </p>
+            </div>
+
+            <hr />
+
+            <h3>🔗 URLs de ejemplo</h3>
+            <table class="widefat striped" style="max-width:650px;">
+                <thead><tr><th>URL</th><th>Descripción</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/')); ?></code></td>
+                        <td>Catálogo completo con precios mayoristas</td>
+                    </tr>
+                    <tr>
+                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/masculino/')); ?></code></td>
+                        <td>Categoría "Masculino" con precios mayoristas</td>
+                    </tr>
+                    <tr>
+                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/femenino/')); ?></code></td>
+                        <td>Categoría "Femenino" con precios mayoristas</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="description">Nota: Reemplazá <code>masculino</code>/<code>femenino</code> por los slugs de tus categorías WooCommerce.</p>
+        </div>
+        <?php
     }
 }
 

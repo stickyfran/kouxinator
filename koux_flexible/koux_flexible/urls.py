@@ -71,6 +71,7 @@ urlpatterns = [
     path('notificaciones/', include('notificaciones.urls')),
     path('fiscal/', include('fiscal.urls')),
     path('usuarios/', include('koux_flexible.user_urls')),
+    path('api/', include('integrations.urls')),
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('', lambda request: redirect('ventas:dashboard')),
