@@ -1499,6 +1499,7 @@ def pedido_detail(request, pk):
         'movimientos_con_seguimiento': movimientos_con_seguimiento,
         'transiciones_posibles': transiciones_posibles,
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
+        'items_activos': pedido.items.filter(is_deleted=False).select_related('unidad_fisica__modelo'),
         'comprobante_fiscal': comprobante_fiscal,
         'todos_modelos_json': json.dumps(todos_modelos, cls=DjangoJSONEncoder),
         'modelos_con_stock_json': json.dumps(modelos_con_stock, cls=DjangoJSONEncoder),
@@ -3620,89 +3621,123 @@ def envio_avanzar(request, pk):
             detalle.save(update_fields=['is_deleted'])
             audit_editar(request, detalle, antes_d)
 
-    # Si llega a CAMBIO_ENVIAR → seleccionar unidad de reemplazo
+    # Si llega a CAMBIO_ENVIAR → seleccionar unidad(es) de reemplazo
     if nuevo_estado == 'CAMBIO_ENVIAR':
-        # Si el cambio se inicia sin flujo de envío, primero “devolvemos” las unidades actuales:
-        # - liberar unidades (volver a STOCK)
-        # - soft-deletear detalles para preservar historial (items_cambiados)
-        if not pedido.estado_envio:
-            for detalle in pedido.items.select_related('unidad_fisica').all():
-                unidad = detalle.unidad_fisica
-                if unidad and unidad.estado_produccion == 'VENDIDO':
-                    antes_u = snapshot(unidad)
-                    unidad.estado_produccion = 'STOCK'
-                    unidad.fecha_vendido = None
-                    unidad.pedido = None      # Desvincular para que vuelva a stock disponible
-                    unidad.deposito = None    # Sacar de depósito reservado
-                    unidad.save()
-                    audit_editar(request, unidad, antes_u)
-                antes_d = snapshot(detalle)
-                detalle.is_deleted = True
-                detalle.save(update_fields=['is_deleted'])
-                audit_editar(request, detalle, antes_d)
-
-        unidad_cambio_id = request.POST.get('unidad_cambio', '').strip()
-        if not unidad_cambio_id:
-            messages.error(request, 'Seleccioná una unidad de reemplazo para el cambio.')
-            return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
-        try:
-            unidad_cambio = UnidadFisica.objects.get(pk=unidad_cambio_id)
-        except UnidadFisica.DoesNotExist:
-            messages.error(request, 'Unidad no encontrada.')
-            return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
-        if unidad_cambio.estado_produccion not in ('STOCK', 'PERSONALIZADA'):
-            messages.error(request, 'La unidad seleccionada no está disponible en stock.')
+        # ── Obtener los items a procesar ──
+        item_ids = request.POST.getlist('item_id')
+        if not item_ids:
+            messages.error(request, 'No se recibieron items del pedido para procesar.')
             return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
 
-        # ── Registrar camperas originales que se cambian ──
-        items_originales = DetallePedido.all_objects.filter(
-            pedido=pedido, is_deleted=True
-        ).select_related('unidad_fisica__modelo')
+        cambios_realizados = 0
         lineas_cambio = []
-        for d in items_originales:
-            if not d.unidad_fisica:
+        unidades_usadas = set()  # Para detectar duplicados
+
+        # Cache de detalles activos para evitar N queries
+        detalles_activos = {
+            d.pk: d for d in pedido.items.select_related('unidad_fisica__modelo').all()
+        }
+
+        for detalle_pk_str in item_ids:
+            try:
+                detalle_pk = int(detalle_pk_str)
+            except (ValueError, TypeError):
                 continue
-            m = d.unidad_fisica.modelo
-            lineas_cambio.append(f'#{d.unidad_fisica.pk} {m.nombre} {m.talle} {m.color}')
+
+            detalle = detalles_activos.get(detalle_pk)
+            if not detalle or detalle.is_deleted:
+                continue
+
+            reemplazo_id = request.POST.get(f'reemplazo_{detalle_pk}', '').strip()
+            if not reemplazo_id:
+                # Este item no se reemplaza → mantenerlo intacto
+                continue
+
+            # Validar y obtener unidad de reemplazo
+            try:
+                unidad_cambio = UnidadFisica.objects.get(pk=reemplazo_id)
+            except UnidadFisica.DoesNotExist:
+                messages.warning(request, f'Unidad de reemplazo #{reemplazo_id} no encontrada (item #{detalle_pk}).')
+                continue
+
+            if unidad_cambio.estado_produccion not in ('STOCK', 'PERSONALIZADA'):
+                messages.warning(
+                    request,
+                    f'Unidad #{unidad_cambio.pk} no está disponible en stock (item #{detalle_pk}).'
+                )
+                continue
+
+            if unidad_cambio.pk in unidades_usadas:
+                messages.warning(
+                    request,
+                    f'Unidad #{unidad_cambio.pk} ya fue seleccionada para otro reemplazo (item #{detalle_pk}).'
+                )
+                continue
+
+            unidades_usadas.add(unidad_cambio.pk)
+
+            # ── Liberar unidad original (si existe) ──
+            unidad_original = detalle.unidad_fisica
+            if unidad_original and unidad_original.estado_produccion == 'VENDIDO':
+                antes_u = snapshot(unidad_original)
+                unidad_original.estado_produccion = 'STOCK'
+                unidad_original.fecha_vendido = None
+                unidad_original.pedido = None
+                unidad_original.deposito = None
+                unidad_original.save()
+                audit_editar(request, unidad_original, antes_u)
+
+            # ── Soft-delete el detalle original (preserva historial) ──
+            antes_d = snapshot(detalle)
+            detalle.is_deleted = True
+            detalle.save(update_fields=['is_deleted'])
+            audit_editar(request, detalle, antes_d)
+
+            # Registrar info de la unidad original para las notas
+            if unidad_original and unidad_original.modelo:
+                m = unidad_original.modelo
+                lineas_cambio.append(f'#{unidad_original.pk} {m.nombre} {m.talle} {m.color}')
+
+            # ── Hard-delete cualquier DetallePedido existente de esta unidad de reemplazo ──
+            to_delete_prev = list(DetallePedido.all_objects.filter(unidad_fisica=unidad_cambio))
+            if to_delete_prev:
+                audit_bulk_eliminar(request, [(obj, snapshot(obj)) for obj in to_delete_prev])
+                DetallePedido.all_objects.filter(pk__in=[d.pk for d in to_delete_prev]).delete()
+
+            # ── Crear nuevo DetallePedido con la unidad de reemplazo ──
+            precio = unidad_cambio.modelo.precio_lista if unidad_cambio.modelo.precio_lista else Decimal('0')
+            try:
+                DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad_cambio,
+                    precio_final_cobrado=precio,
+                    estado_previo=unidad_cambio.estado_produccion,
+                    metodo_pago_id=detalle.metodo_pago_id or pedido.metodo_pago_id,
+                    moneda_pago=detalle.moneda_pago or pedido.moneda_pago or 'ARS',
+                )
+            except Exception as e:
+                messages.error(request, f'Error al asignar unidad de cambio #{unidad_cambio.pk}: {str(e)}')
+                continue
+
+            # ── Marcar reemplazo como VENDIDO ──
+            antes_uc = snapshot(unidad_cambio)
+            unidad_cambio.estado_produccion = 'VENDIDO'
+            unidad_cambio.fecha_vendido = timezone.now()
+            unidad_cambio.save()
+            audit_editar(request, unidad_cambio, antes_uc)
+
+            cambios_realizados += 1
+
+        if cambios_realizados == 0:
+            messages.warning(request, 'No se realizó ningún cambio. Seleccioná al menos una unidad de reemplazo.')
+            return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
+
+        # ── Armado de info_cambio para las notas del movimiento ──
         info_cambio = ''
         if lineas_cambio:
             info_cambio = 'Campera(s) cambiada(s): ' + ' / '.join(lineas_cambio)
 
-        # Crear detalle de pedido con la nueva unidad
-        # Usar precio del modelo como referencia
-        precio = unidad_cambio.modelo.precio_lista if unidad_cambio.modelo.precio_lista else Decimal('0')
-        
-        # Hard-deletar detalles activos (los originales ya están soft-deleted si correspondía)
-        to_delete = list(DetallePedido.objects.filter(pedido=pedido, is_deleted=False))
-        if to_delete:
-            audit_bulk_eliminar(request, [(obj, snapshot(obj)) for obj in to_delete])
-            DetallePedido.objects.filter(pk__in=[d.pk for d in to_delete]).delete()
-        
-        # Hard-delete cualquier DetallePedido que tenga la nueva unidad (de otros pedidos)
-        to_delete2 = list(DetallePedido.all_objects.filter(unidad_fisica=unidad_cambio))
-        if to_delete2:
-            audit_bulk_eliminar(request, [(obj, snapshot(obj)) for obj in to_delete2])
-            DetallePedido.all_objects.filter(pk__in=[d.pk for d in to_delete2]).delete()
-        
-        # Ahora crear el nuevo sin riesgo de IntegrityError
-        try:
-            DetallePedido.objects.create(
-                pedido=pedido,
-                unidad_fisica=unidad_cambio,
-                precio_final_cobrado=precio,
-                estado_previo=unidad_cambio.estado_produccion,
-                metodo_pago_id=pedido.metodo_pago_id,
-                moneda_pago=pedido.moneda_pago or 'ARS',
-            )
-        except Exception as e:
-            messages.error(request, f'Error al asignar unidad de cambio: {str(e)}')
-            return _safe_redirect(request.POST.get('next', ''), ('ventas:pedido_detail', pk))
-        
-        antes_uc = snapshot(unidad_cambio)
-        unidad_cambio.estado_produccion = 'VENDIDO'
-        unidad_cambio.fecha_vendido = timezone.now()
-        unidad_cambio.save()
-        audit_editar(request, unidad_cambio, antes_uc)
+        # Recalcular total del pedido
         pedido.calcular_total()
 
         # Agregar info de camperas cambiadas a las notas del movimiento

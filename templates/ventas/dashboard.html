@@ -286,12 +286,28 @@
                                                     class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] font-mono focus:ring-1 focus:ring-indigo-500 outline-none">
                                                 {% endif %}
                                                 {% if t.key == 'CAMBIO_ENVIAR' %}
-                                                <select name="unidad_cambio" required class="flex-1 min-w-[200px] max-w-[280px] border border-amber-300 rounded px-2.5 py-1.5 text-[11px] font-medium focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
-                                                    <option value="" disabled selected class="text-slate-400">Seleccionar unidad de reemplazo...</option>
-                                                    {% for u in unidades_disponibles_cambio %}
-                                                    <option value="{{ u.pk }}">#{{ u.pk }} {% if u.modelo %}{{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}{% else %}{{ u.notas_medidas|default:"Personalizada" }}{% endif %}</option>
+                                                <div class="w-full space-y-1.5">
+                                                    {% for detalle in p.items.all %}
+                                                    {% if not detalle.is_deleted %}
+                                                    <div class="flex items-center gap-1.5">
+                                                        <input type="hidden" name="item_id" value="{{ detalle.pk }}">
+                                                        <span class="text-[10px] font-medium text-slate-700 min-w-[120px] truncate" title="{% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}#{{ detalle.unidad_fisica.pk }} {{ detalle.unidad_fisica.modelo.nombre }} {{ detalle.unidad_fisica.modelo.talle }} {{ detalle.unidad_fisica.modelo.color }}{% else %}{{ detalle.descripcion|default:'Personalizado' }}{% endif %}">
+                                                            {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                                                            #{{ detalle.unidad_fisica.pk }} {{ detalle.unidad_fisica.modelo.nombre }}
+                                                            {% else %}
+                                                            {{ detalle.descripcion|default:"Personalizado" }}
+                                                            {% endif %}
+                                                        </span>
+                                                        <select name="reemplazo_{{ detalle.pk }}" class="flex-1 min-w-[140px] border border-amber-300 rounded px-2 py-1 text-[10px] font-medium focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white">
+                                                            <option value="">— No cambiar —</option>
+                                                            {% for u in unidades_disponibles_cambio %}
+                                                            <option value="{{ u.pk }}">#{{ u.pk }} {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                    </div>
+                                                    {% endif %}
                                                     {% endfor %}
-                                                </select>
+                                                </div>
                                                 {% endif %}
                                                 {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}
                                                 <button type="submit" class="btn-action-emerald text-[11px] font-bold px-3 py-1.5 rounded transition shadow-md ring-1">
@@ -704,8 +720,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // AJAX for envío state transitions — no full page reload
     document.querySelectorAll('form[action*="envio/avanzar"]').forEach(function(form) {
         form.addEventListener('submit', function(e) {
-            // Skip AJAX for CAMBIO_ENVIAR (needs select, complex flow)
-            if (form.querySelector('select[name="unidad_cambio"]')) return;
+            // Skip AJAX for CAMBIO_ENVIAR (needs per-item selects, complex flow)
+            if (form.querySelector('select[name^="reemplazo_"]')) return;
 
             e.preventDefault();
             var btn = form.querySelector('button[type="submit"]');
@@ -841,7 +857,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function bindAjaxForm(form) {
         form.addEventListener('submit', function(e) {
-            if (form.querySelector('select[name="unidad_cambio"]')) return;
+            if (form.querySelector('select[name^="reemplazo_"]')) return;
             e.preventDefault();
             form.querySelectorAll('[data-pf]').forEach(function(inp) {
                 inp.value = PrecioFormatter.parse(inp.value) || 0;
