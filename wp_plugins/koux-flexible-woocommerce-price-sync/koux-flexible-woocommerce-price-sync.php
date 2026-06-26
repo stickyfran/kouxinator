@@ -142,6 +142,15 @@ class KouxFlexible_WC_Integration {
             add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_swatches_styles']);
             add_action('wp_footer', [__CLASS__, 'swatches_inline_script']);
         }
+
+        // ── WhatsApp Floating Button ──
+        $whatsapp_opts = self::get_options();
+        if (!empty($whatsapp_opts['whatsapp_enabled'])) {
+            if (empty($whatsapp_opts['whatsapp_mobile_only']) || wp_is_mobile()) {
+                add_action('wp_footer', [__CLASS__, 'render_whatsapp_button']);
+                add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_whatsapp_styles']);
+            }
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -361,6 +370,16 @@ class KouxFlexible_WC_Integration {
             'swatches_border_radius'       => '30px',
             'swatches_font_size'           => '14px',
             'swatches_padding'             => '8px 18px',
+            // WhatsApp Floating Button
+            'whatsapp_enabled'             => false,
+            'whatsapp_phone'               => '5491123977082',
+            'whatsapp_message'             => '',
+            'whatsapp_position'            => 'right',
+            'whatsapp_bg_color'            => '#25D366',
+            'whatsapp_icon_color'          => '#ffffff',
+            'whatsapp_size'                => 56,
+            'whatsapp_delay'               => 3,
+            'whatsapp_mobile_only'         => false,
         ];
     }
 
@@ -473,6 +492,18 @@ class KouxFlexible_WC_Integration {
         $clean['swatches_border_radius']       = sanitize_text_field(trim($opts['swatches_border_radius'] ?? '30px'));
         $clean['swatches_font_size']           = sanitize_text_field(trim($opts['swatches_font_size'] ?? '14px'));
         $clean['swatches_padding']             = sanitize_text_field(trim($opts['swatches_padding'] ?? '8px 18px'));
+
+        // WhatsApp Floating Button
+        $clean['whatsapp_enabled']     = !empty($opts['whatsapp_enabled']);
+        $clean['whatsapp_phone']       = preg_replace('/[^0-9]/', '', $opts['whatsapp_phone'] ?? '');
+        $clean['whatsapp_message']     = sanitize_textarea_field($opts['whatsapp_message'] ?? '');
+        $position = strtolower($opts['whatsapp_position'] ?? 'right');
+        $clean['whatsapp_position']    = in_array($position, ['left', 'right'], true) ? $position : 'right';
+        $clean['whatsapp_bg_color']    = sanitize_hex_color($opts['whatsapp_bg_color'] ?? '#25D366') ?: '#25D366';
+        $clean['whatsapp_icon_color']  = sanitize_hex_color($opts['whatsapp_icon_color'] ?? '#ffffff') ?: '#ffffff';
+        $clean['whatsapp_size']        = max(32, min(120, intval($opts['whatsapp_size'] ?? 56)));
+        $clean['whatsapp_delay']       = max(0, intval($opts['whatsapp_delay'] ?? 3));
+        $clean['whatsapp_mobile_only'] = !empty($opts['whatsapp_mobile_only']);
 
         return $clean;
     }
@@ -2057,6 +2088,9 @@ class KouxFlexible_WC_Integration {
                 <a href="?page=koux-flexible-sync&tab=swatches"
                    class="nav-tab <?php echo $active_tab === 'swatches' ? 'nav-tab-active' : ''; ?>">
                    🎨 Estilo Selector Talles</a>
+                <a href="?page=koux-flexible-sync&tab=whatsapp"
+                   class="nav-tab <?php echo $active_tab === 'whatsapp' ? 'nav-tab-active' : ''; ?>">
+                   💬 WhatsApp</a>
             </nav>
 
            <?php if ($active_tab === 'sync'): ?>
@@ -2075,6 +2109,8 @@ class KouxFlexible_WC_Integration {
                <?php self::render_size_chart_tab($opts); ?>
            <?php elseif ($active_tab === 'swatches'): ?>
                <?php self::render_swatches_tab($opts); ?>
+           <?php elseif ($active_tab === 'whatsapp'): ?>
+               <?php self::render_whatsapp_tab($opts); ?>
            <?php else: ?>
                <?php self::render_tracking_tab($opts); ?>
            <?php endif; ?>
@@ -4574,6 +4610,274 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         })();
         </script>
         <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  WHATSAPP FLOATING BUTTON — ADMIN TAB
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Render the WhatsApp Floating Button configuration tab.
+     */
+    private static function render_whatsapp_tab($opts) {
+        $enabled      = !empty($opts['whatsapp_enabled']);
+        $phone        = $opts['whatsapp_phone'] ?? '5491123977082';
+        $message      = $opts['whatsapp_message'] ?? '';
+        $position     = $opts['whatsapp_position'] ?? 'right';
+        $bg_color     = $opts['whatsapp_bg_color'] ?? '#25D366';
+        $icon_color   = $opts['whatsapp_icon_color'] ?? '#ffffff';
+        $size         = $opts['whatsapp_size'] ?? 56;
+        $delay        = $opts['whatsapp_delay'] ?? 3;
+        $mobile_only  = !empty($opts['whatsapp_mobile_only']);
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>💬 Botón Flotante de WhatsApp</h2>
+            <p>Agrega un botón flotante de WhatsApp en la esquina inferior del sitio.
+               Los clientes hacen clic y se abre una conversación directa con el número configurado.
+               <br><em>Desactivá el plugin <strong>Join.chat</strong> (Creame WhatsApp) si lo tenés activo para evitar duplicados.</em></p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h3>⚙️ Activación</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">
+                            <label for="whatsapp_enabled">Activar botón flotante</label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_enabled]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_enabled]"
+                                       type="checkbox" value="1" <?php checked($enabled); ?> />
+                                Mostrar el botón flotante de WhatsApp en el sitio
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>📞 Número y Mensaje</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="whatsapp_phone">Número de WhatsApp</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_phone]"
+                                   id="whatsapp_phone" type="text"
+                                   value="<?php echo esc_attr($phone); ?>"
+                                   class="regular-text" placeholder="5491123977082" />
+                            <p class="description">Código de país + código de área + número, solo dígitos (ej: <code>5491123977082</code>).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="whatsapp_message">Mensaje predefinido</label></th>
+                        <td>
+                            <textarea name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_message]"
+                                      id="whatsapp_message" class="large-text" rows="2"
+                                      placeholder="Hola, quería consultar sobre..."><?php echo esc_textarea($message); ?></textarea>
+                            <p class="description">Texto que se precarga en el chat. Dejalo vacío para no enviar mensaje predefinido.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>🎨 Apariencia</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">Posición</th>
+                        <td>
+                            <label style="margin-right:20px;">
+                                <input type="radio" name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_position]"
+                                       value="right" <?php checked($position, 'right'); ?> />
+                                📍 Derecha
+                            </label>
+                            <label>
+                                <input type="radio" name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_position]"
+                                       value="left" <?php checked($position, 'left'); ?> />
+                                📍 Izquierda
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="whatsapp_bg_color">Color de fondo</label></th>
+                        <td>
+                            <input type="color"
+                                   name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_bg_color]"
+                                   id="whatsapp_bg_color"
+                                   value="<?php echo esc_attr($bg_color); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($bg_color); ?></span>
+                            <p class="description">Color de fondo del botón. Default: <code>#25D366</code> (verde WhatsApp).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="whatsapp_icon_color">Color del ícono</label></th>
+                        <td>
+                            <input type="color"
+                                   name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_icon_color]"
+                                   id="whatsapp_icon_color"
+                                   value="<?php echo esc_attr($icon_color); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($icon_color); ?></span>
+                            <p class="description">Color del ícono de WhatsApp. Default: <code>#ffffff</code> (blanco).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="whatsapp_size">Tamaño del botón (px)</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_size]"
+                                   id="whatsapp_size" type="number" min="32" max="120"
+                                   value="<?php echo intval($size); ?>" class="small-text" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;">px</span>
+                            <p class="description">Entre 32 y 120 px. Default: <code>56</code>.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>⏱️ Comportamiento</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="whatsapp_delay">Demora en aparecer (segundos)</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_delay]"
+                                   id="whatsapp_delay" type="number" min="0" max="60"
+                                   value="<?php echo intval($delay); ?>" class="small-text" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;">seg</span>
+                            <p class="description">Tiempo de espera antes de mostrar el botón. <code>0</code> = sin demora.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Solo en móviles</th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_mobile_only]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_mobile_only]"
+                                       type="checkbox" value="1" <?php checked($mobile_only); ?> />
+                                Mostrar solo en dispositivos móviles (ocultar en desktop)
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button('Guardar configuración de WhatsApp'); ?>
+            </form>
+
+            <?php if ($enabled): ?>
+            <hr>
+            <h3>👁️ Vista previa</h3>
+            <p style="background:#f0f0f1;padding:12px;border-radius:6px;">
+                El botón se verá así en el frontend (esquina inferior <?php echo $position === 'right' ? 'derecha' : 'izquierda'; ?>):
+            </p>
+            <div style="position:relative;height:120px;background:#f9f9f9;border:1px dashed #ccc;border-radius:8px;margin-top:8px;overflow:hidden;">
+                <a href="#" onclick="return false;" style="
+                    position: absolute;
+                    bottom: 16px;
+                    <?php echo $position; ?>: 16px;
+                    width: <?php echo intval($size); ?>px;
+                    height: <?php echo intval($size); ?>px;
+                    background: <?php echo esc_attr($bg_color); ?>;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+                    cursor: default;
+                ">
+                    <svg viewBox="0 0 512 512" width="<?php echo intval($size * 0.55); ?>" height="<?php echo intval($size * 0.55); ?>">
+                        <path fill="<?php echo esc_attr($icon_color); ?>" d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>
+                    </svg>
+                </a>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Render the floating WhatsApp button in the frontend footer.
+     */
+    public static function render_whatsapp_button() {
+        $opts     = self::get_options();
+        $phone    = $opts['whatsapp_phone'] ?? '';
+        $message  = $opts['whatsapp_message'] ?? '';
+        $position = $opts['whatsapp_position'] ?? 'right';
+        $bg_color = $opts['whatsapp_bg_color'] ?? '#25D366';
+        $icon_clr = $opts['whatsapp_icon_color'] ?? '#ffffff';
+        $size     = intval($opts['whatsapp_size'] ?? 56);
+        $delay    = intval($opts['whatsapp_delay'] ?? 3);
+
+        if (empty($phone)) return;
+
+        $url = 'https://api.whatsapp.com/send?phone=' . urlencode($phone);
+        if (!empty(trim($message))) {
+            $url .= '&text=' . urlencode(trim($message));
+        }
+
+        $icon_size = intval($size * 0.55);
+        ?>
+        <a href="<?php echo esc_url($url); ?>"
+           class="koux-whatsapp-btn"
+           target="_blank"
+           rel="noopener noreferrer"
+           aria-label="Contactar por WhatsApp"
+           style="
+               --koux-wa-bg: <?php echo esc_attr($bg_color); ?>;
+               --koux-wa-icon: <?php echo esc_attr($icon_clr); ?>;
+               --koux-wa-size: <?php echo $size; ?>px;
+               --koux-wa-icon-size: <?php echo $icon_size; ?>px;
+               --koux-wa-delay: <?php echo $delay; ?>s;
+               --koux-wa-pos: <?php echo $position === 'left' ? 'left' : 'right'; ?>;
+           ">
+            <svg viewBox="0 0 512 512" width="<?php echo $icon_size; ?>" height="<?php echo $icon_size; ?>">
+                <path fill="currentColor" d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>
+            </svg>
+        </a>
+        <?php
+    }
+
+    /**
+     * Enqueue inline CSS for the WhatsApp floating button.
+     */
+    public static function enqueue_whatsapp_styles() {
+        wp_register_style('koux-whatsapp', false);
+        wp_enqueue_style('koux-whatsapp');
+        wp_add_inline_style('koux-whatsapp', '
+            .koux-whatsapp-btn {
+                position: fixed;
+                bottom: 20px;
+                ' . (self::get_options()['whatsapp_position'] === 'left' ? 'left' : 'right') . ': 20px;
+                z-index: 9999;
+                width: var(--koux-wa-size);
+                height: var(--koux-wa-size);
+                background: var(--koux-wa-bg);
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+                text-decoration: none;
+                transition: transform 0.3s ease, box-shadow 0.3s ease;
+                animation: koux-wa-fadein 0.5s ease forwards;
+                opacity: 0;
+                animation-delay: var(--koux-wa-delay, 3s);
+                color: var(--koux-wa-icon, #ffffff);
+            }
+            .koux-whatsapp-btn:hover {
+                transform: scale(1.1);
+                box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+            }
+            .koux-whatsapp-btn:focus {
+                outline: 2px solid var(--koux-wa-bg);
+                outline-offset: 3px;
+            }
+            @keyframes koux-wa-fadein {
+                0%   { opacity: 0; transform: scale(0.5); }
+                70%  { opacity: 1; transform: scale(1.08); }
+                100% { opacity: 1; transform: scale(1); }
+            }
+            @media (max-width: 768px) {
+                .koux-whatsapp-btn {
+                    bottom: 16px;
+                    ' . (self::get_options()['whatsapp_position'] === 'left' ? 'left' : 'right') . ': 16px;
+                }
+            }
+        ');
     }
 }
 

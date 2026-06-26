@@ -188,3 +188,31 @@ Oculta el link "Limpiar" que permite reiniciar las variaciones seleccionadas en 
 ```php
 add_filter( 'woocommerce_reset_variations_link', '__return_empty_string', 9999 );
 ```
+
+## Botón Flotante de WhatsApp
+
+El plugin incluye un botón flotante de WhatsApp que se muestra en la esquina inferior de todas las páginas del sitio.
+
+### Configuración
+
+1. Ir a WooCommerce → **Koux Flexible Sync** → **WhatsApp**.
+2. Activar el botón flotante.
+3. Configurar:
+   - **Número de WhatsApp**: Código de país + código de área + número, solo dígitos (ej: `5491123977082`).
+   - **Mensaje predefinido**: Texto que se precarga en el chat (opcional).
+   - **Posición**: Esquina inferior derecha o izquierda.
+   - **Color de fondo**: Color del botón (default: verde WhatsApp `#25D366`).
+   - **Color del ícono**: Color del ícono de WhatsApp (default: blanco `#ffffff`).
+   - **Tamaño**: Entre 32 y 120 px (default: 56 px).
+   - **Demora**: Segundos de espera antes de mostrar el botón.
+   - **Solo en móviles**: Opción para ocultar en desktop.
+
+### Reemplazo de Join.chat
+
+Si tenés activo el plugin **Join.chat** (Creame WhatsApp), desactiválo después de configurar este botón para evitar duplicados. El comportamiento visual es equivalente.
+
+### Estructura
+
+- **Admin**: Pestaña `WhatsApp` en WooCommerce → Koux Flexible Sync.
+- **Frontend**: Botón circular flotante con ícono SVG de WhatsApp. Se inyecta mediante `wp_footer` con CSS inline (`wp_add_inline_style`).
+- **Animación**: Efecto fade-in + scale con demora configurable. Sin dependencias JavaScript.
