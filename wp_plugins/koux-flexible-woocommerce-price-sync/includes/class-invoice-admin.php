@@ -1138,7 +1138,7 @@ class Koux_Invoice_Admin {
             <a href="<?php echo esc_url($edit_link); ?>" class="button button-primary">
                 Ir a Órdenes de Pago →
             </a>
-            <p class="description" style="margin-top:8px;">También puedes acceder desde el menú lateral: <strong>WooCommerce → Facturas y Pagos → 💳 Órdenes de Pago</strong></p>
+            <p class="description" style="margin-top:8px;">También puedes acceder desde el menú lateral: <strong>Koux Flexible → 📋 Facturas → 💳 Órdenes de Pago</strong></p>
         </div>
         <?php
     }

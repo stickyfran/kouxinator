@@ -40,6 +40,11 @@ from integrations.woocommerce_push import (
     run_tarjeta_push_for_queryset,
     tarjeta_price_for_precio_lista,
 )
+from integrations.plugin_push import (
+    PluginPushConfig,
+    PluginPushError,
+    push_plugin_update,
+)
 from simple_history.utils import bulk_update_with_history
 
 
@@ -581,6 +586,31 @@ def ajustes(request):
         'intcfg': intcfg,
         'formato_precio_choices': ConfiguracionSistema.FORMATO_PRECIO_CHOICES,
     })
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def push_wp_plugin_view(request):
+    """Push the WordPress plugin from Django settings page."""
+    try:
+        cfg = PluginPushConfig.from_db()
+    except PluginPushError as e:
+        messages.error(request, f'Plugin Push: {e}')
+        return redirect('produccion:ajustes')
+
+    try:
+        result = push_plugin_update(cfg)
+        version = result.get('version', '?')
+        backup = result.get('backup_path', 'N/A')
+        messages.success(
+            request,
+            f'Plugin WP actualizado correctamente. Version: {version}. Backup: {backup}'
+        )
+    except PluginPushError as e:
+        messages.error(request, f'Plugin Push: {e}')
+
+    return redirect('produccion:ajustes')
 
 
 @login_required

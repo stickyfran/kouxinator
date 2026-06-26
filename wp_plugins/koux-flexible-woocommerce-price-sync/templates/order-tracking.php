@@ -7,6 +7,11 @@
  *
  * URL: /pedidos/AA{pedido_id}/   ej: /pedidos/26109/
  * Donde AA = año (2 dígitos) y {pedido_id} = ID en Django
+ *
+ * Ahora usa get_header()/get_footer() para heredar el header y footer
+ * naturales del theme activo de WordPress.
+ *
+ * @package KouxFlexible_WC_Integration
  */
 
 if (!defined('ABSPATH')) { exit; }
@@ -16,7 +21,12 @@ $pedido_id = (int) ($GLOBALS['koux_tracking_order_id'] ?? 0);
 if ($pedido_id <= 0) {
     status_header(404);
     nocache_headers();
-    echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Pedido no encontrado</title></head><body style="font-family:sans-serif;text-align:center;padding:60px 20px;"><h2>🔍 Pedido no encontrado</h2><p>No se pudo identificar el número de pedido.</p></body></html>';
+    get_header();
+    echo '<div style="max-width:800px;margin:40px auto;padding:0 16px;text-align:center;font-family:sans-serif;">';
+    echo '<h2>🔍 Pedido no encontrado</h2>';
+    echo '<p>No se pudo identificar el número de pedido.</p>';
+    echo '</div>';
+    get_footer();
     return;
 }
 
@@ -47,15 +57,20 @@ function koux_fmt_datetime_ar($date_str) {
     try { return (new DateTime($date_str))->format('d/m/Y H:i'); } catch (\Exception $e) { return $date_str; }
 }
 
+// ── Set page title ──
+add_filter('pre_get_document_title', function($title) use ($pedido_id) {
+    return 'Seguimiento de Pedido #' . $pedido_id . ' — ' . get_bloginfo('name');
+});
+
 $d = $django['data'] ?? [];
 ?>
 <!DOCTYPE html>
-<html lang="es">
+<html <?php language_attributes(); ?>>
 <head>
-<meta charset="UTF-8">
+<meta charset="<?php bloginfo('charset'); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
-<title><?php echo esc_html('Koux Argentina — Pedido #' . $pedido_id); ?></title>
+<?php wp_head(); ?>
 <style>
 :root {
     --koux-bg: #f8fafc;
@@ -91,11 +106,14 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
 .koux-summary-item .label { font-size: 0.75rem; color: var(--koux-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
 .koux-summary-item .value { font-size: 1.1rem; font-weight: 700; }
 
+/* ── Tabla responsive con scroll horizontal ── */
+.koux-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+.koux-table-wrap table { min-width: 480px; }
 .koux-prod-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .koux-prod-table th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--koux-muted); padding: 8px 10px; border-bottom: 2px solid var(--koux-border); }
 .koux-prod-table td { padding: 10px; border-bottom: 1px solid var(--koux-border); vertical-align: middle; }
 .koux-prod-table tr:last-child td { border-bottom: none; }
-.koux-prod-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.koux-prod-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; flex-shrink: 0; }
 
 .koux-timeline { position: relative; padding-left: 28px; }
 .koux-timeline::before { content: ''; position: absolute; left: 11px; top: 4px; bottom: 4px; width: 2px; background: var(--koux-border); }
@@ -107,34 +125,49 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
 .koux-tl-date { font-size: 0.8rem; color: var(--koux-muted); margin-top: 2px; }
 .koux-tl-extra { font-size: 0.82rem; color: var(--koux-muted); margin-top: 4px; padding: 6px 10px; background: var(--koux-bg); border-radius: 6px; }
 
+.koux-tl-extra details { width: 100%; }
+.koux-tl-extra summary { cursor:pointer; font-weight:600; font-size:0.82rem; color:var(--koux-primary); }
+.koux-tl-extra .tl-table-wrap { margin-top: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.koux-tl-extra .tl-table-wrap table { min-width: 300px; }
+
 .koux-garantia-expand { display: none; margin-top: 12px; padding: 14px; background: var(--koux-bg); border-radius: 8px; font-size: 0.88rem; line-height: 1.7; border-left: 3px solid var(--koux-primary); }
 .koux-garantia-expand h4,.koux-garantia-expand h5 { margin: 0 0 8px; }
 .koux-garantia-expand p { margin: 0 0 8px; }
 .koux-garantia-expand *:last-child { margin-bottom: 0; }
-.koux-garantia-toggle { background: none; border: none; color: var(--koux-primary); cursor: pointer; font-size: 0.88rem; font-weight: 600; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.koux-garantia-toggle { background: none; border: none; color: var(--koux-primary); cursor: pointer; font-size: 0.88rem; font-weight: 600; padding: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 
 .koux-data-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 0.92rem; }
-.koux-data-row .key { color: var(--koux-muted); min-width: 90px; }
+.koux-data-row .key { color: var(--koux-muted); min-width: 90px; flex-shrink: 0; }
 
 .koux-alert { padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px; }
 .koux-alert-info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
 .koux-alert-warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
 .koux-alert-error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
-@media (max-width:600px) {
+@media (max-width: 600px) {
     .koux-track-wrap { padding: 12px 10px 30px; }
     .koux-card { padding: 14px; }
     .koux-summary { grid-template-columns: repeat(2,1fr); gap: 8px; }
     .koux-prod-table { font-size: 0.8rem; }
     .koux-prod-table th,.koux-prod-table td { padding: 6px 6px; }
+    .koux-data-row { flex-direction: column; gap: 2px; }
+    .koux-data-row .key { min-width: auto; }
+}
+
+@media (max-width: 400px) {
+    .koux-summary { grid-template-columns: 1fr; }
 }
 </style>
 </head>
-<body>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+
+<?php get_header(); ?>
+
 <div class="koux-track-wrap">
 
     <div class="koux-track-header">
-        <h1>🧵 Koux Argentina — Seguimiento de tu Pedido</h1>
+        <h1>📦 Seguimiento de tu Pedido</h1>
         <p class="subtitle">Pedido <strong>#<?php echo $pedido_id; ?></strong></p>
     </div>
 
@@ -206,6 +239,7 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
         <div class="koux-card">
             <div class="koux-card-title"><span class="icon">🛒</span> Productos (<?php echo count($d['items']); ?>)</div>
             <?php if (!empty($d['items'])): ?>
+            <div class="koux-table-wrap">
             <table class="koux-prod-table">
                 <thead><tr><th>Producto</th><th>Detalle</th><th style="text-align:right;">Precio</th><th>Estado</th></tr></thead>
                 <tbody>
@@ -222,13 +256,16 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                         <td style="color:var(--koux-muted);font-size:0.85rem;"><?php echo $detalle ?: '—'; ?></td>
                         <td style="text-align:right;font-weight:600;"><?php echo esc_html(koux_fmt_price($item['precio_final_cobrado'])); ?></td>
                         <td>
-                            <span class="koux-prod-dot" style="background:<?php echo esc_attr($item['estado_produccion_color']); ?>;"></span>
-                            <span style="font-size:0.82rem;"><?php echo esc_html($item['estado_produccion_icon'] . ' ' . $item['estado_produccion_label']); ?></span>
+                            <span style="display:inline-flex;align-items:center;gap:4px;">
+                                <span class="koux-prod-dot" style="background:<?php echo esc_attr($item['estado_produccion_color']); ?>;"></span>
+                                <span style="font-size:0.82rem;"><?php echo esc_html($item['estado_produccion_icon'] . ' ' . $item['estado_produccion_label']); ?></span>
+                            </span>
                         </td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
             <?php else: ?>
             <p style="color:var(--koux-muted);text-align:center;">Sin productos registrados.</p>
             <?php endif; ?>
@@ -280,10 +317,10 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                     ?>
                     <div class="koux-tl-extra" style="margin-top:8px;">
                         <details>
-                            <summary style="cursor:pointer;font-weight:600;font-size:0.82rem;color:var(--koux-primary);">
+                            <summary>
                                 📋 Historial Correo Argentino (<?php echo count($eventos); ?> eventos)
                             </summary>
-                            <div style="margin-top:8px;overflow-x:auto;">
+                            <div class="tl-table-wrap">
                                 <table style="width:100%;font-size:0.78rem;border-collapse:collapse;">
                                     <thead>
                                         <tr style="background:var(--koux-bg);text-align:left;">
@@ -363,6 +400,7 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                 </div>
             </div>
             <?php if (!empty($pagos_list) || $sena > 0): ?>
+            <div class="koux-table-wrap">
             <table class="koux-prod-table" style="font-size:0.82rem;">
                 <thead><tr><th>Fecha</th><th>Método</th><th style="text-align:right;">Monto</th></tr></thead>
                 <tbody>
@@ -378,6 +416,7 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
             <?php endif; ?>
         </div>
 
@@ -437,5 +476,8 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
         <a href="<?php echo esc_url(home_url('/')); ?>" style="color:var(--koux-primary);">← Volver a la tienda</a>
     </p>
 </div>
+
+<?php get_footer(); ?>
+<?php wp_footer(); ?>
 </body>
 </html>

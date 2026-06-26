@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Koux Flexible WooCommerce Integration
- * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI).
- * Version: 0.6.0
+ * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI) + Tabla de Talles por categoría.
+ * Version: 1.0.0
  * Author: Koux Argentina
  *
  * Funcionalidades:
@@ -70,8 +70,9 @@ class KouxFlexible_WC_Integration {
         // REST API
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
 
-        // ── Tracking público (muy temprano: parse_request, antes de redirects) ──
+        // ── Tracking público (intercepta URL /pedidos/AA{nro}/) ──
         add_action('parse_request', [__CLASS__, 'tracking_redirect'], 0);
+        add_filter('template_include', [__CLASS__, 'tracking_template'], 99);
 
         // ── Wholesale / Mayorista: intercept URL via parse_request (como tracking) ──
         add_action('parse_request', [__CLASS__, 'wholesale_redirect'], 1);
@@ -115,6 +116,32 @@ class KouxFlexible_WC_Integration {
                 add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
             }
         }
+
+        // ── WooCommerce Snippets / Fragmentos ──
+        $snippets_opts = self::get_options();
+        if (!empty($snippets_opts['woocommerce_snippets_replace_tabs'])) {
+            remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
+            add_action('woocommerce_after_single_product_summary', [__CLASS__, 'snippet_output_long_description'], 10);
+        }
+        if (!empty($snippets_opts['woocommerce_snippets_hide_sale_flash'])) {
+            add_filter('woocommerce_sale_flash', '__return_false');
+        }
+        if (!empty($snippets_opts['woocommerce_snippets_hide_reset_variations'])) {
+            add_filter('woocommerce_reset_variations_link', '__return_empty_string', 9999);
+        }
+
+        // ── Size Chart (Tabla de Talles) frontend ──
+        add_action('woocommerce_single_product_summary', [__CLASS__, 'render_size_chart_button'], 35);
+        add_action('wp_footer', [__CLASS__, 'render_size_chart_modal']);
+        add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_size_chart_styles']);
+
+        // ── Size Selector Swatches (Estilo Selector Talles) ──
+        $swatches_opts = self::get_options();
+        if (!empty($swatches_opts['swatches_enabled'])) {
+            add_filter('woocommerce_dropdown_variation_attribute_options_html', [__CLASS__, 'swatches_replace_select'], 99, 2);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_swatches_styles']);
+            add_action('wp_footer', [__CLASS__, 'swatches_inline_script']);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -130,6 +157,9 @@ class KouxFlexible_WC_Integration {
         }
         // Invoice Automation: create tables + schedule cron
         Koux_Invoice_Automation::plugin_activate();
+
+        // Size Chart: preconfigure default category URLs
+        self::ensure_default_size_charts();
     }
 
     /**
@@ -236,13 +266,14 @@ class KouxFlexible_WC_Integration {
     // ═══════════════════════════════════════════════════════════
 
     public static function admin_menu() {
-        add_submenu_page(
-            'woocommerce',
+        add_menu_page(
             'Koux Flexible Sync',
-            'Koux Flexible Sync',
+            'Koux Flexible',
             'manage_woocommerce',
             'koux-flexible-sync',
-            [__CLASS__, 'render_page']
+            [__CLASS__, 'render_page'],
+            'dashicons-update',
+            30
         );
     }
 
@@ -311,6 +342,25 @@ class KouxFlexible_WC_Integration {
             'stats_webhook_api_key'        => '',
             'stats_webhook_api_secret'     => '',
             'invoice_temp_dir'             => '',
+            // WooCommerce Snippets (Fragmentos)
+            'woocommerce_snippets_replace_tabs'          => true,
+            'woocommerce_snippets_hide_sale_flash'       => true,
+            'woocommerce_snippets_hide_reset_variations' => true,
+            // Size Chart (Tabla de Talles)
+            'size_chart_urls' => [],
+            'size_chart_button_text'       => '📐 Tabla de Talles',
+            'size_chart_button_text_color'  => '#000000',
+            'size_chart_button_bg_color'    => '#eeee22',
+            // Size Selector Swatches (Estilo Selector Talles)
+            'swatches_enabled'             => false,
+            'swatches_bg_color'            => '#2d2d44',
+            'swatches_text_color'          => '#ffffff',
+            'swatches_selected_bg_color'   => '#00d4aa',
+            'swatches_selected_text_color' => '#000000',
+            'swatches_hover_bg_color'      => '#3d3d5c',
+            'swatches_border_radius'       => '30px',
+            'swatches_font_size'           => '14px',
+            'swatches_padding'             => '8px 18px',
         ];
     }
 
@@ -389,6 +439,40 @@ class KouxFlexible_WC_Integration {
         $clean['stats_webhook_api_key']    = sanitize_text_field(trim($opts['stats_webhook_api_key'] ?? ''));
         $clean['stats_webhook_api_secret'] = sanitize_text_field(trim($opts['stats_webhook_api_secret'] ?? ''));
         $clean['invoice_temp_dir']         = sanitize_text_field(trim($opts['invoice_temp_dir'] ?? ''));
+
+        // WooCommerce Snippets (Fragmentos)
+        $clean['woocommerce_snippets_replace_tabs']          = !empty($opts['woocommerce_snippets_replace_tabs']);
+        $clean['woocommerce_snippets_hide_sale_flash']       = !empty($opts['woocommerce_snippets_hide_sale_flash']);
+        $clean['woocommerce_snippets_hide_reset_variations'] = !empty($opts['woocommerce_snippets_hide_reset_variations']);
+
+        // Size Chart URLs (Tabla de Talles)
+        $clean['size_chart_urls'] = [];
+        $raw_urls = $opts['size_chart_urls'] ?? [];
+        if (is_array($raw_urls)) {
+            foreach ($raw_urls as $cat_id => $url) {
+                $cat_id = intval($cat_id);
+                $clean_url = esc_url_raw(trim($url));
+                if ($cat_id > 0 && !empty($clean_url)) {
+                    $clean['size_chart_urls'][$cat_id] = $clean_url;
+                }
+            }
+        }
+
+        // Size Chart — Button customization
+        $clean['size_chart_button_text']      = sanitize_text_field($opts['size_chart_button_text'] ?? '📐 Tabla de Talles');
+        $clean['size_chart_button_text_color'] = sanitize_hex_color($opts['size_chart_button_text_color'] ?? '#000000') ?: '#000000';
+        $clean['size_chart_button_bg_color']   = sanitize_hex_color($opts['size_chart_button_bg_color'] ?? '#eeee22') ?: '#eeee22';
+
+        // Size Selector Swatches (Estilo Selector Talles)
+        $clean['swatches_enabled']             = !empty($opts['swatches_enabled']);
+        $clean['swatches_bg_color']            = sanitize_hex_color($opts['swatches_bg_color'] ?? '#2d2d44') ?: '#2d2d44';
+        $clean['swatches_text_color']          = sanitize_hex_color($opts['swatches_text_color'] ?? '#ffffff') ?: '#ffffff';
+        $clean['swatches_selected_bg_color']   = sanitize_hex_color($opts['swatches_selected_bg_color'] ?? '#00d4aa') ?: '#00d4aa';
+        $clean['swatches_selected_text_color'] = sanitize_hex_color($opts['swatches_selected_text_color'] ?? '#000000') ?: '#000000';
+        $clean['swatches_hover_bg_color']      = sanitize_hex_color($opts['swatches_hover_bg_color'] ?? '#3d3d5c') ?: '#3d3d5c';
+        $clean['swatches_border_radius']       = sanitize_text_field(trim($opts['swatches_border_radius'] ?? '30px'));
+        $clean['swatches_font_size']           = sanitize_text_field(trim($opts['swatches_font_size'] ?? '14px'));
+        $clean['swatches_padding']             = sanitize_text_field(trim($opts['swatches_padding'] ?? '8px 18px'));
 
         return $clean;
     }
@@ -608,6 +692,13 @@ class KouxFlexible_WC_Integration {
         register_rest_route(self::REST_NS, '/ml/shipments/(?P<shipment_id>[a-zA-Z0-9\-_]+)/tracking', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_ml_shipment_tracking'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // Plugin self-update (Django → WP push)
+        register_rest_route(self::REST_NS, '/plugin-update', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_plugin_update'],
             'permission_callback' => '__return_true',
         ]);
     }
@@ -1465,16 +1556,28 @@ class KouxFlexible_WC_Integration {
         $GLOBALS['koux_tracking_order_id'] = (int) $matches[2];
         $GLOBALS['koux_tracking_year']     = (int) $matches[1];
 
-        // Forzar 200 y evitar caché
+        // Virtual page — fuerza a WP a servir la página como si fuera una page normal
         $wp->query_vars = ['pagename' => 'koux-tracking'];
+        $wp->query_vars['post_type'] = 'page';
         status_header(200);
         nocache_headers();
 
-        $template = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
-        if (file_exists($template)) {
-            require $template;
-            exit;
+        // Marcar que estamos en tracking (lo usa el filter template_include)
+        $GLOBALS['koux_tracking_active'] = true;
+    }
+
+    /**
+     * Intercepta el template de WordPress cuando estamos en modo tracking.
+     * Devuelve la ruta a nuestro template público en lugar del theme default.
+     */
+    public static function tracking_template($template) {
+        if (!empty($GLOBALS['koux_tracking_active'])) {
+            $tracking_tpl = plugin_dir_path(__FILE__) . 'templates/order-tracking.php';
+            if (file_exists($tracking_tpl)) {
+                return $tracking_tpl;
+            }
         }
+        return $template;
     }
 
     public static function flush_rewrite() {
@@ -1945,21 +2048,36 @@ class KouxFlexible_WC_Integration {
                 <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard"
                    class="nav-tab <?php echo $active_tab === 'invoices' ? 'nav-tab-active' : ''; ?>">
                    📋 Facturas</a>
+                <a href="?page=koux-flexible-sync&tab=snippets"
+                   class="nav-tab <?php echo $active_tab === 'snippets' ? 'nav-tab-active' : ''; ?>">
+                   🧩 Fragmentos WooCommerce</a>
+                <a href="?page=koux-flexible-sync&tab=sizechart"
+                   class="nav-tab <?php echo $active_tab === 'sizechart' ? 'nav-tab-active' : ''; ?>">
+                   📐 Tabla de Talles</a>
+                <a href="?page=koux-flexible-sync&tab=swatches"
+                   class="nav-tab <?php echo $active_tab === 'swatches' ? 'nav-tab-active' : ''; ?>">
+                   🎨 Estilo Selector Talles</a>
             </nav>
 
-            <?php if ($active_tab === 'sync'): ?>
-                <?php self::render_sync_tab($opts); ?>
-            <?php elseif ($active_tab === 'wholesale'): ?>
-                <?php self::render_wholesale_tab($opts); ?>
-            <?php elseif ($active_tab === 'mercadolibre'): ?>
-                <?php self::render_mercadolibre_tab($opts); ?>
-            <?php elseif ($active_tab === 'pricing'): ?>
-                <?php self::render_pricing_tab($opts); ?>
-            <?php elseif ($active_tab === 'invoices'): ?>
-                <?php Koux_Invoice_Admin::render_inline_page(); ?>
-            <?php else: ?>
-                <?php self::render_tracking_tab($opts); ?>
-            <?php endif; ?>
+           <?php if ($active_tab === 'sync'): ?>
+               <?php self::render_sync_tab($opts); ?>
+           <?php elseif ($active_tab === 'wholesale'): ?>
+               <?php self::render_wholesale_tab($opts); ?>
+           <?php elseif ($active_tab === 'mercadolibre'): ?>
+               <?php self::render_mercadolibre_tab($opts); ?>
+           <?php elseif ($active_tab === 'pricing'): ?>
+               <?php self::render_pricing_tab($opts); ?>
+           <?php elseif ($active_tab === 'invoices'): ?>
+               <?php Koux_Invoice_Admin::render_inline_page(); ?>
+           <?php elseif ($active_tab === 'snippets'): ?>
+               <?php self::render_snippets_tab($opts); ?>
+           <?php elseif ($active_tab === 'sizechart'): ?>
+               <?php self::render_size_chart_tab($opts); ?>
+           <?php elseif ($active_tab === 'swatches'): ?>
+               <?php self::render_swatches_tab($opts); ?>
+           <?php else: ?>
+               <?php self::render_tracking_tab($opts); ?>
+           <?php endif; ?>
         </div>
         <?php
     }
@@ -3315,6 +3433,1146 @@ PREGUNTAS FREC.     | /preguntasfrecuentes</pre>
             </table>
             <p class="description">Nota: Reemplazá <code>masculino</code>/<code>femenino</code> por los slugs de tus categorías WooCommerce.</p>
         </div>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN – WOOCOMMERCE SNIPPETS TAB
+    // ═══════════════════════════════════════════════════════════
+
+    private static function render_snippets_tab($opts) {
+        $replace_tabs          = !empty($opts['woocommerce_snippets_replace_tabs']);
+        $hide_sale_flash       = !empty($opts['woocommerce_snippets_hide_sale_flash']);
+        $hide_reset_variations = !empty($opts['woocommerce_snippets_hide_reset_variations']);
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>🧩 Fragmentos WooCommerce</h2>
+            <p>Estos fragmentos de código estaban siendo gestionados por un plugin de snippets externo. Activá/desactivá cada uno según necesites.</p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <table class="form-table" role="presentation">
+
+                    {{-- Snippet 1: Reemplazar tabs por descripción larga --}}
+                    <tr>
+                        <th scope="row">
+                            <label for="woocommerce_snippets_replace_tabs">
+                                Reemplazar tabs de producto por descripción larga
+                            </label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_replace_tabs]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_replace_tabs]"
+                                       type="checkbox" value="1" <?php checked($replace_tabs); ?> />
+                                Reemplazar los tabs nativos de WooCommerce (descripción, información adicional, reseñas)
+                                por el contenido completo del producto (<code>the_content()</code>).
+                            </label>
+                            <p class="description">Código equivalentes:</p>
+                            <pre style="background:#f0f0f1;padding:10px;border-radius:4px;font-size:12px;overflow-x:auto;"><code><?php echo esc_html(
+"remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10 );
+add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_description', 10 );"
+); ?></code></pre>
+                        </td>
+                    </tr>
+
+                    {{-- Snippet 2: Ocultar sale flash --}}
+                    <tr>
+                        <th scope="row">
+                            <label for="woocommerce_snippets_hide_sale_flash">
+                                Ocultar etiqueta de oferta (Sale Flash)
+                            </label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_hide_sale_flash]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_hide_sale_flash]"
+                                       type="checkbox" value="1" <?php checked($hide_sale_flash); ?> />
+                                Ocultar el badge/sello "¡Oferta!" que aparece en los productos con precio rebajado.
+                            </label>
+                            <p class="description">Código equivalentes:</p>
+                            <pre style="background:#f0f0f1;padding:10px;border-radius:4px;font-size:12px;overflow-x:auto;"><code><?php echo esc_html(
+"add_filter( 'woocommerce_sale_flash', '__return_false' );"
+); ?></code></pre>
+                        </td>
+                    </tr>
+
+                    {{-- Snippet 3: Ocultar link "Limpiar" de variaciones --}}
+                    <tr>
+                        <th scope="row">
+                            <label for="woocommerce_snippets_hide_reset_variations">
+                                Ocultar link "Limpiar" de variaciones
+                            </label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_hide_reset_variations]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[woocommerce_snippets_hide_reset_variations]"
+                                       type="checkbox" value="1" <?php checked($hide_reset_variations); ?> />
+                                Ocultar el link "Limpiar" que permite reiniciar las variaciones seleccionadas en los productos variables.
+                            </label>
+                            <p class="description">Código equivalentes:</p>
+                            <pre style="background:#f0f0f1;padding:10px;border-radius:4px;font-size:12px;overflow-x:auto;"><code><?php echo esc_html(
+"add_filter( 'woocommerce_reset_variations_link', '__return_empty_string', 9999 );"
+); ?></code></pre>
+                        </td>
+                    </tr>
+
+                </table>
+
+                <?php submit_button('Guardar configuración de Fragmentos'); ?>
+            </form>
+
+            <hr />
+            <h3>💡 Notas</h3>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li>Todos estos fragmentos están <strong>activados por defecto</strong> para mantener el comportamiento actual de la web.</li>
+                <li>Desactivá los mismos fragmentos en tu plugin de snippets antes o después de activarlos aquí para evitar duplicación.</li>
+                <li>Los cambios se aplican inmediatamente después de guardar.</li>
+            </ul>
+        </div>
+        <?php
+    }
+
+    /**
+     * Callback para el snippet de descripción larga.
+     * Reemplaza los tabs nativos de WooCommerce por el contenido completo del producto.
+     */
+    public static function snippet_output_long_description() {
+        ?>
+        <div class="woocommerce-tabs">
+            <?php the_content(); ?>
+        </div>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SIZE CHART – ADMIN TAB
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Render the admin tab for configuring size chart images per category.
+     */
+    private static function render_size_chart_tab($opts) {
+        $size_chart_urls = $opts['size_chart_urls'] ?? [];
+        $btn_text  = $opts['size_chart_button_text'] ?? '📐 Tabla de Talles';
+        $btn_color = $opts['size_chart_button_text_color'] ?? '#000000';
+        $btn_bg    = $opts['size_chart_button_bg_color'] ?? '#eeee22';
+        $categories = get_terms([
+            'taxonomy'   => 'product_cat',
+            'hide_empty' => false,
+            'orderby'    => 'name',
+            'order'      => 'ASC',
+        ]);
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>📐 Tabla de Talles — Configuración</h2>
+            <p>Asigná una imagen de guía de talles a cada categoría de producto.
+               Si una categoría tiene una URL configurada, los productos de esa categoría mostrarán
+               un botón "Tabla de Talles" en la página de producto individual.</p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h3>🎨 Personalización del Botón</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="size_chart_button_text">Texto del botón</label></th>
+                        <td>
+                            <input type="text"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_text]"
+                                id="size_chart_button_text"
+                                value="<?php echo esc_attr($btn_text); ?>"
+                                class="regular-text" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="size_chart_button_text_color">Color del texto</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_text_color]"
+                                id="size_chart_button_text_color"
+                                value="<?php echo esc_attr($btn_color); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($btn_color); ?></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="size_chart_button_bg_color">Color de fondo</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_bg_color]"
+                                id="size_chart_button_bg_color"
+                                value="<?php echo esc_attr($btn_bg); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($btn_bg); ?></span>
+                            <p class="description">Se genera automáticamente un color hover más oscuro.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>📂 Imágenes por Categoría</h3>
+
+                <?php if (is_wp_error($categories) || empty($categories)): ?>
+                    <div class="notice notice-warning">
+                        <p>No se encontraron categorías de producto. Asegurate de que WooCommerce esté activo y tengas categorías creadas.</p>
+                    </div>
+                <?php else: ?>
+                    <table class="widefat striped" style="max-width:800px;">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;">ID</th>
+                                <th>Categoría</th>
+                                <th>URL de la Imagen de Tabla de Talles</th>
+                                <th style="width:80px;">Vista Previa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($categories as $cat):
+                                $cat_id = $cat->term_id;
+                                $current_url = $size_chart_urls[$cat_id] ?? '';
+                            ?>
+                            <tr>
+                                <td><?php echo intval($cat_id); ?></td>
+                                <td>
+                                    <strong><?php echo esc_html($cat->name); ?></strong>
+                                    <?php if (!empty($cat->description)): ?>
+                                        <br><small style="color:#888;"><?php echo esc_html($cat->description); ?></small>
+                                    <?php endif; ?>
+                                    <br><small style="color:#888;">Slug: <?php echo esc_html($cat->slug); ?>
+                                    (<?php echo intval($cat->count); ?> productos)</small>
+                                </td>
+                                <td>
+                                    <input type="url"
+                                        name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_urls][<?php echo intval($cat_id); ?>]"
+                                        value="<?php echo esc_attr($current_url); ?>"
+                                        class="regular-text"
+                                        placeholder="https://koux.com.ar/wp-content/uploads/..."
+                                        style="width:100%;max-width:500px;" />
+                                </td>
+                                <td style="text-align:center;">
+                                    <?php if (!empty($current_url)): ?>
+                                        <a href="<?php echo esc_url($current_url); ?>" target="_blank" title="Ver imagen">
+                                            <span style="font-size:24px;">🖼️</span>
+                                        </a>
+                                    <?php else: ?>
+                                        <span style="color:#ccc;">—</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php endif; ?>
+
+                <?php submit_button('Guardar Tablas de Talles'); ?>
+            </form>
+
+            <hr />
+
+            <h3>👁️ Vista Previa del Botón</h3>
+            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
+                <button type="button" style="display:inline-block;padding:10px 20px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:5px;cursor:pointer;font-size:15px;font-weight:600;">
+                    <?php echo esc_html($btn_text); ?>
+                </button>
+            </div>
+
+            <hr />
+
+            <h3>ℹ️ Información</h3>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li>La URL debe apuntar directamente a una imagen (JPG, PNG, WebP).</li>
+                <li>Si un producto pertenece a <strong>varias categorías</strong>, se usará la <strong>primera</strong> que tenga una tabla de talles configurada.</li>
+                <li>Si una categoría <strong>no tiene URL</strong>, los productos de esa categoría <strong>no mostrarán</strong> el botón.</li>
+                <li>Las categorías "Femenina" y "Masculina" vienen preconfiguradas con imágenes por defecto al activar el plugin.</li>
+            </ul>
+        </div>
+        <?php
+    }
+
+    /**
+     * Preconfigure default size chart URLs for known categories ("Femenina", "Masculina").
+     * Runs on plugin activation or when size_chart_urls is empty.
+     */
+    private static function ensure_default_size_charts() {
+        $opts = self::get_options();
+        $size_chart_urls = $opts['size_chart_urls'] ?? [];
+
+        // If already configured, don't override
+        if (!empty($size_chart_urls)) {
+            return;
+        }
+
+        $defaults = [
+            'femenina'  => 'https://koux.com.ar/wp-content/uploads/2024/04/TablaDeTallesRamona.webp',
+            'masculina' => 'https://koux.com.ar/wp-content/uploads/2024/04/TablaDeTallesMasculina.webp',
+        ];
+
+        foreach ($defaults as $slug => $url) {
+            $term = get_term_by('slug', $slug, 'product_cat');
+            if ($term && !is_wp_error($term)) {
+                $size_chart_urls[$term->term_id] = $url;
+            }
+        }
+
+        if (!empty($size_chart_urls)) {
+            $opts['size_chart_urls'] = $size_chart_urls;
+            update_option(self::OPT_KEY, $opts);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SIZE CHART – FRONTEND (single product page)
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Render "Tabla de Talles" button on single product page.
+     * Hooked at woocommerce_single_product_summary priority 35 (near add-to-cart).
+     */
+    public static function render_size_chart_button() {
+        if (!is_product()) return;
+
+        $product = wc_get_product();
+        if (!$product) return;
+
+        $opts = self::get_options();
+        $size_chart_urls = $opts['size_chart_urls'] ?? [];
+        if (empty($size_chart_urls)) return;
+
+        // Get product categories, find the first one with a size chart URL
+        $cat_ids = $product->get_category_ids();
+        $image_url = '';
+        foreach ($cat_ids as $cat_id) {
+            if (!empty($size_chart_urls[$cat_id])) {
+                $image_url = $size_chart_urls[$cat_id];
+                break;
+            }
+        }
+
+        if (empty($image_url)) return;
+
+        $btn_text = $opts['size_chart_button_text'] ?? '📐 Tabla de Talles';
+
+        ?>
+        <div class="koux-size-chart-wrapper">
+            <button type="button" class="koux-size-chart-btn"
+                    data-size-chart-url="<?php echo esc_url($image_url); ?>">
+                <?php echo esc_html($btn_text); ?>
+            </button>
+        </div>
+        <div class="clearfix"></div>
+        <?php
+    }
+
+    /**
+     * Enqueue inline CSS for size chart button and modal.
+     */
+    public static function enqueue_size_chart_styles() {
+        if (!is_product()) return;
+
+        $opts = self::get_options();
+        $btn_color = $opts['size_chart_button_text_color'] ?? '#000000';
+        $btn_bg    = $opts['size_chart_button_bg_color'] ?? '#eeee22';
+        $btn_hover = self::darken_hex_color($btn_bg, 20);
+
+        wp_register_style('koux-size-chart', false);
+        wp_enqueue_style('koux-size-chart');
+        wp_add_inline_style('koux-size-chart', '
+            .koux-size-chart-wrapper {
+                margin: 12px 0;
+            }
+            .koux-size-chart-btn {
+                display: inline-block;
+                padding: 10px 20px;
+                background: ' . $btn_bg . ';
+                color: ' . $btn_color . ';
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 15px;
+                font-weight: 600;
+                transition: background 0.2s;
+            }
+            .koux-size-chart-btn:hover {
+                background: ' . $btn_hover . ';
+            }
+            .koux-sc-overlay {
+                display: none;
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0,0,0,0.75);
+                z-index: 99999;
+                justify-content: center;
+                align-items: center;
+                padding: 20px;
+            }
+            .koux-sc-overlay.koux-sc-visible {
+                display: flex;
+            }
+            .koux-sc-modal {
+                position: relative;
+                background: #fff;
+                border-radius: 8px;
+                max-width: 90vw;
+                max-height: 90vh;
+                overflow: auto;
+                box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+                animation: kouxScFadeIn 0.2s ease;
+            }
+            @keyframes kouxScFadeIn {
+                from { opacity: 0; transform: scale(0.95); }
+                to   { opacity: 1; transform: scale(1); }
+            }
+            .koux-sc-close {
+                position: absolute;
+                top: 10px; right: 14px;
+                background: rgba(0,0,0,0.6);
+                color: #fff;
+                border: none;
+                border-radius: 50%;
+                width: 32px; height: 32px;
+                font-size: 18px;
+                line-height: 30px;
+                cursor: pointer;
+                z-index: 2;
+                text-align: center;
+            }
+            .koux-sc-close:hover {
+                background: rgba(0,0,0,0.85);
+            }
+            .koux-sc-modal img {
+                display: block;
+                max-width: 100%;
+                height: auto;
+                border-radius: 8px;
+            }
+        ');
+    }
+
+    /**
+     * Darken a hex color by a given amount (0-255).
+     *
+     * @param string $hex  Hex color (e.g. "#eeee22" or "eeee22").
+     * @param int    $amount  Amount to darken (0-255). Default 20.
+     * @return string  Darkened hex color with leading #.
+     */
+    private static function darken_hex_color($hex, $amount = 20) {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        $r = max(0, hexdec(substr($hex, 0, 2)) - $amount);
+        $g = max(0, hexdec(substr($hex, 2, 2)) - $amount);
+        $b = max(0, hexdec(substr($hex, 4, 2)) - $amount);
+        return '#' . sprintf('%02x%02x%02x', $r, $g, $b);
+    }
+
+    /**
+     * Render the size chart modal (hidden by default) in wp_footer.
+     */
+    public static function render_size_chart_modal() {
+        if (!is_product()) return;
+        ?>
+        <div id="koux-size-chart-overlay" class="koux-sc-overlay" role="dialog" aria-modal="true" aria-label="Tabla de Talles">
+            <div class="koux-sc-modal">
+                <button type="button" class="koux-sc-close" aria-label="Cerrar">&times;</button>
+                <img id="koux-size-chart-img" src="" alt="Tabla de Talles" style="display:block;" />
+                <div id="koux-sc-error" class="koux-sc-error" style="display:none;padding:40px;text-align:center;color:#666;font-size:16px;">
+                    ❌ No se pudo cargar la imagen de la tabla de talles.
+                </div>
+            </div>
+        </div>
+        <style>
+            .koux-sc-loading::after {
+                content: 'Cargando...';
+                display: block;
+                padding: 40px;
+                text-align: center;
+                color: #999;
+                font-size: 16px;
+            }
+        </style>
+        <script>
+        (function() {
+            var overlay = document.getElementById('koux-size-chart-overlay');
+            var img = document.getElementById('koux-size-chart-img');
+            var btn = document.querySelector('.koux-size-chart-btn');
+            var errDiv = document.getElementById('koux-sc-error');
+
+            if (!overlay || !img || !btn) return;
+
+            function closeModal() {
+                overlay.classList.remove('koux-sc-visible');
+                document.body.style.overflow = '';
+            }
+
+            btn.addEventListener('click', function() {
+                var url = btn.getAttribute('data-size-chart-url');
+                if (!url) return;
+
+                // Reset state
+                img.style.display = 'block';
+                errDiv.style.display = 'none';
+                overlay.classList.remove('koux-sc-loading');
+
+                // Set image source and show modal
+                img.src = url;
+                overlay.classList.add('koux-sc-visible');
+                document.body.style.overflow = 'hidden';
+            });
+
+            // Handle image load error
+            img.addEventListener('error', function() {
+                img.style.display = 'none';
+                errDiv.style.display = 'block';
+            });
+
+            // Close on overlay click (not modal content click)
+            overlay.addEventListener('click', function(e) {
+                if (e.target === overlay) {
+                    closeModal();
+                }
+            });
+
+            // Close on X button
+            var closeBtn = overlay.querySelector('.koux-sc-close');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', closeModal);
+            }
+
+            // Close on Escape key
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && overlay.classList.contains('koux-sc-visible')) {
+                    closeModal();
+                }
+            });
+        })();
+        </script>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PLUGIN SELF-UPDATE (Django → WP push)
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * REST endpoint: receive a base64-encoded ZIP of the plugin and self-update.
+     *
+     * Called by Django management command `push_wp_plugin`.
+     *
+     * POST /wp-json/koux-sync/v1/plugin-update
+     *
+     * Body (JSON):
+     * {
+     *   "plugin_zip_b64": "<base64 of plugin ZIP>",
+     *   "version": "0.7.0"          // optional, for logging
+     * }
+     *
+     * Auth: HMAC-SHA256 (same as price sync).
+     */
+    public static function rest_plugin_update($request) {
+        $raw = $request->get_body();
+        $auth = self::auth_ok($request, $raw);
+        if (is_wp_error($auth)) {
+            return $auth;
+        }
+
+        $data = json_decode($raw, true);
+        if (!is_array($data) || empty($data['plugin_zip_b64'])) {
+            return new WP_Error(
+                'koux_update',
+                'Falta plugin_zip_b64 (base64 del ZIP del plugin) en el body.',
+                ['status' => 400]
+            );
+        }
+
+        $version = sanitize_text_field($data['version'] ?? 'unknown');
+
+        // Decode ZIP
+        $zip_binary = base64_decode($data['plugin_zip_b64'], true);
+        if ($zip_binary === false) {
+            return new WP_Error('koux_update', 'Base64 inválido.', ['status' => 400]);
+        }
+
+        // Write to temp file
+        $tmp_zip = tempnam(sys_get_temp_dir(), 'koux-update-');
+        if ($tmp_zip === false) {
+            return new WP_Error('koux_update', 'No se pudo crear archivo temporal.', ['status' => 500]);
+        }
+        file_put_contents($tmp_zip, $zip_binary);
+
+        // Validate ZIP
+        $zip = new ZipArchive();
+        $res = $zip->open($tmp_zip);
+        if ($res !== true) {
+            @unlink($tmp_zip);
+            return new WP_Error('koux_update', 'No se pudo abrir el ZIP: código ' . $res, ['status' => 400]);
+        }
+
+        // Verify the ZIP contains the main plugin file
+        $plugin_dir_name = basename(dirname(__FILE__));
+        $main_file_found = $zip->locateName($plugin_dir_name . '/koux-flexible-woocommerce-price-sync.php') !== false;
+        if (!$main_file_found) {
+            // Maybe the ZIP has files at root without the folder prefix
+            $main_file_found = $zip->locateName('koux-flexible-woocommerce-price-sync.php') !== false;
+        }
+        if (!$main_file_found) {
+            $zip->close();
+            @unlink($tmp_zip);
+            return new WP_Error(
+                'koux_update',
+                'El ZIP no contiene koux-flexible-woocommerce-price-sync.php.',
+                ['status' => 400]
+            );
+        }
+
+        // ── Backup current plugin ──
+        $plugin_dir = dirname(__FILE__); // wp-content/plugins/koux-flexible-woocommerce-price-sync
+        $backup_base = WP_CONTENT_DIR . '/koux-plugin-backups';
+        $backup_dir = $backup_base . '/' . $plugin_dir_name . '-' . date('Ymd-His');
+
+        if (!is_dir($backup_base)) {
+            wp_mkdir_p($backup_base);
+        }
+
+        // Copy current plugin to backup directory
+        self::copy_dir_recursive($plugin_dir, $backup_dir);
+
+        $extract_ok = false;
+        $extract_error = '';
+
+        // Determine extract path: if ZIP has folder prefix, extract to WP_PLUGIN_DIR
+        $has_folder = $zip->locateName($plugin_dir_name . '/koux-flexible-woocommerce-price-sync.php') !== false;
+
+        // Remove current files (but keep backup)
+        self::remove_dir_contents($plugin_dir);
+
+        if ($has_folder) {
+            // ZIP contains the folder, extract whole
+            $extract_ok = $zip->extractTo(WP_PLUGIN_DIR);
+            if (!$extract_ok) {
+                $extract_error = 'Error extrayendo el ZIP a ' . WP_PLUGIN_DIR;
+            }
+        } else {
+            // ZIP has files at root, extract directly into plugin dir
+            $extract_ok = $zip->extractTo($plugin_dir);
+            if (!$extract_ok) {
+                $extract_error = 'Error extrayendo el ZIP a ' . $plugin_dir;
+            }
+        }
+
+        $zip->close();
+        @unlink($tmp_zip);
+
+        if (!$extract_ok) {
+            // Restore from backup
+            self::copy_dir_recursive($backup_dir, $plugin_dir);
+            return new WP_Error(
+                'koux_update',
+                'Error al extraer. Se restauró el backup. ' . $extract_error,
+                ['status' => 500]
+            );
+        }
+
+        // Clean up outdated backups (keep last 5)
+        self::cleanup_old_backups($backup_base, 5);
+
+        // Force WordPress to re-scan plugins
+        wp_clean_plugins_cache();
+        if (!function_exists('validate_plugin')) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+
+        // Re-run activation hook to ensure tables/cron exist
+        self::plugin_activate();
+
+        // Try to get the new version from the updated file
+        $new_version = $version;
+        $plugin_file = $plugin_dir . '/koux-flexible-woocommerce-price-sync.php';
+        if (file_exists($plugin_file)) {
+            $plugin_data = get_plugin_data($plugin_file);
+            if (!empty($plugin_data['Version'])) {
+                $new_version = $plugin_data['Version'];
+            }
+        }
+
+        return [
+            'ok'             => true,
+            'version'        => $new_version,
+            'backup_path'    => $backup_dir,
+            'message'        => 'Plugin actualizado correctamente desde Koux Flexible.',
+        ];
+    }
+
+    /**
+     * Recursively copy directory contents.
+     */
+    private static function copy_dir_recursive($src, $dst) {
+        if (!is_dir($src)) {
+            return;
+        }
+        if (!is_dir($dst)) {
+            wp_mkdir_p($dst);
+        }
+        $items = scandir($src);
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $s = $src . '/' . $item;
+            $d = $dst . '/' . $item;
+            if (is_dir($s)) {
+                self::copy_dir_recursive($s, $d);
+            } else {
+                copy($s, $d);
+            }
+        }
+    }
+
+    /**
+     * Remove all contents of a directory (but keep the directory itself).
+     */
+    private static function remove_dir_contents($dir) {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = scandir($dir);
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_dir($path)) {
+                self::remove_dir_recursive($path);
+            } else {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * Recursively remove a directory and all its contents.
+     */
+    private static function remove_dir_recursive($dir) {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = scandir($dir);
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_dir($path)) {
+                self::remove_dir_recursive($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+
+    /**
+     * Keep only the N most recent backup directories.
+     */
+    private static function cleanup_old_backups($backup_base, $keep = 5) {
+        if (!is_dir($backup_base)) {
+            return;
+        }
+        $dirs = glob($backup_base . '/koux-flexible-woocommerce-price-sync-*');
+        if (count($dirs) <= $keep) {
+            return;
+        }
+        // Sort by name (which includes timestamp) ascending
+        sort($dirs);
+        $to_remove = array_slice($dirs, 0, count($dirs) - $keep);
+        foreach ($to_remove as $d) {
+            self::remove_dir_recursive($d);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SIZE SELECTOR SWATCHES – ADMIN TAB
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Render the admin tab for configuring the Size Selector Swatches ("Estilo Selector Talles").
+     */
+    private static function render_swatches_tab($opts) {
+        $enabled             = !empty($opts['swatches_enabled']);
+        $bg_color            = $opts['swatches_bg_color'] ?? '#2d2d44';
+        $text_color          = $opts['swatches_text_color'] ?? '#ffffff';
+        $selected_bg         = $opts['swatches_selected_bg_color'] ?? '#00d4aa';
+        $selected_text       = $opts['swatches_selected_text_color'] ?? '#000000';
+        $hover_bg            = $opts['swatches_hover_bg_color'] ?? '#3d3d5c';
+        $border_radius       = $opts['swatches_border_radius'] ?? '30px';
+        $font_size           = $opts['swatches_font_size'] ?? '14px';
+        $padding             = $opts['swatches_padding'] ?? '8px 18px';
+        ?>
+        <div style="margin-top: 16px;">
+            <h2>🎨 Estilo Selector Talles</h2>
+            <p>Personalizá el aspecto visual del selector de talles en las páginas de producto.
+               Reemplaza el <code><select></code> nativo por botones interactivos (swatches),
+               replicando la funcionalidad del plugin Variation Swatches.</p>
+
+            <form method="post" action="options.php">
+                <?php settings_fields(self::OPT_GROUP); ?>
+
+                <h3>⚙️ Activación</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">
+                            <label for="swatches_enabled">Activar selector de talles personalizado</label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_enabled]" value="0" />
+                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_enabled]"
+                                       type="checkbox" value="1" <?php checked($enabled); ?> />
+                                Reemplazar el <code><select></code> nativo por botones interactivos (swatches)
+                            </label>
+                            <p class="description">Al activarlo, los selectores de talles se mostrarán como botones clickeables con el estilo configurado abajo.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>🎨 Colores</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="swatches_bg_color">Fondo del botón</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_bg_color]"
+                                id="swatches_bg_color"
+                                value="<?php echo esc_attr($bg_color); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($bg_color); ?></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_text_color">Color del texto</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_text_color]"
+                                id="swatches_text_color"
+                                value="<?php echo esc_attr($text_color); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($text_color); ?></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_selected_bg_color">Fondo seleccionado</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_selected_bg_color]"
+                                id="swatches_selected_bg_color"
+                                value="<?php echo esc_attr($selected_bg); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($selected_bg); ?></span>
+                            <p class="description">Color de fondo cuando el talle está seleccionado.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_selected_text_color">Texto seleccionado</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_selected_text_color]"
+                                id="swatches_selected_text_color"
+                                value="<?php echo esc_attr($selected_text); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($selected_text); ?></span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_hover_bg_color">Fondo hover</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_hover_bg_color]"
+                                id="swatches_hover_bg_color"
+                                value="<?php echo esc_attr($hover_bg); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($hover_bg); ?></span>
+                            <p class="description">Color de fondo al pasar el mouse.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>📐 Dimensiones</h3>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="swatches_border_radius">Border radius</label></th>
+                        <td>
+                            <input type="text"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_border_radius]"
+                                id="swatches_border_radius"
+                                value="<?php echo esc_attr($border_radius); ?>"
+                                class="small-text"
+                                placeholder="30px" />
+                            <p class="description">Redondeado de las esquinas. Ej: <code>30px</code> (píldora), <code>8px</code> (ligero), <code>0</code> (cuadrado).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_font_size">Font size</label></th>
+                        <td>
+                            <input type="text"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_font_size]"
+                                id="swatches_font_size"
+                                value="<?php echo esc_attr($font_size); ?>"
+                                class="small-text"
+                                placeholder="14px" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_padding">Padding</label></th>
+                        <td>
+                            <input type="text"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_padding]"
+                                id="swatches_padding"
+                                value="<?php echo esc_attr($padding); ?>"
+                                class="regular-text"
+                                placeholder="8px 18px" />
+                            <p class="description">Espaciado interno. Formato: <code>vertical horizontal</code>. Ej: <code>8px 18px</code>.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h3>👁️ Vista Previa</h3>
+                <div style="background:#1a1a2e;padding:24px;border-radius:8px;max-width:500px;margin-top:10px;">
+                    <label style="display:block;color:#ccc;font-size:13px;margin-bottom:10px;">Talle</label>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        <?php
+                        $preview_talles = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+                        foreach ($preview_talles as $i => $talle):
+                            $is_selected = ($talle === 'M');
+                            $item_bg = $is_selected ? $selected_bg : $bg_color;
+                            $item_color = $is_selected ? $selected_text : $text_color;
+                            $item_border = $is_selected ? $selected_bg : 'transparent';
+                            $item_font_weight = $is_selected ? '700' : '400';
+                        ?>
+                            <span style="display:inline-block;cursor:pointer;background:<?php echo esc_attr($item_bg); ?>;color:<?php echo esc_attr($item_color); ?>;border-radius:<?php echo esc_attr($border_radius); ?>;font-size:<?php echo esc_attr($font_size); ?>;padding:<?php echo esc_attr($padding); ?>;border:2px solid <?php echo esc_attr($item_border); ?>;font-weight:<?php echo esc_attr($item_font_weight); ?>;transition:all 0.2s ease;user-select:none;">
+                                <?php echo esc_html($talle); ?>
+                            </span>
+                        <?php endforeach; ?>
+                    </div>
+                    <p style="color:#888;font-size:12px;margin-top:10px;">Preview con los colores configurados arriba. "M" muestra el estado seleccionado.</p>
+                </div>
+
+                <?php submit_button('Guardar configuración de Selector de Talles'); ?>
+            </form>
+
+            <hr />
+
+            <h3>💡 Información</h3>
+            <ul style="list-style: disc; padding-left: 20px;">
+                <li>Al activar esta opción, los <code><select></code> de variaciones se reemplazan por botones interactivos.</li>
+                <li>El <code><select></code> original se mantiene oculto para preservar la compatibilidad con WooCommerce.</li>
+                <li>Si usás el plugin <strong>Variation Swatches</strong>, podés desactivarlo y usar esta configuración nativa.</li>
+                <li>Los cambios se aplican inmediatamente después de guardar.</li>
+            </ul>
+        </div>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SIZE SELECTOR SWATCHES – FRONTEND
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Replace the native WooCommerce <select> dropdown with custom button swatches.
+     * Hooked into 'woocommerce_dropdown_variation_attribute_options_html'.
+     *
+     * @param string $html  The original <select> HTML.
+     * @param array  $args  Arguments including 'attribute', 'product', 'selected', etc.
+     * @return string  Modified HTML with hidden <select> + visible <ul> buttons.
+     */
+    public static function swatches_replace_select($html, $args) {
+        // Only replace if this is a visible attribute (not used for variation meta)
+        if (empty($args['attribute']) || empty($args['product'])) {
+            return $html;
+        }
+
+        $product      = $args['product'];
+        $attribute    = $args['attribute'];
+        $selected     = $args['selected'] ?? '';
+        $name         = $args['name'] ?? 'attribute_' . sanitize_title($attribute);
+        $id           = $args['id'] ?? sanitize_title($attribute);
+        $show_option_none = $args['show_option_none'] ?? true;
+
+        // Get available options for this attribute
+        $options = $product->get_variation_attributes();
+        $attribute_options = $options[$attribute] ?? [];
+
+        if (empty($attribute_options)) {
+            return $html;
+        }
+
+        $attribute_name = esc_attr($name);
+
+        // Build the buttons list
+        $buttons = '';
+        foreach ($attribute_options as $option) {
+            $option_esc = esc_attr($option);
+            $selected_class = ($selected === $option) ? ' koux-var-selected' : '';
+            $buttons .= sprintf(
+                '<li class="koux-var-item%s" data-value="%s" role="radio" aria-checked="%s" tabindex="0">
+                    <span class="koux-var-item-span">%s</span>
+                </li>',
+                $selected_class,
+                $option_esc,
+                ($selected === $option) ? 'true' : 'false',
+                esc_html($option)
+            );
+        }
+
+        // Wrap select in a container and append the buttons
+        $container = '<div class="koux-swatches-wrapper">';
+        $container .= $html; // Keep original <select> (hidden via CSS)
+        $container .= sprintf(
+            '<ul class="koux-variation-items" data-attribute_name="%s" role="radiogroup" aria-label="%s">%s</ul>',
+            $attribute_name,
+            esc_attr(wc_attribute_label($attribute)),
+            $buttons
+        );
+        $container .= '</div>';
+
+        return $container;
+    }
+
+    /**
+     * Enqueue inline CSS for the size selector swatches based on admin configuration.
+     */
+    public static function enqueue_swatches_styles() {
+        if (!is_product()) return;
+
+        $opts = self::get_options();
+
+        $bg_color        = $opts['swatches_bg_color'] ?? '#2d2d44';
+        $text_color      = $opts['swatches_text_color'] ?? '#ffffff';
+        $selected_bg     = $opts['swatches_selected_bg_color'] ?? '#00d4aa';
+        $selected_text   = $opts['swatches_selected_text_color'] ?? '#000000';
+        $hover_bg        = $opts['swatches_hover_bg_color'] ?? '#3d3d5c';
+        $border_radius   = $opts['swatches_border_radius'] ?? '30px';
+        $font_size       = $opts['swatches_font_size'] ?? '14px';
+        $padding         = $opts['swatches_padding'] ?? '8px 18px';
+
+        wp_register_style('koux-swatches', false);
+        wp_enqueue_style('koux-swatches');
+        wp_add_inline_style('koux-swatches', '
+            .koux-swatches-wrapper {
+                display: block;
+            }
+            .koux-swatches-wrapper select {
+                display: none !important;
+            }
+            .koux-variation-items {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+            .koux-var-item {
+                display: inline-block;
+                cursor: pointer;
+                background: ' . $bg_color . ';
+                color: ' . $text_color . ';
+                border-radius: ' . $border_radius . ';
+                font-size: ' . $font_size . ';
+                padding: ' . $padding . ';
+                border: 2px solid transparent;
+                transition: all 0.2s ease;
+                user-select: none;
+                text-align: center;
+                line-height: 1.2;
+                min-width: 40px;
+            }
+            .koux-var-item:hover {
+                background: ' . $hover_bg . ';
+            }
+            .koux-var-item.koux-var-selected {
+                background: ' . $selected_bg . ';
+                color: ' . $selected_text . ';
+                border-color: ' . $selected_bg . ';
+                font-weight: 700;
+            }
+            .koux-var-item.koux-var-selected:hover {
+                background: ' . $selected_bg . ';
+            }
+            .koux-var-item .koux-var-item-span {
+                display: block;
+                pointer-events: none;
+            }
+        ');
+    }
+
+    /**
+     * Inline JavaScript to handle swatch button clicks, syncing with the hidden <select>.
+     * Output in wp_footer.
+     */
+    public static function swatches_inline_script() {
+        if (!is_product()) return;
+        ?>
+        <script>
+        (function() {
+            // Initialize all swatches containers on the page
+            var wrappers = document.querySelectorAll('.koux-swatches-wrapper');
+            if (!wrappers.length) return;
+
+            wrappers.forEach(function(wrapper) {
+                var select = wrapper.querySelector('select');
+                var items = wrapper.querySelectorAll('.koux-var-item');
+                if (!select || !items.length) return;
+
+                // Find initially selected option and mark it
+                var currentVal = select.value;
+                items.forEach(function(item) {
+                    if (item.getAttribute('data-value') === currentVal) {
+                        item.classList.add('koux-var-selected');
+                        item.setAttribute('aria-checked', 'true');
+                    }
+                });
+
+                // Handle click on any swatch item
+                items.forEach(function(item) {
+                    item.addEventListener('click', function() {
+                        var value = this.getAttribute('data-value');
+
+                        // Update hidden select
+                        select.value = value;
+
+                        // Update visual state: remove selected from all, add to clicked
+                        items.forEach(function(sib) {
+                            sib.classList.remove('koux-var-selected');
+                            sib.setAttribute('aria-checked', 'false');
+                        });
+                        this.classList.add('koux-var-selected');
+                        this.setAttribute('aria-checked', 'true');
+
+                        // Trigger change event on the select so WooCommerce variation logic runs
+                        var event = new Event('change', { bubbles: true });
+                        select.dispatchEvent(event);
+                    });
+
+                    // Keyboard support (Enter/Space)
+                    item.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            this.click();
+                        }
+                    });
+                });
+
+                // When select changes from external JS (e.g., reset link), sync buttons
+                select.addEventListener('change', function() {
+                    var val = this.value;
+                    items.forEach(function(item) {
+                        if (item.getAttribute('data-value') === val) {
+                            item.classList.add('koux-var-selected');
+                            item.setAttribute('aria-checked', 'true');
+                        } else {
+                            item.classList.remove('koux-var-selected');
+                            item.setAttribute('aria-checked', 'false');
+                        }
+                    });
+                });
+            });
+        })();
+        </script>
         <?php
     }
 }

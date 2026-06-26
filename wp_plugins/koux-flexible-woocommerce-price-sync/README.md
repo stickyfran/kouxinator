@@ -154,3 +154,37 @@ El plugin permite crear una vista alternativa del catálogo completo con **preci
 - Los links de categorías se reescriben automáticamente a `/mayorista/{categoria}/`
 - Los breadcrumbs muestran "Mayorista" como raíz
 - El carrito **no** se modifica (los productos se agregan con el precio original)
+
+## Fragmentos WooCommerce / Snippets
+
+El plugin incluye una pestaña **"Fragmentos WooCommerce"** que agrupa pequeños fragmentos de código que antes necesitabas gestionar con un plugin de snippets externo.
+
+### Cómo usarlo
+
+1. Ir a WooCommerce → **Koux Flexible Sync** → **Fragmentos WooCommerce**.
+2. Activá o desactivá cada fragmento según necesites.
+3. **Desactivá los mismos fragmentos en tu plugin de snippets** para evitar duplicación.
+
+### Fragmentos incluidos
+
+#### 1. Reemplazar tabs de producto por descripción larga
+Reemplaza los tabs nativos de WooCommerce (descripción, información adicional, reseñas) por el contenido completo del producto mediante `the_content()`.
+
+```php
+remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10 );
+add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_description', 10 );
+```
+
+#### 2. Ocultar etiqueta de oferta (Sale Flash)
+Oculta el badge/sello "¡Oferta!" que aparece en los productos con precio rebajado.
+
+```php
+add_filter( 'woocommerce_sale_flash', '__return_false' );
+```
+
+#### 3. Ocultar link "Limpiar" de variaciones
+Oculta el link "Limpiar" que permite reiniciar las variaciones seleccionadas en los productos variables.
+
+```php
+add_filter( 'woocommerce_reset_variations_link', '__return_empty_string', 9999 );
+```

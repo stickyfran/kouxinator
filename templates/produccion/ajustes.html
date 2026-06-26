@@ -555,6 +555,12 @@
                 <a href="{% url 'ventas:papelera' %}" class="text-xs font-semibold text-red-600 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-50 transition">
                     <i class="fas fa-trash-can mr-1"></i> Papelera Ventas
                 </a>
+                <form method="post" action="{% url 'produccion:push_wp_plugin' %}" class="inline" onsubmit="return confirm('¿Enviar el plugin de WordPress actual al sitio productivo? Se hará un backup automático antes de actualizar.');">
+                    {% csrf_token %}
+                    <button type="submit" class="text-xs font-semibold text-amber-600 border border-amber-300 px-4 py-2 rounded-lg hover:bg-amber-50 transition cursor-pointer">
+                        <i class="fas fa-upload mr-1"></i> Push WP Plugin
+                    </button>
+                </form>
             </div>
         </div>
 
