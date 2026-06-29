@@ -31,6 +31,7 @@ require_once __DIR__ . '/includes/class-payment-manager.php';
 require_once __DIR__ . '/includes/class-stats-webhook.php';
 require_once __DIR__ . '/includes/class-invoice-admin.php';
 require_once __DIR__ . '/includes/class-prompt-generator.php';
+require_once __DIR__ . '/includes/class-uruguay.php';
 
 class KouxFlexible_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
@@ -66,6 +67,7 @@ class KouxFlexible_WC_Integration {
         add_action('admin_menu', [__CLASS__, 'admin_menu']);
         add_action('admin_init', [__CLASS__, 'register_settings']);
         add_action('admin_post_koux_test_db', [__CLASS__, 'ajax_test_db_connection']);
+        add_action('admin_post_koux_uruguay_reset', [__CLASS__, 'admin_uruguay_reset']);
 
         // REST API
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
@@ -147,10 +149,18 @@ class KouxFlexible_WC_Integration {
         $whatsapp_opts = self::get_options();
         if (!empty($whatsapp_opts['whatsapp_enabled'])) {
             if (empty($whatsapp_opts['whatsapp_mobile_only']) || wp_is_mobile()) {
-                add_action('wp_footer', [__CLASS__, 'render_whatsapp_button']);
-                add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_whatsapp_styles']);
+                // Check exclude pages
+                if (!self::is_whatsapp_excluded()) {
+                    add_action('wp_footer', [__CLASS__, 'render_whatsapp_button']);
+                    add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_whatsapp_styles']);
+                }
             }
         }
+
+        // ── Uruguay module (mobile-first, independent) ──
+        add_action('parse_request', [__CLASS__, 'uruguay_redirect'], 2);
+        add_filter('template_include', [__CLASS__, 'uruguay_template'], 100);
+        Koux_Uruguay::init();
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -169,6 +179,9 @@ class KouxFlexible_WC_Integration {
 
         // Size Chart: preconfigure default category URLs
         self::ensure_default_size_charts();
+
+        // Uruguay module: create tables
+        Koux_Uruguay::create_tables();
     }
 
     /**
@@ -373,6 +386,7 @@ class KouxFlexible_WC_Integration {
             // WhatsApp Floating Button
             'whatsapp_enabled'             => false,
             'whatsapp_phone'               => '5491123977082',
+            'whatsapp_exclude_pages'       => '/uruguay/',
             'whatsapp_message'             => '',
             'whatsapp_position'            => 'right',
             'whatsapp_bg_color'            => '#25D366',
@@ -504,6 +518,18 @@ class KouxFlexible_WC_Integration {
         $clean['whatsapp_size']        = max(32, min(120, intval($opts['whatsapp_size'] ?? 56)));
         $clean['whatsapp_delay']       = max(0, intval($opts['whatsapp_delay'] ?? 3));
         $clean['whatsapp_mobile_only'] = !empty($opts['whatsapp_mobile_only']);
+
+        // WhatsApp exclude pages — one path per line, sanitize each line
+        $raw = $opts['whatsapp_exclude_pages'] ?? '';
+        $lines = explode("\n", $raw);
+        $cleaned = [];
+        foreach ($lines as $line) {
+            $line = trim(sanitize_text_field($line));
+            if ($line !== '') {
+                $cleaned[] = $line;
+            }
+        }
+        $clean['whatsapp_exclude_pages'] = implode("\n", $cleaned);
 
         return $clean;
     }
@@ -730,6 +756,13 @@ class KouxFlexible_WC_Integration {
         register_rest_route(self::REST_NS, '/plugin-update', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_plugin_update'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // Uruguay PWA manifest
+        register_rest_route(self::REST_NS, '/uruguay-manifest', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_uruguay_manifest'],
             'permission_callback' => '__return_true',
         ]);
     }
@@ -2091,6 +2124,9 @@ class KouxFlexible_WC_Integration {
                 <a href="?page=koux-flexible-sync&tab=whatsapp"
                    class="nav-tab <?php echo $active_tab === 'whatsapp' ? 'nav-tab-active' : ''; ?>">
                    💬 WhatsApp</a>
+                <a href="?page=koux-flexible-sync&tab=uruguay"
+                   class="nav-tab <?php echo $active_tab === 'uruguay' ? 'nav-tab-active' : ''; ?>">
+                   🧥 Uruguay</a>
             </nav>
 
            <?php if ($active_tab === 'sync'): ?>
@@ -2111,14 +2147,48 @@ class KouxFlexible_WC_Integration {
                <?php self::render_swatches_tab($opts); ?>
            <?php elseif ($active_tab === 'whatsapp'): ?>
                <?php self::render_whatsapp_tab($opts); ?>
+           <?php elseif ($active_tab === 'uruguay'): ?>
+               <?php self::render_uruguay_tab(); ?>
            <?php else: ?>
                <?php self::render_tracking_tab($opts); ?>
            <?php endif; ?>
-        </div>
-        <?php
-    }
+       </div>
+       <?php
+   }
 
-    private static function render_sync_tab($opts) {
+   /**
+    * Render Uruguay module admin tab.
+    */
+   private static function render_uruguay_tab() {
+       $reset_url = admin_url('admin-post.php?action=koux_uruguay_reset&_wpnonce=' . wp_create_nonce('koux_uruguay_reset'));
+       $reset_done = !empty($_GET['uruguay_reset']);
+       ?>
+       <div style="margin-top: 16px;">
+           <h2>🧥 Uruguay — Gestión de Camperas</h2>
+           <p>Módulo independiente para gestionar inventario local de camperas en <code><?php echo esc_html(home_url('/uruguay/')); ?></code></p>
+           <p>PIN de acceso: <strong>2003</strong></p>
+
+           <?php if ($reset_done): ?>
+           <div class="notice notice-success inline">
+               <p>✅ Tablas de Uruguay reiniciadas correctamente.</p>
+           </div>
+           <?php endif; ?>
+
+           <hr>
+           <h3>⚠️ Peligro</h3>
+           <p>Esto borra TODOS los modelos y movimientos del módulo Uruguay. No afecta otros datos.</p>
+           <p>
+               <a href="<?php echo esc_url($reset_url); ?>"
+                  class="button button-secondary"
+                  onclick="return confirm('¿Estás seguro? Se van a borrar todos los modelos y el historial del módulo Uruguay.');">
+                  🗑️ Reiniciar tablas de Uruguay
+               </a>
+           </p>
+       </div>
+       <?php
+   }
+
+   private static function render_sync_tab($opts) {
         ?>
         <div style="margin-top: 16px;">
             <p>Koux Flexible envía a este sitio los precios calculados y el plugin actualiza el <strong>regular_price</strong> de productos/variaciones por SKU.</p>
@@ -2687,6 +2757,65 @@ class KouxFlexible_WC_Integration {
      */
     public static function wholesale_on_option_update($old_value, $value) {
         // No-op: wholesale usa parse_request, no rewrite rules
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  URUGUAY MODULE — /uruguay/ (mobile-first, independent)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function uruguay_redirect($wp) {
+        $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        if (!preg_match('#^/uruguay/?$#', $request_uri)) {
+            return;
+        }
+
+        $GLOBALS['koux_uruguay_active'] = true;
+
+        // Virtual page — no post type, just our template
+        $wp->query_vars = ['pagename' => 'koux-uruguay'];
+        $wp->query_vars['post_type'] = 'page';
+        status_header(200);
+        nocache_headers();
+    }
+
+    public static function uruguay_template($template) {
+        if (!empty($GLOBALS['koux_uruguay_active'])) {
+            $tpl = plugin_dir_path(__FILE__) . 'templates/uruguay.php';
+            if (file_exists($tpl)) {
+                return $tpl;
+            }
+        }
+        return $template;
+    }
+
+    /**
+     * Serve PWA manifest for Uruguay module.
+     */
+    public static function rest_uruguay_manifest() {
+        $manifest = [
+            'name'             => 'Koux Uruguay',
+            'short_name'       => 'Uruguay',
+            'description'      => 'Gestión local de camperas — Uruguay',
+            'start_url'        => home_url('/uruguay/'),
+            'display'          => 'standalone',
+            'background_color' => '#0f0f0f',
+            'theme_color'      => '#0f0f0f',
+            'icons'            => [
+                [
+                    'src'   => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 192 192\'%3E%3Crect width=\'192\' height=\'192\' rx=\'32\' fill=\'%230f0f0f\'/%3E%3Ctext x=\'96\' y=\'130\' font-size=\'100\' font-family=\'Arial\' text-anchor=\'middle\' fill=\'%2310b981\'%3EU%3C/text%3E%3C/svg%3E',
+                    'sizes' => '192x192',
+                    'type'  => 'image/svg+xml',
+                ],
+            ],
+        ];
+        return new WP_REST_Response($manifest, 200, ['Content-Type' => 'application/json']);
+    }
+
+    /**
+     * Admin: reset Uruguay module tables.
+     */
+    public static function admin_uruguay_reset() {
+        Koux_Uruguay::admin_reset_tables();
     }
 
     /**
@@ -4626,9 +4755,10 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         $position     = $opts['whatsapp_position'] ?? 'right';
         $bg_color     = $opts['whatsapp_bg_color'] ?? '#25D366';
         $icon_color   = $opts['whatsapp_icon_color'] ?? '#ffffff';
-        $size         = $opts['whatsapp_size'] ?? 56;
-        $delay        = $opts['whatsapp_delay'] ?? 3;
-        $mobile_only  = !empty($opts['whatsapp_mobile_only']);
+        $size          = $opts['whatsapp_size'] ?? 56;
+        $delay         = $opts['whatsapp_delay'] ?? 3;
+        $mobile_only   = !empty($opts['whatsapp_mobile_only']);
+        $exclude_pages = $opts['whatsapp_exclude_pages'] ?? '/uruguay/';
         ?>
         <div style="margin-top: 16px;">
             <h2>💬 Botón Flotante de WhatsApp</h2>
@@ -4753,6 +4883,15 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                             </label>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row"><label for="whatsapp_exclude_pages">Excluir en páginas</label></th>
+                        <td>
+                            <textarea name="<?php echo esc_attr(self::OPT_KEY); ?>[whatsapp_exclude_pages]"
+                                      id="whatsapp_exclude_pages" class="large-text" rows="3"
+                                      placeholder="/uruguay/&#10;/pedidos/"><?php echo esc_textarea($exclude_pages); ?></textarea>
+                            <p class="description">Rutas donde NO se muestra el botón. Una por línea. Ej: <code>/uruguay/</code>, <code>/pedidos/</code>.</p>
+                        </td>
+                    </tr>
                 </table>
 
                 <?php submit_button('Guardar configuración de WhatsApp'); ?>
@@ -4787,6 +4926,37 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             <?php endif; ?>
         </div>
         <?php
+    }
+
+    /**
+     * Check if current page should be excluded from WhatsApp button.
+     */
+    private static function is_whatsapp_excluded(): bool {
+        $opts = self::get_options();
+        $raw = $opts['whatsapp_exclude_pages'] ?? '';
+        if (empty(trim($raw))) return false;
+
+        $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        $lines = explode("\n", $raw);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') continue;
+            // Support wildcard: if line ends with *, do prefix match
+            if (substr($line, -1) === '*') {
+                $prefix = rtrim(substr($line, 0, -1), '/');
+                if (strpos($request_uri, $prefix) === 0) {
+                    return true;
+                }
+            } else {
+                // Exact match (with or without trailing slash)
+                $path = rtrim($line, '/');
+                $req  = rtrim($request_uri, '/');
+                if ($req === $path) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
