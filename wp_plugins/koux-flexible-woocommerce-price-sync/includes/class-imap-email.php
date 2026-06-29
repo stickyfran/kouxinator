@@ -478,4 +478,87 @@ class Koux_IMAP_Email {
     public function get_last_error() {
         return $this->last_error;
     }
+
+    /**
+     * Browse recent emails from an IMAP account (for UI display).
+     *
+     * Unlike process_account(), this returns ALL recent messages (seen + unseen)
+     * so the user can browse them and decide what to do.
+     *
+     * @param object $account  Row from wp_koux_imap_accounts
+     * @param int    $limit    Max messages to fetch (default 30)
+     * @return array  Array of email summary data
+     */
+    public function browse_recent($account, $limit = 30) {
+        if (!$this->connect($account)) {
+            return [];
+        }
+
+        $result = [];
+
+        // Get total message count in the folder
+        $check = @imap_check($this->conn);
+        if (!$check || $check->Nmsgs < 1) {
+            $this->disconnect();
+            return [];
+        }
+
+        $total = $check->Nmsgs;
+        $start = max(1, $total - $limit + 1);
+
+        // Fetch overview of recent messages
+        $overview = @imap_fetch_overview($this->conn, "{$start}:{$total}", 0);
+        if (!$overview || !is_array($overview)) {
+            $this->disconnect();
+            return [];
+        }
+
+        // Process in reverse (newest first)
+        $overview = array_reverse($overview);
+
+        foreach ($overview as $msg) {
+            $email = '';
+            $domain = '';
+            $from_name = '';
+
+            // Parse from address
+            if (!empty($msg->from)) {
+                if (preg_match('/<([^>]+)>/', $msg->from, $m)) {
+                    $email = strtolower(trim($m[1]));
+                    $from_name = trim(str_replace('<' . $m[1] . '>', '', $msg->from));
+                } else {
+                    $email = strtolower(trim($msg->from));
+                }
+                $parts = explode('@', $email);
+                if (count($parts) === 2) {
+                    $domain = $parts[1];
+                }
+            }
+
+            // Find matching automation rule
+            $rule = null;
+            if (!empty($domain)) {
+                $rule = $this->find_matching_rule($domain);
+            }
+
+            $result[] = [
+                'uid'         => $msg->uid ?? 0,
+                'msg_num'     => $msg->msgno ?? 0,
+                'from'        => [
+                    'email'  => $email,
+                    'domain' => $domain,
+                    'name'   => $from_name,
+                ],
+                'subject'     => !empty($msg->subject) ? @imap_utf8($msg->subject) : '(sin asunto)',
+                'date'        => !empty($msg->udate) ? date('Y-m-d H:i:s', $msg->udate) : '',
+                'seen'        => !empty($msg->seen),
+                'flagged'     => !empty($msg->flagged),
+                'size'        => intval($msg->size ?? 0),
+                'matched_rule' => $rule,
+            ];
+        }
+
+        $this->disconnect();
+        return $result;
+    }
 }
