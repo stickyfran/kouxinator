@@ -19,6 +19,7 @@ class Koux_Uruguay {
 
     const MODELOS_TABLE = 'koux_uruguay_modelos';
     const MOVIMIENTOS_TABLE = 'koux_uruguay_movimientos';
+    const SNAPSHOTS_TABLE = 'koux_uruguay_snapshots';
 
     // ────────────────────────────────────────────────────────────
     //  INIT
@@ -42,6 +43,12 @@ class Koux_Uruguay {
             add_action($hook, [__CLASS__, 'ajax_' . $a]);
             // Also public (for nopriv users)
             add_action('wp_ajax_nopriv_koux_uruguay_' . $a, [__CLASS__, 'ajax_' . $a]);
+        }
+
+        // Admin-only AJAX endpoints (snapshot management)
+        $admin_actions = ['get_snapshots', 'get_snapshot_detail', 'rollback_to_snapshot'];
+        foreach ($admin_actions as $a) {
+            add_action('wp_ajax_koux_uruguay_' . $a, [__CLASS__, 'ajax_' . $a]);
         }
     }
 
@@ -69,12 +76,12 @@ class Koux_Uruguay {
         ) {$charset};";
         dbDelta($sql_modelos);
 
-        // Movimientos table
+        // Movimientos table (with ROLLBACK type)
         $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
         $sql_mov = "CREATE TABLE IF NOT EXISTS {$table_mov} (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             modelo_id INT UNSIGNED NOT NULL,
-            tipo ENUM('INCORPORACION','VENTA','CAMBIO') NOT NULL,
+            tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK') NOT NULL,
             cantidad INT UNSIGNED NOT NULL DEFAULT 1,
             modelo_relacionado_id INT UNSIGNED NULL,
             fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -83,6 +90,27 @@ class Koux_Uruguay {
             KEY idx_tipo_fecha (tipo, fecha)
         ) {$charset};";
         dbDelta($sql_mov);
+
+        // Ensure existing ENUM includes 'ROLLBACK' (migration for existing installs)
+        $wpdb->query("ALTER TABLE {$table_mov} MODIFY COLUMN tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK') NOT NULL");
+
+        // Snapshots table
+        $table_snap = $wpdb->prefix . self::SNAPSHOTS_TABLE;
+        $sql_snap = "CREATE TABLE IF NOT EXISTS {$table_snap} (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            trigger_action VARCHAR(50) NOT NULL,
+            trigger_modelo_id INT UNSIGNED NULL,
+            trigger_movimiento_id INT UNSIGNED NULL,
+            modelos_json LONGTEXT NOT NULL,
+            movimientos_json LONGTEXT NOT NULL,
+            modelos_count INT UNSIGNED NOT NULL DEFAULT 0,
+            movimientos_count INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_created (created_at),
+            KEY idx_action (trigger_action),
+            KEY idx_modelo (trigger_modelo_id)
+        ) {$charset};";
+        dbDelta($sql_snap);
     }
 
     // ────────────────────────────────────────────────────────────
@@ -101,6 +129,32 @@ class Koux_Uruguay {
     public static function set_pin_cookie() {
         $value = hash('sha256', self::PIN . wp_salt('auth'));
         setcookie(self::COOKIE_NAME, $value, time() + self::COOKIE_DAYS * DAY_IN_SECONDS, COOKIEPATH, '', is_ssl(), false);
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  SNAPSHOT (backup automático)
+    // ────────────────────────────────────────────────────────────
+
+    public static function tomar_snapshot(string $trigger_action, ?int $modelo_id = null, ?int $movimiento_id = null): int {
+        global $wpdb;
+        $table_mod = $wpdb->prefix . self::MODELOS_TABLE;
+        $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
+        $table_snap = $wpdb->prefix . self::SNAPSHOTS_TABLE;
+
+        $modelos = $wpdb->get_results("SELECT * FROM {$table_mod} ORDER BY id", ARRAY_A);
+        $movimientos = $wpdb->get_results("SELECT * FROM {$table_mov} ORDER BY id", ARRAY_A);
+
+        $wpdb->insert($table_snap, [
+            'trigger_action'        => $trigger_action,
+            'trigger_modelo_id'     => $modelo_id,
+            'trigger_movimiento_id'  => $movimiento_id,
+            'modelos_json'          => wp_json_encode($modelos ?: []),
+            'movimientos_json'      => wp_json_encode($movimientos ?: []),
+            'modelos_count'         => count($modelos ?: []),
+            'movimientos_count'     => count($movimientos ?: []),
+        ], ['%s', '%d', '%d', '%s', '%s', '%d', '%d']);
+
+        return $wpdb->insert_id;
     }
 
     // ────────────────────────────────────────────────────────────
@@ -185,6 +239,7 @@ class Koux_Uruguay {
                 ['%s', '%s'],
                 ['%d']
             );
+            self::tomar_snapshot('save_modelo', $id, null);
             wp_send_json_success(['id' => $id, 'updated' => true]);
         } else {
             // Check if exists already — if so, add stock instead of creating duplicate
@@ -204,6 +259,7 @@ class Koux_Uruguay {
                 if ($cantidad > 0) {
                     self::registrar_movimiento($dup_id, 'INCORPORACION', $cantidad);
                 }
+                self::tomar_snapshot('save_modelo', $dup_id, null);
                 wp_send_json_success(['id' => $dup_id, 'updated' => true, 'added_stock' => true]);
                 return;
             }
@@ -220,6 +276,7 @@ class Koux_Uruguay {
                 self::registrar_movimiento($new_id, 'INCORPORACION', $cantidad);
             }
 
+            self::tomar_snapshot('save_modelo', $new_id, null);
             wp_send_json_success(['id' => $new_id, 'updated' => false]);
         }
     }
@@ -264,6 +321,7 @@ class Koux_Uruguay {
         // Register movimiento
         $mov_id = self::registrar_movimiento($modelo_id, 'VENTA', 1);
 
+        self::tomar_snapshot('vender', $modelo_id, $mov_id);
         wp_send_json_success([
             'nueva_cantidad' => $new_cantidad,
             'movimiento_id'  => $mov_id,
@@ -338,6 +396,8 @@ class Koux_Uruguay {
             ['%d', '%s', '%d', '%d', '%s']
         );
 
+        $mov_id = $wpdb->insert_id;
+        self::tomar_snapshot('cambiar', $reemplazo_modelo_id, $mov_id);
         wp_send_json_success(['ok' => true]);
     }
 
@@ -399,6 +459,7 @@ class Koux_Uruguay {
             wp_send_json_error(['error' => 'ID inválido']);
         }
         $wpdb->delete($table, ['id' => $id], ['%d']);
+        self::tomar_snapshot('delete_modelo', $id, null);
         wp_send_json_success(['ok' => true]);
     }
 
@@ -442,6 +503,7 @@ class Koux_Uruguay {
             ['%d']
         );
 
+        self::tomar_snapshot('update_notas', null, $id);
         wp_send_json_success(['ok' => true]);
     }
 
@@ -492,5 +554,171 @@ class Koux_Uruguay {
         }
         $wpdb->insert($table, $data, $format);
         return $wpdb->insert_id;
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  AJAX: get_snapshots (lista paginada de snapshots)
+    // ────────────────────────────────────────────────────────────
+
+    public static function ajax_get_snapshots() {
+        if (!self::verify_pin()) {
+            wp_send_json_error(['error' => 'No autorizado'], 403);
+        }
+        global $wpdb;
+        $table = $wpdb->prefix . self::SNAPSHOTS_TABLE;
+
+        $page = max(1, absint($_GET['page'] ?? 1));
+        $per_page = min(50, max(10, absint($_GET['per_page'] ?? 30)));
+        $offset = ($page - 1) * $per_page;
+
+        $rows = $wpdb->get_results(
+            "SELECT id, trigger_action, trigger_modelo_id, trigger_movimiento_id,
+                    modelos_count, movimientos_count, created_at
+             FROM {$table}
+             ORDER BY created_at DESC
+             LIMIT {$per_page} OFFSET {$offset}",
+            ARRAY_A
+        );
+
+        $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
+
+        if ($rows === null) {
+            wp_send_json_error(['error' => 'Error de base de datos']);
+        }
+
+        wp_send_json_success([
+            'items'    => $rows,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $per_page,
+            'has_more' => ($offset + $per_page) < $total,
+        ]);
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  AJAX: get_snapshot_detail (devuelve JSON completos)
+    // ────────────────────────────────────────────────────────────
+
+    public static function ajax_get_snapshot_detail() {
+        if (!self::verify_pin()) {
+            wp_send_json_error(['error' => 'No autorizado'], 403);
+        }
+        global $wpdb;
+        $table = $wpdb->prefix . self::SNAPSHOTS_TABLE;
+        $id = absint($_GET['snapshot_id'] ?? 0);
+
+        if (!$id) {
+            wp_send_json_error(['error' => 'ID inválido']);
+        }
+
+        $snap = $wpdb->get_row(
+            $wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id),
+            ARRAY_A
+        );
+
+        if (!$snap) {
+            wp_send_json_error(['error' => 'Snapshot no encontrado']);
+        }
+
+        // Parse JSON
+        $snap['modelos'] = json_decode($snap['modelos_json'], true);
+        $snap['movimientos'] = json_decode($snap['movimientos_json'], true);
+        unset($snap['modelos_json'], $snap['movimientos_json']);
+
+        wp_send_json_success($snap);
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  AJAX: rollback_to_snapshot (restaurar estado + ROLLBACK)
+    // ────────────────────────────────────────────────────────────
+
+    public static function ajax_rollback_to_snapshot() {
+        if (!self::verify_pin()) {
+            wp_send_json_error(['error' => 'No autorizado'], 403);
+        }
+        global $wpdb;
+        $table_snap = $wpdb->prefix . self::SNAPSHOTS_TABLE;
+        $table_mod = $wpdb->prefix . self::MODELOS_TABLE;
+        $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
+
+        $snap_id = absint($_POST['snapshot_id'] ?? 0);
+        if (!$snap_id) {
+            wp_send_json_error(['error' => 'ID de snapshot inválido']);
+        }
+
+        // Obtener snapshot
+        $snap = $wpdb->get_row(
+            $wpdb->prepare("SELECT * FROM {$table_snap} WHERE id = %d", $snap_id),
+            ARRAY_A
+        );
+        if (!$snap) {
+            wp_send_json_error(['error' => 'Snapshot no encontrado']);
+        }
+
+        // 1. Pre-rollback snapshot (safety net)
+        $pre_snap_id = self::tomar_snapshot('pre_rollback', null, $snap_id);
+
+        $modelos = json_decode($snap['modelos_json'], true);
+        $movimientos = json_decode($snap['movimientos_json'], true);
+
+        if (!is_array($modelos) || !is_array($movimientos)) {
+            wp_send_json_error(['error' => 'Datos de snapshot corruptos']);
+        }
+
+        // 2. Restaurar modelos
+        $wpdb->query("DELETE FROM {$table_mod}");
+        foreach ($modelos as $m) {
+            $wpdb->insert(
+                $table_mod,
+                [
+                    'id'         => (int) $m['id'],
+                    'nombre'     => $m['nombre'],
+                    'talle'      => $m['talle'],
+                    'cantidad'   => (int) $m['cantidad'],
+                    'created_at' => $m['created_at'],
+                    'updated_at' => $m['updated_at'],
+                ],
+                ['%d', '%s', '%s', '%d', '%s', '%s']
+            );
+        }
+
+        // 3. Restaurar movimientos
+        $wpdb->query("DELETE FROM {$table_mov}");
+        foreach ($movimientos as $mv) {
+            $wpdb->insert(
+                $table_mov,
+                [
+                    'id'                    => (int) $mv['id'],
+                    'modelo_id'             => (int) $mv['modelo_id'],
+                    'tipo'                  => $mv['tipo'],
+                    'cantidad'              => (int) $mv['cantidad'],
+                    'modelo_relacionado_id' => !empty($mv['modelo_relacionado_id']) ? (int) $mv['modelo_relacionado_id'] : null,
+                    'fecha'                 => $mv['fecha'],
+                    'notas'                 => $mv['notas'] ?? null,
+                ],
+                ['%d', '%d', '%s', '%d', '%d', '%s', '%s']
+            );
+        }
+
+        // 4. Registrar movimiento ROLLBACK en el historial
+        self::registrar_movimiento(
+            0,
+            'ROLLBACK',
+            0,
+            null,
+            sprintf(
+                'Rollback al snapshot #%d (%s). Pre-rollback snapshot: #%d',
+                $snap_id,
+                $snap['created_at'],
+                $pre_snap_id
+            )
+        );
+
+        wp_send_json_success([
+            'ok'             => true,
+            'pre_snapshot_id' => $pre_snap_id,
+            'restored_modelos' => count($modelos),
+            'restored_movimientos' => count($movimientos),
+        ]);
     }
 }

@@ -161,6 +161,10 @@ class KouxFlexible_WC_Integration {
         add_action('parse_request', [__CLASS__, 'uruguay_redirect'], 2);
         add_filter('template_include', [__CLASS__, 'uruguay_template'], 100);
         Koux_Uruguay::init();
+
+        // ── Uruguay Admin (snapshot timeline + rollback) ──
+        add_action('parse_request', [__CLASS__, 'uruguay_admin_redirect'], 3);
+        add_filter('template_include', [__CLASS__, 'uruguay_admin_template'], 101);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -2168,6 +2172,12 @@ class KouxFlexible_WC_Integration {
            <p>Módulo independiente para gestionar inventario local de camperas en <code><?php echo esc_html(home_url('/uruguay/')); ?></code></p>
            <p>PIN de acceso: <strong>2003</strong></p>
 
+           <p style="margin-top:12px;">
+               <a href="<?php echo esc_url(home_url('/uruguayadmin/')); ?>" class="button button-primary" target="_blank">
+                   🕒 Historial de cambios y Rollback
+               </a>
+           </p>
+
            <?php if ($reset_done): ?>
            <div class="notice notice-success inline">
                <p>✅ Tablas de Uruguay reiniciadas correctamente.</p>
@@ -2781,6 +2791,34 @@ class KouxFlexible_WC_Integration {
     public static function uruguay_template($template) {
         if (!empty($GLOBALS['koux_uruguay_active'])) {
             $tpl = plugin_dir_path(__FILE__) . 'templates/uruguay.php';
+            if (file_exists($tpl)) {
+                return $tpl;
+            }
+        }
+        return $template;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  URUGUAY ADMIN — /uruguayadmin/ (snapshot timeline + rollback)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function uruguay_admin_redirect($wp) {
+        $request_uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        if (!preg_match('#^/uruguayadmin/?$#', $request_uri)) {
+            return;
+        }
+
+        $GLOBALS['koux_uruguay_admin_active'] = true;
+
+        $wp->query_vars = ['pagename' => 'koux-uruguay-admin'];
+        $wp->query_vars['post_type'] = 'page';
+        status_header(200);
+        nocache_headers();
+    }
+
+    public static function uruguay_admin_template($template) {
+        if (!empty($GLOBALS['koux_uruguay_admin_active'])) {
+            $tpl = plugin_dir_path(__FILE__) . 'templates/uruguay-admin.php';
             if (file_exists($tpl)) {
                 return $tpl;
             }

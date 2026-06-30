@@ -845,6 +845,20 @@ body {
 .scroll-area::-webkit-scrollbar-track { background: transparent; }
 .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
 
+/* ─── TALLE LEGEND ─── */
+.talle-legend {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 12px 4px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.5;
+    user-select: none;
+}
+
 /* ─── ANIMATIONS ─── */
 @keyframes slideIn {
     from { opacity: 0; transform: translateY(12px); }
@@ -926,6 +940,16 @@ body {
             <h3>📋 Historial</h3>
             <div class="timeline" id="timeline"></div>
             <button class="load-more" id="load-more" style="display:none;">Cargar más</button>
+        </div>
+
+        <!-- ═══ TALLE LEGEND ═══ -->
+        <div class="talle-legend">
+            <span>1-S</span>
+            <span>2-M</span>
+            <span>3-L</span>
+            <span>4-XL</span>
+            <span>5-XXL</span>
+            <span>6-XXXL</span>
         </div>
 
     </div>
