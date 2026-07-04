@@ -2131,7 +2131,7 @@ def taller_list(request):
     if request.method == 'POST' and 'cancelar_cortes' in request.POST:
         unidad_ids = request.POST.getlist('unidad_ids')
         if unidad_ids:
-            # ── Verificar si alguna unidad pertenece a un pedido activo ──
+            # ── Separar unidades con pedido activo de las libres ──
             unidades_con_pedido = list(
                 UnidadFisica.objects.filter(
                     pk__in=unidad_ids,
@@ -2140,52 +2140,71 @@ def taller_list(request):
                 ).select_related('pedido')
             )
             pks_con_pedido = {u.pk for u in unidades_con_pedido} if unidades_con_pedido else set()
+            unidad_ids_sin_pedido = [uid for uid in unidad_ids if int(uid) not in pks_con_pedido]
 
+            total_ok = 0
+            mensajes = []
+
+            # ── Cancelar unidades con pedido: soft-delete DetallePedido + UnidadFisica ──
             if unidades_con_pedido:
-                pedidos_afectados = sorted({u.pedido_id for u in unidades_con_pedido})
-                msg = (
-                    f'{len(pks_con_pedido)} unidad(es) pertenecen a pedidos activos '
-                    f'(#{", #".join(map(str, pedidos_afectados))}) y NO fueron canceladas. '
-                    f'Usá "Quitar" desde la página del pedido para eliminar esos ítems.'
-                )
-                # Filtrar solo las que NO tienen pedido activo
-                unidad_ids_sin_pedido = [uid for uid in unidad_ids if int(uid) not in pks_con_pedido]
-                if unidad_ids_sin_pedido:
-                    # Hay unidades para cancelar + otras con pedido: cancelar solo las libres
-                    with transaction.atomic():
-                        unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids_sin_pedido, estado_produccion='PENDIENTE'))
-                        if unidades:
-                            eliminar_datos = [(u, snapshot(u)) for u in unidades]
-                            ahora = timezone.now()
-                            for unidad in unidades:
-                                unidad.is_deleted = True
-                                unidad.deleted_at = ahora
-                                unidad.deleted_by = request.user
-                            bulk_update_with_history(unidades, UnidadFisica, ['is_deleted', 'deleted_at', 'deleted_by'])
-                            audit_bulk_eliminar(request, eliminar_datos)
-                            count = len(unidades)
-                            msg = f'{count} corte{"s" if count > 1 else ""} pendiente{"s" if count > 1 else ""} cancelado{"s" if count > 1 else ""}. ' + msg
-                            messages.warning(request, msg)
-                            return redirect('produccion:taller_list')
-                else:
-                    # Todas las unidades tienen pedido activo, no cancelar nada
-                    messages.error(request, msg)
-                    return redirect('produccion:taller_list')
+                pedidos_afectados = {u.pedido for u in unidades_con_pedido}
+                with transaction.atomic():
+                    # Soft-delete DetallePedido para cada unidad seleccionada
+                    detalles = list(
+                        DetallePedido.objects.filter(
+                            unidad_fisica_id__in=pks_con_pedido,
+                            is_deleted=False,
+                        ).select_related('pedido')
+                    )
+                    detalles_por_pedido = {}
+                    for d in detalles:
+                        d.soft_delete(user=request.user)
+                        detalles_por_pedido.setdefault(d.pedido_id, []).append(d)
 
-            # Sin pedidos activos: cancelar normalmente
-            with transaction.atomic():
-                unidades = list(UnidadFisica.objects.select_for_update().filter(pk__in=unidad_ids, estado_produccion='PENDIENTE'))
-                if unidades:
-                    eliminar_datos = [(u, snapshot(u)) for u in unidades]
-                    ahora = timezone.now()
-                    for unidad in unidades:
-                        unidad.is_deleted = True
-                        unidad.deleted_at = ahora
-                        unidad.deleted_by = request.user
-                    bulk_update_with_history(unidades, UnidadFisica, ['is_deleted', 'deleted_at', 'deleted_by'])
-                    audit_bulk_eliminar(request, eliminar_datos)
-                    count = len(unidades)
-                    return _ajax_or_redirect(request, f'{count} corte{"s" if count > 1 else ""} pendiente{"s" if count > 1 else ""} cancelado{"s" if count > 1 else ""}.', 'produccion:taller_list')
+                    # Soft-delete las unidades
+                    uu_con_pedido = list(UnidadFisica.objects.select_for_update().filter(
+                        pk__in=pks_con_pedido, estado_produccion='PENDIENTE'
+                    ))
+                    if uu_con_pedido:
+                        eliminar_datos = [(u, snapshot(u)) for u in uu_con_pedido]
+                        for unidad in uu_con_pedido:
+                            unidad.soft_delete(user=request.user)
+                        audit_bulk_eliminar(request, eliminar_datos)
+                        total_ok += len(uu_con_pedido)
+
+                    # Recalcular totales de los pedidos afectados
+                    for pedido_obj in pedidos_afectados:
+                        pedido_obj.calcular_total()
+
+                pids_str = ', #'.join(str(p.pk) for p in pedidos_afectados)
+                mensajes.append(
+                    f'{len(uu_con_pedido)} unidad{"es" if len(uu_con_pedido) > 1 else ""} del pedido #'
+                    f'{pids_str} cancelada{"s" if len(uu_con_pedido) > 1 else ""} '
+                    f'(detalle del pedido eliminado correctamente).'
+                )
+
+            # ── Cancelar unidades libres (sin pedido) ──
+            if unidad_ids_sin_pedido:
+                with transaction.atomic():
+                    uu_sin_pedido = list(UnidadFisica.objects.select_for_update().filter(
+                        pk__in=unidad_ids_sin_pedido, estado_produccion='PENDIENTE'
+                    ))
+                    if uu_sin_pedido:
+                        eliminar_datos = [(u, snapshot(u)) for u in uu_sin_pedido]
+                        for unidad in uu_sin_pedido:
+                            unidad.soft_delete(user=request.user)
+                        audit_bulk_eliminar(request, eliminar_datos)
+                        total_ok += len(uu_sin_pedido)
+                        mensajes.append(
+                            f'{len(uu_sin_pedido)} corte{"s" if len(uu_sin_pedido) > 1 else ""} '
+                            f'pendiente{"s" if len(uu_sin_pedido) > 1 else ""} cancelado{"s" if len(uu_sin_pedido) > 1 else ""}.'
+                        )
+
+            if total_ok == 0 and not mensajes:
+                return _ajax_warn(request, 'No se encontraron unidades pendientes para cancelar.', 'produccion:taller_list')
+
+            mensaje_final = ' '.join(mensajes)
+            return _ajax_or_redirect(request, mensaje_final, 'produccion:taller_list')
         else:
             return _ajax_warn(request, 'Seleccioná al menos una unidad.', 'produccion:taller_list')
         return redirect('produccion:taller_list')
