@@ -2849,9 +2849,9 @@ def taller_detail(request, pk):
     pagos_page = pagos_paginator.get_page(request.GET.get('pagos_page', 1))
     historial_pagos_total = pagos_paginator.count
 
-    # Historial de remitos del taller (confección/corte) — últimos 5.
+    # Historial de remitos del taller — agrupados por mes.
     # Prefetch unidades con sus pagos para evitar N+1 en el accordion expandido.
-    remitos_qs = (
+    remitos_qs = list(
         RemitoTaller.objects.filter(taller=taller)
         .prefetch_related(
             'unidades__modelo',
@@ -2864,14 +2864,32 @@ def taller_detail(request, pk):
         )
         .order_by('-fecha', '-pk')
     )
-    remitos_paginator = Paginator(remitos_qs, 5)
-    remitos_page = remitos_paginator.get_page(request.GET.get('remitos_page', 1))
-    remitos_total = remitos_paginator.count
-    rids_remitos = [o.pk for o in remitos_page]
-    monto_por = _monto_suma_pagos_taller_por_remito_ids(taller.pk, rids_remitos)
+    remitos_total = len(remitos_qs)
+
+    # Agrupar por mes (año-mes) para mostrar como acordeón
+    MESES_ES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+    remitos_por_mes = OrderedDict()
+    for r in remitos_qs:
+        key = r.fecha.strftime('%Y-%m')
+        if key not in remitos_por_mes:
+            mes_num = r.fecha.month
+            anio_corto = r.fecha.strftime('%y')
+            remitos_por_mes[key] = {
+                'mes_anio': f"{MESES_ES[mes_num]} {anio_corto}",
+                'remitos': [],
+                'count': 0,
+            }
+        remitos_por_mes[key]['remitos'].append(r)
+        remitos_por_mes[key]['count'] += 1
+
+    # Calcular montos de pagos para todos los remitos
+    rids_todos = [r.pk for r in remitos_qs]
+    monto_por = _monto_suma_pagos_taller_por_remito_ids(taller.pk, rids_todos)
     zd = Decimal('0')
-    for o in remitos_page:
-        o.monto_pagos_taller = monto_por.get(o.pk, zd)
+    for month_data in remitos_por_mes.values():
+        for o in month_data['remitos']:
+            o.monto_pagos_taller = monto_por.get(o.pk, zd)
 
     # Historial de completadas — últimos 5.
     historial_paginator = Paginator(qs_completadas, 5)
@@ -2893,7 +2911,7 @@ def taller_detail(request, pk):
         'talleres_confeccion': talleres_confeccion,
         'historial_pagos': pagos_page,
         'historial_pagos_total': historial_pagos_total,
-        'remitos_taller': remitos_page,
+        'remitos_por_mes': remitos_por_mes,
         'remitos_taller_total': remitos_total,
         'completadas_total': completadas_total,
         'seccion_filter': seccion_filter,

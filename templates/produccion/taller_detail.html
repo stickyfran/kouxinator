@@ -188,7 +188,7 @@
                 <button type="submit" name="bulk_enviar_confeccion" value="1"
                         style="background-color: #2563eb; color: #fff;"
                         class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
-                    <i class="fas fa-arrow-right"></i> Enviar a confección
+                    <i class="fas fa-arrow-right"></i> Enviar
                 </button>
             </div>
             {% endif %}
@@ -717,7 +717,7 @@
     </script>
     {% endif %}
 
-    <!-- Remitos de Taller -->
+    <!-- Remitos de Taller — agrupados por mes -->
     {% if seccion_filter != 'historial' %}
     <div class="bg-white rounded-2xl shadow-sm border border-indigo-200 overflow-hidden mb-6">
         <div class="px-4 py-3 border-b border-indigo-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 bg-indigo-50">
@@ -734,199 +734,190 @@
                     <span>Deuda confección: ${{ deuda_confeccion_pendiente|pesos }}</span>
                 </span>
             </div>
-            <div class="flex items-center gap-2 flex-wrap shrink-0 sm:ml-auto">
-            {% if remitos_taller.paginator.num_pages > 1 %}
-            <span class="text-xs text-slate-500">Pág. {{ remitos_taller.number }}/{{ remitos_taller.paginator.num_pages }}</span>
-            {% endif %}
-            </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
-                    <tr>
-                        <th class="px-3 py-2 text-left">#</th>
-                        <th class="px-3 py-2 text-left">Fecha</th>
-                        <th class="px-3 py-2 text-center">Tipo</th>
-                        <th class="px-3 py-2 text-center">Uds.</th>
-                        <th class="px-3 py-2 text-center">Pagos</th>
-                        <th class="px-3 py-2 text-center">Registró</th>
-                        <th class="px-3 py-2 text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    {% if not remitos_taller %}
-                    <tr>
-                        <td colspan="7" class="px-4 py-6 text-center text-sm text-slate-500">
-                            Sin remitos todavía. Generá uno para listar las camperas que están en confección.
-                        </td>
-                    </tr>
-                    {% endif %}
-                    {% for r in remitos_taller %}
-                    <tr class="hover:bg-slate-50/90 transition remito-taller-fila cursor-pointer"
-                        data-remito-cuerpo="remito-det-{{ r.pk }}"
-                        aria-expanded="false"
-                        title="Clic en la fila para ver unidades y montos">
-                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ r.pk }}</td>
-                        <td class="px-3 py-2 text-slate-700 text-xs">{{ r.fecha|date:"d/m/Y H:i" }}</td>
-                        <td class="px-3 py-2 text-center">
-                            {% if r.tipo == 'CORTE' %}
-                                <span class="px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 bg-amber-100">Corte</span>
-                            {% else %}
-                                <span class="px-2 py-0.5 rounded-full text-xs font-bold text-blue-700 bg-blue-100">Conf.</span>
-                            {% endif %}
-                        </td>
-                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.unidades_count }}</td>
-                        <td class="px-3 py-2 text-center text-xs">
-                            <span class="min-w-[4.5rem] inline-block text-center font-bold text-emerald-700 tabular-nums">
-                                {% if r.monto_pagos_taller and r.monto_pagos_taller > 0 %}
-                                ${{ r.monto_pagos_taller|pesos }}
-                                {% else %}
-                                —
-                                {% endif %}
-                            </span>
-                        </td>
-                        <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.registrado_por.username|default:"—" }}</td>
-                        <td class="px-3 py-2 text-center no-remito-fila-toggle">
-                            <div class="inline-flex items-center gap-3">
-                                <a href="{% url 'produccion:taller_remito_ver' r.pk %}?preview=1" target="_blank"
-                                   class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
-                                    <i class="fas fa-eye"></i> Ver
-                                </a>
-                                {% if r.tipo == 'CONFECCION' %}
-                                <a href="{% url 'produccion:taller_remito_edit' r.pk %}" target="_blank"
-                                   class="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 transition">
-                                    <i class="fas fa-pen-to-square"></i> Editar
-                                </a>
-                                {% endif %}
-                                <a href="{% url 'produccion:taller_remito_ver' r.pk %}" target="_blank"
-                                   class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-800 transition">
-                                    <i class="fas fa-print"></i> Imprimir
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr id="remito-det-{{ r.pk }}" class="hidden bg-slate-50/80">
-                        <td class="!p-0" colspan="7">
-                            <div class="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-indigo-100/80 text-xs">
-                                {% if r.pagos_count %}
-                                <p class="mb-2 text-slate-600 font-medium">
-                                    Pagos vinculados
-                                    ({{ r.pagos_count }}):
-                                </p>
-                                <ul class="flex flex-wrap gap-x-3 gap-y-1 mb-3 list-none p-0">
-                                    {% for pago in r.pagos_del_remito.all %}
-                                    <li>
-                                        <a href="{% url 'produccion:pago_comprobante' pago.pk %}" target="_blank"
-                                           class="font-mono text-indigo-700 hover:text-indigo-900">
-                                            Pago #{{ pago.pk }}</a>
-                                        <span class="text-emerald-700 font-bold">${{ pago.monto_total }}</span>
-                                        <span class="text-slate-400">· {{ pago.fecha|date:"d/m H:i" }}</span>
-                                    </li>
-                                    {% endfor %}
-                                </ul>
-                                {% elif r.monto_pagos_taller and r.monto_pagos_taller > 0 %}
-                                <p class="mb-2 text-slate-500">Total en pagos: <span class="font-bold text-emerald-700">${{ r.monto_pagos_taller|pesos }}</span></p>
-                                {% endif %}
-                                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">Unidades (como en el remito)</p>
-                                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                                <table class="w-full text-left">
-                                    <thead>
-                                        <tr class="text-[10px] text-slate-500 uppercase border-b border-slate-200 bg-slate-50/90">
-                                            <th class="px-2 py-1.5 font-medium">ID</th>
-                                            <th class="px-2 py-1.5 font-medium">Artículo</th>
-                                            <th class="px-2 py-1.5 text-center font-medium">Pago vinculado</th>
-                                            {% if r.tipo == 'CORTE' %}
-                                            <th class="px-2 py-1.5 text-center font-medium w-20">$ corte</th>
-                                            {% else %}
-                                            <th class="px-2 py-1.5 font-medium w-1/3">Estado</th>
-                                            <th class="px-2 py-1.5 text-right font-medium w-24">Confección</th>
-                                            <th class="px-2 py-1.5 text-center font-medium w-20">Pagado</th>
-                                            {% endif %}
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-100">
-                                    {% for u in r.unidades.all %}
-                                    <tr class="text-slate-800">
-                                        <td class="px-2 py-1.5 font-mono font-semibold">#{{ u.pk }}</td>
-                                        <td class="px-2 py-1.5">
-                                            {% if u.modelo %}
-                                            <span class="font-medium">{{ u.modelo.nombre }}</span>
-                                            <span class="text-slate-500"> · </span>
-                                            <span class="text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</span>
-                                            {% else %}
-                                            <span class="text-purple-700 font-medium">Personalizada</span>
-                                            {% if u.notas_medidas %}
-                                            <span class="text-slate-500 text-[10px]"> · {{ u.notas_medidas|truncatechars:40 }}</span>
-                                            {% endif %}
-                                            {% endif %}
-                                        </td>
-                                        <td class="px-2 py-1.5 text-center text-[10px]">
-                                            {% with pagos_unitarios=u.pagos_taller.all %}
-                                                {% if pagos_unitarios %}
-                                                    {% for pu in pagos_unitarios %}
-                                                        <a href="{% url 'produccion:pago_comprobante' pu.pk %}" target="_blank"
-                                                           class="font-mono text-indigo-600 hover:text-indigo-800 font-semibold">
-                                                            #{{ pu.pk }}{% if not forloop.last %}, {% endif %}
-                                                        </a>
-                                                    {% endfor %}
-                                                {% else %}
-                                                    <span class="text-slate-400">—</span>
-                                                {% endif %}
-                                            {% endwith %}
-                                        </td>
+        {% if remitos_por_mes %}
+        <div class="divide-y divide-indigo-100">
+            {% for month_key, month_data in remitos_por_mes.items %}
+            <div class="remito-mes-group">
+                <!-- Cabecera del mes — clickeable para expandir/colapsar -->
+                <div class="remito-mes-header cursor-pointer select-none px-4 py-3 flex items-center gap-3 hover:bg-indigo-50/60 transition"
+                     data-mes-cuerpo="mes-remitos-{{ forloop.counter }}"
+                     aria-expanded="false"
+                     title="Clic para ver remitos de {{ month_data.mes_anio }}">
+                    <i class="fas fa-chevron-right text-indigo-400 text-xs transition-transform remito-mes-icon"></i>
+                    <span class="font-bold text-sm text-slate-800">- {{ month_data.mes_anio }} ({{ month_data.count }})</span>
+                </div>
+
+                <!-- Cuerpo del mes — contiene la tabla de remitos, oculto por defecto -->
+                <div id="mes-remitos-{{ forloop.counter }}" class="hidden border-t border-indigo-100/60">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">#</th>
+                                    <th class="px-3 py-2 text-left">Fecha</th>
+                                    <th class="px-3 py-2 text-center">Tipo</th>
+                                    <th class="px-3 py-2 text-center">Uds.</th>
+                                    <th class="px-3 py-2 text-center">Pagos</th>
+                                    <th class="px-3 py-2 text-center">Registró</th>
+                                    <th class="px-3 py-2 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for r in month_data.remitos %}
+                                <tr class="hover:bg-slate-50/90 transition remito-taller-fila cursor-pointer"
+                                    data-remito-cuerpo="remito-det-{{ r.pk }}"
+                                    aria-expanded="false"
+                                    title="Clic en la fila para ver unidades y montos">
+                                    <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ r.pk }}</td>
+                                    <td class="px-3 py-2 text-slate-700 text-xs">{{ r.fecha|date:"d/m/Y H:i" }}</td>
+                                    <td class="px-3 py-2 text-center">
                                         {% if r.tipo == 'CORTE' %}
-                                        <td class="px-2 py-1.5 text-center font-semibold text-slate-800">${{ u.costo_corte_real }}</td>
+                                            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 bg-amber-100">Corte</span>
                                         {% else %}
-                                        <td class="px-2 py-1.5 text-slate-600 text-[10px] sm:text-xs">
-                                            {% if u.estado_produccion == 'STOCK' %}
-                                                Recibido — en stock
-                                            {% elif u.estado_produccion == 'CONFECCION' %}
-                                                En confección
-                                            {% else %}
-                                                {{ u.get_estado_produccion_display }}
-                                            {% endif %}
-                                        </td>
-                                        <td class="px-2 py-1.5 text-right font-semibold">${{ u.costo_confeccion_real }}</td>
-                                        <td class="px-2 py-1.5 text-center text-[10px]">
-                                            {% if u.pagado_confeccion %}
-                                            <span class="text-emerald-700">Sí · ${{ u.costo_confeccion_real }}</span>
-                                            {% else %}
-                                            <span class="text-amber-700">No</span>
-                                            {% endif %}
-                                        </td>
+                                            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-blue-700 bg-blue-100">Conf.</span>
                                         {% endif %}
-                                    </tr>
-                                    {% endfor %}
-                                    </tbody>
-                                </table>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                                    </td>
+                                    <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.unidades_count }}</td>
+                                    <td class="px-3 py-2 text-center text-xs">
+                                        <span class="min-w-[4.5rem] inline-block text-center font-bold text-emerald-700 tabular-nums">
+                                            {% if r.monto_pagos_taller and r.monto_pagos_taller > 0 %}
+                                            ${{ r.monto_pagos_taller|pesos }}
+                                            {% else %}
+                                            —
+                                            {% endif %}
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-2 text-center text-xs text-slate-600">{{ r.registrado_por.username|default:"—" }}</td>
+                                    <td class="px-3 py-2 text-center no-remito-fila-toggle">
+                                        <div class="inline-flex items-center gap-3">
+                                            <a href="{% url 'produccion:taller_remito_ver' r.pk %}?preview=1" target="_blank"
+                                               class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                                                <i class="fas fa-eye"></i> Ver
+                                            </a>
+                                            {% if r.tipo == 'CONFECCION' %}
+                                            <a href="{% url 'produccion:taller_remito_edit' r.pk %}" target="_blank"
+                                               class="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 transition">
+                                                <i class="fas fa-pen-to-square"></i> Editar
+                                            </a>
+                                            {% endif %}
+                                            <a href="{% url 'produccion:taller_remito_ver' r.pk %}" target="_blank"
+                                               class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-800 transition">
+                                                <i class="fas fa-print"></i> Imprimir
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr id="remito-det-{{ r.pk }}" class="hidden bg-slate-50/80">
+                                    <td class="!p-0" colspan="7">
+                                        <div class="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-indigo-100/80 text-xs">
+                                            {% if r.pagos_count %}
+                                            <p class="mb-2 text-slate-600 font-medium">
+                                                Pagos vinculados
+                                                ({{ r.pagos_count }}):
+                                            </p>
+                                            <ul class="flex flex-wrap gap-x-3 gap-y-1 mb-3 list-none p-0">
+                                                {% for pago in r.pagos_del_remito.all %}
+                                                <li>
+                                                    <a href="{% url 'produccion:pago_comprobante' pago.pk %}" target="_blank"
+                                                       class="font-mono text-indigo-700 hover:text-indigo-900">
+                                                        Pago #{{ pago.pk }}</a>
+                                                    <span class="text-emerald-700 font-bold">${{ pago.monto_total }}</span>
+                                                    <span class="text-slate-400">· {{ pago.fecha|date:"d/m H:i" }}</span>
+                                                </li>
+                                                {% endfor %}
+                                            </ul>
+                                            {% elif r.monto_pagos_taller and r.monto_pagos_taller > 0 %}
+                                            <p class="mb-2 text-slate-500">Total en pagos: <span class="font-bold text-emerald-700">${{ r.monto_pagos_taller|pesos }}</span></p>
+                                            {% endif %}
+                                            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">Unidades (como en el remito)</p>
+                                            <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                            <table class="w-full text-left">
+                                                <thead>
+                                                    <tr class="text-[10px] text-slate-500 uppercase border-b border-slate-200 bg-slate-50/90">
+                                                        <th class="px-2 py-1.5 font-medium">ID</th>
+                                                        <th class="px-2 py-1.5 font-medium">Artículo</th>
+                                                        <th class="px-2 py-1.5 text-center font-medium">Pago vinculado</th>
+                                                        {% if r.tipo == 'CORTE' %}
+                                                        <th class="px-2 py-1.5 text-center font-medium w-20">$ corte</th>
+                                                        {% else %}
+                                                        <th class="px-2 py-1.5 font-medium w-1/3">Estado</th>
+                                                        <th class="px-2 py-1.5 text-right font-medium w-24">Confección</th>
+                                                        <th class="px-2 py-1.5 text-center font-medium w-20">Pagado</th>
+                                                        {% endif %}
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-slate-100">
+                                                {% for u in r.unidades.all %}
+                                                <tr class="text-slate-800">
+                                                    <td class="px-2 py-1.5 font-mono font-semibold">#{{ u.pk }}</td>
+                                                    <td class="px-2 py-1.5">
+                                                        {% if u.modelo %}
+                                                        <span class="font-medium">{{ u.modelo.nombre }}</span>
+                                                        <span class="text-slate-500"> · </span>
+                                                        <span class="text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</span>
+                                                        {% else %}
+                                                        <span class="text-purple-700 font-medium">Personalizada</span>
+                                                        {% if u.notas_medidas %}
+                                                        <span class="text-slate-500 text-[10px]"> · {{ u.notas_medidas|truncatechars:40 }}</span>
+                                                        {% endif %}
+                                                        {% endif %}
+                                                    </td>
+                                                    <td class="px-2 py-1.5 text-center text-[10px]">
+                                                        {% with pagos_unitarios=u.pagos_taller.all %}
+                                                            {% if pagos_unitarios %}
+                                                                {% for pu in pagos_unitarios %}
+                                                                    <a href="{% url 'produccion:pago_comprobante' pu.pk %}" target="_blank"
+                                                                       class="font-mono text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                                        #{{ pu.pk }}{% if not forloop.last %}, {% endif %}
+                                                                    </a>
+                                                                {% endfor %}
+                                                            {% else %}
+                                                                <span class="text-slate-400">—</span>
+                                                            {% endif %}
+                                                        {% endwith %}
+                                                    </td>
+                                                    {% if r.tipo == 'CORTE' %}
+                                                    <td class="px-2 py-1.5 text-center font-semibold text-slate-800">${{ u.costo_corte_real }}</td>
+                                                    {% else %}
+                                                    <td class="px-2 py-1.5 text-slate-600 text-[10px] sm:text-xs">
+                                                        {% if u.estado_produccion == 'STOCK' %}
+                                                            Recibido — en stock
+                                                        {% elif u.estado_produccion == 'CONFECCION' %}
+                                                            En confección
+                                                        {% else %}
+                                                            {{ u.get_estado_produccion_display }}
+                                                        {% endif %}
+                                                    </td>
+                                                    <td class="px-2 py-1.5 text-right font-semibold">${{ u.costo_confeccion_real }}</td>
+                                                    <td class="px-2 py-1.5 text-center text-[10px]">
+                                                        {% if u.pagado_confeccion %}
+                                                        <span class="text-emerald-700">Sí · ${{ u.costo_confeccion_real }}</span>
+                                                        {% else %}
+                                                        <span class="text-amber-700">No</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    {% endif %}
+                                                </tr>
+                                                {% endfor %}
+                                                </tbody>
+                                            </table>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
         </div>
-        {% if remitos_taller.paginator.num_pages > 1 %}
-        <div class="px-4 py-2 border-t border-indigo-200 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                {% if remitos_taller.has_previous %}
-                <a href="?remitos_page={{ remitos_taller.previous_page_number }}{% if request.GET.historial_page %}&historial_page={{ request.GET.historial_page }}{% endif %}{% if request.GET.pagos_page %}&pagos_page={{ request.GET.pagos_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
-                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
-                    <i class="fas fa-chevron-left"></i> Ant.
-                </a>
-                {% endif %}
-            </div>
-            <span class="text-xs text-slate-500">{{ remitos_taller.number }}/{{ remitos_taller.paginator.num_pages }}</span>
-            <div class="flex items-center gap-2">
-                {% if remitos_taller.has_next %}
-                <a href="?remitos_page={{ remitos_taller.next_page_number }}{% if request.GET.historial_page %}&historial_page={{ request.GET.historial_page }}{% endif %}{% if request.GET.pagos_page %}&pagos_page={{ request.GET.pagos_page }}{% endif %}{% if seccion_filter %}&seccion={{ seccion_filter }}{% endif %}"
-                   class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
-                    Sig. <i class="fas fa-chevron-right"></i>
-                </a>
-                {% endif %}
-            </div>
+        {% else %}
+        <div class="px-4 py-6 text-center text-sm text-slate-500">
+            Sin remitos todavía. Generá uno para listar las camperas que están en confección.
         </div>
         {% endif %}
     </div>
@@ -1197,6 +1188,27 @@
     document.addEventListener('click', function (e) {
         var t = e.target;
         if (!t || !t.closest) return;
+
+        // ── Toggle del acordeón por mes ──
+        var mesHeader = t.closest('.remito-mes-header');
+        if (mesHeader) {
+            var targetId = mesHeader.getAttribute('data-mes-cuerpo');
+            if (targetId) {
+                var panel = document.getElementById(targetId);
+                var icon = mesHeader.querySelector('.remito-mes-icon');
+                if (panel) {
+                    panel.classList.toggle('hidden');
+                    var abierto = !panel.classList.contains('hidden');
+                    mesHeader.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+                    if (icon) {
+                        icon.style.transform = abierto ? 'rotate(90deg)' : 'rotate(0deg)';
+                    }
+                }
+            }
+            return;
+        }
+
+        // ── Toggle del detalle de cada remito ──
         var tr = t.closest('tr.remito-taller-fila');
         if (!tr) return;
         if (t.closest('.no-remito-fila-toggle')) return;
