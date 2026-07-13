@@ -6,38 +6,89 @@
 {% block content %}
 <div class="max-w-7xl mx-auto space-y-6">
 
-    <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-4">
-        <div>
-            <h2 class="text-xl font-bold text-slate-800">
-                <i class="fas fa-chart-pie text-orange-500 mr-2"></i> Control Fiscal
-            </h2>
-            <p class="text-sm text-slate-500 mt-1">
-                {{ config.razon_social }} · CUIT {{ config.cuit }}
-                {% if config.es_monotributo %}
-                <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">
-                    <i class="fas fa-user"></i> Monotributo Cat. {{ config.categoria_monotributo }}
-                </span>
-                {% else %}
-                <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
-                    <i class="fas fa-building"></i> Resp. Inscripto
-                </span>
-                {% endif %}
-                {% if config.homologacion %}
-                <span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">
-                    <i class="fas fa-flask"></i> TESTING
-                </span>
-                {% endif %}
-            </p>
-        </div>
-        <div class="flex items-center gap-3">
-            <a href="{% url 'fiscal:manual_fiscal' %}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-100 text-violet-700 hover:bg-violet-200 text-sm font-semibold transition">
-                <i class="fas fa-book-open"></i> Manual
-            </a>
-            <div class="text-sm text-slate-500">
-                Período DDJJ: <span class="font-bold text-slate-800">{{ periodo_anterior }}</span>
+    <!-- Header / Control Monotributo -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div class="flex items-center justify-between flex-wrap gap-4 border-b border-slate-100 pb-4">
+            <div>
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fas fa-chart-pie text-orange-500"></i> Control Fiscal
+                </h2>
+                <p class="text-sm text-slate-500 mt-1 flex items-center flex-wrap gap-2">
+                    <span class="font-bold text-slate-700">{{ config.razon_social }}</span>
+                    <span>·</span>
+                    <span>CUIT {{ config.cuit }}</span>
+                    {% if config.es_monotributo %}
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">
+                        <i class="fas fa-user-tie"></i> Monotributo Cat. {{ config.categoria_monotributo }}
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
+                        <i class="fas fa-building"></i> Resp. Inscripto
+                    </span>
+                    {% endif %}
+                    {% if config.homologacion %}
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">
+                        <i class="fas fa-flask"></i> TESTING
+                    </span>
+                    {% endif %}
+                </p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'fiscal:manual_fiscal' %}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-100 text-violet-700 hover:bg-violet-200 text-sm font-semibold transition">
+                    <i class="fas fa-book-open"></i> Manual
+                </a>
+                <div class="text-sm text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                    Período DDJJ: <span class="font-bold text-slate-800">{{ periodo_anterior }}</span>
+                </div>
             </div>
         </div>
+
+        {% if config.es_monotributo %}
+        <!-- Monotributo Metrics Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+            <!-- Facturación Info (1 col) -->
+            <div class="space-y-1">
+                <div class="text-xs text-slate-400 font-bold uppercase tracking-wider">Facturación Anual (12m)</div>
+                <div class="text-2xl font-black text-slate-800">${{ monotributo.ventas_acumuladas|floatformat:2 }}</div>
+                <div class="text-xs text-slate-500">Tope Cat: ${{ monotributo.tope_anual_categoria|floatformat:2 }}</div>
+            </div>
+            
+            <!-- Categorías, Progreso (divisor) y Gastos (2 cols) -->
+            <div class="md:col-span-2 space-y-4 border-t md:border-t-0 md:border-l border-slate-100 pt-4 md:pt-0 md:pl-6">
+                <!-- Categorías -->
+                <div class="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <span>Cat. Actual: <strong class="text-purple-700">Cat. {{ monotributo.categoria_actual }}</strong></span>
+                    <span>Proyección: <strong class="text-slate-800">Cat. {{ monotributo.categoria_proyectada }}</strong></span>
+                </div>
+
+                <!-- Barra de Progreso (Actúa como línea divisora) -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <span>Límite Facturación Consumido</span>
+                        <span class="text-slate-700 font-black">{{ monotributo.porcentaje_limite }}%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                        <div class="rounded-full h-2 transition-all duration-500 {% if monotributo.porcentaje_limite >= 100 %}bg-red-500{% elif monotributo.porcentaje_limite >= 80 %}bg-yellow-500{% else %}bg-green-500{% endif %}"
+                             style="width: {% if monotributo.porcentaje_limite > 100 %}100{% else %}{{ monotributo.porcentaje_limite }}{% endif %}%"></div>
+                    </div>
+                </div>
+
+                <!-- Gastos Anuales y Gastos vs Ventas -->
+                <div class="grid grid-cols-2 gap-4 pt-1">
+                    <div class="space-y-1">
+                        <div class="text-xs text-slate-400 font-bold uppercase tracking-wider">Gastos (12m)</div>
+                        <div class="text-lg font-bold text-slate-800">${{ monotributo.compras_acumuladas|floatformat:2 }}</div>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="text-xs text-slate-400 font-bold uppercase tracking-wider">Gastos / Ventas</div>
+                        <div class="text-lg font-bold {% if monotributo.ratio_gastos_ventas >= 80 %}text-red-600{% else %}text-slate-800{% endif %}">
+                            {{ monotributo.ratio_gastos_ventas }}%
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <!-- Alertas -->
@@ -115,50 +166,8 @@
     <!-- Grid principal -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-        <!-- Control Monotributo o Posición IVA -->
-        {% if config.es_monotributo %}
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-slate-700">
-                    <i class="fas fa-user-tie text-orange-500 mr-1"></i> Control Monotributo · Cat. {{ monotributo.categoria_actual }}
-                </h3>
-                <span class="text-xs text-slate-400 font-semibold">Anual Móvil</span>
-            </div>
-
-            <div class="space-y-4">
-                <div>
-                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                        <span>Facturación (12m): <strong>${{ monotributo.ventas_acumuladas|floatformat:2 }}</strong></span>
-                        <span>Tope: <strong>${{ monotributo.tope_anual_categoria|floatformat:2 }}</strong></span>
-                    </div>
-                    <!-- Barra de progreso -->
-                    <div class="w-full bg-slate-100 rounded-full h-2">
-                        <div class="rounded-full h-2 {% if monotributo.porcentaje_limite >= 100 %}bg-red-500{% elif monotributo.porcentaje_limite >= 80 %}bg-yellow-500{% else %}bg-green-500{% endif %}"
-                             style="width: {% if monotributo.porcentaje_limite > 100 %}100{% else %}{{ monotributo.porcentaje_limite }}{% endif %}%"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                        <span>Límite consumido: <strong>{{ monotributo.porcentaje_limite }}%</strong></span>
-                        <span>Proyectado: <span class="font-bold text-slate-700">Cat. {{ monotributo.categoria_proyectada }}</span></span>
-                    </div>
-                </div>
-
-                <hr class="border-slate-100">
-
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <div class="text-xs text-slate-400">Gastos Anuales (12m)</div>
-                        <div class="text-base font-bold text-slate-700 mt-0.5">${{ monotributo.compras_acumuladas|floatformat:2 }}</div>
-                    </div>
-                    <div>
-                        <div class="text-xs text-slate-400">Gastos vs Ventas</div>
-                        <div class="text-base font-bold {% if monotributo.ratio_gastos_ventas >= 80 %}text-red-600{% else %}text-slate-700{% endif %} mt-0.5">
-                            {{ monotributo.ratio_gastos_ventas }}%
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% else %}
+        <!-- Posición IVA -->
+        {% if not config.es_monotributo %}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-700">

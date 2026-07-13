@@ -87,6 +87,11 @@
             </div>
         </div>
 
+        <!-- Alertas de Límite de Monotributo -->
+        <div id="monotributo-alert" class="hidden rounded-xl border p-4 text-sm flex items-start gap-3">
+            <!-- Dynamic content will be injected by JavaScript -->
+        </div>
+
         <!-- Advertencia -->
         <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 text-sm text-amber-800 flex items-start gap-3">
             <i class="fas fa-exclamation-triangle text-amber-500 mt-0.5"></i>
@@ -112,4 +117,82 @@
         </div>
     </form>
 </div>
+
+<script>
+(function() {
+    {% if config.es_monotributo and monotributo %}
+    const ventasAcumuladas = parseFloat("{{ monotributo.ventas_acumuladas }}") || 0;
+    const topeActual = parseFloat("{{ monotributo.tope_anual_categoria }}") || 0;
+    const categoriaActual = "{{ monotributo.categoria_actual }}";
+    const escalas = [
+        {% for e in monotributo.escalas %}
+        { categoria: "{{ e.categoria }}", limite: {{ e.limite }} },
+        {% endfor %}
+    ];
+
+    const alertDiv = document.getElementById('monotributo-alert');
+    const totalInput = document.getElementsByName('total')[0];
+
+    function verificarLimites(monto) {
+        if (!alertDiv) return;
+        if (isNaN(monto) || monto <= 0) {
+            alertDiv.classList.add('hidden');
+            return;
+        }
+
+        const nuevoAcumulado = ventasAcumuladas + monto;
+        let warningHTML = '';
+        let warningClass = '';
+
+        if (nuevoAcumulado > topeActual) {
+            // Paso de categoría
+            let proximaCat = 'Excluido';
+            for (let i = 0; i < escalas.length; i++) {
+                if (escalas[i].limite >= nuevoAcumulado) {
+                    proximaCat = 'Cat. ' + escalas[i].categoria;
+                    break;
+                }
+            }
+            warningClass = 'bg-red-50 border-red-200 text-red-800';
+            warningHTML = `
+                <i class="fas fa-exclamation-triangle text-red-500 mt-0.5 text-lg"></i>
+                <div>
+                    <strong class="font-bold text-red-900">Paso de Categoría detectado:</strong> 
+                    Esta factura de <span class="font-mono font-bold">$${monto.toFixed(2)}</span> hará que tu facturación acumulada anual ($${nuevoAcumulado.toFixed(2)}) 
+                    supere el límite de tu categoría actual (<span class="font-bold">Cat. ${categoriaActual}</span>: $${topeActual.toFixed(2)}). 
+                    Proyección estimada: <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold">${proximaCat}</span>.
+                </div>
+            `;
+        } else if (ventasAcumuladas < 0.8 * topeActual && nuevoAcumulado >= 0.8 * topeActual) {
+            // Alcanza el 80%
+            warningClass = 'bg-yellow-50 border-yellow-200 text-yellow-800';
+            warningHTML = `
+                <i class="fas fa-exclamation-triangle text-yellow-500 mt-0.5 text-lg"></i>
+                <div>
+                    <strong class="font-bold text-yellow-900">Alerta de Límite (80%):</strong> 
+                    Esta factura de <span class="font-mono font-bold">$${monto.toFixed(2)}</span> hará que tu facturación acumulada anual ($${nuevoAcumulado.toFixed(2)}) 
+                    alcance o supere el <span class="font-bold">80%</span> del límite de tu categoría actual (<span class="font-bold">Cat. ${categoriaActual}</span>: $${topeActual.toFixed(2)}).
+                </div>
+            `;
+        }
+
+        if (warningHTML) {
+            alertDiv.className = 'rounded-xl border p-4 text-sm flex items-start gap-3 ' + warningClass;
+            alertDiv.innerHTML = warningHTML;
+            alertDiv.classList.remove('hidden');
+        } else {
+            alertDiv.classList.add('hidden');
+        }
+    }
+
+    if (totalInput) {
+        totalInput.addEventListener('input', function() {
+            verificarLimites(parseFloat(this.value) || 0);
+        });
+        // Check initially
+        verificarLimites(parseFloat(totalInput.value) || 0);
+    }
+    {% endif %}
+})();
+</script>
 {% endblock %}

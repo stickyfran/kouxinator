@@ -603,6 +603,9 @@ def facturar_pedido_form(request, pedido_pk):
         if nro_limpio:
             nro_doc_default = nro_limpio
 
+    from fiscal.services.monotributo import obtener_datos_monotributo
+    monotributo_data = obtener_datos_monotributo()
+
     return render(request, 'fiscal/facturar_pedido.html', {
         'pedido': pedido,
         'comprobante_existente': comprobante_existente,
@@ -612,6 +615,7 @@ def facturar_pedido_form(request, pedido_pk):
         'razon_social_default': razon_social_default,
         'nro_doc_default': nro_doc_default,
         'condicion_iva_default': condicion_iva_default,
+        'monotributo': monotributo_data,
     })
 
 
@@ -626,11 +630,14 @@ def facturar_manual_form(request):
     config = ConfiguracionFiscal.get()
     jurisdicciones_activas = Jurisdiccion.objects.filter(activa=True)
     alicuotas_list = AlicuotaIVA.objects.filter(vigente=True)
+    from fiscal.services.monotributo import obtener_datos_monotributo
+    monotributo_data = obtener_datos_monotributo()
 
     return render(request, 'fiscal/facturar_manual.html', {
         'config': config,
         'jurisdicciones': jurisdicciones_activas,
         'alicuotas': alicuotas_list,
+        'monotributo': monotributo_data,
     })
 
 

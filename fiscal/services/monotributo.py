@@ -70,6 +70,20 @@ def obtener_datos_monotributo():
         else:
             proximo_pago = datetime.date(hoy.year, hoy.month + 1, 20)
 
+    # Obtener todas las escalas vigentes para pasarlas al frontend
+    escalas = []
+    for cat in ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']:
+        t = TopeMonotributo.objects.filter(
+            categoria=cat,
+            vigente_desde__lte=hoy
+        ).order_by('-vigente_desde').first()
+        if t:
+            lim = t.tope_anual_bienes if t.tope_anual_bienes > 0 else t.tope_anual_servicios
+            escalas.append({
+                'categoria': cat,
+                'limite': float(lim)
+            })
+    escalas.sort(key=lambda x: x['limite'])
     dias_para_pago = (proximo_pago - hoy).days
 
     return {
@@ -82,4 +96,5 @@ def obtener_datos_monotributo():
         'categoria_proyectada': categoria_proyectada,
         'proximo_pago': proximo_pago,
         'dias_para_pago': dias_para_pago,
+        'escalas': escalas,
     }
