@@ -866,6 +866,20 @@
         (function(){
             var bar = document.getElementById('nav-progress');
             if (!bar) return;
+
+            var sidebarColors = {
+                modelos: "{{ sidebar_color_modelos }}",
+                talleres: "{{ sidebar_color_talleres }}",
+                depositos: "{{ sidebar_color_depositos }}",
+                pedidos: "{{ sidebar_color_pedidos }}",
+                fiscal: "{{ sidebar_color_fiscal }}",
+                insumos: "{{ sidebar_color_insumos }}",
+                reportes: "{{ sidebar_color_reportes }}",
+                auditoria: "{{ sidebar_color_auditoria }}",
+                ajustes: "{{ sidebar_color_ajustes }}",
+                ventas: "{{ sidebar_color_ventas }}"
+            };
+
             document.addEventListener('click', function(e){
                 var link = e.target.closest('a[href]');
                 if (!link) return;
@@ -875,6 +889,19 @@
                 if (href.startsWith('/admin') || href.startsWith('/logout')) return;
                 // Skip if it's a form submit or has data-no-progress
                 if (link.hasAttribute('data-no-progress')) return;
+
+                var targetColor = sidebarColors.ventas;
+                if (href.indexOf('modelos') !== -1) targetColor = sidebarColors.modelos;
+                else if (href.indexOf('talleres') !== -1) targetColor = sidebarColors.talleres;
+                else if (href.indexOf('depositos') !== -1) targetColor = sidebarColors.depositos;
+                else if (href.indexOf('pedidos-produccion') !== -1) targetColor = sidebarColors.pedidos;
+                else if (href.indexOf('fiscal') !== -1) targetColor = sidebarColors.fiscal;
+                else if (href.indexOf('proveedores') !== -1) targetColor = sidebarColors.insumos;
+                else if (href.indexOf('reportes') !== -1) targetColor = sidebarColors.reportes;
+                else if (href.indexOf('auditoria') !== -1) targetColor = sidebarColors.auditoria;
+                else if (href.indexOf('ajustes') !== -1) targetColor = sidebarColors.ajustes;
+
+                bar.style.background = targetColor;
                 bar.classList.add('active');
             });
             /* Hide bar when page is fully loaded (including BFCache restore) */

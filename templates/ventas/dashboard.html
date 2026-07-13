@@ -35,8 +35,41 @@
     {% if historial_ventas %}
     <!-- Mobile card view (visible only on small screens) -->
     <div class="block sm:hidden divide-y divide-slate-100">
+        {% if page_obj.number == 1 and resumen_procesando.fabricacion or resumen_procesando.arreglos or resumen_procesando.listos or resumen_procesando.en_correo or resumen_procesando.cambios_devoluciones %}
+        <div class="bg-amber-50 cursor-pointer p-4 hover:bg-amber-100 transition flex items-center justify-between border-b border-slate-100" onclick="toggleProcesandoSeccionMobile()">
+            <div class="flex items-start gap-2.5 min-w-0">
+                <div class="w-4 mt-0.5 flex justify-center shrink-0">
+                    <i id="procesando-icon-mobile" class="fas fa-chevron-right text-amber-500 text-xs transition-transform"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-amber-700 tracking-wide uppercase text-xs"><i class="fas fa-clock mr-1"></i> Procesando</span>
+                        <span class="text-[10px] font-bold text-amber-600 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full shadow-sm">{{ total_envios }} Total</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-600/90 mt-1">
+                        {% if resumen_procesando.fabricacion %}<span>{{ resumen_procesando.fabricacion }} Fab</span>{% endif %}
+                        {% if resumen_procesando.arreglos %}<span>&bull; {{ resumen_procesando.arreglos }} Arr</span>{% endif %}
+                        {% if resumen_procesando.listos %}<span>&bull; {{ resumen_procesando.listos }} Listos</span>{% endif %}
+                        {% if resumen_procesando.en_correo %}<span>&bull; {{ resumen_procesando.en_correo }} Correo</span>{% endif %}
+                        {% if resumen_procesando.cambios_devoluciones %}<span>&bull; {{ resumen_procesando.cambios_devoluciones }} Camb/Dev</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            <i class="fas fa-ellipsis-v text-amber-400 text-xs shrink-0 pl-2"></i>
+        </div>
+        <div class="procesando-mobile-container collapsed divide-y divide-slate-100 bg-white">
+            {% for p in historial_ventas %}
+                {% if p.is_procesando %}
+                    {% include "ventas/includes/pedido_card.html" %}
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
         {% for p in historial_ventas %}
-        {% include "ventas/includes/pedido_card.html" %}
+            {% if not p.is_procesando or page_obj.number > 1 or not resumen_procesando.fabricacion and not resumen_procesando.arreglos and not resumen_procesando.listos and not resumen_procesando.en_correo and not resumen_procesando.cambios_devoluciones %}
+                {% include "ventas/includes/pedido_card.html" %}
+            {% endif %}
         {% endfor %}
         {% if not historial_ventas %}
         <div class="p-6 text-center text-sm text-slate-500">Sin ventas en este período.</div>
@@ -349,6 +382,33 @@ function toggleProcesandoSeccion() {
                 }
             }, 250);
         });
+    }
+}
+
+function toggleProcesandoSeccionMobile() {
+    var container = document.querySelector('.procesando-mobile-container');
+    var icon = document.getElementById('procesando-icon-mobile');
+    if (!container) return;
+
+    var isCollapsed = container.classList.contains('collapsed');
+
+    if (isCollapsed) {
+        icon.classList.add('rotated');
+        container.classList.remove('collapsed');
+        container.style.maxHeight = container.scrollHeight + "px";
+        
+        // Remove fixed max-height after transition completes to allow dynamic card expansions (if any)
+        setTimeout(function() {
+            if (!container.classList.contains('collapsed')) {
+                container.style.maxHeight = 'none';
+            }
+        }, 300);
+    } else {
+        icon.classList.remove('rotated');
+        container.style.maxHeight = container.scrollHeight + "px";
+        container.offsetHeight; // force reflow
+        container.classList.add('collapsed');
+        container.style.maxHeight = '0px';
     }
 }
 
@@ -916,6 +976,24 @@ document.addEventListener('DOMContentLoaded', function() {
     transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
 }
 #procesando-icon.rotated {
+    transform: rotate(90deg);
+}
+
+/* Mobile Procesando Container transition */
+.procesando-mobile-container {
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease-in-out;
+    opacity: 1;
+}
+.procesando-mobile-container.collapsed {
+    max-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+#procesando-icon-mobile {
+    transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
+}
+#procesando-icon-mobile.rotated {
     transform: rotate(90deg);
 }
 </style>
