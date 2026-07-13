@@ -130,6 +130,16 @@ def woo_order_to_prefill(order: dict) -> dict:
     direccion = ', '.join(p for p in addr_parts if p)
     localidad = (shipping.get('state') or billing.get('state') or '').strip()
 
+    # Look for DNI in meta_data
+    dni_cuit_cuil = ''
+    for meta in order.get('meta_data') or []:
+        k = (meta.get('key') or '').lower()
+        if k in ('_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil'):
+            dni_cuit_cuil = str(meta.get('value') or '').strip()
+            break
+    if not dni_cuit_cuil:
+        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or '').strip()
+
     # ── Primera pasada: resolver modelo_pk para cada línea ──
     items_raw = []
     matched_pks = []
@@ -210,6 +220,7 @@ def woo_order_to_prefill(order: dict) -> dict:
                 (order.get('shipping') or {}).get('postcode') or (order.get('billing') or {}).get('postcode') or ''
             )) or ('', '')
         )[1],
+        'dni_cuit_cuil': dni_cuit_cuil,
         'notas': _build_woo_order_notes(order),
         'requiere_envio': bool(direccion),
         'items': items,
@@ -301,6 +312,15 @@ def import_woocommerce_order(
     direccion = ', '.join(x for x in [addr, city] if x)
     localidad = (shipping.get('state') or billing.get('state') or '').strip()
     requiere_envio = bool(direccion)
+    
+    dni_cuit_cuil = ''
+    for meta in order.get('meta_data') or []:
+        k = (meta.get('key') or '').lower()
+        if k in ('_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil'):
+            dni_cuit_cuil = str(meta.get('value') or '').strip()
+            break
+    if not dni_cuit_cuil:
+        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or '').strip()
 
     metodo_pago = MetodoPago.objects.filter(activo=True, nombre__icontains='tarjeta').first()
     if not metodo_pago:
@@ -342,6 +362,7 @@ def import_woocommerce_order(
             telefono_envio=telefono,
             direccion_envio=direccion,
             localidad_envio=localidad,
+            dni_cuit_cuil=dni_cuit_cuil,
             notas=f'Importado WooCommerce #{oid}',
             requiere_envio=requiere_envio,
             estado_envio='ENVIAR' if requiere_envio else '',
@@ -410,6 +431,7 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
     oid = str(order.get('id', ''))
     buyer = order.get('buyer') or {}
     nickname = (buyer.get('nickname') or '').strip() or 'Cliente ML'
+    ident = buyer.get('billing_info', {}).get('doc_number') or buyer.get('identification', {}).get('number') or ''
     ship = order.get('shipping') or {}
     # Dirección suele requerir GET /shipments/{id} — dejamos lo mínimo
     items_out = []
@@ -433,6 +455,7 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
         'telefono_cliente': '',
         'direccion_cliente': '',
         'localidad_cliente': '',
+        'dni_cuit_cuil': str(ident),
         'notas': f'Prefill Mercado Libre pedido {oid}',
         'requiere_envio': False,
         'items': items_out,
@@ -520,6 +543,7 @@ def import_mercadolibre_order(
 
     buyer = order.get('buyer') or {}
     nombre_comprador = (buyer.get('nickname') or '').strip() or 'Cliente ML'
+    dni_cuit_cuil = buyer.get('billing_info', {}).get('doc_number') or buyer.get('identification', {}).get('number') or ''
 
     # ── Shipping address from ML order ──
     shipping = order.get('shipping') or {}
@@ -580,6 +604,7 @@ def import_mercadolibre_order(
             telefono_envio=telefono_envio[:50] if telefono_envio else '',
             direccion_envio=direccion_envio or '',
             localidad_envio=localidad_envio or '',
+            dni_cuit_cuil=str(dni_cuit_cuil),
             notas=f'Importado Mercado Libre #{oid}',
             requiere_envio=requiere_envio,
             estado_envio='ENVIAR' if requiere_envio else '',

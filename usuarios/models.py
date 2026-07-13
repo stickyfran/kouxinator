@@ -60,6 +60,12 @@ class PerfilUsuario(models.Model):
     def __str__(self):
         return f'{self.user.username} — {self.rol or "Sin rol"}'
 
+    def save(self, *args, **kwargs):
+        if self.avatar:
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.avatar)
+        super().save(*args, **kwargs)
+
     @property
     def get_avatar_url(self):
         """Retorna la URL del avatar solo si el archivo existe en disco."""

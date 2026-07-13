@@ -86,18 +86,63 @@ def _firmar_tra(tra_xml: str, cert_pem: str, key_pem: str) -> str:
             'Instalar con: pip install cryptography'
         )
 
-    cert = load_pem_x509_certificate(cert_pem.encode('utf-8'))
-    key = serialization.load_pem_private_key(
-        key_pem.encode('utf-8'), password=None,
-    )
+    # Limpiar y normalizar entradas
+    cert_pem = cert_pem.strip()
+    key_pem = key_pem.strip()
+
+    try:
+        cert = load_pem_x509_certificate(cert_pem.encode('utf-8'))
+    except Exception as e:
+        raise ValueError(
+            f'Error al cargar el Certificado (.pem): {e}\n'
+            'Asegúrate de que empiece con "-----BEGIN CERTIFICATE-----" y termine con "-----END CERTIFICATE-----" '
+            'y que no contenga espacios adicionales ni caracteres extraños.'
+        )
+
+    try:
+        key = serialization.load_pem_private_key(
+            key_pem.encode('utf-8'), password=None,
+        )
+    except Exception as e:
+        raise ValueError(
+            f'Error al cargar la Clave Privada (.key): {e}\n'
+            'Asegúrate de que empiece con "-----BEGIN PRIVATE KEY-----" (o "-----BEGIN RSA PRIVATE KEY-----") '
+            'y termine correspondientemente, sin contraseña/passphrase.'
+        )
+
+    # Validar fecha de expiración del certificado
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    if cert.not_valid_after_utc < ahora:
+        expira_local = cert.not_valid_after_utc.astimezone()
+        raise ValueError(
+            f'El certificado de ARCA ha expirado el: {expira_local.strftime("%Y-%m-%d %H:%M:%S %Z")}.\n'
+            'Debes generar un nuevo certificado en la web de ARCA/AFIP.'
+        )
+
+    # Validar que el certificado coincida con la clave privada
+    try:
+        cert_pub_numbers = cert.public_key().public_numbers()
+        key_pub_numbers = key.public_key().public_numbers()
+        if cert_pub_numbers != key_pub_numbers:
+            raise ValueError(
+                'El certificado (.pem) no coincide con la clave privada (.key) provista.\n'
+                'Asegúrate de que estás usando la clave privada con la cual generaste el CSR para este certificado.'
+            )
+    except Exception as e:
+        if not isinstance(e, ValueError):
+            raise ValueError(f'Error al validar consistencia entre certificado y clave privada: {e}')
+        raise
 
     # PKCS7 sign (DER, detached=False → opaque signed data)
-    signed = (
-        pkcs7.PKCS7SignatureBuilder()
-        .set_data(tra_xml.encode('utf-8'))
-        .add_signer(cert, key, hashes.SHA256())
-        .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.Binary])
-    )
+    try:
+        signed = (
+            pkcs7.PKCS7SignatureBuilder()
+            .set_data(tra_xml.encode('utf-8'))
+            .add_signer(cert, key, hashes.SHA256())
+            .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.Binary])
+        )
+    except Exception as e:
+        raise ValueError(f'Error al firmar el Ticket de Requerimiento de Acceso (TRA): {e}')
 
     return base64.b64encode(signed).decode('ascii')
 
@@ -117,8 +162,19 @@ def _login_cms(cms_base64: str, homologacion: bool = True) -> dict:
         )
 
     url = WSAA_URL_HOMO if homologacion else WSAA_URL_PROD
+    
+    import ssl
+    from requests.adapters import HTTPAdapter
+    class AFIPAdapter(HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            context = ssl.create_default_context()
+            context.set_ciphers('DEFAULT@SECLEVEL=1')
+            kwargs['ssl_context'] = context
+            return super().init_poolmanager(*args, **kwargs)
+
     session = Session()
     session.verify = True
+    session.mount('https://', AFIPAdapter())
 
     client = Client(url, transport=Transport(session=session))
     response = client.service.loginCms(cms_base64)
@@ -138,8 +194,13 @@ def _login_cms(cms_base64: str, homologacion: bool = True) -> dict:
             '4. Confirmar y logout/login'
         )
 
-    token = header.findtext('token')
-    sign = header.findtext('sign')
+    token = None
+    sign = None
+    credentials = root.find('.//credentials')
+    if credentials is not None:
+        token = credentials.findtext('token')
+        sign = credentials.findtext('sign')
+    
     expira_str = header.findtext('expirationTime')
 
     if not token or not sign or not expira_str:

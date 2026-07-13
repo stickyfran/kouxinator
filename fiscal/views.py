@@ -591,6 +591,17 @@ def facturar_pedido_form(request, pedido_pk):
 
     if cliente:
         razon_social_default = cliente.nombre or 'Consumidor Final'
+        # Podríamos buscar el CUIT del cliente si existiese el campo, pero por ahora lo dejamos en 0 si no hay.
+    else:
+        if pedido.nombre_comprador:
+            razon_social_default = pedido.nombre_comprador
+            
+    if pedido.dni_cuit_cuil:
+        # Limpiamos todo caracter que no sea dígito
+        import re
+        nro_limpio = re.sub(r'\D', '', pedido.dni_cuit_cuil)
+        if nro_limpio:
+            nro_doc_default = nro_limpio
 
     return render(request, 'fiscal/facturar_pedido.html', {
         'pedido': pedido,
@@ -1134,6 +1145,9 @@ def dashboard(request):
                 ),
             })
 
+    from fiscal.services.monotributo import obtener_datos_monotributo
+    monotributo = obtener_datos_monotributo()
+
     return render(request, 'fiscal/dashboard.html', {
         'config': config,
         'periodo_actual': periodo_actual,
@@ -1147,6 +1161,7 @@ def dashboard(request):
         'alertas': alertas,
         'vencimientos': vencimientos,
         'conciliacion': conciliacion,
+        'monotributo': monotributo,
     })
 
 

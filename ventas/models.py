@@ -159,6 +159,11 @@ class Pedido(SoftDeleteMixin):
         verbose_name="Nombre del comprador",
         help_text="Nombre para este pedido (no se guarda como cliente)"
     )
+    dni_cuit_cuil = models.CharField(
+        max_length=50, blank=True, default='',
+        verbose_name="DNI/CUIT/CUIL",
+        help_text="Documento para facturación"
+    )
     metodo_pago = models.ForeignKey(
         MetodoPago, on_delete=models.SET_NULL, null=True, blank=True,
         verbose_name="Método de pago"
@@ -370,6 +375,12 @@ class ImagenPedido(models.Model):
     imagen = models.ImageField(upload_to='pedidos/', verbose_name="Imagen")
     descripcion = models.CharField(max_length=255, blank=True, default='', verbose_name="Descripción")
     fecha_subida = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.imagen:
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.imagen)
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = 'Imagen de Pedido'

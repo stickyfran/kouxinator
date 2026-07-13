@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% load l10n %}
 
 {% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% elif has_venta_prefill %} — Importación{% endif %} — {{ app_name }}{% endblock %}
@@ -2210,7 +2210,10 @@ html.dark .vr-add-btn-arreglo:active {
 
             <!-- Contact fields -->
             <div id="bloque-contacto-venta" class="space-y-3">
-              <input type="text" name="nombre_comprador" id="id_nombre_comprador" value="{% firstof prefill_fields.nombre_comprador prefill_fields.nombre_cliente_rapido '' %}" placeholder="Nombre del comprador…" class="vr-client-field" autocomplete="name">
+              <div class="grid grid-cols-[1fr,120px] gap-2">
+                <input type="text" name="nombre_comprador" id="id_nombre_comprador" value="{% firstof prefill_fields.nombre_comprador prefill_fields.nombre_cliente_rapido '' %}" placeholder="Nombre del comprador…" class="vr-client-field" autocomplete="name">
+                <input type="text" name="dni_cuit_cuil" id="id_dni_cuit_cuil" value="{{ prefill_fields.dni_cuit_cuil|default:'' }}" placeholder="DNI / CUIT…" class="vr-client-field" autocomplete="off">
+              </div>
               <div class="grid grid-cols-2 gap-2">
                 <input type="tel" id="id_telefono_cliente" name="telefono_cliente" value="{{ prefill_fields.telefono_cliente|default:'' }}" placeholder="Teléfono…" autocomplete="tel" class="vr-client-field">
                 <input type="text" id="id_localidad_cliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default:'' }}" placeholder="Localidad…" class="vr-client-field" autocomplete="address-level2">
@@ -3977,6 +3980,23 @@ html.dark .vr-add-btn-arreglo:active {
   }
   if (nombreComprador) {
     nombreComprador.addEventListener('input', updateClienteBadge);
+  }
+
+  // ── DNI/CUIT AUTO FORMAT ──────────────────────
+  const dniInput = document.getElementById('id_dni_cuit_cuil');
+  if (dniInput) {
+    dniInput.addEventListener('input', function(e) {
+      let val = this.value.replace(/\D/g, '');
+      if (val.length > 11) val = val.substring(0, 11);
+      
+      if (val.length === 11) {
+        this.value = val.substring(0, 2) + '-' + val.substring(2, 10) + '-' + val.substring(10, 11);
+      } else if (val.length > 3 && val.length <= 8) {
+        this.value = new Intl.NumberFormat('es-AR').format(val).replace(/,/g, '.');
+      } else {
+        this.value = val;
+      }
+    });
   }
 
   // ── ENVIO HANDLING ────────────────────────────

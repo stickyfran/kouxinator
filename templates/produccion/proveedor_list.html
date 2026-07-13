@@ -137,7 +137,7 @@
                 <tr class="hover:bg-slate-50 transition">
                     <td class="px-5 py-3">
                         {% if insumo.imagen %}
-                        <img src="{{ insumo.imagen.url }}" alt="{{ insumo.nombre }}" class="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-sm">
+                        <img src="{{ insumo.imagen.url }}" alt="{{ insumo.nombre }}" class="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-sm" loading="lazy">
                         {% else %}
                         <div class="w-14 h-14 rounded-lg bg-slate-100 flex items-center justify-center border border-slate-200">
                             <i class="fas fa-cube text-slate-300 text-lg"></i>

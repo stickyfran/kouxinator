@@ -1134,6 +1134,9 @@ def dashboard(request):
                 ),
             })
 
+    from fiscal.services.monotributo import obtener_datos_monotributo
+    monotributo = obtener_datos_monotributo()
+
     return render(request, 'fiscal/dashboard.html', {
         'config': config,
         'periodo_actual': periodo_actual,
@@ -1147,6 +1150,7 @@ def dashboard(request):
         'alertas': alertas,
         'vencimientos': vencimientos,
         'conciliacion': conciliacion,
+        'monotributo': monotributo,
     })
 
 

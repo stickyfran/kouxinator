@@ -448,8 +448,36 @@ def dashboard(request):
         'PERSONALIZADA': ('fa-pencil-ruler', 'purple'),
     }
 
+    resumen_procesando = {
+        'fabricacion': 0,
+        'arreglos': 0,
+        'listos': 0,
+        'en_correo': 0,
+        'cambios_devoluciones': 0,
+    }
+
     # Pre-computar transiciones SOLO para los 20 pedidos de la pagina
     for p in page_pedidos:
+        p.is_procesando = (
+            (p.estado_envio in procesando_states or 
+             (p.estado_logistico and p.estado_logistico.nombre in ['En Producción', 'Listo para Entregar']))
+            and (not p.estado_logistico or p.estado_logistico.nombre not in ['Finalizado', 'Cancelado'])
+        )
+
+        if p.is_procesando:
+            if p.estado_envio in ['EN_CAMINO', 'ENVIAR']:
+                resumen_procesando['en_correo'] += 1
+            elif p.estado_envio in ['CAMBIO', 'DEVOLUCION', 'ENVIO_KOUX', 'RECIBIDO_KOUX', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO']:
+                resumen_procesando['cambios_devoluciones'] += 1
+            elif p.estado_logistico and p.estado_logistico.nombre == 'Listo para Entregar':
+                resumen_procesando['listos'] += 1
+            else:
+                has_arreglo = any(d.tipo_item == 'ARREGLO' for d in p.items.all())
+                if has_arreglo:
+                    resumen_procesando['arreglos'] += 1
+                else:
+                    resumen_procesando['fabricacion'] += 1
+
         p.progreso_info = compute_progreso(p)
         p.transiciones_inline = []
         p.accion_entregar = False
@@ -582,6 +610,7 @@ def dashboard(request):
         'comprobantes_map': comprobantes_map,
         'paginator': paginator,
         'page_obj': page,
+        'resumen_procesando': resumen_procesando,
         'envio_estados_con_conteo': envio_estados_con_conteo,
         'total_envios': total_envios,
         'estado_envio_filter': estado_envio_filter,
@@ -2798,6 +2827,7 @@ def venta_rapida(request, modelo_pk=None):
                     'telefono_cliente': raw.get('telefono_cliente') or '',
                     'direccion_cliente': raw.get('direccion_cliente') or '',
                     'localidad_cliente': raw.get('localidad_cliente') or '',
+                    'dni_cuit_cuil': raw.get('dni_cuit_cuil') or '',
                     'notas': raw.get('notas') or '',
                     'requiere_envio': bool(raw.get('requiere_envio')),
                 }
@@ -2854,6 +2884,7 @@ def venta_rapida(request, modelo_pk=None):
         cliente_id = request.POST.get('cliente_id')
         nombre_comprador = request.POST.get('nombre_comprador', '').strip()
         nombre_cliente_rapido = request.POST.get('nombre_cliente_rapido', '').strip()
+        dni_cuit_cuil = request.POST.get('dni_cuit_cuil', '').strip()
         # Método de pago / moneda a nivel pedido: primera línea del POST (compat. reportes/remito)
         metodo_pago, moneda_pago = _resolve_metodo_moneda_from_post(
             request.POST.get('items[0][metodo_pago]', '')
@@ -3123,6 +3154,7 @@ def venta_rapida(request, modelo_pk=None):
                 estado_logistico=estado,
                 cliente=cliente,
                 nombre_comprador=nombre_comprador,
+                dni_cuit_cuil=dni_cuit_cuil,
                 metodo_pago=metodo_pago,
                 moneda_pago=moneda_pago,
                 monto_sena=monto_sena,

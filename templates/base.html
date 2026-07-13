@@ -205,6 +205,13 @@
         font-weight: 600;
         color: #ef4444;
       }
+      /* Hide mobile controls on desktop/tablet */
+      @media (min-width: 768px) {
+        button[onclick="toggleSidebar()"] { display: none !important; }
+      }
+      @media (min-width: 640px) {
+        #mobileFilterToggle { display: none !important; }
+      }
    </style>
     <script>
     /* ── PrecioFormatter: formatea inputs monetarios con separador de miles ── */
@@ -937,6 +944,7 @@
                     });
                 }
             }
+            window.syncFiltersToDesktop = syncFiltersToDesktop;
 
             function updateFilterCount() {
                 if (!countEl) return;
@@ -997,6 +1005,19 @@
             }
             window.addEventListener('resize', function() {
                 nav.style.display = window.innerWidth < 640 ? 'flex' : 'none';
+                
+                // Reset mobile sidebar & overlay if resized to desktop
+                if (window.innerWidth >= 768) {
+                    const s = document.getElementById('sidebar');
+                    const o = document.getElementById('sidebar-overlay');
+                    if (s) s.classList.add('-translate-x-full');
+                    if (o) o.classList.add('hidden');
+                }
+                
+                // Sync filters to desktop on resize
+                if (window.innerWidth >= 640 && typeof window.syncFiltersToDesktop === 'function') {
+                    window.syncFiltersToDesktop();
+                }
             });
         })();
     </script>

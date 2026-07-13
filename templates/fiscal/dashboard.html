@@ -115,8 +115,50 @@
     <!-- Grid principal -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-        <!-- Posición IVA -->
-        {% if not config.es_monotributo %}
+        <!-- Control Monotributo o Posición IVA -->
+        {% if config.es_monotributo %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-700">
+                    <i class="fas fa-user-tie text-orange-500 mr-1"></i> Control Monotributo · Cat. {{ monotributo.categoria_actual }}
+                </h3>
+                <span class="text-xs text-slate-400 font-semibold">Anual Móvil</span>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                        <span>Facturación (12m): <strong>${{ monotributo.ventas_acumuladas|floatformat:2 }}</strong></span>
+                        <span>Tope: <strong>${{ monotributo.tope_anual_categoria|floatformat:2 }}</strong></span>
+                    </div>
+                    <!-- Barra de progreso -->
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div class="rounded-full h-2 {% if monotributo.porcentaje_limite >= 100 %}bg-red-500{% elif monotributo.porcentaje_limite >= 80 %}bg-yellow-500{% else %}bg-green-500{% endif %}"
+                             style="width: {% if monotributo.porcentaje_limite > 100 %}100{% else %}{{ monotributo.porcentaje_limite }}{% endif %}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
+                        <span>Límite consumido: <strong>{{ monotributo.porcentaje_limite }}%</strong></span>
+                        <span>Proyectado: <span class="font-bold text-slate-700">Cat. {{ monotributo.categoria_proyectada }}</span></span>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="text-xs text-slate-400">Gastos Anuales (12m)</div>
+                        <div class="text-base font-bold text-slate-700 mt-0.5">${{ monotributo.compras_acumuladas|floatformat:2 }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Gastos vs Ventas</div>
+                        <div class="text-base font-bold {% if monotributo.ratio_gastos_ventas >= 80 %}text-red-600{% else %}text-slate-700{% endif %} mt-0.5">
+                            {{ monotributo.ratio_gastos_ventas }}%
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-700">
@@ -248,6 +290,7 @@
                 <i class="fas fa-bolt text-orange-500 mr-1"></i> Acciones Rápidas
             </h3>
             <div class="grid grid-cols-2 gap-3">
+                {% if not config.es_monotributo %}
                 <a href="{% url 'fiscal:libro_iva' %}?periodo={{ periodo_anterior }}&download=1"
                    class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
                     <div class="h-8 w-8 rounded-lg bg-red-100 flex items-center justify-center shrink-0">
@@ -258,6 +301,7 @@
                         <div class="text-[10px] text-slate-400">ZIP para ARCA</div>
                     </div>
                 </a>
+                {% endif %}
                 <a href="{% url 'fiscal:sifere' %}?periodo={{ periodo_anterior }}&download=sifere"
                    class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50 transition text-sm group">
                     <div class="h-8 w-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">

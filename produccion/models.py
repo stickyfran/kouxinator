@@ -308,20 +308,10 @@ class Insumo(SoftDeleteMixin):
         ordering = ['nombre']
 
     def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
         if self.imagen:
-            self._resize_image(self.imagen)
-
-    def _resize_image(self, field, max_size=720):
-        """Redimensiona la imagen para que el lado más largo no supere max_size px."""
-        try:
-            img_path = field.path
-            img = PILImage.open(img_path)
-            if max(img.size) > max_size:
-                img.thumbnail((max_size, max_size), PILImage.LANCZOS)
-                img.save(img_path, quality=85, optimize=True)
-        except (FileNotFoundError, OSError) as e:
-            logger.warning("No se pudo redimensionar imagen de insumo %s: %s", self.pk, e)
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.imagen)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.nombre} ({self.moneda_simbolo}{self.costo_unitario}/{self.get_unidad_medida_display()})"
@@ -450,6 +440,12 @@ class ImagenComprobanteCompra(models.Model):
         verbose_name='Imagen del comprobante',
     )
     creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Subida el')
+
+    def save(self, *args, **kwargs):
+        if self.imagen:
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.imagen)
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = 'Imagen de comprobante'
@@ -659,22 +655,13 @@ class Modelo(SoftDeleteMixin):
         unique_together = [['nombre', 'talle', 'color']]
 
     def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
         if self.imagen:
-            self._resize_image(self.imagen)
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.imagen)
         if self.imagen_produccion:
-            self._resize_image(self.imagen_produccion)
-
-    def _resize_image(self, field, max_size=720):
-        """Redimensiona la imagen para que el lado más largo no supere max_size px."""
-        try:
-            img_path = field.path
-            img = PILImage.open(img_path)
-            if max(img.size) > max_size:
-                img.thumbnail((max_size, max_size), PILImage.LANCZOS)
-                img.save(img_path, quality=85, optimize=True)
-        except (FileNotFoundError, OSError) as e:
-            logger.warning("No se pudo redimensionar imagen de modelo %s: %s", self.pk, e)
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.imagen_produccion)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         t = 'Único' if self.talle == self.TALLE_ACCESORIOS else self.talle
@@ -1285,6 +1272,9 @@ class ConfiguracionSistema(models.Model):
     def save(self, *args, **kwargs):
         # Asegura que solo exista un registro
         self.pk = 1
+        if self.logo:
+            from koux_flexible.utils import process_and_convert_image
+            process_and_convert_image(self.logo)
         super().save(*args, **kwargs)
 
     @classmethod

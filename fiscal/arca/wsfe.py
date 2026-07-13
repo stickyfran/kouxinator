@@ -45,8 +45,20 @@ def _get_client(homologacion: bool = True):
         )
 
     url = WSFE_URL_HOMO if homologacion else WSFE_URL_PROD
+    
+    import ssl
+    from requests.adapters import HTTPAdapter
+    class AFIPAdapter(HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            context = ssl.create_default_context()
+            context.set_ciphers('DEFAULT@SECLEVEL=1')
+            kwargs['ssl_context'] = context
+            return super().init_poolmanager(*args, **kwargs)
+
     session = Session()
     session.verify = True
+    session.mount('https://', AFIPAdapter())
+    
     return Client(url, transport=Transport(session=session))
 
 
@@ -54,6 +66,11 @@ def _auth_dict(homologacion: bool = True) -> dict:
     """Genera el dict Auth con Token, Sign y CUIT para las llamadas WSFE."""
     from fiscal.models import ConfiguracionFiscal
     config = ConfiguracionFiscal.get()
+    if not config.cuit:
+        raise ValueError(
+            'Falta configurar el CUIT en la Configuración Fiscal. '
+            'Por favor, ve a Ajustes → Gestión Fiscal.'
+        )
     auth = obtener_autorizacion('wsfe')
     return {
         'Token': auth['token'],
@@ -87,7 +104,13 @@ def ultimo_comprobante(tipo_cbte: int, punto_venta: int, homologacion: bool = Tr
         errores = '; '.join(
             f'[{e.Code}] {e.Msg}' for e in response.Errors.Err
         )
-        raise Exception(f'Error WSFE FECompUltimoAutorizado: {errores}')
+        sugerencia = ""
+        for e in response.Errors.Err:
+            if e.Code in (501, 502):
+                sugerencia = "\nSugerencia: Verifica que el Punto de Venta esté habilitado en AFIP para Factura Electrónica (Web Services) y coincida con el configurado en Ajustes -> Gestión Fiscal."
+            elif e.Code == 600:
+                sugerencia = "\nSugerencia: El Token o Firma de WSAA expiró o es inválido. Intenta borrar el token cacheado en la base de datos."
+        raise Exception(f'Error WSFE FECompUltimoAutorizado: {errores}{sugerencia}')
 
     nro = response.CbteNro
     logger.info(f'WSFE: último comprobante tipo={tipo_cbte} pv={punto_venta}: #{nro}')
@@ -232,7 +255,13 @@ def _parsear_respuesta_cae(response) -> dict:
         errores = '; '.join(
             f'[{e.Code}] {e.Msg}' for e in response.Errors.Err
         )
-        result['observaciones'] = errores
+        sugerencia = ""
+        for e in response.Errors.Err:
+            if e.Code in (501, 502):
+                sugerencia = "\nSugerencia: El Punto de Venta no está habilitado para factura electrónica o no coincide con tu configuración."
+            elif e.Code == 600:
+                sugerencia = "\nSugerencia: Autenticación rechazada. El token/firma no es válido."
+        result['observaciones'] = f"{errores}{sugerencia}"
         return result
 
     # Detalle del primer (y único) comprobante
@@ -284,7 +313,11 @@ def consultar_comprobante(
         errores = '; '.join(
             f'[{e.Code}] {e.Msg}' for e in response.Errors.Err
         )
-        raise Exception(f'Error WSFE FECompConsultar: {errores}')
+        sugerencia = ""
+        for e in response.Errors.Err:
+            if e.Code in (501, 502):
+                sugerencia = "\nSugerencia: Revisa el punto de venta o tipo de comprobante en tu configuración."
+        raise Exception(f'Error WSFE FECompConsultar: {errores}{sugerencia}')
 
     result_cbte = response.ResultGet
     try:
