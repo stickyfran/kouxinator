@@ -59,7 +59,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
                 {% if page_obj.number == 1 and resumen_procesando.fabricacion or resumen_procesando.arreglos or resumen_procesando.listos or resumen_procesando.en_correo or resumen_procesando.cambios_devoluciones %}
-                <tr class="bg-amber-50 cursor-pointer hover:bg-amber-100 transition shadow-sm" onclick="document.querySelectorAll('.procesando-tbody').forEach(e => e.classList.toggle('hidden')); document.getElementById('procesando-icon').classList.toggle('fa-chevron-right'); document.getElementById('procesando-icon').classList.toggle('fa-chevron-down');">
+                <tr class="bg-amber-50 cursor-pointer hover:bg-amber-100 transition shadow-sm" onclick="toggleProcesandoSeccion()">
                     <td colspan="8" class="px-4 py-3">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-3">
@@ -84,7 +84,7 @@
             
             {% for p in historial_ventas %}
                 {% if p.is_procesando %}
-                <tbody class="divide-y divide-slate-100 procesando-tbody hidden">
+                <tbody class="divide-y divide-slate-100 procesando-tbody collapsed">
                     {% include "ventas/includes/pedido_table_row.html" %}
                 </tbody>
                 {% else %}
@@ -322,6 +322,36 @@
 
 {% block extra_js %}
 <script>
+function toggleProcesandoSeccion() {
+    var tbodies = document.querySelectorAll('.procesando-tbody');
+    var icon = document.getElementById('procesando-icon');
+    if (!tbodies.length) return;
+
+    var isCollapsed = tbodies[0].classList.contains('collapsed');
+
+    if (isCollapsed) {
+        icon.classList.add('rotated');
+        tbodies.forEach(function(tb) {
+            tb.classList.remove('collapsed');
+            tb.classList.add('collapsing');
+            // Force reflow
+            tb.offsetHeight;
+            tb.classList.remove('collapsing');
+        });
+    } else {
+        icon.classList.remove('rotated');
+        tbodies.forEach(function(tb) {
+            tb.classList.add('collapsing');
+            setTimeout(function() {
+                if (tb.classList.contains('collapsing')) {
+                    tb.classList.remove('collapsing');
+                    tb.classList.add('collapsed');
+                }
+            }, 250);
+        });
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // AJAX for envío state transitions — no full page reload
     document.querySelectorAll('form[action*="envio/avanzar"]').forEach(function(form) {
@@ -849,6 +879,44 @@ document.addEventListener('DOMContentLoaded', function() {
 @keyframes ml-pulse {
     0%, 100% { box-shadow: 0 4px 12px rgba(255,230,0,0.5); }
     50% { box-shadow: 0 4px 24px rgba(255,230,0,0.8); }
+}
+
+/* Animation for Procesando section collapse/expand */
+.procesando-tbody tr {
+    opacity: 1;
+    transition: opacity 0.25s ease-in-out, line-height 0.25s ease-in-out;
+}
+.procesando-tbody tr td {
+    transition: padding 0.25s ease-in-out, border-width 0.25s ease-in-out, font-size 0.25s ease-in-out;
+}
+.procesando-tbody.collapsed {
+    display: none !important;
+}
+.procesando-tbody.collapsing tr {
+    opacity: 0;
+    line-height: 0;
+}
+.procesando-tbody.collapsing tr td {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-top-width: 0 !important;
+    border-bottom-width: 0 !important;
+    font-size: 0 !important;
+}
+.procesando-tbody.collapsing tr td * {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    opacity: 0 !important;
+}
+#procesando-icon {
+    transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
+}
+#procesando-icon.rotated {
+    transform: rotate(90deg);
 }
 </style>
 {% endblock %}

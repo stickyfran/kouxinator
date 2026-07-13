@@ -1147,8 +1147,29 @@ def canal_default_metodo_update(request):
         canal.metodo_pago_default = None
     canal.save(update_fields=['metodo_pago_default'])
     # Invalidate caches so venta_rapida sees the new default immediately
-    cache.delete('esquemas_precios_matriz')
-    cache.delete('canales_all_cache')
+    cache.clear()
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def canal_color_update(request):
+    """Actualiza el color de un canal vía AJAX."""
+    from ventas.models import CanalVenta
+    from django.core.cache import cache
+    import re
+    canal_id = request.POST.get('canal_id')
+    color = request.POST.get('color', '').strip()
+    if not re.match(r'^#[0-9a-fA-F]{6}$', color):
+        return JsonResponse({'ok': False, 'msg': 'Color hexadecimal inválido.'}, status=400)
+    try:
+        canal = CanalVenta.objects.get(pk=int(canal_id), is_deleted=False)
+    except (ValueError, CanalVenta.DoesNotExist):
+        return JsonResponse({'ok': False, 'msg': 'Canal no encontrado.'}, status=404)
+    canal.color = color
+    canal.save(update_fields=['color'])
+    cache.clear()
     return JsonResponse({'ok': True})
 
 

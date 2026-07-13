@@ -62,7 +62,7 @@
                         <td class="px-3 py-3 border-b border-slate-200 font-semibold text-slate-800">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="inline-flex items-center gap-1.5">
-                                    <span class="h-3 w-3 rounded-full inline-block" style="background-color: {{ row.canal.color }}"></span>
+                                    <span class="h-3 w-3 rounded-full inline-block canal-color-dot-{{ row.canal.pk }}" style="background-color: {{ row.canal.color }}"></span>
                                     {{ row.canal.nombre }}
                                 </span>
                                 <span class="text-[10px] text-slate-400">
@@ -154,7 +154,10 @@
                     {% for canal in canales %}
                     <div class="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-slate-50 transition border border-transparent hover:border-slate-200">
                         <div class="flex items-center gap-2">
-                            <span class="h-3 w-3 rounded-full inline-block" style="background-color: {{ canal.color }}"></span>
+                            <div class="relative group cursor-pointer h-4 w-4 flex items-center justify-center" title="Hacé clic para cambiar el color">
+                                <input type="color" value="{{ canal.color }}" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full canal-color-input" data-canal-id="{{ canal.pk }}">
+                                <span class="h-3 w-3 rounded-full inline-block border border-slate-200 shadow-sm transition-transform group-hover:scale-120 canal-color-dot-{{ canal.pk }}" style="background-color: {{ canal.color }}"></span>
+                            </div>
                             <span class="font-semibold text-slate-700">{{ canal.nombre }}</span>
                         </div>
                         <span class="text-xs text-slate-400">ID: {{ canal.pk }}</span>
@@ -331,6 +334,38 @@
                 if (data.ok) {
                     showStatus('✓ Método por defecto actualizado', 'success');
                     setTimeout(() => location.reload(), 1000);
+                } else {
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                showStatus('Error de conexión', 'error');
+            }
+        });
+    });
+
+    // ── Update canal color via AJAX ──
+    document.querySelectorAll('.canal-color-input').forEach(input => {
+        const canalId = input.dataset.canalId;
+        input.addEventListener('input', () => {
+            const color = input.value;
+            document.querySelectorAll(`.canal-color-dot-${canalId}`).forEach(dot => {
+                dot.style.backgroundColor = color;
+            });
+        });
+        input.addEventListener('change', async () => {
+            const color = input.value;
+            const form = new FormData();
+            form.set('canal_id', canalId);
+            form.set('color', color);
+            try {
+                const res = await fetch("{% url 'produccion:canal_color_update' %}", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showStatus('✓ Color de canal actualizado', 'success', 2000);
                 } else {
                     showStatus('Error: ' + data.msg, 'error');
                 }

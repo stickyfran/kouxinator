@@ -143,6 +143,15 @@
 
       .badge-tint { position: relative; isolation: isolate; }
       .badge-tint::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background-color: currentColor; opacity: 0.10; z-index: -1; pointer-events: none; }
+      html.dark .badge-tint {
+          filter: brightness(1.5) saturate(1.2);
+      }
+      html.dark .badge-tint::before {
+          opacity: 0.16;
+      }
+      html.dark a[style*="background-color"]:not(.badge-tint) {
+          filter: brightness(0.9) saturate(1.1);
+      }
 
       #themeToggleBtn { transition: background-color .2s, color .2s; }
       #themeToggleBtn .fa-sun  { color: #fbbf24; filter: drop-shadow(0 0 4px rgba(251,191,36,0.45)); }
@@ -167,13 +176,15 @@
       .btn-action-slate  { background-color: #64748b !important; color: #fff !important; }
       .btn-action-slate:hover  { background-color: #475569 !important; }
 
-      html.sidebar-collapsed-pending aside#sidebar { width: 4rem !important; overflow-x: hidden; }
+            html.sidebar-collapsed-pending aside#sidebar { width: 4rem !important; overflow-x: hidden; }
       html.sidebar-collapsed-pending aside#sidebar nav a span,
       html.sidebar-collapsed-pending aside#sidebar nav p,
       html.sidebar-collapsed-pending aside#sidebar nav hr { display: none !important; }
       html.sidebar-collapsed-pending aside#sidebar nav a { justify-content: center; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
       html.sidebar-collapsed-pending aside#sidebar nav .sidebar-sub { display: none !important; }
       html.sidebar-collapsed-pending aside#sidebar .sidebar-footer-info { display: none; }
+      html.sidebar-collapsed-pending aside#sidebar .sidebar-header { padding-left: 0 !important; padding-right: 0 !important; justify-content: center !important; }
+      html.sidebar-collapsed-pending aside#sidebar #sidebar-collapse-btn { position: static !important; margin: 0 auto !important; }
       @media (min-width: 768px) {
           html.sidebar-collapsed-pending #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
@@ -188,6 +199,8 @@
       aside.sidebar-collapsed nav .sidebar-sub { display: none !important; }
       aside.sidebar-collapsed #sidebar-collapse-icon { transform: rotate(180deg); }
       aside.sidebar-collapsed .sidebar-footer-info { display: none; }
+      aside.sidebar-collapsed .sidebar-header { padding-left: 0 !important; padding-right: 0 !important; justify-content: center !important; }
+      aside.sidebar-collapsed #sidebar-collapse-btn { position: static !important; margin: 0 auto !important; }
       @media (min-width: 768px) {
           #sidebar.sidebar-collapsed ~ #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
@@ -329,27 +342,30 @@
 
             <!-- Nav -->
             <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 flex flex-col">
-                <!-- Collapse toggle (desktop) -->
-                <button id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()"
-                        class="hidden md:flex items-center justify-center h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition mb-1 self-end"
-                        title="Colapsar menú">
-                    <i class="fas fa-chevron-left text-xs" id="sidebar-collapse-icon"></i>
-                </button>
+                <!-- Upper header row with App Name and Collapse button -->
+                <div class="sidebar-header relative flex items-center justify-center mb-3">
+                    <p id="sidebar-app-name" class="text-sm font-bold uppercase tracking-widest text-center px-8"
+                       style="color: {% if 'modelos' in request.path %}{{ sidebar_color_modelos }}
+                                    {% elif 'talleres' in request.path %}{{ sidebar_color_talleres }}
+                                    {% elif 'depositos' in request.path %}{{ sidebar_color_depositos }}
+                                    {% elif 'pedidos-produccion' in request.path %}{{ sidebar_color_pedidos }}
+                                    {% elif 'fiscal' in request.path %}{{ sidebar_color_fiscal }}
+                                    {% elif 'proveedores' in request.path %}{{ sidebar_color_insumos }}
+                                    {% elif 'reportes' in request.path %}{{ sidebar_color_reportes }}
+                                    {% elif 'auditoria' in request.path %}{{ sidebar_color_auditoria }}
+                                    {% elif 'ajustes' in request.path %}{{ sidebar_color_ajustes }}
+                                    {% else %}{{ sidebar_color_ventas }}{% endif %};">
+                       {{ app_name }}</p>
+                    
+                    <!-- Collapse toggle (desktop) -->
+                    <button id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()"
+                            class="absolute right-0 hidden md:flex items-center justify-center h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                            title="Colapsar menú">
+                        <i class="fas fa-chevron-left text-xs" id="sidebar-collapse-icon"></i>
+                    </button>
+                </div>
                 <!-- Sección superior (flex-1 para que crezca) -->
                 <div>
-
-                <p id="sidebar-app-name" class="text-sm font-bold uppercase tracking-widest mb-3 text-center px-4"
-                   style="color: {% if 'modelos' in request.path %}{{ sidebar_color_modelos }}
-                                {% elif 'talleres' in request.path %}{{ sidebar_color_talleres }}
-                                {% elif 'depositos' in request.path %}{{ sidebar_color_depositos }}
-                                {% elif 'pedidos-produccion' in request.path %}{{ sidebar_color_pedidos }}
-                                {% elif 'fiscal' in request.path %}{{ sidebar_color_fiscal }}
-                                {% elif 'proveedores' in request.path %}{{ sidebar_color_insumos }}
-                                {% elif 'reportes' in request.path %}{{ sidebar_color_reportes }}
-                                {% elif 'auditoria' in request.path %}{{ sidebar_color_auditoria }}
-                                {% elif 'ajustes' in request.path %}{{ sidebar_color_ajustes }}
-                                {% else %}{{ sidebar_color_ventas }}{% endif %};">
-                   {{ app_name }}</p>
                 <a href="{% url 'ventas:dashboard' %}" title="Ventas"
                        class="flex items-center space-x-3 p-3 rounded-lg transition
                               {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
@@ -993,6 +1009,104 @@
                     updateFilterCount();
                 });
             }
+
+            // Dynamic page loading for filters
+            function loadPageDynamically(url, isPopState) {
+                var mainSection = document.querySelector('main > section');
+                if (mainSection) {
+                    mainSection.style.opacity = '0.5';
+                    mainSection.style.transition = 'opacity 0.15s ease';
+                }
+                
+                fetch(url)
+                    .then(function(res) { return res.text(); })
+                    .then(function(html) {
+                        var parser = new DOMParser();
+                        var newDoc = parser.parseFromString(html, 'text/html');
+                        
+                        // Update title
+                        if (newDoc.title) {
+                            document.title = newDoc.title;
+                        }
+                        
+                        // Update mobile filter panel content
+                        var oldFilterContent = panel.querySelector('.filter-badges-content');
+                        var newFilterContent = newDoc.querySelector('#mobileFilterPanel .filter-badges-content');
+                        if (oldFilterContent && newFilterContent) {
+                            oldFilterContent.innerHTML = newFilterContent.innerHTML;
+                        }
+                        
+                        // Update content section
+                        var newSection = newDoc.querySelector('main > section');
+                        if (mainSection && newSection) {
+                            mainSection.innerHTML = newSection.innerHTML;
+                            mainSection.style.opacity = '1';
+                            
+                            // Re-run any scripts inside the new section
+                            var scripts = mainSection.querySelectorAll('script');
+                            scripts.forEach(function(oldScript) {
+                                var newScript = document.createElement('script');
+                                Array.from(oldScript.attributes).forEach(function(attr) {
+                                    newScript.setAttribute(attr.name, attr.value);
+                                });
+                                newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                                oldScript.parentNode.replaceChild(newScript, oldScript);
+                            });
+                        }
+                        
+                        // Update breadcrumb if changed
+                        var oldBreadcrumb = document.querySelector('header span.text-slate-500');
+                        var newBreadcrumb = newDoc.querySelector('header span.text-slate-500');
+                        if (oldBreadcrumb && newBreadcrumb) {
+                            oldBreadcrumb.innerHTML = newBreadcrumb.innerHTML;
+                        }
+                        
+                        // Update hidden form fields for canal/estado inside search form
+                        var oldSearchForm = document.getElementById('searchFormFloating');
+                        var newSearchForm = newDoc.getElementById('searchFormFloating');
+                        if (oldSearchForm && newSearchForm) {
+                            var oldHiddenInputs = oldSearchForm.querySelectorAll('input[type="hidden"]');
+                            var newHiddenInputs = newDoc.querySelectorAll('#searchFormFloating input[type="hidden"]');
+                            oldHiddenInputs.forEach(function(input) { input.remove(); });
+                            newHiddenInputs.forEach(function(input) {
+                                oldSearchForm.insertBefore(input.cloneNode(true), oldSearchForm.firstChild);
+                            });
+                        }
+
+                        // Re-sync filters to desktop & count
+                        syncFiltersToDesktop();
+                        updateFilterCount();
+                        
+                        // Update URL
+                        if (!isPopState) {
+                            history.pushState(null, '', url);
+                        }
+                    })
+                    .catch(function(err) {
+                        console.error('Error fetching page dynamically:', err);
+                        if (!isPopState) {
+                            window.location.href = url;
+                        }
+                    });
+            }
+
+            // Click listener for filter badges
+            document.addEventListener('click', function(e) {
+                var link = e.target.closest('#desktop-filter-area a, #mobileFilterPanel a');
+                if (!link) return;
+                
+                var href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                
+                e.preventDefault();
+                var targetUrl = new URL(href, window.location.href).href;
+                loadPageDynamically(targetUrl);
+            });
+
+            // Popstate event to handle back/forward navigation
+            window.addEventListener('popstate', function() {
+                loadPageDynamically(window.location.href, true);
+            });
         })();
 
         /* ── BOTTOM NAV: ensure visibility on mobile ── */

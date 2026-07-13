@@ -122,6 +122,7 @@ urlpatterns = [
     path('ajustes/canales-metodos/sincronizar-precios/', views.sincronizar_precios_esquema, name='sincronizar_precios_esquema'),
     path('ajustes/canales-metodos/sincronizar-todos/', views.sincronizar_todos_precios_esquema, name='sincronizar_todos_precios_esquema'),
     path('ajustes/canales-metodos/default-metodo/', views.canal_default_metodo_update, name='canal_default_metodo_update'),
+    path('ajustes/canales-metodos/canal-color/', views.canal_color_update, name='canal_color_update'),
     path('ajustes/canales-metodos/anular/', views.esquema_anular_toggle, name='esquema_anular_toggle'),
     path('ajustes/categorias-precio/', views.categorias_precio, name='categorias_precio'),
 

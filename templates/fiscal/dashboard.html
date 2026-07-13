@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 
 {% block title %}Dashboard Fiscal — {{ app_name }}{% endblock %}
 {% block breadcrumb %}<i class="fas fa-chart-pie mr-2"></i> Dashboard Fiscal{% endblock %}
@@ -67,9 +68,9 @@
                         <span>Límite Facturación Consumido</span>
                         <span class="text-slate-700 font-black">{{ monotributo.porcentaje_limite }}%</span>
                     </div>
-                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                        <div class="rounded-full h-2 transition-all duration-500 {% if monotributo.porcentaje_limite >= 100 %}bg-red-500{% elif monotributo.porcentaje_limite >= 80 %}bg-yellow-500{% else %}bg-green-500{% endif %}"
-                             style="width: {% if monotributo.porcentaje_limite > 100 %}100{% else %}{{ monotributo.porcentaje_limite }}{% endif %}%"></div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden progress-track">
+                        <div class="rounded-full h-2 transition-all duration-500 progress-fill"
+                             style="width: {% if monotributo.porcentaje_limite > 100 %}100{% else %}{{ monotributo.porcentaje_limite|unlocalize }}{% endif %}%; background-color: {% if monotributo.porcentaje_limite >= 100 %}#ef4444{% elif monotributo.porcentaje_limite >= 80 %}#f59e0b{% else %}#22c55e{% endif %};"></div>
                     </div>
                 </div>
 
