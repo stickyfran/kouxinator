@@ -366,10 +366,12 @@ function toggleProcesandoSeccion() {
         icon.classList.add('rotated');
         tbodies.forEach(function(tb) {
             tb.classList.remove('collapsed');
-            tb.classList.add('collapsing');
+            tb.classList.add('expanding');
             // Force reflow
             tb.offsetHeight;
-            tb.classList.remove('collapsing');
+            setTimeout(function() {
+                tb.classList.remove('expanding');
+            }, 250);
         });
     } else {
         icon.classList.remove('rotated');
@@ -380,7 +382,7 @@ function toggleProcesandoSeccion() {
                     tb.classList.remove('collapsing');
                     tb.classList.add('collapsed');
                 }
-            }, 250);
+            }, 200);
         });
     }
 }
@@ -409,6 +411,37 @@ function toggleProcesandoSeccionMobile() {
         container.offsetHeight; // force reflow
         container.classList.add('collapsed');
         container.style.maxHeight = '0px';
+    }
+}
+
+function toggleExpandableRow(rowId) {
+    var tr = document.getElementById(rowId);
+    if (!tr) return;
+    var content = tr.querySelector('.expandable-row-content');
+    if (!content) return;
+
+    var isCollapsed = tr.classList.contains('hidden');
+
+    if (isCollapsed) {
+        tr.classList.remove('hidden');
+        content.offsetHeight; // reflow
+        content.classList.add('expanded');
+        content.style.maxHeight = content.scrollHeight + "px";
+        setTimeout(function() {
+            if (content.classList.contains('expanded')) {
+                content.style.maxHeight = 'none';
+            }
+        }, 300);
+    } else {
+        content.style.maxHeight = content.scrollHeight + "px";
+        content.offsetHeight; // reflow
+        content.classList.remove('expanded');
+        content.style.maxHeight = '0px';
+        setTimeout(function() {
+            if (!content.classList.contains('expanded')) {
+                tr.classList.add('hidden');
+            }
+        }, 300);
     }
 }
 
@@ -942,35 +975,37 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 /* Animation for Procesando section collapse/expand */
-.procesando-tbody tr {
-    opacity: 1;
-    transition: opacity 0.25s ease-in-out, line-height 0.25s ease-in-out;
+@keyframes slideDownIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
-.procesando-tbody tr td {
-    transition: padding 0.25s ease-in-out, border-width 0.25s ease-in-out, font-size 0.25s ease-in-out;
+@keyframes slideUpOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+.procesando-tbody tr {
+    will-change: transform, opacity;
+}
+.procesando-tbody.expanding tr {
+    animation: slideDownIn 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.procesando-tbody.collapsing tr {
+    animation: slideUpOut 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 .procesando-tbody.collapsed {
     display: none !important;
-}
-.procesando-tbody.collapsing tr {
-    opacity: 0;
-    line-height: 0;
-}
-.procesando-tbody.collapsing tr td {
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    border-top-width: 0 !important;
-    border-bottom-width: 0 !important;
-    font-size: 0 !important;
-}
-.procesando-tbody.collapsing tr td * {
-    font-size: 0 !important;
-    line-height: 0 !important;
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    opacity: 0 !important;
 }
 #procesando-icon {
     transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.6, 0.95);
@@ -995,6 +1030,21 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 #procesando-icon-mobile.rotated {
     transform: rotate(90deg);
+}
+
+/* Smooth expandable items rows */
+.expandable-row-content {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease-in-out, padding-top 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding-bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.expandable-row-content.expanded {
+    opacity: 1;
+    padding-top: 2rem !important; /* py-8 is 2rem */
+    padding-bottom: 2rem !important;
 }
 </style>
 {% endblock %}

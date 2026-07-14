@@ -1,5 +1,5 @@
 {% load ventas_tags %}
-                <tr class="hover:bg-slate-100 transition {% if p.estado_envio or p.tiene_produccion %}cursor-pointer{% endif %} {% if p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' or p.estado_logistico.nombre == 'Listo para Entregar' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="document.getElementById('envio-row-{{ p.pk }}').classList.toggle('hidden')"{% elif p.tiene_produccion %}onclick="document.getElementById('prod-row-{{ p.pk }}').classList.toggle('hidden')"{% endif %}>
+                <tr class="hover:bg-slate-100 transition {% if p.estado_envio or p.tiene_produccion %}cursor-pointer{% endif %} {% if p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' or p.estado_logistico.nombre == 'Listo para Entregar' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="toggleExpandableRow('envio-row-{{ p.pk }}')"{% elif p.tiene_produccion %}onclick="toggleExpandableRow('prod-row-{{ p.pk }}')"{% endif %}>
                     <td class="px-4 py-4 text-slate-500 font-mono">
                         <div class="leading-tight">
                             <div class="text-sm">#{{ p.pk }} {{ p.fecha_creacion|date:"d/m/y" }}</div>
@@ -113,7 +113,7 @@
                 <!-- Fila expandible: historial de envío + acciones -->
                 <tr id="envio-row-{{ p.pk }}" class="hidden">
                     <td colspan="9" class="px-0 py-0">
-                        <div class="bg-gradient-to-r from-slate-50 to-white px-6 py-8 border-t border-slate-100">
+                        <div class="expandable-row-content bg-gradient-to-r from-slate-50 to-white px-6 py-8 border-t border-slate-100">
                             <div class="flex gap-6 flex-wrap">
                                 <!-- Stepper horizontal de tramos -->
                                 <div class="flex-1 min-w-0">
@@ -280,7 +280,7 @@
                 <!-- Fila expandible: pipeline de producción + acciones -->
                 <tr id="prod-row-{{ p.pk }}" class="hidden">
                     <td colspan="9" class="px-0 py-0">
-                        <div class="bg-gradient-to-r from-slate-50 to-white px-6 py-8 border-t border-slate-100">
+                        <div class="expandable-row-content bg-gradient-to-r from-slate-50 to-white px-6 py-8 border-t border-slate-100">
                             <div class="flex gap-6 flex-wrap">
                                 <!-- Pipeline de producción por artículo -->
                                 <div class="flex-1 min-w-0">
