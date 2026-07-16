@@ -2220,23 +2220,9 @@ def pedido_remito(request, pk):
             items_texto.append(f"{m.nombre} {m.talle} {m.color} ${d.precio_final_cobrado}")
         else:
             items_texto.append(f"{d.descripcion or 'Personalizada'} ${d.precio_final_cobrado}")
-    qr_lines = [
-        f"Pedido #{pedido.pk}",
-        f"Fecha: {pedido.fecha_creacion.strftime('%d/%m/%Y')}",
-        f"Cliente: {cliente_nombre or 'N/A'}",
-    ]
-    if remito_cobro['metodo_display']:
-        qr_lines.append(f"Pago: {remito_cobro['metodo_display']}")
-    if pedido.monto_sena:
-        qr_lines.append(f"Seña: ${pedido.monto_sena}")
-    qr_lines.append(f"Total: ${pedido.monto_total}")
-    if pedido.direccion_envio:
-        qr_lines.append(f"Dir: {pedido.direccion_envio}")
-    if pedido.telefono_envio:
-        qr_lines.append(f"Tel: {pedido.telefono_envio}")
-    for it in items_texto:
-        qr_lines.append(f"- {it}")
-    qr_data = '\n'.join(qr_lines)
+    fecha = pedido.fecha_creacion or timezone.now()
+    year_suffix = fecha.strftime('%y')
+    qr_data = f"https://koux.com.ar/pedidos/{year_suffix}{pedido.pk}"
 
     return render(request, 'ventas/remito.html', {
         'pedido': pedido,
