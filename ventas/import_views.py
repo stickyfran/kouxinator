@@ -739,6 +739,7 @@ def mercadolibre_claims_list(request):
 def woocommerce_pending_items(request):
     """Tablero de revisión y mapeo de publicaciones WooCommerce a Modelos locales."""
     from produccion.models import Modelo
+    from django.db.models import Q
 
     try:
         cfg = WooConfig.from_db()
@@ -749,21 +750,28 @@ def woocommerce_pending_items(request):
     if request.method == 'POST':
         action = request.POST.get('action', '')
         sku = request.POST.get('sku', '').strip()
+        product_id = request.POST.get('product_id', '').strip()
         modelo_id = request.POST.get('modelo_id', '').strip()
 
-        if action == 'unlink' and sku:
-            Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
-            messages.success(request, f'Vínculo eliminado para el SKU {sku}.')
+        if action == 'unlink':
+            if sku:
+                Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
+            if product_id:
+                Modelo.objects.filter(woocommerce_product_id=int(product_id)).update(woocommerce_product_id=None)
+            messages.success(request, 'Vínculo eliminado.')
             return redirect('ventas:woocommerce_pending_items')
 
-        if action == 'link' and sku and modelo_id:
+        if action == 'link' and modelo_id:
             try:
                 modelo = Modelo.objects.get(pk=modelo_id)
-                # Opcionalmente quitar de otros modelos que tengan este SKU para mantener unicidad
-                Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
-                modelo.woocommerce_sku = sku
+                if sku:
+                    Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
+                    modelo.woocommerce_sku = sku
+                if product_id:
+                    Modelo.objects.filter(woocommerce_product_id=int(product_id)).update(woocommerce_product_id=None)
+                    modelo.woocommerce_product_id = int(product_id)
                 modelo.save()
-                messages.success(request, f'SKU {sku} vinculado exitosamente a {modelo}.')
+                messages.success(request, f'Vinculado exitosamente a {modelo}.')
             except Modelo.DoesNotExist:
                 messages.error(request, 'El modelo seleccionado no existe.')
             return redirect('ventas:woocommerce_pending_items')
@@ -771,25 +779,38 @@ def woocommerce_pending_items(request):
     # Pull de órdenes recientes para escanear SKUs sin mapear
     pending_items = []
     try:
-        cache_key = 'woo_pending_items_scan'
+        cache_key = 'woo_pending_items_scan_v2'
         cached_pending = cache.get(cache_key)
         if cached_pending is None:
             orders, hdr = list_orders(cfg, page=1, per_page=50, order='desc', orderby='date')
+            
+            # Obtener SKUs y Product IDs ya mapeados
             mapped_skus = set(Modelo.objects.exclude(woocommerce_sku='').values_list('woocommerce_sku', flat=True))
+            mapped_product_ids = set(Modelo.objects.filter(woocommerce_product_id__isnull=False).values_list('woocommerce_product_id', flat=True))
 
             unmapped_map = {}
             for o in orders:
                 for line in o.get('line_items') or []:
                     sku = (line.get('sku') or '').strip()
-                    if sku and sku not in mapped_skus:
+                    product_id = line.get('product_id')
+                    
+                    is_mapped = False
+                    if sku and sku in mapped_skus:
+                        is_mapped = True
+                    if product_id and int(product_id) in mapped_product_ids:
+                        is_mapped = True
+
+                    if not is_mapped:
                         title = line.get('name') or 'Producto WooCommerce'
-                        if sku not in unmapped_map:
-                            unmapped_map[sku] = {
+                        key = sku if sku else f"ID_{product_id}"
+                        if key not in unmapped_map:
+                            unmapped_map[key] = {
                                 'sku': sku,
+                                'product_id': product_id,
                                 'title': title,
                                 'count': 0,
                             }
-                        unmapped_map[sku]['count'] += int(line.get('quantity') or 1)
+                        unmapped_map[key]['count'] += int(line.get('quantity') or 1)
 
             cached_pending = list(unmapped_map.values())
             cache.set(cache_key, cached_pending, 120)  # cachear por 2 min
@@ -801,8 +822,10 @@ def woocommerce_pending_items(request):
     # Modelos locales ordenados para seleccionar en el dropdown
     modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'color', 'talle')
 
-    # Modelos ya vinculados a WooCommerce
-    linked_items = Modelo.objects.filter(is_deleted=False).exclude(woocommerce_sku='').order_by('nombre', 'color', 'talle')
+    # Modelos ya vinculados a WooCommerce (tienen SKU o Product ID)
+    linked_items = Modelo.objects.filter(is_deleted=False).filter(
+        Q(woocommerce_product_id__isnull=False) | ~Q(woocommerce_sku='')
+    ).order_by('nombre', 'color', 'talle')
 
     return render(request, 'ventas/woo_pending_items.html', {
         'pending_items': pending_items,

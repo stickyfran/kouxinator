@@ -59,9 +59,13 @@
                     {% for p in pending_items %}
                     <tr class="hover:bg-slate-50/50 transition duration-150">
                         <td class="px-4 py-3 font-mono text-xs">
+                            {% if p.sku %}
                             <a href="{{ cfg.base_url }}/?s={{ p.sku }}&post_type=product" target="_blank" class="text-indigo-600 hover:underline flex items-center gap-1">
                                 {{ p.sku }} <i class="fas fa-external-link-alt text-[9px]"></i>
                             </a>
+                            {% else %}
+                            <span class="text-slate-500">ID: {{ p.product_id }}</span>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 font-medium text-slate-700">
                             {{ p.title }}
@@ -73,7 +77,8 @@
                             <form method="POST" action="" class="flex items-center gap-2 m-0">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="link">
-                                <input type="hidden" name="sku" value="{{ p.sku }}">
+                                <input type="hidden" name="sku" value="{{ p.sku|default:"" }}">
+                                <input type="hidden" name="product_id" value="{{ p.product_id|default:"" }}">
                                 
                                 <!-- Custom Interactive Autocomplete Dropdown -->
                                 <div class="relative w-72 custom-select-container">
@@ -132,9 +137,13 @@
                     {% for l in linked_items %}
                     <tr class="hover:bg-slate-50/50 transition duration-150">
                         <td class="px-4 py-3 font-mono text-xs">
+                            {% if l.woocommerce_sku %}
                             <a href="{{ cfg.base_url }}/?s={{ l.woocommerce_sku }}&post_type=product" target="_blank" class="text-indigo-600 hover:underline flex items-center gap-1">
                                 {{ l.woocommerce_sku }} <i class="fas fa-external-link-alt text-[9px]"></i>
                             </a>
+                            {% else %}
+                            <span class="text-slate-500">ID: {{ l.woocommerce_product_id }}</span>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 font-semibold text-slate-800">
                             {{ l.nombre }} ({% if l.talle %}{{ l.talle }}{% else %}—{% endif %} / {% if l.color %}{{ l.color }}{% else %}—{% endif %})
@@ -143,7 +152,8 @@
                             <form method="POST" action="" class="flex items-center gap-2 m-0">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="link">
-                                <input type="hidden" name="sku" value="{{ l.woocommerce_sku }}">
+                                <input type="hidden" name="sku" value="{{ l.woocommerce_sku|default:"" }}">
+                                <input type="hidden" name="product_id" value="{{ l.woocommerce_product_id|default:"" }}">
                                 
                                 <!-- Custom Interactive Autocomplete Dropdown -->
                                 <div class="relative w-72 custom-select-container">
@@ -170,7 +180,8 @@
                             <form method="POST" action="" class="inline m-0" onsubmit="return confirm('¿Eliminar el vínculo de esta publicación?')">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="unlink">
-                                <input type="hidden" name="sku" value="{{ l.woocommerce_sku }}">
+                                <input type="hidden" name="sku" value="{{ l.woocommerce_sku|default:"" }}">
+                                <input type="hidden" name="product_id" value="{{ l.woocommerce_product_id|default:"" }}">
                                 <button type="submit" class="text-xs font-bold text-red-600 hover:text-red-800 border border-red-200 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition">
                                     Eliminar
                                 </button>
