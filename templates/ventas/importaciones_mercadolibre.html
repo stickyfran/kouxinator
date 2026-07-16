@@ -11,13 +11,61 @@
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
     <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3 justify-between">
         <h1 class="text-lg font-bold text-slate-800">Pedidos Mercado Libre</h1>
+        <!-- Mobile filter toggle (hidden on desktop) -->
+        <button type="button" onclick="document.getElementById('filterBadges').classList.toggle('hidden');this.querySelector('i').classList.toggle('rotated')"
+                class="sm:hidden flex items-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-lg active:bg-indigo-100 transition touch-target">
+            <i class="fas fa-sliders-h"></i> Filtrar
+            <i class="fas fa-chevron-down text-[9px] transition-transform duration-200"></i>
+        </button>
+        <!-- Filter badges (client-side, no reload) -->
+        <div class="hidden sm:flex items-center gap-1.5 flex-wrap" id="filterBadges">
+            <button type="button" data-badge="pending"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
+                    style="background-color:#f59e0b;border-color:#f59e0b;">
+                <span class="text-[9px] font-bold">{{ badge_counts.pending }}</span> <i class="fas fa-clock mr-0.5"></i> Pendientes
+            </button>
+            <button type="button" data-badge="completed"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
+                    style="color:#10b981;border-color:#10b981;">
+                <span class="text-[9px] font-bold">{{ badge_counts.completed }}</span> <i class="fas fa-check-circle mr-0.5"></i> Completados
+            </button>
+            <button type="button" data-badge="cancelled"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
+                    style="color:#ef4444;border-color:#ef4444;">
+                <span class="text-[9px] font-bold">{{ badge_counts.cancelled }}</span> <i class="fas fa-times-circle mr-0.5"></i> Cancelados
+            </button>
+            <button type="button" data-badge="imported"
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
+                    style="color:#64748b;border-color:#64748b;">
+                <span class="text-[9px] font-bold">{{ badge_counts.imported }}</span> <i class="fas fa-archive mr-0.5"></i> Ya importados
+            </button>
+        </div>
     </div>
 
     {% if orders %}
+    <form method="post" action="{% url 'ventas:mercadolibre_bulk_action' %}" id="bulkForm">
+        {% csrf_token %}
+        <!-- Bulk actions bar (visible when checkboxes are checked) -->
+        <div id="bulkActionBar" class="hidden px-5 py-2.5 border-b border-slate-100 bg-indigo-50/60 flex items-center gap-3">
+            <span id="bulkCount" class="text-sm font-bold text-indigo-700">0 seleccionados</span>
+            <div class="h-4 w-px bg-indigo-200"></div>
+            <button type="submit" onclick="return confirmBulkAction()"
+                    class="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shadow-sm">
+                <i class="fas fa-archive"></i> Archivar Seleccionados
+            </button>
+            <button type="button" onclick="clearBulkSelection()"
+                    class="text-xs text-slate-400 hover:text-slate-600 transition">
+                <i class="fas fa-times mr-1"></i>Limpiar
+            </button>
+        </div>
+
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>
+                    <th class="px-3 py-3 text-center w-10">
+                        <input type="checkbox" id="selectAll" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    </th>
                     <th class="px-4 py-3 text-left">ID / Fecha</th>
                     <th class="px-4 py-3 text-left">Comprador</th>
                     <th class="px-4 py-3 text-center">Status ML</th>
@@ -27,9 +75,17 @@
                     <th class="px-4 py-3 text-right">Acciones</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-slate-100" id="ordersTableBody">
                 {% for o in orders %}
-                <tr class="hover:bg-slate-50 {% if o.already_imported %}opacity-50{% endif %}">
+                <tr class="hover:bg-slate-50"
+                    data-status="{{ o.status }}"
+                    data-imported="{% if o.already_imported %}1{% else %}0{% endif %}">
+                    <td class="px-3 py-3 text-center">
+                        {% if not o.already_imported %}
+                        <input type="checkbox" name="order_ids" value="{{ o.id }}"
+                               class="order-check h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                        {% endif %}
+                    </td>
                     <td class="px-4 py-3">
                         <div class="font-mono text-slate-700">#{{ o.id }}</div>
                         {% if o.date_created %}
@@ -74,14 +130,18 @@
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         {% if o.already_imported %}
-                        <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Importado</span>
+                            {% if o.pedido_id %}
+                            <a href="{% url 'ventas:pedido_detail' o.pedido_id %}" class="text-xs text-emerald-600 font-semibold hover:underline">
+                                <i class="fas fa-check-circle mr-1"></i>Pedido #{{ o.pedido_id }}
+                            </a>
+                            {% else %}
+                            <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Importado</span>
+                            {% endif %}
                         {% else %}
-                        <form method="post" action="{% url 'ventas:mercadolibre_order_prefill' o.id %}" class="inline">
-                            {% csrf_token %}
-                            <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
-                            </button>
-                        </form>
+                        <a href="#" onclick="importOrder('{{ o.id }}'); return false;"
+                           class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                            <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                        </a>
                         {% endif %}
                     </td>
                 </tr>
@@ -100,6 +160,7 @@
             {% endif %}
         </div>
     </div>
+    </form>
     {% else %}
     <div class="p-10 text-center text-slate-500 text-sm">No hay órdenes en esta página.</div>
     {% endif %}
@@ -112,9 +173,170 @@
        class="inline-flex items-center gap-2 text-xs font-bold text-red-700 hover:text-red-900 border border-red-300 rounded-lg px-3 py-1.5">
         <i class="fas fa-link mr-1"></i>Items pendientes de vínculo
     </a>
+    <a href="{% url 'ventas:mercadolibre_claims' %}"
+       class="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:text-indigo-900 border border-indigo-300 rounded-lg px-3 py-1.5">
+        <i class="fas fa-comments mr-1"></i>Mensajes y Reclamos
+    </a>
     <a href="{% url 'ventas:importaciones_hub' %}"
        class="text-xs text-indigo-600 hover:underline inline-flex items-center gap-1">
         <i class="fas fa-arrow-left"></i> Importar
     </a>
 </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.order-check');
+    const bulkBar = document.getElementById('bulkActionBar');
+    const bulkCount = document.getElementById('bulkCount');
+
+    // ── BADGE FILTERS (client-side, no reload) ──
+    const badgeButtons = document.querySelectorAll('.badge-filter');
+    // Default active state: pending ON, completed + imported + cancelled OFF
+    const defaultActive = new Set(['pending']);
+    const activeBadges = new Set(defaultActive);
+
+    function applyFilters() {
+        const rows = document.querySelectorAll('#ordersTableBody tr');
+        rows.forEach(function(row) {
+            const status = row.getAttribute('data-status') || '';
+            const imported = row.getAttribute('data-imported') === '1';
+
+            // Determine which badge group this row belongs to
+            let group;
+            if (imported) {
+                group = 'imported';
+            } else if (status === 'paid' || status === 'shipped' || status === 'delivered') {
+                group = 'completed';
+            } else if (status === 'cancelled') {
+                group = 'cancelled';
+            } else {
+                group = 'pending';
+            }
+
+            // Show if the group's badge is active
+            const visible = activeBadges.has(group);
+            row.style.display = visible ? '' : 'none';
+        });
+    }
+
+    // Initialize badges: set active/inactive classes based on defaultActive
+    badgeButtons.forEach(function(btn) {
+        const badge = btn.getAttribute('data-badge');
+        if (defaultActive.has(badge)) {
+            // Active: filled background, white text
+            btn.classList.add('text-white');
+            btn.classList.remove('bg-white');
+        } else {
+            // Inactive: transparent background, colored text
+            btn.classList.remove('text-white');
+            btn.classList.add('bg-white');
+        }
+    });
+
+    badgeButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const badge = this.getAttribute('data-badge');
+            const isActive = activeBadges.has(badge);
+
+            if (isActive) {
+                activeBadges.delete(badge);
+                // Switch to inactive style
+                this.classList.remove('text-white');
+                this.classList.add('bg-white');
+            } else {
+                activeBadges.add(badge);
+                // Switch to active style
+                this.classList.add('text-white');
+                this.classList.remove('bg-white');
+            }
+
+            applyFilters();
+            updateBulkBar(); // re-check visible rows
+        });
+    });
+
+    // ── BULK SELECTION ──
+    function updateBulkBar() {
+        // Only count visible, non-imported checkboxes
+        const checked = document.querySelectorAll('.order-check:checked');
+        const count = checked.length;
+        if (count > 0) {
+            bulkBar.classList.remove('hidden');
+            bulkCount.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
+        } else {
+            bulkBar.classList.add('hidden');
+        }
+    }
+
+    // ── Importar una orden vía POST sin anidar forms ──
+    window.importOrder = function(orderId) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/ventas/importaciones/mercadolibre/' + orderId + '/prefill/';
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        const csrfToken = document.querySelector('#bulkForm input[name=csrfmiddlewaretoken]');
+        csrfInput.value = csrfToken ? csrfToken.value : '';
+        form.appendChild(csrfInput);
+        document.body.appendChild(form);
+        form.submit();
+    };
+
+    // Select all / deselect all (only visible checkboxes)
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            // Re-check only visible ones
+            document.querySelectorAll('.order-check').forEach(cb => {
+                const row = cb.closest('tr');
+                if (row && row.style.display !== 'none') {
+                    cb.checked = selectAll.checked;
+                }
+            });
+            updateBulkBar();
+        });
+    }
+
+    // Individual checkbox changes
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
+            if (!this.checked && selectAll) selectAll.checked = false;
+            if (selectAll) {
+                const allVisible = document.querySelectorAll('.order-check').length > 0;
+                const allChecked = document.querySelectorAll('.order-check:checked').length ===
+                    document.querySelectorAll('.order-check').length;
+                if (this.checked && allVisible && allChecked) {
+                    selectAll.checked = true;
+                }
+            }
+            updateBulkBar();
+        });
+    });
+
+    // Clear selection
+    window.clearBulkSelection = function() {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        if (selectAll) selectAll.checked = false;
+        updateBulkBar();
+    };
+
+    // Confirm before bulk action
+    window.confirmBulkAction = function() {
+        const count = document.querySelectorAll('.order-check:checked').length;
+        if (count === 0) return false;
+        return confirm(
+            '¿Marcar ' + count + ' pedido(s) como Archivados?\n\n' +
+            'Se ocultarán de esta lista por defecto. ' +
+            'No se creará ningún pedido en el sistema local.'
+        );
+    };
+
+    // Initial filter apply
+    applyFilters();
+})();
+</script>
 {% endblock %}

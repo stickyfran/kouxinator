@@ -139,13 +139,13 @@ class Command(BaseCommand):
                             'complain': 'Queja',
                         }.get(claim_type, claim_type)
                         Notificacion.objects.create(
-                            tipo='ALERTA',
+                            tipo='NUEVO_RECLAMO_ML',
                             titulo=f'Nuevo reclamo ML: {tipo_label} — Pedido #{vinculo.pedido_id}',
                             mensaje=(
                                 f'ML Claim #{ml_claim_id} ({tipo_label}, {claim_status}) '
                                 f'en Pedido #{vinculo.pedido_id} (ML #{ml_order_id}).'
                             ),
-                            enlace=f'/ventas/pedidos/{vinculo.pedido_id}/',
+                            enlace='/ventas/importaciones/mercadolibre/reclamos/',
                         )
                     except Exception:
                         pass  # Non-critical

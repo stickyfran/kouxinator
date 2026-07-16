@@ -435,6 +435,7 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
     ship = order.get('shipping') or {}
     # Dirección suele requerir GET /shipments/{id} — dejamos lo mínimo
     items_out = []
+    notes_parts = [f'Prefill Mercado Libre pedido {oid}']
     for row in order.get('order_items') or []:
         it = row.get('item') or {}
         item_id = str(it.get('id', '') or '')
@@ -448,6 +449,17 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
             'cantidad': qty,
             'precio': str(unit.quantize(Decimal('0.01'))),
         })
+        
+        # Obtener título y atributos de variación (como talle/color) para las notas
+        title = it.get('title') or 'Item ML'
+        var_info = ""
+        var_attrs = it.get('variation_attributes') or []
+        if var_attrs:
+            attrs_str = ", ".join([f"{a.get('name')}: {a.get('value_name')}" for a in var_attrs if a.get('name') and a.get('value_name')])
+            if attrs_str:
+                var_info = f" ({attrs_str})"
+        notes_parts.append(f"- {title}{var_info} x{qty}")
+
     return {
         'source': 'mercadolibre',
         'external_id': oid,
@@ -456,7 +468,7 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
         'direccion_cliente': '',
         'localidad_cliente': '',
         'dni_cuit_cuil': str(ident),
-        'notas': f'Prefill Mercado Libre pedido {oid}',
+        'notas': "\n".join(notes_parts),
         'requiere_envio': False,
         'items': items_out,
     }

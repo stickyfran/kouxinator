@@ -778,3 +778,28 @@ class MLOrderClaim(models.Model):
 
     def __str__(self):
         return f'Claim {self.ml_claim_id} ({self.claim_type}) — Pedido #{self.pedido_id}'
+
+
+class MLOrderMessage(models.Model):
+    """Mensajes de post-venta de Mercado Libre."""
+    pedido = models.ForeignKey(
+        Pedido, on_delete=models.CASCADE, related_name='ml_messages',
+        verbose_name='Pedido',
+    )
+    ml_message_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Message ID')
+    ml_order_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Order ID')
+    sender_role = models.CharField(max_length=20, verbose_name='Rol del Remitente')  # buyer, seller, etc.
+    sender_name = models.CharField(max_length=100, blank=True, default='', verbose_name='Nombre del Remitente')
+    message_text = models.TextField(verbose_name='Texto del mensaje')
+    is_unread = models.BooleanField(default=True, verbose_name='No leído')
+    date_created = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de creación en ML')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Mensaje Mercado Libre'
+        verbose_name_plural = 'Mensajes Mercado Libre'
+        ordering = ['-date_created']
+        unique_together = [('ml_message_id', 'ml_order_id')]
+
+    def __str__(self):
+        return f'Mensaje {self.ml_message_id} de {self.sender_name or self.sender_role} — Pedido #{self.pedido_id}'

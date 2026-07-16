@@ -86,6 +86,11 @@ urlpatterns = [
     path('importaciones/woocommerce/', import_views.woocommerce_orders_list, name='woocommerce_orders'),
     path('importaciones/woocommerce/bulk/', import_views.woocommerce_bulk_action, name='woocommerce_bulk_action'),
     path(
+        'importaciones/woocommerce/pending-items/',
+        import_views.woocommerce_pending_items,
+        name='woocommerce_pending_items',
+    ),
+    path(
         'importaciones/woocommerce/<int:order_id>/prefill/',
         import_views.woocommerce_order_prefill,
         name='woocommerce_order_prefill',
@@ -96,6 +101,8 @@ urlpatterns = [
         name='mercadolibre_order_prefill',
     ),
     path('importaciones/mercadolibre/', import_views.mercadolibre_orders_list, name='mercadolibre_orders'),
+    path('importaciones/mercadolibre/bulk/', import_views.mercadolibre_bulk_action, name='mercadolibre_bulk_action'),
+    path('importaciones/mercadolibre/reclamos/', import_views.mercadolibre_claims_list, name='mercadolibre_claims'),
     path(
         'importaciones/mercadolibre/pending-items/',
         import_views.mercadolibre_pending_items,

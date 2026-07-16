@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Mensajes y Reclamos Mercado Libre — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-exclamation-circle mr-2 text-red-500"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> /
+<a href="{% url 'ventas:importaciones_hub' %}" class="hover:text-slate-700">Importar</a> /
+<a href="{% url 'ventas:mercadolibre_orders' %}" class="hover:text-slate-700">Mercado Libre</a> / Mensajes y Reclamos
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    <!-- Header/Filter Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-comments text-indigo-500"></i> Centro de Mensajes y Reclamos ML
+            </h1>
+            <p class="text-xs text-slate-500">Administrá las novedades y reclamos asociados a tus pedidos de Mercado Libre.</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="?active=1" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {% if active_only %}bg-indigo-600 border-indigo-600 text-white shadow-sm{% else %}bg-white border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+                Activos / No leídos
+            </a>
+            <a href="?active=0" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {% if not active_only %}bg-indigo-600 border-indigo-600 text-white shadow-sm{% else %}bg-white border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+                Ver Historial (Todos)
+            </a>
+        </div>
+    </div>
+
+    <!-- Reclamos Section -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
+            <i class="fas fa-exclamation-triangle text-red-500"></i>
+            <h2 class="font-bold text-slate-800 text-sm uppercase tracking-wider">Reclamos Activos ({{ claims.count }})</h2>
+        </div>
+
+        {% if claims %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Pedido Local</th>
+                        <th class="px-4 py-3 text-left">ID Reclamo / ML Order</th>
+                        <th class="px-4 py-3 text-center">Tipo Reclamo</th>
+                        <th class="px-4 py-3 text-center">Estado</th>
+                        <th class="px-4 py-3 text-left">Creado el</th>
+                        <th class="px-4 py-3 text-right">Acción</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for c in claims %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3">
+                            <a href="{% url 'ventas:pedido_detail' c.pedido.id %}" class="font-bold text-indigo-600 hover:underline">
+                                Pedido #{{ c.pedido.id }}
+                            </a>
+                            <div class="text-[10px] text-slate-400">{{ c.pedido.cliente.nombre }}</div>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-xs text-slate-700">
+                            <div>Reclamo #{{ c.ml_claim_id }}</div>
+                            <div class="text-[10px] text-slate-400">Order: #{{ c.ml_order_id }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="px-2 py-0.5 text-xs font-semibold rounded-full 
+                                {% if c.claim_type == 'cancel_order' %}bg-red-100 text-red-700
+                                {% elif c.claim_type == 'return' %}bg-amber-100 text-amber-700
+                                {% elif c.claim_type == 'exchange' %}bg-blue-100 text-blue-700
+                                {% else %}bg-slate-100 text-slate-700{% endif %}">
+                                {{ c.claim_type|default:"Reclamo" }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full
+                                {% if c.status == 'open' or c.status == 'under_review' %}bg-rose-50 text-rose-700 border border-rose-200
+                                {% else %}bg-slate-100 text-slate-600{% endif %}">
+                                {{ c.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-500 text-xs">
+                            {{ c.date_created|date:"d/m/Y H:i"|default:"—" }}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="{% url 'ventas:pedido_detail' c.pedido.id %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+                                <i class="fas fa-eye"></i> Ir al Pedido
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-400 text-sm">No hay reclamos activos en este momento.</div>
+        {% endif %}
+    </div>
+
+    <!-- Mensajes Section -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
+            <i class="fas fa-comments text-blue-500"></i>
+            <h2 class="font-bold text-slate-800 text-sm uppercase tracking-wider">Mensajes de Compradores ({{ messages.count }})</h2>
+        </div>
+
+        {% if messages %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Pedido Local</th>
+                        <th class="px-4 py-3 text-left">De / Rol</th>
+                        <th class="px-4 py-3 text-left">Mensaje</th>
+                        <th class="px-4 py-3 text-left">Fecha</th>
+                        <th class="px-4 py-3 text-right">Acción</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for m in messages %}
+                    <tr class="hover:bg-slate-50 {% if m.is_unread %}bg-blue-50/30{% endif %}">
+                        <td class="px-4 py-3">
+                            <a href="{% url 'ventas:pedido_detail' m.pedido.id %}" class="font-bold text-indigo-600 hover:underline">
+                                Pedido #{{ m.pedido.id }}
+                            </a>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ m.sender_name|default:"Comprador" }}</div>
+                            <div class="text-[10px] text-slate-400 uppercase">{{ m.sender_role }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600 max-w-sm truncate" title="{{ m.message_text }}">
+                            {{ m.message_text }}
+                        </td>
+                        <td class="px-4 py-3 text-slate-500 text-xs">
+                            {{ m.date_created|date:"d/m/Y H:i"|default:"—" }}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="{% url 'ventas:pedido_detail' m.pedido.id %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-reply mr-1"></i>Responder
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-400 text-sm">
+            <p>No hay mensajes nuevos.</p>
+            <p class="text-[10px] text-slate-400 mt-1">(Nota: Requiere actualización futura en el plugin WP de koux.com.ar para habilitar la descarga automatizada de chat post-venta)</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Back button -->
+    <div>
+        <a href="{% url 'ventas:mercadolibre_orders' %}" class="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:underline font-semibold">
+            <i class="fas fa-arrow-left"></i> Volver a pedidos de Mercado Libre
+        </a>
+    </div>
+</div>
+{% endblock %}

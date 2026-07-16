@@ -109,6 +109,11 @@
                                 <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
                             </a>
                             {% else %}
+                            {% if o.pedido_id %}
+                            <a href="{% url 'ventas:pedido_detail' o.pedido_id %}" class="text-xs text-emerald-600 font-semibold hover:underline">
+                                <i class="fas fa-check-circle mr-1"></i>Pedido #{{ o.pedido_id }}
+                            </a>
+                            {% else %}
                             <span class="text-xs text-slate-400">—</span>
                             {% endif %}
                         </td>
@@ -134,9 +139,15 @@
     {% endif %}
 </div>
 
-<p class="text-xs text-slate-500">
-    <a href="{% url 'ventas:importaciones_hub' %}" class="text-indigo-600 hover:underline">← Importar</a>
-</p>
+<div class="flex flex-wrap gap-3 mt-4">
+    <a href="{% url 'ventas:woocommerce_pending_items' %}"
+       class="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:text-indigo-900 border border-indigo-300 rounded-lg px-3 py-1.5 bg-white shadow-sm">
+        <i class="fas fa-link mr-1"></i>Mapeo de Productos / SKUs
+    </a>
+    <a href="{% url 'ventas:importaciones_hub' %}" class="text-xs text-indigo-600 hover:underline inline-flex items-center gap-1">
+        <i class="fas fa-arrow-left"></i> Importar
+    </a>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -244,7 +255,6 @@
     // Select all / deselect all (only visible checkboxes)
     if (selectAll) {
         selectAll.addEventListener('change', function() {
-            document.querySelectorAll('.order-check:visible').forEach(cb => { cb.checked = this.checked; });
             // Re-check only visible ones
             document.querySelectorAll('.order-check').forEach(cb => {
                 const row = cb.closest('tr');

@@ -11,6 +11,8 @@ class Notificacion(models.Model):
         ('NUEVO_PEDIDO_ML', 'Nuevo pedido Mercado Libre'),
         ('NUEVO_PEDIDO_WOO', 'Nuevo pedido WooCommerce'),
         ('VENCIMIENTO_FISCAL', 'Vencimiento fiscal'),
+        ('NUEVO_RECLAMO_ML', 'Nuevo reclamo Mercado Libre'),
+        ('NUEVO_MENSAJE_ML', 'Nuevo mensaje Mercado Libre'),
     ]
 
     tipo = models.CharField(max_length=20, choices=TIPOS, default='INFO')
@@ -43,6 +45,8 @@ class Notificacion(models.Model):
             'NUEVO_PEDIDO_ML': 'fa-store text-yellow-500',
             'NUEVO_PEDIDO_WOO': 'fa-shopping-cart text-purple-500',
             'VENCIMIENTO_FISCAL': 'fa-calendar-exclamation text-red-500',
+            'NUEVO_RECLAMO_ML': 'fa-exclamation-circle text-red-600',
+            'NUEVO_MENSAJE_ML': 'fa-comments text-blue-500',
         }.get(self.tipo, 'fa-bell text-slate-400')
 
     @property
@@ -55,6 +59,8 @@ class Notificacion(models.Model):
             'NUEVO_PEDIDO_ML': 'bg-yellow-100 text-yellow-800',
             'NUEVO_PEDIDO_WOO': 'bg-purple-100 text-purple-800',
             'VENCIMIENTO_FISCAL': 'bg-red-100 text-red-800',
+            'NUEVO_RECLAMO_ML': 'bg-red-100 text-red-800',
+            'NUEVO_MENSAJE_ML': 'bg-blue-100 text-blue-800',
         }.get(self.tipo, 'bg-slate-100 text-slate-800')
 
 

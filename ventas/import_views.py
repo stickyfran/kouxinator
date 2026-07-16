@@ -36,7 +36,7 @@ from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
     woo_order_to_prefill,
 )
-from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado, MLPendingItem, MLOrderClaim
+from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado, MLPendingItem, MLOrderClaim, MLOrderMessage
 
 
 # ── Argentina CP → Provincia matching ─────────────────────────
@@ -141,21 +141,20 @@ def woocommerce_orders_list(request):
     next_page = page + 1 if page < total_pages else None
 
     # ── IDs ya procesados ──
-    imported_ids = set(
-        PedidoExternoVinculo.objects.filter(source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE)
-        .values_list('external_id', flat=True)
-    )
+    vinculos = {
+        v.external_id: v.pedido_id
+        for v in PedidoExternoVinculo.objects.filter(source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE)
+    }
     ignored_ids = set(
         PedidoExternoIgnorado.objects.filter(source=PedidoExternoIgnorado.SOURCE_WOOCOMMERCE)
         .values_list('external_id', flat=True)
     )
-    imported_ids.update(ignored_ids)
 
     rows = []
     badge_counts = {'pending': 0, 'processing': 0, 'completed': 0, 'imported': 0}
     for o in orders:
         oid = str(o.get('id', ''))
-        already = oid in imported_ids
+        already = oid in vinculos or oid in ignored_ids
         status_w = (o.get('status') or '').strip().lower()
         first = (o.get('billing') or {}).get('first_name') or ''
         last = (o.get('billing') or {}).get('last_name') or ''
@@ -193,6 +192,7 @@ def woocommerce_orders_list(request):
             'customer': f'{first} {last}'.strip(),
             'direction': ', '.join(direction_parts) if direction_parts else '—',
             'already_imported': already,
+            'pedido_id': vinculos.get(oid),
             'province_label': province_label,
         })
 
@@ -331,13 +331,21 @@ def mercadolibre_orders_list(request):
     for c in claims_qs:
         claims_by_order.setdefault(c.ml_order_id, []).append(c)
 
-    # Fetch already-imported vinculaciones
-    imported_ids = set(
-        PedidoExternoVinculo.objects.filter(
+    vinculos = {
+        v.external_id: v.pedido_id
+        for v in PedidoExternoVinculo.objects.filter(
             source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+            external_id__in=ml_order_ids,
+        )
+    }
+    ignored_ids = set(
+        PedidoExternoIgnorado.objects.filter(
+            source=PedidoExternoIgnorado.SOURCE_MERCADOLIBRE,
             external_id__in=ml_order_ids,
         ).values_list('external_id', flat=True)
     )
+
+    badge_counts = {'pending': 0, 'completed': 0, 'imported': 0, 'cancelled': 0}
 
     rows = []
     for r in orders:
@@ -358,16 +366,30 @@ def mercadolibre_orders_list(request):
         order_claims = claims_by_order.get(oid, [])
         open_claims = [c for c in order_claims if c.status in ('open', 'under_review')]
 
+        already = oid in vinculos or oid in ignored_ids
+        status_ml = r.get('status', '')
+        
+        # Badge group
+        if already:
+            badge_counts['imported'] += 1
+        elif status_ml in ('paid', 'shipped', 'delivered'):
+            badge_counts['completed'] += 1
+        elif status_ml == 'cancelled':
+            badge_counts['cancelled'] += 1
+        else:
+            badge_counts['pending'] += 1
+
         rows.append({
             'id': oid,
-            'status': r.get('status', ''),
+            'status': status_ml,
             'total': total_amount,
             'currency_id': r.get('currency_id', 'ARS'),
             'buyer_nickname': buyer.get('nickname', ''),
             'buyer_name': f"{buyer.get('first_name', '')} {buyer.get('last_name', '')}".strip(),
             'date_created': date_created,
             'items_count': len(items),
-            'already_imported': oid in imported_ids,
+            'already_imported': already,
+            'pedido_id': vinculos.get(oid),
             'open_claims_count': len(open_claims),
             'total_claims_count': len(order_claims),
         })
@@ -378,6 +400,7 @@ def mercadolibre_orders_list(request):
         'total': total,
         'prev_offset': prev_offset,
         'next_offset': next_offset,
+        'badge_counts': badge_counts,
     })
 
 
@@ -398,82 +421,183 @@ def mercadolibre_order_prefill(request, order_id):
 
     request.session['venta_rapida_prefill'] = mercadolibre_order_to_prefill(order)
     messages.info(
-        request,
-        'Datos del pedido de Mercado Libre cargados en Venta rápida. Agregá los items manualmente.',
+        request, 'Datos de la orden Mercado Libre cargados en Venta rápida. Agregá los items manualmente.'
     )
     return redirect('ventas:venta_rapida')
+
+
+@login_required
+@permiso_required('ventas.crear')
+@require_POST
+def mercadolibre_bulk_action(request):
+    """Acción masiva: marca órdenes seleccionadas como ignoradas/archivadas (no crear Pedido local)."""
+    order_ids = request.POST.getlist('order_ids')
+    if not order_ids:
+        messages.warning(request, 'No seleccionaste ninguna orden.')
+        return redirect('ventas:mercadolibre_orders')
+
+    marcados = 0
+    omitidos = 0
+    errores = []
+
+    for oid in order_ids:
+        try:
+            _, created = PedidoExternoIgnorado.objects.get_or_create(
+                source=PedidoExternoIgnorado.SOURCE_MERCADOLIBRE,
+                external_id=str(oid).strip()
+            )
+            if created:
+                marcados += 1
+            else:
+                omitidos += 1
+        except Exception as e:
+            errores.append(f'Error en #{oid}: {e}')
+
+    if marcados:
+        messages.success(request, f'Se marcaron {marcados} pedidos como archivados.')
+    if omitidos:
+        messages.info(request, f'{omitidos} pedidos ya estaban archivados.')
+    for err in errores:
+        messages.error(request, err)
+
+    return redirect('ventas:mercadolibre_orders')
 
 
 # ─── Tablero de revision: items ML sin vinculo ─────────────────
 @login_required
 @permiso_required('ventas.crear')
 def mercadolibre_pending_items(request):
-    """Tablero de revision: items ML sin vinculo a Modelo local."""
+    """Tablero de revisión y mapeo de publicaciones de Mercado Libre a Modelos locales."""
     from .models import MLPendingItem, ModeloMercadoLibre
     from produccion.models import Modelo
+    from django.db.models import Count
 
-    items = MLPendingItem.objects.filter(resolved=False).select_related('suggested_modelo')
+    # Escaneo dinámico de órdenes recientes para poblar items sin mapear
+    try:
+        cfg = MLPullConfig.from_db()
+        cache_key = 'ml_pending_items_scan_v3'
+        if not cache.get(cache_key):
+            data = ml_pull_orders(cfg, limit=100)
+            orders = data.get('orders') or []
+            linked_item_ids = set(ModeloMercadoLibre.objects.values_list('ml_item_id', flat=True))
 
-    if request.method == 'POST' and 'resolve_item' in request.POST:
-        item_id = request.POST.get('item_id', '')
-        modelo_id = request.POST.get('modelo_id', '')
-        if item_id and modelo_id:
+            for order in orders:
+                oid = str(order.get('ml_order_id', ''))
+                raw_json = order.get('raw_json') or {}
+                for row in raw_json.get('order_items') or []:
+                    it = row.get('item') or {}
+                    item_id = str(it.get('id', '') or '')
+                    if item_id and item_id not in linked_item_ids:
+                        title = it.get('title') or ''
+                        qty = row.get('quantity') or 1
+                        unit_price = row.get('unit_price') or 0
+                        MLPendingItem.objects.get_or_create(
+                            ml_order_id=oid,
+                            ml_item_id=item_id,
+                            defaults={
+                                'ml_item_title': title,
+                                'quantity': qty,
+                                'unit_price': unit_price,
+                            }
+                        )
+            cache.set(cache_key, True, 120)  # cachear escaneo por 2 minutos
+    except Exception:
+        pass
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        ml_item_id = request.POST.get('ml_item_id', '').strip()
+        modelo_id = request.POST.get('modelo_id', '').strip()
+
+        if action == 'unlink' and ml_item_id:
+            ModeloMercadoLibre.objects.filter(ml_item_id=ml_item_id).delete()
+            MLPendingItem.objects.filter(ml_item_id=ml_item_id).update(resolved=False)
+            messages.success(request, f'Vínculo eliminado para la publicación {ml_item_id}.')
+            return redirect('ventas:mercadolibre_pending_items')
+
+        if action == 'link' and ml_item_id and modelo_id:
             try:
-                item = MLPendingItem.objects.get(pk=item_id, resolved=False)
                 modelo = Modelo.objects.get(pk=modelo_id)
-                ModeloMercadoLibre.objects.get_or_create(
-                    ml_item_id=item.ml_item_id,
+                ModeloMercadoLibre.objects.update_or_create(
+                    ml_item_id=ml_item_id,
                     defaults={
                         'modelo': modelo,
-                        'notas': f'Vinculado desde tablero. Order: {item.ml_order_id}',
+                        'notas': 'Vinculado desde el panel interactivo.',
                     },
                 )
-                item.resolved = True
-                item.suggested_modelo = modelo
-                item.save()
-                messages.success(request, f'Item {item.ml_item_id} vinculado a {modelo}.')
-            except (MLPendingItem.DoesNotExist, Modelo.DoesNotExist) as e:
-                messages.error(request, str(e))
+                MLPendingItem.objects.filter(ml_item_id=ml_item_id).update(
+                    resolved=True,
+                    suggested_modelo=modelo,
+                )
+                messages.success(request, f'Publicación {ml_item_id} vinculada exitosamente a {modelo}.')
+            except Modelo.DoesNotExist:
+                messages.error(request, 'El modelo seleccionado no existe.')
             except Exception as e:
                 messages.error(request, f'Error al vincular: {e}')
-        return redirect('ventas:mercadolibre_pending_items')
+            return redirect('ventas:mercadolibre_pending_items')
 
-    modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre')
+    # Obtener items únicos pendientes (agrupados por ml_item_id)
+    pending_qs = (
+        MLPendingItem.objects.filter(resolved=False)
+        .values('ml_item_id', 'ml_item_title')
+        .annotate(total_qty=Count('ml_order_id'))
+        .order_by('-total_qty')
+    )
 
-    # Auto-suggest by keyword matching on title
-    items_with_suggestions = []
-    for item in items:
+    # Obtener modelos únicos por nombre y color
+    modelos_qs = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'color')
+    modelos = []
+    seen_modelos = set()
+    for m in modelos_qs:
+        key = (m.nombre.strip().lower(), m.color.strip().lower())
+        if key not in seen_modelos:
+            seen_modelos.add(key)
+            modelos.append(m)
+
+    pending_items = []
+    for p in pending_qs:
+        item_id = p['ml_item_id']
+        title = p['ml_item_title'] or ''
         suggested = None
-        if item.ml_item_title and not item.suggested_modelo_id:
-            keywords = item.ml_item_title.lower().split()
+        if title:
+            keywords = title.lower().split()
             for kw in keywords:
                 if len(kw) < 3:
                     continue
-                match = Modelo.objects.filter(
-                    is_deleted=False,
-                    nombre__icontains=kw,
-                ).first()
+                match = Modelo.objects.filter(is_deleted=False, nombre__icontains=kw).first()
                 if match:
-                    suggested = match
-                    break
-            if not suggested:
-                # Try matching color names from title
-                for color_word in ['negro', 'blanco', 'rojo', 'azul', 'verde', 'gris', 'rosa', 'lila', 'bordo']:
-                    if color_word in item.ml_item_title.lower():
-                        match = Modelo.objects.filter(
-                            is_deleted=False,
-                            color__icontains=color_word,
-                        ).first()
-                        if match:
-                            suggested = match
+                    # Encontrar el modelo representativo en la lista filtrada
+                    for mod in modelos:
+                        if mod.nombre.strip().lower() == match.nombre.strip().lower() and mod.color.strip().lower() == match.color.strip().lower():
+                            suggested = mod
                             break
-        items_with_suggestions.append({
-            'item': item,
-            'suggested': suggested or item.suggested_modelo,
+                    if suggested:
+                        break
+            if not suggested:
+                for color_word in ['negro', 'blanco', 'rojo', 'azul', 'verde', 'gris', 'rosa', 'lila', 'bordo']:
+                    if color_word in title.lower():
+                        match = Modelo.objects.filter(is_deleted=False, color__icontains=color_word).first()
+                        if match:
+                            for mod in modelos:
+                                if mod.nombre.strip().lower() == match.nombre.strip().lower() and mod.color.strip().lower() == match.color.strip().lower():
+                                    suggested = mod
+                                    break
+                            if suggested:
+                                break
+
+        pending_items.append({
+            'ml_item_id': item_id,
+            'ml_item_title': title,
+            'suggested': suggested,
+            'total_qty': p['total_qty'],
         })
 
+    # Obtener publicaciones ya vinculadas (mapeadas)
+    linked_items = ModeloMercadoLibre.objects.select_related('modelo').all().order_by('ml_item_id')
+
     return render(request, 'ventas/ml_pending_items.html', {
-        'items_with_suggestions': items_with_suggestions,
+        'pending_items': pending_items,
+        'linked_items': linked_items,
         'modelos': modelos,
     })
 
@@ -541,9 +665,9 @@ def woo_pending_count_api(request):
 def ml_pending_count_api(request):
     """
     API lightweight (GET). Retorna JSON con la cantidad de items
-    pendientes de vínculo + reclamos abiertos en Mercado Libre.
+    pendientes de vínculo + reclamos abiertos + órdenes de Mercado Libre sin importar.
 
-    Solo consulta DB local (no golpea el plugin WP). Cachea 5 min.
+    Cachea 5 min.
     """
     cached = cache.get('ml_pending_count')
     if cached is not None:
@@ -551,7 +675,7 @@ def ml_pending_count_api(request):
 
     # Check if ML is configured
     try:
-        MLPullConfig.from_db()
+        cfg = MLPullConfig.from_db()
     except MLPullError:
         result = {'count': 0, 'has_pending': False, 'error': 'not_configured'}
         cache.set('ml_pending_count', result, 300)
@@ -559,6 +683,7 @@ def ml_pending_count_api(request):
 
     pending_items_count = 0
     open_claims_count = 0
+    pending_orders_count = 0
 
     try:
         pending_items_count = MLPendingItem.objects.filter(resolved=False).count()
@@ -572,13 +697,116 @@ def ml_pending_count_api(request):
     except Exception:
         pass
 
-    total = pending_items_count + open_claims_count
+    try:
+        data = ml_pull_orders(cfg, offset=0, limit=1)
+        pending_orders_count = data.get('total', 0)
+    except Exception:
+        pass
+
+    total = pending_items_count + open_claims_count + pending_orders_count
 
     result = {
         'count': total,
         'has_pending': total > 0,
         'pending_items_count': pending_items_count,
         'open_claims_count': open_claims_count,
+        'pending_orders_count': pending_orders_count,
     }
     cache.set('ml_pending_count', result, 300)  # 5 min TTL
     return JsonResponse(result)
+
+
+@login_required
+def mercadolibre_claims_list(request):
+    """Muestra lista de reclamos y mensajes de Mercado Libre."""
+    claims = MLOrderClaim.objects.select_related('pedido').order_by('-date_created')
+    messages_qs = MLOrderMessage.objects.select_related('pedido').order_by('-date_created')
+
+    active_only = request.GET.get('active', '1') == '1'
+    if active_only:
+        claims = claims.filter(status__in=['open', 'under_review'])
+        messages_qs = messages_qs.filter(is_unread=True)
+
+    return render(request, 'ventas/mercadolibre_reclamos.html', {
+        'claims': claims,
+        'messages': messages_qs,
+        'active_only': active_only,
+    })
+
+
+@login_required
+@permiso_required('ventas.crear')
+def woocommerce_pending_items(request):
+    """Tablero de revisión y mapeo de publicaciones WooCommerce a Modelos locales."""
+    from produccion.models import Modelo
+
+    try:
+        cfg = WooConfig.from_db()
+    except WooError as e:
+        messages.error(request, f'WooCommerce: {e}')
+        return redirect('ventas:importaciones_hub')
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        sku = request.POST.get('sku', '').strip()
+        modelo_id = request.POST.get('modelo_id', '').strip()
+
+        if action == 'unlink' and sku:
+            Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
+            messages.success(request, f'Vínculo eliminado para el SKU {sku}.')
+            return redirect('ventas:woocommerce_pending_items')
+
+        if action == 'link' and sku and modelo_id:
+            try:
+                modelo = Modelo.objects.get(pk=modelo_id)
+                # Opcionalmente quitar de otros modelos que tengan este SKU para mantener unicidad
+                Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
+                modelo.woocommerce_sku = sku
+                modelo.save()
+                messages.success(request, f'SKU {sku} vinculado exitosamente a {modelo}.')
+            except Modelo.DoesNotExist:
+                messages.error(request, 'El modelo seleccionado no existe.')
+            return redirect('ventas:woocommerce_pending_items')
+
+    # Pull de órdenes recientes para escanear SKUs sin mapear
+    pending_items = []
+    try:
+        cache_key = 'woo_pending_items_scan'
+        cached_pending = cache.get(cache_key)
+        if cached_pending is None:
+            orders, hdr = list_orders(cfg, page=1, per_page=50, order='desc', orderby='date')
+            mapped_skus = set(Modelo.objects.exclude(woocommerce_sku='').values_list('woocommerce_sku', flat=True))
+
+            unmapped_map = {}
+            for o in orders:
+                for line in o.get('line_items') or []:
+                    sku = (line.get('sku') or '').strip()
+                    if sku and sku not in mapped_skus:
+                        title = line.get('name') or 'Producto WooCommerce'
+                        if sku not in unmapped_map:
+                            unmapped_map[sku] = {
+                                'sku': sku,
+                                'title': title,
+                                'count': 0,
+                            }
+                        unmapped_map[sku]['count'] += int(line.get('quantity') or 1)
+
+            cached_pending = list(unmapped_map.values())
+            cache.set(cache_key, cached_pending, 120)  # cachear por 2 min
+
+        pending_items = cached_pending
+    except Exception as e:
+        messages.warning(request, f'No se pudieron escanear pedidos de WooCommerce: {e}')
+
+    # Modelos locales ordenados para seleccionar en el dropdown
+    modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'color', 'talle')
+
+    # Modelos ya vinculados a WooCommerce
+    linked_items = Modelo.objects.filter(is_deleted=False).exclude(woocommerce_sku='').order_by('nombre', 'color', 'talle')
+
+    return render(request, 'ventas/woo_pending_items.html', {
+        'pending_items': pending_items,
+        'linked_items': linked_items,
+        'modelos': modelos,
+        'cfg': cfg,
+    })

@@ -420,13 +420,46 @@ function toggleExpandableRow(rowId) {
     var content = tr.querySelector('.expandable-row-content');
     if (!content) return;
 
+    var mainTr = tr.previousElementSibling;
     var isCollapsed = tr.classList.contains('hidden');
 
     if (isCollapsed) {
+        // Collapse all other active/expanded rows first
+        var activeDetails = document.querySelectorAll('tr.row-expanded-detail');
+        activeDetails.forEach(function(otherTr) {
+            if (otherTr.id !== rowId) {
+                var otherContent = otherTr.querySelector('.expandable-row-content');
+                var otherMainTr = otherTr.previousElementSibling;
+                
+                if (otherContent) {
+                    otherContent.style.maxHeight = otherContent.scrollHeight + "px";
+                    otherContent.offsetHeight; // reflow
+                    otherContent.classList.remove('expanded');
+                    otherContent.style.maxHeight = '0px';
+                }
+                
+                if (otherMainTr) otherMainTr.classList.remove('row-expanded-main');
+                otherTr.classList.remove('row-expanded-detail');
+                
+                (function(t) {
+                    setTimeout(function() {
+                        if (t && t.querySelector('.expandable-row-content') && !t.querySelector('.expandable-row-content').classList.contains('expanded')) {
+                            t.classList.add('hidden');
+                        }
+                    }, 300);
+                })(otherTr);
+            }
+        });
+
+        // Expand target row
         tr.classList.remove('hidden');
         content.offsetHeight; // reflow
         content.classList.add('expanded');
         content.style.maxHeight = content.scrollHeight + "px";
+        
+        if (mainTr) mainTr.classList.add('row-expanded-main');
+        tr.classList.add('row-expanded-detail');
+        
         setTimeout(function() {
             if (content.classList.contains('expanded')) {
                 content.style.maxHeight = 'none';
@@ -437,6 +470,10 @@ function toggleExpandableRow(rowId) {
         content.offsetHeight; // reflow
         content.classList.remove('expanded');
         content.style.maxHeight = '0px';
+        
+        if (mainTr) mainTr.classList.remove('row-expanded-main');
+        tr.classList.remove('row-expanded-detail');
+        
         setTimeout(function() {
             if (!content.classList.contains('expanded')) {
                 tr.classList.add('hidden');
@@ -929,7 +966,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- Botón Mercado Libre (izquierda) -->
     <a id="ml-floating-btn"
        href="{% url 'ventas:mercadolibre_orders' %}"
-       style="display:none; align-items:center; gap:10px; padding:12px 20px;
+       style="display:none; align-items:center; padding:12px 20px;
               background:linear-gradient(135deg,#ffe600,#f59e0b);
               color:#1a1a2e; border-radius:9999px; font-size:14px; font-weight:700;
               box-shadow:0 4px 12px rgba(255,230,0,0.5);
@@ -937,17 +974,13 @@ document.addEventListener('DOMContentLoaded', function() {
               animation:ml-pulse 2s ease-in-out infinite;"
        onmouseover="this.style.transform='scale(1.05)';this.style.boxShadow='0 6px 20px rgba(255,230,0,0.7)';"
        onmouseout="this.style.transform='';this.style.boxShadow='';">
-        <i class="fas fa-handshake text-lg"></i>
-        <span class="text-xs opacity-80">Mercado Libre</span>
-        <span id="ml-floating-badge"
-              class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full
-                     bg-white text-yellow-700 text-xs font-bold">0</span>
+        <span>ML (<span id="ml-floating-badge">0</span>)</span>
     </a>
 
     <!-- Botón WooCommerce (derecha) -->
     <a id="woo-floating-btn"
        href="{% url 'ventas:woocommerce_orders' %}"
-       style="display:none; align-items:center; gap:10px; padding:12px 20px;
+       style="display:none; align-items:center; padding:12px 20px;
               background:linear-gradient(135deg,#7c3aed,#6d28d9);
               color:#fff; border-radius:9999px; font-size:14px; font-weight:700;
               box-shadow:0 4px 12px rgba(124,58,237,0.5);
@@ -955,11 +988,7 @@ document.addEventListener('DOMContentLoaded', function() {
               animation:woo-pulse 2s ease-in-out infinite;"
        onmouseover="this.style.transform='scale(1.05)';this.style.boxShadow='0 6px 20px rgba(124,58,237,0.7)';"
        onmouseout="this.style.transform='';this.style.boxShadow='';">
-        <i class="fab fa-wordpress text-lg"></i>
-        <span class="text-xs opacity-80">WooCommerce</span>
-        <span id="woo-floating-badge"
-              class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full
-                     bg-white text-purple-700 text-xs font-bold">0</span>
+        <span>Web (<span id="woo-floating-badge">0</span>)</span>
     </a>
 
 </div>
@@ -1045,6 +1074,21 @@ document.addEventListener('DOMContentLoaded', function() {
     opacity: 1;
     padding-top: 2rem !important; /* py-8 is 2rem */
     padding-bottom: 2rem !important;
+}
+/* Highlight active/expanded row and its detail content */
+tr.row-expanded-main td {
+    box-shadow: inset 0 2.5px 0 0 #4f46e5 !important;
+    background-color: rgba(79, 70, 229, 0.04) !important;
+}
+tr.row-expanded-main td:first-child {
+    box-shadow: inset 2.5px 2.5px 0 0 #4f46e5 !important;
+}
+tr.row-expanded-main td:last-child {
+    box-shadow: inset -2.5px 2.5px 0 0 #4f46e5 !important;
+}
+
+tr.row-expanded-detail .expandable-row-content {
+    box-shadow: inset 2.5px 0 0 0 #4f46e5, inset -2.5px 0 0 0 #4f46e5, inset 0 -2.5px 0 0 #4f46e5 !important;
 }
 </style>
 {% endblock %}

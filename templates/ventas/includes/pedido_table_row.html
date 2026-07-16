@@ -318,7 +318,9 @@
                                     </h4>
                                     <div class="space-y-2">
                                         {% if p.accion_entregar %}
-                                        <form method="post" action="{% url 'ventas:pedido_marcar_entregado' p.pk %}" onclick="event.stopPropagation()" class="rounded-lg border border-green-200 bg-green-50/60 p-3 transition">
+                                        <form method="post" action="{% url 'ventas:pedido_marcar_entregado' p.pk %}" 
+                                              onsubmit="return confirm('{% if not p.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ p.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');"
+                                              onclick="event.stopPropagation()" class="rounded-lg border border-green-200 bg-green-50/60 p-3 transition">
                                             {% csrf_token %}
                                             <input type="hidden" name="next" value="{% url 'ventas:dashboard' %}">
                                             <div class="flex items-center gap-2 mb-2">
@@ -328,7 +330,7 @@
                                             <p class="text-[10px] text-slate-500 mb-2 leading-snug">Entrega en local o retiro personal. Marca el pedido como finalizado.</p>
                                             <div class="flex items-center gap-2">
                                                 <button type="submit" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1" style="background-color: #16a34a; border-color: #16a34a;" onmouseover="this.style.backgroundColor='#15803d'" onmouseout="this.style.backgroundColor='#16a34a'">
-                                                    <i class="fas fa-check-circle mr-1"></i>Entregar
+                                                    <i class="fas fa-check-circle mr-1"></i>{% if p.esta_abonado %}Entregar{% else %}Entregar y Pagado{% endif %}
                                                 </button>
                                             </div>
                                         </form>
@@ -348,7 +350,7 @@
                                                 <select name="metodo_pago" class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px] focus:ring-1 focus:ring-indigo-500 outline-none">
                                                     <option value="">— Método —</option>
                                                     {% for mp in metodos_pago %}
-                                                    <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                                                    <option value="{{ mp.pk }}" {% if mp.nombre == "Efectivo/Transferencia" %}selected{% endif %}>{{ mp.nombre }}</option>
                                                     {% endfor %}
                                                 </select>
                                                 <button type="submit" class="text-[11px] font-bold px-3 py-1 rounded transition text-white shadow-md ring-1 cursor-pointer" style="background-color:#4f46e5;border-color:#4f46e5;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'">

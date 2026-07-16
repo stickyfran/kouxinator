@@ -1,98 +1,306 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Items ML pendientes de vínculo — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-link mr-2"></i> Mercado Libre / <span class="text-slate-500">Items pendientes</span>{% endblock %}
+{% block title %}Vincular Publicaciones ML — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-link mr-2 text-indigo-500"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> /
+<a href="{% url 'ventas:mercadolibre_orders' %}" class="hover:text-slate-700">Mercado Libre</a> / Mapeo de Publicaciones
+{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
-        <div class="flex items-center justify-between mb-6">
-            <div>
-                <h1 class="text-2xl font-bold text-slate-800">Items de Mercado Libre sin vínculo</h1>
-                <p class="text-slate-500 text-sm mt-1">
-                    Estos items de pedidos ML no tienen un <strong>Modelo</strong> local vinculado.
-                    Vinculalos para que puedan importarse automáticamente.
-                </p>
-            </div>
-            <div class="flex items-center gap-3">
-                {% if items_with_suggestions %}
-                <form method="post" action="{% url 'ventas:mercadolibre_retry_import' %}" class="inline">
-                    {% csrf_token %}
-                    <button type="submit" class="text-xs font-bold bg-emerald-600 text-white px-3 py-2 rounded-lg hover:bg-emerald-700 transition">
-                        <i class="fas fa-sync-alt mr-1"></i>Reintentar importación
-                    </button>
-                </form>
-                {% endif %}
-                <a href="{% url 'ventas:mercadolibre_orders' %}" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
-                    <i class="fas fa-arrow-left mr-1"></i> Volver a órdenes ML
-                </a>
-            </div>
+<div class="max-w-6xl mx-auto flex flex-col gap-6">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-link text-indigo-500"></i> Mapeo de Publicaciones Mercado Libre
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Asociá las publicaciones de Mercado Libre (IDs de item) con tus <strong>Modelos</strong> locales de producción para poder importar las ventas automáticamente.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <form method="post" action="{% url 'ventas:mercadolibre_retry_import' %}" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="text-xs font-bold bg-emerald-600 text-white px-3.5 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm">
+                    <i class="fas fa-sync-alt mr-1"></i>Reintentar importación
+                </button>
+            </form>
+            <a href="{% url 'ventas:mercadolibre_orders' %}" class="text-xs text-indigo-600 hover:underline font-semibold">
+                <i class="fas fa-arrow-left mr-1"></i> Volver a órdenes
+            </a>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <div class="flex border-b border-slate-200">
+        <button type="button" onclick="switchTab('pending')" id="tab-btn-pending" class="px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-indigo-600 text-indigo-600">
+            Pendientes de Vínculo ({{ pending_items|length }})
+        </button>
+        <button type="button" onclick="switchTab('linked')" id="tab-btn-linked" class="px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-transparent text-slate-500 hover:text-slate-700">
+            Publicaciones Vinculadas ({{ linked_items|length }})
+        </button>
+    </div>
+
+    <!-- Tab: Pending -->
+    <div id="tab-content-pending" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+            <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Publicaciones no mapeadas de ventas recientes</h2>
         </div>
 
-        {% if items_with_suggestions %}
+        {% if pending_items %}
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-3 text-left">ML Order ID</th>
-                        <th class="px-4 py-3 text-left">Item ID</th>
-                        <th class="px-4 py-3 text-left">Título</th>
-                        <th class="px-4 py-3 text-center">Cantidad</th>
-                        <th class="px-4 py-3 text-right">Precio</th>
-                        <th class="px-4 py-3 text-center">Acción</th>
+                        <th class="px-4 py-3 text-left w-36">ID Publicación</th>
+                        <th class="px-4 py-3 text-left">Título (Último reporte)</th>
+                        <th class="px-4 py-3 text-center w-28">Ventas afec.</th>
+                        <th class="px-4 py-3 text-left w-80">Mapear a Modelo Local</th>
+                        <th class="px-4 py-3 text-right"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    {% for is in items_with_suggestions %}
-                    {% with item=is.item suggested=is.suggested %}
-                    <tr class="hover:bg-slate-50/60 transition">
-                        <td class="px-4 py-3 font-mono text-xs text-indigo-600">
-                            <a href="{% url 'ventas:mercadolibre_orders' %}?q={{ item.ml_order_id }}" class="hover:underline">
-                                #{{ item.ml_order_id }}
+                    {% for p in pending_items %}
+                    <tr class="hover:bg-slate-50/50 transition duration-150">
+                        <td class="px-4 py-3 font-mono text-xs">
+                            <a href="https://articulo.mercadolibre.com.ar/MLA-{{ p.ml_item_id|slice:"3:" }}" target="_blank" class="text-indigo-600 hover:underline flex items-center gap-1">
+                                {{ p.ml_item_id }} <i class="fas fa-external-link-alt text-[9px]"></i>
                             </a>
                         </td>
-                        <td class="px-4 py-3 font-mono text-xs">{{ item.ml_item_id }}</td>
-                        <td class="px-4 py-3 text-slate-700 font-medium">{{ item.ml_item_title|default:"—" }}</td>
-                        <td class="px-4 py-3 text-center">{{ item.quantity }}</td>
-                        <td class="px-4 py-3 text-right font-bold tabular-nums text-emerald-700">
-                            ${{ item.unit_price|floatformat:2 }}
+                        <td class="px-4 py-3 font-medium text-slate-700">
+                            {{ p.ml_item_title|default:"(Sin título)" }}
                         </td>
                         <td class="px-4 py-3 text-center">
-                            <form method="POST" class="inline-flex items-center gap-2" onsubmit="return confirm('¿Vincular este item al modelo seleccionado?')">
+                            <span class="inline-flex items-center justify-center bg-rose-50 text-rose-700 text-xs font-bold rounded-full w-6 h-6 border border-rose-200">
+                                {{ p.total_qty }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <form method="POST" action="" class="flex items-center gap-2 m-0">
                                 {% csrf_token %}
-                                <input type="hidden" name="resolve_item" value="1">
-                                <input type="hidden" name="item_id" value="{{ item.pk }}">
-                                <select name="modelo_id" required class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                                    <option value="">Seleccionar...</option>
-                                    {% for m in modelos %}
-                                    <option value="{{ m.pk }}" {% if suggested and suggested.pk == m.pk %}selected{% endif %}>
-                                        {{ m.nombre }} ({{ m.talle|default:"—" }} {{ m.color|default:"—" }})
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                {% if suggested %}
-                                <span class="text-xs text-emerald-600 font-medium">💡 Sugerido</span>
+                                <input type="hidden" name="action" value="link">
+                                <input type="hidden" name="ml_item_id" value="{{ p.ml_item_id }}">
+                                
+                                <!-- Custom Interactive Autocomplete Dropdown -->
+                                <div class="relative w-72 custom-select-container">
+                                    <input type="text" placeholder="Buscar modelo..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off"
+                                           {% if p.suggested %}value="{{ p.suggested.nombre }} ({{ p.suggested.color|default:"—" }})"{% endif %}>
+                                    <input type="hidden" name="modelo_id" required class="custom-select-value" {% if p.suggested %}value="{{ p.suggested.pk }}"{% endif %}>
+                                    
+                                    <div class="custom-select-dropdown hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg">
+                                        <div class="p-1 divide-y divide-slate-50">
+                                            {% for m in modelos %}
+                                            <div class="custom-select-item px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer rounded transition" data-value="{{ m.pk }}">
+                                                {{ m.nombre }} ({{ m.color|default:"—" }})
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if p.suggested %}
+                                <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">💡 Sugerido</span>
                                 {% endif %}
-                                <button type="submit" class="text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
-                                    Vincular
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                                <button type="submit" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition shadow-sm">
+                                    Guardar Vínculo
                                 </button>
                             </form>
                         </td>
                     </tr>
-                    {% endwith %}
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        <p class="text-xs text-slate-400 mt-4">{{ items_with_suggestions|length }} item(s) pendiente(s).</p>
         {% else %}
-        <div class="text-center py-12">
-            <i class="fas fa-check-circle text-emerald-400 text-5xl mb-4"></i>
-            <h3 class="text-lg font-semibold text-slate-700">No hay items pendientes</h3>
-            <p class="text-slate-500 mt-1">Todos los items de Mercado Libre están vinculados correctamente.</p>
+        <div class="p-12 text-center text-slate-500">
+            <i class="fas fa-check-circle text-emerald-500 text-4xl mb-3"></i>
+            <h3 class="font-bold text-slate-800">¡Todo al día!</h3>
+            <p class="text-xs text-slate-500 mt-1">No hay publicaciones de Mercado Libre pendientes de mapear.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Tab: Linked (Mapped) -->
+    <div id="tab-content-linked" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+            <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Publicaciones ya concretadas y vinculadas</h2>
+        </div>
+
+        {% if linked_items %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 text-left w-36">ID Publicación</th>
+                        <th class="px-4 py-3 text-left">Modelo Local Vinculado</th>
+                        <th class="px-4 py-3 text-left">Notas</th>
+                        <th class="px-4 py-3 text-right w-80">Re-mapear / Modificar Vínculo</th>
+                        <th class="px-4 py-3 text-right"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for l in linked_items %}
+                    <tr class="hover:bg-slate-50/50 transition duration-150">
+                        <td class="px-4 py-3 font-mono text-xs">
+                            <a href="https://articulo.mercadolibre.com.ar/MLA-{{ l.ml_item_id|slice:"3:" }}" target="_blank" class="text-indigo-600 hover:underline flex items-center gap-1">
+                                {{ l.ml_item_id }} <i class="fas fa-external-link-alt text-[9px]"></i>
+                            </a>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-800">
+                            {{ l.modelo.nombre }} ({{ l.modelo.color|default:"—" }})
+                        </td>
+                        <td class="px-4 py-3 text-slate-500 text-xs">
+                            {{ l.notas|default:"—" }}
+                        </td>
+                        <td class="px-4 py-3">
+                            <form method="POST" action="" class="flex items-center gap-2 m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="link">
+                                <input type="hidden" name="ml_item_id" value="{{ l.ml_item_id }}">
+                                
+                                <!-- Custom Interactive Autocomplete Dropdown -->
+                                <div class="relative w-72 custom-select-container">
+                                    <input type="text" placeholder="Buscar modelo..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off"
+                                           value="{{ l.modelo.nombre }} ({{ l.modelo.color|default:"—" }})">
+                                    <input type="hidden" name="modelo_id" required class="custom-select-value" value="{{ l.modelo.pk }}">
+                                    
+                                    <div class="custom-select-dropdown hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg">
+                                        <div class="p-1 divide-y divide-slate-50">
+                                            {% for m in modelos %}
+                                            <div class="custom-select-item px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer rounded transition" data-value="{{ m.pk }}">
+                                                {{ m.nombre }} ({{ m.color|default:"—" }})
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap flex gap-2 justify-end">
+                                <button type="submit" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition shadow-sm">
+                                    Actualizar
+                                </button>
+                            </form>
+                            <form method="POST" action="" class="inline m-0" onsubmit="return confirm('¿Eliminar el vínculo de esta publicación?')">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="unlink">
+                                <input type="hidden" name="ml_item_id" value="{{ l.ml_item_id }}">
+                                <button type="submit" class="text-xs font-bold text-red-600 hover:text-red-800 border border-red-200 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition">
+                                    Eliminar
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-12 text-center text-slate-500">
+            <i class="fas fa-link-slash text-slate-400 text-4xl mb-3"></i>
+            <h3 class="font-bold text-slate-800">Sin mapeos activos</h3>
+            <p class="text-xs text-slate-500 mt-1">Aún no se ha guardado ninguna vinculación en el sistema.</p>
         </div>
         {% endif %}
     </div>
 </div>
+
+<script>
+// ── Tabs controller ──
+function switchTab(tabId) {
+    const tabPendingBtn = document.getElementById('tab-btn-pending');
+    const tabLinkedBtn = document.getElementById('tab-btn-linked');
+    const contentPending = document.getElementById('tab-content-pending');
+    const contentLinked = document.getElementById('tab-content-linked');
+
+    if (tabId === 'pending') {
+        tabPendingBtn.className = "px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-indigo-600 text-indigo-600";
+        tabLinkedBtn.className = "px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-transparent text-slate-500 hover:text-slate-700";
+        contentPending.classList.remove('hidden');
+        contentLinked.classList.add('hidden');
+    } else {
+        tabLinkedBtn.className = "px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-indigo-600 text-indigo-600";
+        tabPendingBtn.className = "px-6 py-2.5 font-bold text-sm border-b-2 transition duration-200 border-transparent text-slate-500 hover:text-slate-700";
+        contentLinked.classList.remove('hidden');
+        contentPending.classList.add('hidden');
+    }
+}
+
+// ── Custom Interactive Dropdown logic ──
+document.addEventListener('DOMContentLoaded', () => {
+    // Show/hide logic
+    document.querySelectorAll('.custom-select-search').forEach(input => {
+        const container = input.closest('.custom-select-container');
+        const dropdown = container.querySelector('.custom-select-dropdown');
+        const items = dropdown.querySelectorAll('.custom-select-item');
+        const valueInput = container.querySelector('.custom-select-value');
+
+        // Toggle dropdown on click
+        input.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeAllDropdowns();
+            dropdown.classList.remove('hidden');
+        });
+
+        // Autocomplete filtering on type
+        input.addEventListener('input', () => {
+            const query = input.value.toLowerCase();
+            dropdown.classList.remove('hidden');
+            let hasMatches = false;
+
+            items.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                if (text.includes(query)) {
+                    item.classList.remove('hidden');
+                    hasMatches = true;
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+        });
+
+        // Select item on click
+        items.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                input.value = item.textContent.trim();
+                valueInput.value = item.getAttribute('data-value');
+                dropdown.classList.add('hidden');
+            });
+        });
+    });
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', () => {
+        closeAllDropdowns();
+    });
+
+    function closeAllDropdowns() {
+        document.querySelectorAll('.custom-select-dropdown').forEach(dropdown => {
+            dropdown.classList.add('hidden');
+        });
+    }
+});
+</script>
+
+<style>
+/* Helper styling for interactive select */
+.custom-select-dropdown::-webkit-scrollbar {
+    width: 6px;
+}
+.custom-select-dropdown::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+.custom-select-dropdown::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+.custom-select-dropdown::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+</style>
 {% endblock %}
