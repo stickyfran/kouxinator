@@ -1745,11 +1745,175 @@ def insumo_export(request):
     response['Content-Disposition'] = 'attachment; filename="insumos.csv"'
     response.write('\ufeff')
     writer = csv.writer(response, delimiter=';')
-    writer.writerow(['Nombre', 'Descripción', 'Unidad', 'Moneda', 'Costo Unitario', 'Costo ARS', 'Proveedor'])
+    writer.writerow(['ID', 'Nombre', 'Descripción', 'Unidad', 'Moneda', 'Costo Unitario', 'Costo ARS', 'Proveedor'])
     for i in insumos:
         costo_ars = i.costo_unitario * dolar if i.moneda == 'USD' else i.costo_unitario
-        writer.writerow([i.nombre, i.descripcion, i.get_unidad_medida_display(), i.moneda, i.costo_unitario, costo_ars, i.proveedor.nombre if i.proveedor else ''])
+        writer.writerow([i.id, i.nombre, i.descripcion, i.get_unidad_medida_display(), i.moneda, i.costo_unitario, costo_ars, i.proveedor.nombre if i.proveedor else ''])
     return response
+
+
+@login_required
+@permiso_required('insumos.editar')
+@require_POST
+def insumo_import(request):
+    csv_file = request.FILES.get('csv_file')
+    if not csv_file:
+        messages.error(request, 'No se seleccionó ningún archivo.')
+        return redirect('produccion:proveedor_list')
+
+    if not csv_file.name.endswith('.csv'):
+        messages.error(request, 'El archivo debe tener extensión .csv')
+        return redirect('produccion:proveedor_list')
+
+    try:
+        file_data = csv_file.read()
+        try:
+            content = file_data.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            try:
+                content = file_data.decode('latin-1')
+            except Exception as e:
+                messages.error(request, f'No se pudo decodificar el archivo: {e}')
+                return redirect('produccion:proveedor_list')
+
+        first_line = content.split('\n')[0] if content else ''
+        delimiter = ';'
+        if ',' in first_line and ';' not in first_line:
+            delimiter = ','
+
+        reader = csv.reader(content.splitlines(), delimiter=delimiter)
+        try:
+            headers = [h.strip().lower() for h in next(reader)]
+        except StopIteration:
+            messages.error(request, 'El archivo CSV está vacío.')
+            return redirect('produccion:proveedor_list')
+
+        def find_index(names):
+            for name in names:
+                if name in headers:
+                    return headers.index(name)
+            return -1
+
+        id_idx = find_index(['id'])
+        nombre_idx = find_index(['nombre', 'name'])
+        desc_idx = find_index(['descripción', 'descripcion', 'description'])
+        unidad_idx = find_index(['unidad', 'unit'])
+        moneda_idx = find_index(['moneda', 'currency'])
+        costo_idx = find_index(['costo unitario', 'costo_unitario', 'costo unit', 'costo'])
+        proveedor_idx = find_index(['proveedor', 'supplier'])
+
+        if nombre_idx == -1:
+            messages.error(request, 'No se encontró la columna "Nombre" en el CSV.')
+            return redirect('produccion:proveedor_list')
+
+        unidad_map = {
+            'unidad': 'UNIDAD',
+            'metro': 'METRO',
+            'kilogramo': 'KG',
+            'kg': 'KG',
+            'litro': 'LITRO',
+            'rollo': 'ROLLO',
+        }
+
+        creados = 0
+        actualizados = 0
+        errores = 0
+
+        with transaction.atomic():
+            for row in reader:
+                if not row or not any(row):
+                    continue
+                try:
+                    while len(row) < len(headers):
+                        row.append('')
+
+                    nombre = row[nombre_idx].strip()
+                    if not nombre:
+                        continue
+
+                    insumo = None
+                    if id_idx != -1 and row[id_idx].strip():
+                        try:
+                            insumo = Insumo.objects.filter(id=int(row[id_idx].strip())).first()
+                        except ValueError:
+                            pass
+
+                    if not insumo:
+                        insumo = Insumo.objects.filter(nombre__iexact=nombre).first()
+
+                    es_nuevo = insumo is None
+                    antes = None
+                    if not es_nuevo:
+                        antes = snapshot(insumo)
+                        precio_anterior = insumo.costo_unitario
+                        moneda_anterior = insumo.moneda
+                    else:
+                        insumo = Insumo(nombre=nombre)
+                        precio_anterior = Decimal('0')
+                        moneda_anterior = 'ARS'
+
+                    insumo.nombre = nombre
+                    if desc_idx != -1:
+                        insumo.descripcion = row[desc_idx].strip()
+
+                    if unidad_idx != -1:
+                        uni_str = row[unidad_idx].strip().lower()
+                        if uni_str in unidad_map:
+                            insumo.unidad_medida = unidad_map[uni_str]
+                        elif uni_str.upper() in ['UNIDAD', 'METRO', 'KG', 'LITRO', 'ROLLO']:
+                            insumo.unidad_medida = uni_str.upper()
+
+                    if moneda_idx != -1:
+                        mon_str = row[moneda_idx].strip().upper()
+                        if mon_str in ['ARS', 'USD']:
+                            insumo.moneda = mon_str
+
+                    if costo_idx != -1:
+                        costo_str = row[costo_idx].strip()
+                        if ',' in costo_str and '.' in costo_str:
+                            costo_str = costo_str.replace('.', '').replace(',', '.')
+                        elif ',' in costo_str:
+                            if delimiter == ';':
+                                costo_str = costo_str.replace(',', '.')
+                            else:
+                                costo_str = costo_str.replace(',', '.')
+                        try:
+                            insumo.costo_unitario = Decimal(costo_str)
+                        except Exception:
+                            pass
+
+                    if proveedor_idx != -1:
+                        prov_str = row[proveedor_idx].strip()
+                        if prov_str:
+                            proveedor = Proveedor.objects.filter(nombre__iexact=prov_str).first()
+                            if proveedor:
+                                insumo.proveedor = proveedor
+                        else:
+                            insumo.proveedor = None
+
+                    insumo.save()
+
+                    if es_nuevo:
+                        insumo.registrar_precio('Precio inicial por importación CSV')
+                        audit_crear(request, insumo)
+                        creados += 1
+                    else:
+                        if insumo.costo_unitario != precio_anterior or insumo.moneda != moneda_anterior:
+                            insumo.registrar_precio('Actualización de precio por importación CSV')
+                        audit_editar(request, insumo, antes)
+                        actualizados += 1
+                except Exception:
+                    errores += 1
+
+        msg = f'Importación completada: {creados} insumos creados, {actualizados} actualizados.'
+        if errores > 0:
+            msg += f' Hubo {errores} errores en filas del archivo.'
+        messages.success(request, msg)
+
+    except Exception as e:
+        messages.error(request, f'Error al procesar el archivo CSV: {e}')
+
+    return redirect('produccion:proveedor_list')
 
 
 # ─── Stock de Insumos ─────────────────────────────────────────

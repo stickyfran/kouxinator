@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% load widget_tweaks ventas_tags %}
 {% block title %}Pedido #{{ pedido.pk }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / #{{ pedido.pk }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-clipboard-list mr-2"></i> Ventas / <a href="{% url 'ventas:pedido_list' %}" class="hover:text-slate-700">Pedidos</a> / <span class="inline-flex items-center gap-1.5 align-middle"><span class="font-bold text-slate-800">Pedido #{{ pedido.pk }}</span>{% if pedido.canal %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="background:{{ pedido.canal.color }}22;color:{{ pedido.canal.color }};border-color:{{ pedido.canal.color }}55;"><i class="fas fa-satellite-dish text-[10px]"></i> {{ pedido.canal.nombre }}</span>{% endif %}{% if pedido.estado_logistico %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="background:{{ pedido.estado_logistico.color }}22;color:{{ pedido.estado_logistico.color }};border-color:{{ pedido.estado_logistico.color }}55;"><i class="fas {{ pedido.estado_logistico.icono }} text-[10px]"></i> {{ pedido.estado_logistico.nombre }}</span>{% endif %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0;"><i class="fas fa-calendar text-[10px]"></i> {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}</span></span>{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition border text-green-700 bg-green-50 border-green-200 hover:bg-green-100">
+    <i class="fas fa-file-alt"></i> Remito
+  </a>
+{% endblock %}
 {% block content %}
 <style>
 /* ═══════════════════════════════════════════════════════════════════
@@ -33,6 +38,83 @@
 body #app-main > section {
   contain: layout style;
   content-visibility: visible;
+}
+
+/* Inline Autocomplete & Chips (like venta_rapida) */
+.pd-autocomplete-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-top: 0.25rem;
+  background-color: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  z-index: 50;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+html.dark .pd-autocomplete-dropdown {
+  background-color: #1e293b;
+  border-color: #475569;
+}
+.pd-autocomplete-option {
+  padding: 0.625rem;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background-color 0.15s ease;
+  z-index: 50;
+}
+html.dark .pd-autocomplete-option {
+  border-bottom-color: #334155;
+}
+.pd-autocomplete-option:hover, .pd-autocomplete-option.highlighted {
+  background-color: #f0f0ff;
+}
+html.dark .pd-autocomplete-option:hover, html.dark .pd-autocomplete-option.highlighted {
+  background-color: #1e1b4b;
+}
+.vr-color-chips, .vr-talle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-color-chip, .vr-talle-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.vr-color-chip:hover, .vr-talle-chip:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+.vr-color-chip.active, .vr-talle-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+}
+.vr-talle-chip.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.chip-stock {
+  font-size: 0.625rem;
+  font-weight: 400;
+  opacity: 0.7;
+  margin-left: 0.25rem;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -392,8 +474,24 @@ body #app-main > section {
   }
   .pd-bottom-bar .pd-bar-amount { font-size: 1.125rem; }
   .pd-page { padding-bottom: 9rem; }
-  .pd-bar-actions { width: 100%; }
-  .pd-bar-actions .pd-bar-btn { width: 100%; justify-content: center; }
+  .pd-bar-actions {
+    width: 100%;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .pd-bar-actions > *, .pd-bar-actions form {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+  .pd-bar-actions .pd-bar-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -592,11 +690,31 @@ html.dark input.w-24, html.dark select.max-w-\[8rem\], html.dark select[name="mo
 html.dark .pd-panel { background: var(--pd-panel-bg); border-color: var(--pd-panel-border); }
 html.dark .pd-panel-header { color: #94a3b8; border-bottom-color: var(--pd-divider); }
 html.dark .pd-panel-header:hover { background: var(--pd-surface); }
-html.dark .pd-item-row.type-stock, html.dark .pd-item-row.type-custom, html.dark .pd-item-row.type-producir, html.dark .pd-item-row.type-arreglo { background: var(--pd-panel-bg); }
-html.dark .pd-item-row.type-stock .pd-card-header { background: #4f46e5; color: #fff; border-bottom-color: #6366f1; }
-html.dark .pd-item-row.type-custom .pd-card-header { background: #d97706; color: #fff; border-bottom-color: #f59e0b; }
-html.dark .pd-item-row.type-producir .pd-card-header { background: #9333ea; color: #fff; border-bottom-color: #a855f7; }
-html.dark .pd-item-row.type-arreglo .pd-card-header { background: #e11d48; color: #fff; border-bottom-color: #f43f5e; }
+html.dark .pd-item-row.type-stock { background: var(--pd-panel-bg); border-color: #312e81; }
+html.dark .pd-item-row.type-custom { background: var(--pd-panel-bg); border-color: #78350f; }
+html.dark .pd-item-row.type-producir { background: var(--pd-panel-bg); border-color: #581c87; }
+html.dark .pd-item-row.type-arreglo { background: var(--pd-panel-bg); border-color: #881337; }
+
+html.dark .pd-item-row.type-stock .pd-card-header {
+  background: var(--pd-type-stock-bg);
+  color: #a5b4fc;
+  border-bottom-color: #312e81;
+}
+html.dark .pd-item-row.type-custom .pd-card-header {
+  background: var(--pd-type-custom-bg);
+  color: #fde68a;
+  border-bottom-color: #78350f;
+}
+html.dark .pd-item-row.type-producir .pd-card-header {
+  background: var(--pd-type-producir-bg);
+  color: #e9d5ff;
+  border-bottom-color: #581c87;
+}
+html.dark .pd-item-row.type-arreglo .pd-card-header {
+  background: var(--pd-type-arreglo-bg);
+  color: #fecdd3;
+  border-bottom-color: #881337;
+}
 html.dark .pd-item-row .pd-card-footer, html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
 
 /* Price */
@@ -623,18 +741,57 @@ html.dark .pd-metodo-chip.active {
 }
 
 /* Add buttons — colorful filled style in dark mode */
-html.dark .pd-add-btn-stock { background: #4f46e5; color: #fff; border-color: #6366f1; }
-html.dark .pd-add-btn-stock:hover { background: #4338ca; }
-html.dark .pd-add-btn-stock:active { background: #3730a3; }
-html.dark .pd-add-btn-custom { background: #d97706; color: #fff; border-color: #f59e0b; }
-html.dark .pd-add-btn-custom:hover { background: #b45309; }
-html.dark .pd-add-btn-custom:active { background: #92400e; }
-html.dark .pd-add-btn-producir { background: #9333ea; color: #fff; border-color: #a855f7; }
-html.dark .pd-add-btn-producir:hover { background: #7e22ce; }
-html.dark .pd-add-btn-producir:active { background: #6b21a8; }
-html.dark .pd-add-btn-arreglo { background: #e11d48; color: #fff; border-color: #f43f5e; }
-html.dark .pd-add-btn-arreglo:hover { background: #be123c; }
-html.dark .pd-add-btn-arreglo:active { background: #9f1239; }
+html.dark .pd-add-btn-stock {
+  background: var(--pd-type-stock-bg);
+  color: #a5b4fc;
+  border-color: #312e81;
+}
+html.dark .pd-add-btn-stock:hover {
+  background: #232262;
+  border-color: #4338ca;
+}
+html.dark .pd-add-btn-stock:active {
+  background: #312e81;
+}
+
+html.dark .pd-add-btn-custom {
+  background: var(--pd-type-custom-bg);
+  color: #fde68a;
+  border-color: #78350f;
+}
+html.dark .pd-add-btn-custom:hover {
+  background: #542907;
+  border-color: #92400e;
+}
+html.dark .pd-add-btn-custom:active {
+  background: #78350f;
+}
+
+html.dark .pd-add-btn-producir {
+  background: var(--pd-type-producir-bg);
+  color: #e9d5ff;
+  border-color: #581c87;
+}
+html.dark .pd-add-btn-producir:hover {
+  background: #3c1680;
+  border-color: #7e22ce;
+}
+html.dark .pd-add-btn-producir:active {
+  background: #581c87;
+}
+
+html.dark .pd-add-btn-arreglo {
+  background: var(--pd-type-arreglo-bg);
+  color: #fecdd3;
+  border-color: #881337;
+}
+html.dark .pd-add-btn-arreglo:hover {
+  background: #5f0824;
+  border-color: #be123c;
+}
+html.dark .pd-add-btn-arreglo:active {
+  background: #881337;
+}
 
 /* Bottom bar */
 @media (max-width: 640px) {
@@ -921,33 +1078,6 @@ html.dark .delete-btn-cancel {
 }
 html.dark .delete-btn-cancel:hover { background: #475569; }
 </style>
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
-  <div class="sm:flex sm:items-start sm:justify-between gap-4">
-    <div class="min-w-0">
-      <h1 class="text-2xl sm:text-3xl font-bold text-slate-800">Pedido #{{ pedido.pk }}</h1>
-      <div class="mt-2.5 flex flex-wrap gap-2">
-        {% if pedido.canal %}<span class="pd-pill" style="background:{{ pedido.canal.color }}22;color:{{ pedido.canal.color }};border-color:{{ pedido.canal.color }}55;"><i class="fas fa-satellite-dish"></i> {{ pedido.canal.nombre }}</span>{% endif %}
-        {% if pedido.estado_logistico %}<span class="pd-pill" style="background:{{ pedido.estado_logistico.color }}22;color:{{ pedido.estado_logistico.color }};border-color:{{ pedido.estado_logistico.color }}55;"><i class="fas {{ pedido.estado_logistico.icono }}"></i> {{ pedido.estado_logistico.nombre }}</span>{% endif %}
-        {% if pedido.cliente %}<span class="pd-pill" style="background:#d1fae5;color:#047857;border-color:#a7f3d0;"><i class="fas fa-user"></i> {{ pedido.cliente.nombre }}</span>{% endif %}
-        <span class="pd-pill" style="background:#f1f5f9;color:#64748b;border-color:#e2e8f0;"><i class="fas fa-calendar"></i> {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}</span>
-      </div>
-    </div>
-    <div class="mt-4 sm:mt-0 flex flex-col items-stretch gap-3 sm:items-end">
-      {% with tp=pedido.total_pagado sp=pedido.saldo_pendiente %}{% if tp > 0 %}
-      <div class="flex flex-wrap justify-end gap-2">
-        <span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-700"><i class="fas fa-hand-holding-usd text-xs"></i> Pagado: ${{ tp|pesos }}</span>
-        {% if sp > 0 %}<span class="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-700"><i class="fas fa-calculator text-xs"></i> Restante: ${{ sp|pesos }}</span>{% else %}<span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700"><i class="fas fa-check-circle text-xs"></i> Pagado completo</span>{% endif %}
-      </div>{% endif %}
-      {% with bd=pedido.moneda_breakdown %}{% if bd.mixto or bd.solo_usd %}<div class="text-[10px] text-slate-400 text-right">{% if bd.mixto %}<span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full"><i class="fas fa-exchange-alt text-[8px]"></i> Mixto</span> <span class="ml-1">ARS {% format_breakdown bd tipo_cambio %}</span>{% elif bd.solo_usd %}Moneda: <strong>USD</strong>{% endif %}</div>{% endif %}{% endwith %}{% endwith %}
-      <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-        {% if pedido.estado_logistico.nombre != 'Cancelado' %}{% if pedido.estado_logistico.nombre == 'Finalizado' %}<span class="pd-action-btn" style="background:#d1fae5;color:#047857;border-color:#a7f3d0;"><i class="fas fa-check-circle"></i> Entregado</span>{% elif 'ventas.editar' in user_permisos %}<form method="post" action="{% url 'ventas:pedido_marcar_entregado' pedido.pk %}" onsubmit="return confirm('¿Confirmar entrega?');" class="m-0">{% csrf_token %}<button type="submit" class="pd-action-btn" style="background:#059669;color:#fff;border-color:#059669;"><i class="fas fa-handshake"></i> Marcar entregado</button></form>{% endif %}{% endif %}
-        <a href="#pedido-cambio" class="pd-action-btn" style="background:#fef3c7;color:#92400e;border-color:#fde68a;"><i class="fas fa-exchange-alt"></i> Cambio</a>
-        <a href="{% url 'ventas:pedido_remito' pedido.pk %}" target="_blank" class="pd-action-btn" style="background:#d1fae5;color:#065f46;border-color:#a7f3d0;"><i class="fas fa-file-alt"></i> Remito</a>
-        <button type="button" onclick="openDeleteModal()" class="pd-action-btn" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;"><i class="fas fa-trash"></i> Eliminar</button>
-      </div>
-    </div>
-  </div>
-</div>
 <form method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}" id="pedidoEditForm" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="edit_pedido" value="1"></form>
 <div class="pd-page"><div class="pd-grid"><div class="space-y-3">
 {% if pedido.estado_envio %}<div id="pedido-envio" class="pd-panel"><div class="pd-panel-header open" onclick="this.classList.toggle('open');var b=this.nextElementSibling;b.classList.toggle('open');"><i class="fas fa-shipping-fast" style="color:#0284c7;"></i><span>Flujo de Envio</span><span class="pd-panel-badge">{{ pedido.get_estado_envio_display }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-4">
@@ -957,12 +1087,13 @@ html.dark .delete-btn-cancel:hover { background: #475569; }
 {% if transiciones_posibles %}<div class="border-t border-slate-200 pt-4 space-y-2"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-forward text-indigo-500"></i> Siguiente paso</h4>{% for t in transiciones_posibles %}<form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}" class="pd-next-step-card {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/50 hover:border-green-300{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/50 hover:border-orange-300{% elif t.key == 'RECIBIDO_KOUX' %}border-emerald-200 bg-emerald-50/50 hover:border-emerald-300{% elif t.key == 'ENVIO_KOUX' %}border-purple-200 bg-purple-50/50 hover:border-purple-300{% elif t.key == 'CAMBIO_ENVIAR' %}border-amber-200 bg-amber-50/50 hover:border-amber-300{% else %}border-slate-200 bg-slate-50/50 hover:border-indigo-300{% endif %}">{% csrf_token %}<input type="hidden" name="nuevo_estado" value="{{ t.key }}"><div class="flex items-center gap-3 flex-wrap"><div class="flex items-center gap-2 shrink-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}bg-green-100{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}bg-orange-100{% elif t.key == 'RECIBIDO_KOUX' %}bg-emerald-100{% elif t.key == 'ENVIO_KOUX' %}bg-purple-100{% elif t.key == 'CAMBIO_ENVIAR' %}bg-amber-100{% else %}bg-slate-100{% endif %}">{% if t.key == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif t.key == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif t.key == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif t.key == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif t.key == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif t.key == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif t.key == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-arrow-right text-slate-500 text-sm"></i>{% endif %}</div><span class="text-sm font-bold text-slate-800">{{ t.label }}</span></div>{% if t.tramo %}<div class="w-24"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span><input type="text" inputmode="numeric" name="costo" value="{{ t.costo_std }}" data-pf class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right outline-none bg-white"></div></div>{% endif %}{% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}<div class="flex-1 min-w-36"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-barcode text-xs"></i></span><input type="text" name="numero_seguimiento" placeholder="N° de seguimiento..." class="w-full border border-slate-300 rounded-lg pl-7 pr-2 py-1.5 text-sm font-bold outline-none bg-white"></div></div>{% endif %}<button type="submit" class="pd-btn ml-auto" style="background:#4f46e5;color:#fff;"><i class="fas fa-arrow-right"></i> {{ t.label }}</button></div></form>{% endfor %}</div>{% endif %}
 </div></div></div>{% endif %}
 <div class="pd-add-row">
-  <button type="button" class="pd-add-btn pd-add-btn-stock" onclick="openAgregarItemModal('stock')"><i class="fas fa-box"></i> Stock</button>
-  <button type="button" class="pd-add-btn pd-add-btn-custom" onclick="openAgregarItemModal('libre')"><i class="fas fa-edit"></i> Libre</button>
-  <button type="button" class="pd-add-btn pd-add-btn-producir" onclick="openAgregarItemModal('producir')"><i class="fas fa-industry"></i> Producir</button>
-  <button type="button" class="pd-add-btn pd-add-btn-arreglo" onclick="openAgregarItemModal('arreglo')"><i class="fas fa-tools"></i> Arreglo</button>
+  <button type="button" class="pd-add-btn pd-add-btn-stock" onclick="addStockItem()"><i class="fas fa-box"></i> Stock</button>
+  <button type="button" class="pd-add-btn pd-add-btn-custom" onclick="addCustomItem()"><i class="fas fa-edit"></i> Libre</button>
+  <button type="button" class="pd-add-btn pd-add-btn-producir" onclick="addProducirItem()"><i class="fas fa-industry"></i> Producir</button>
+  <button type="button" class="pd-add-btn pd-add-btn-arreglo" onclick="addArregloItem()"><i class="fas fa-tools"></i> Arreglo</button>
 </div>
-{% if detalles %}<div class="space-y-2.5" id="itemsContainer">
+<div class="space-y-2.5" id="itemsContainer">
+{% if detalles %}
 {% for d in detalles %}{% with u=d.unidad_fisica %}
 {% if u and u.modelo %}
 <div class="pd-item-row type-stock">
@@ -973,10 +1104,31 @@ html.dark .delete-btn-cancel:hover { background: #475569; }
       <div class="text-right shrink-0"><div class="pd-price {% if d.moneda_pago == 'USD' %}pd-price-usd{% endif %}">{% if d.moneda_pago == 'USD' %}U$S{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</div>{% if d.moneda_pago == 'USD' and tipo_cambio %}<div class="text-[10px] text-slate-400">~${{ d.precio_final_cobrado|multiply:tipo_cambio|pesos }}</div>{% endif %}</div>
     </div>
     {% if 'ventas.editar' in user_permisos %}<div class="mt-3 pt-3 border-t border-slate-100">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-1"><span class="text-[11px] font-semibold text-slate-500">$</span><input form="pedidoEditForm" name="detalle_{{ d.pk }}_precio_final_cobrado" value="{{ d.precio_final_cobrado }}" data-pf inputmode="numeric" class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-right focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"></div>
-        <select form="pedidoEditForm" name="detalle_{{ d.pk }}_metodo_pago" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs max-w-[8rem] outline-none bg-white"><option value="">-- Metodo --</option>{% for mp in metodos_pago %}<option value="{{ mp.pk }}" {% if d.metodo_pago_id == mp.pk %}selected{% endif %}>{{ mp.nombre }}</option>{% endfor %}</select>
-        <select form="pedidoEditForm" name="detalle_{{ d.pk }}_moneda_pago" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs outline-none bg-white"><option value="ARS" {% if d.moneda_pago == 'ARS' or not d.moneda_pago %}selected{% endif %}>ARS</option><option value="USD" {% if d.moneda_pago == 'USD' %}selected{% endif %}>USD</option></select>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+            <input form="pedidoEditForm" name="detalle_{{ d.pk }}_precio_final_cobrado" value="{{ d.precio_final_cobrado }}" type="text" inputmode="decimal" class="pd-input pl-7 text-right font-bold" data-pf required>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+            <select form="pedidoEditForm" name="detalle_{{ d.pk }}_metodo_pago" class="pd-select" required>
+              {% for m in metodos_pago %}
+                <option value="{{ m.pk }}" {% if d.metodo_pago and d.metodo_pago.pk == m.pk %}selected{% endif %}>{{ m.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+            <select form="pedidoEditForm" name="detalle_{{ d.pk }}_moneda_pago" class="pd-select" required>
+              <option value="ARS" {% if d.moneda_pago == 'ARS' %}selected{% endif %}>ARS</option>
+              <option value="USD" {% if d.moneda_pago == 'USD' %}selected{% endif %}>USD</option>
+            </select>
+          </div>
+        </div>
       </div>
       <p class="text-[10px] text-slate-400 mt-1">Se guardan con <strong>Guardar pedido</strong> abajo.</p>
     </div>
@@ -1004,25 +1156,132 @@ html.dark .delete-btn-cancel:hover { background: #475569; }
 {% else %}
 <div class="pd-item-row type-custom"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre<button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800">{{ d.descripcion|default:"Item libre" }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
 {% endif %}{% endwith %}{% endfor %}
-</div>{% else %}<div class="pd-empty-state"><i class="fas fa-box-open"></i><p>Este pedido aun no tiene items.</p><p class="mt-1 text-xs text-slate-400">Agregue unidades desde los botones de arriba.</p></div>{% endif %}
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-  <div class="flex flex-wrap items-center gap-2">{% if 'ventas.editar' in user_permisos %}<label for="id_monto_sena" class="text-sm font-semibold text-purple-600 whitespace-nowrap"><i class="fas fa-hand-holding-usd mr-1"></i>Sena:</label><span class="text-sm font-bold text-slate-500">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}</span><input form="pedidoEditForm" name="monto_sena" id="id_monto_sena" value="{{ pedido.monto_sena }}" inputmode="numeric" data-pf class="w-28 border border-purple-300 rounded-lg px-3 py-1.5 text-sm font-bold text-right focus:ring-2 focus:ring-purple-500 outline-none"><select form="pedidoEditForm" name="moneda_sena" class="ml-1 border border-purple-300 rounded-lg px-2 py-1.5 text-xs font-semibold text-purple-700 outline-none bg-white"><option value="ARS" {% if pedido.moneda_sena == 'ARS' or not pedido.moneda_sena %}selected{% endif %}>ARS</option><option value="USD" {% if pedido.moneda_sena == 'USD' %}selected{% endif %}>USD</option></select>{% elif pedido.monto_sena %}<span class="text-sm font-semibold text-purple-600 whitespace-nowrap"><i class="fas fa-hand-holding-usd mr-1"></i>Sena:</span><span class="text-lg font-bold text-purple-700 tabular-nums">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span>{% endif %}</div>
-  <div class="flex items-center gap-2 ml-auto"><span class="text-sm font-semibold text-slate-500">Total:</span><span class="text-xl font-bold text-emerald-600 tabular-nums">${{ pedido.monto_total|pesos }}</span></div>
+{% else %}
+<div id="itemsEmptyState" class="pd-empty-state"><i class="fas fa-box-open"></i><p>Este pedido aun no tiene items.</p><p class="mt-1 text-xs text-slate-400">Agregue unidades desde los botones de arriba.</p></div>
+{% endif %}
+</div>{% if items_cambiados %}<div class="pd-panel" style="border-color:#fed7aa;"><div class="pd-panel-header" style="background:#fff7ed;border-bottom-color:#fed7aa;cursor:default;"><i class="fas fa-exchange-alt" style="color:#ea580c;"></i><span style="color:#9a3412;">Camperas cambiadas</span><span class="pd-panel-badge">{{ items_cambiados|length }}</span></div><div class="p-3 space-y-2">{% for d in items_cambiados %}<div class="flex items-center justify-between bg-white rounded-lg border border-orange-100 px-4 py-2.5 text-sm"><div><span class="font-bold text-slate-500">#{{ d.unidad_fisica.pk }}</span><span class="text-slate-500 ml-2">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} &middot; {{ d.unidad_fisica.modelo.talle }} &middot; {{ d.unidad_fisica.modelo.color }}{% else %}{{ d.descripcion|default:"Personalizada" }}{% endif %}</span></div><span class="font-bold text-slate-400">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</span></div>{% endfor %}</div></div>{% endif %}
+<div id="pedido-cambio" class="pd-panel" style="border-color:#fde68a;">
+  <div class="pd-panel-header" onclick="togglePanel(this)" style="background:#fffbeb;border-bottom-color:#fde68a;cursor:pointer;">
+    <i class="fas fa-exchange-alt" style="color:#d97706;"></i>
+    <span style="color:#78350f;">Cambio</span>
+    <span class="text-xs text-slate-500 font-normal ml-1">Reemplazar unidades una por una</span>
+    <i class="fas fa-chevron-down pd-panel-chevron"></i>
+  </div>
+  <div class="pd-panel-body">
+    <div class="pd-panel-body-inner p-4">
+      {% if unidades_disponibles_cambio and items_activos %}
+        <form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="nuevo_estado" value="CAMBIO_ENVIAR">
+          <input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-cambio">
+          <div class="space-y-3">
+            {% for detalle in items_activos %}
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-lg border {% if detalle.unidad_fisica %}border-amber-200 bg-amber-50/40{% else %}border-slate-200 bg-slate-50/60{% endif %}">
+                <input type="hidden" name="item_id" value="{{ detalle.pk }}">
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-semibold text-slate-700">
+                    {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                      <span class="font-mono font-bold text-amber-700">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400">&middot;</span> {{ detalle.unidad_fisica.modelo.talle }} <span class="text-slate-400">&middot;</span> {{ detalle.unidad_fisica.modelo.color }}
+                    {% elif detalle.unidad_fisica %}
+                      <span class="font-mono font-bold text-amber-700">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.descripcion|default:"Personalizada" }}
+                    {% else %}
+                      <span class="text-slate-500 italic">{{ detalle.descripcion|default:"Item libre" }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="text-xs font-bold {% if detalle.moneda_pago == 'USD' %}text-amber-600{% else %}text-emerald-600{% endif %}">
+                    {% if detalle.moneda_pago == 'USD' %}U$S{% else %}${% endif %}{{ detalle.precio_final_cobrado|pesos }}
+                  </div>
+                </div>
+                <div class="shrink-0 sm:min-w-[220px]">
+                  {% if detalle.unidad_fisica %}
+                    <select name="reemplazo_{{ detalle.pk }}" class="pd-select text-xs">
+                      <option value="">— No reemplazar —</option>
+                      {% for u in unidades_disponibles_cambio %}
+                        <option value="{{ u.pk }}">#{{ u.pk }} {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}</option>
+                      {% endfor %}
+                    </select>
+                  {% else %}
+                    <span class="text-xs text-slate-400 italic px-2">Item personalizado, no reemplazable</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="mt-3 flex flex-col sm:flex-row gap-3 items-start sm:items-end">
+            <div class="flex-1">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Notas (opcional)</label>
+              <input type="text" name="notas" class="pd-input" placeholder="Ej: cambio por talle">
+            </div>
+            <button type="submit" class="pd-btn shrink-0" style="background:#d97706;color:#fff;"><i class="fas fa-exchange-alt"></i> Hacer cambios</button>
+          </div>
+        </form>
+      {% elif not items_activos %}
+        <div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">El pedido no tiene items activos para reemplazar.</div>
+      {% else %}
+        <div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">No hay unidades disponibles en stock para asignar como reemplazo.</div>
+      {% endif %}
+    </div>
+  </div>
 </div>
-{% if items_cambiados %}<div class="pd-panel" style="border-color:#fed7aa;"><div class="pd-panel-header" style="background:#fff7ed;border-bottom-color:#fed7aa;cursor:default;"><i class="fas fa-exchange-alt" style="color:#ea580c;"></i><span style="color:#9a3412;">Camperas cambiadas</span><span class="pd-panel-badge">{{ items_cambiados|length }}</span></div><div class="p-3 space-y-2">{% for d in items_cambiados %}<div class="flex items-center justify-between bg-white rounded-lg border border-orange-100 px-4 py-2.5 text-sm"><div><span class="font-bold text-slate-500">#{{ d.unidad_fisica.pk }}</span><span class="text-slate-500 ml-2">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} &middot; {{ d.unidad_fisica.modelo.talle }} &middot; {{ d.unidad_fisica.modelo.color }}{% else %}{{ d.descripcion|default:"Personalizada" }}{% endif %}</span></div><span class="font-bold text-slate-400">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</span></div>{% endfor %}</div></div>{% endif %}
-<div id="pedido-cambio" class="pd-panel" style="border-color:#fde68a;"><div class="pd-panel-header" style="background:#fffbeb;border-bottom-color:#fde68a;cursor:default;"><i class="fas fa-exchange-alt" style="color:#d97706;"></i><span style="color:#78350f;">Cambio</span><span class="text-xs text-slate-500 font-normal ml-1">Reemplazar unidades una por una</span></div><div class="p-4">{% if unidades_disponibles_cambio and items_activos %}<form method="post" action="{% url 'ventas:envio_avanzar' pedido.pk %}">{% csrf_token %}<input type="hidden" name="nuevo_estado" value="CAMBIO_ENVIAR"><input type="hidden" name="next" value="{% url 'ventas:pedido_detail' pedido.pk %}#pedido-cambio"><div class="space-y-3">{% for detalle in items_activos %}<div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-lg border {% if detalle.unidad_fisica %}border-amber-200 bg-amber-50/40{% else %}border-slate-200 bg-slate-50/60{% endif %}"><input type="hidden" name="item_id" value="{{ detalle.pk }}"><div class="flex-1 min-w-0"><div class="text-sm font-semibold text-slate-700">{% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}<span class="font-mono font-bold text-amber-700">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400">&middot;</span> {{ detalle.unidad_fisica.modelo.talle }} <span class="text-slate-400">&middot;</span> {{ detalle.unidad_fisica.modelo.color }}{% elif detalle.unidad_fisica %}<span class="font-mono font-bold text-amber-700">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.descripcion|default:"Personalizada" }}{% else %}<span class="text-slate-500 italic">{{ detalle.descripcion|default:"Item libre" }}</span>{% endif %}</div><div class="text-xs font-bold {% if detalle.moneda_pago == 'USD' %}text-amber-600{% else %}text-emerald-600{% endif %}">{% if detalle.moneda_pago == 'USD' %}U$S{% else %}${% endif %}{{ detalle.precio_final_cobrado|pesos }}</div></div><div class="shrink-0 sm:min-w-[220px]">{% if detalle.unidad_fisica %}<select name="reemplazo_{{ detalle.pk }}" class="pd-select text-xs"><option value="">— No reemplazar —</option>{% for u in unidades_disponibles_cambio %}<option value="{{ u.pk }}">#{{ u.pk }} {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}</option>{% endfor %}</select>{% else %}<span class="text-xs text-slate-400 italic px-2">Item personalizado, no reemplazable</span>{% endif %}</div></div>{% endfor %}</div><div class="mt-3 flex flex-col sm:flex-row gap-3 items-start sm:items-end"><div class="flex-1"><label class="block text-xs font-semibold text-slate-600 mb-1">Notas (opcional)</label><input type="text" name="notas" class="pd-input" placeholder="Ej: cambio por talle"></div><button type="submit" class="pd-btn shrink-0" style="background:#d97706;color:#fff;"><i class="fas fa-exchange-alt"></i> Hacer cambios</button></div></form>{% elif not items_activos %}<div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">El pedido no tiene items activos para reemplazar.</div>{% else %}<div class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">No hay unidades disponibles en stock para asignar como reemplazo.</div>{% endif %}</div></div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+  <div class="pd-panel" id="pdPanelImagenes"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-image text-sky-400"></i> Imagenes<span class="pd-panel-badge">{{ imagenes|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if imagenes %}<div class="pd-img-grid">{% for img in imagenes %}<div class="pd-img-item group"><a href="{{ img.imagen.url }}" target="_blank"><img src="{{ img.imagen.url }}" alt="{{ img.descripcion|default:'Imagen del pedido' }}" loading="lazy"></a>{% if perms.ventas.editar %}<form method="post" action="{% url 'ventas:imagen_pedido_delete' img.pk %}" class="inline" onsubmit="return confirm('Eliminar esta imagen?')">{% csrf_token %}<button type="submit" class="pd-img-delete" title="Eliminar imagen"><i class="fas fa-times"></i></button></form>{% endif %}</div>{% endfor %}</div>{% else %}<div class="flex flex-col items-center justify-center py-6 text-slate-400"><i class="fas fa-camera text-2xl mb-2"></i><p class="text-sm">Sin imagenes.</p></div>{% endif %}{% if perms.ventas.editar %}<div class="mt-3"><form method="post" action="{% url 'ventas:pedido_imagenes_upload' pedido.pk %}" enctype="multipart/form-data">{% csrf_token %}<label class="flex items-center justify-center gap-2 w-full min-h-[var(--touch-md)] rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-indigo-400 transition cursor-pointer text-sm font-semibold text-slate-600"><i class="fas fa-cloud-upload-alt text-indigo-400"></i><span>Subir imagenes</span><input type="file" name="imagenes" multiple accept="image/*" class="hidden" onchange="this.form.submit()"></label></form></div>{% endif %}</div></div></div>
+  <div class="pd-panel" id="pdPanelNotas"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-sticky-note text-amber-400"></i> Notas<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if 'ventas.editar' in user_permisos %}<textarea form="pedidoEditForm" name="notas" rows="4" placeholder="Notas internas..." class="pd-input resize-y min-h-[5rem]">{{ pedido.notas|default:'' }}</textarea>{% elif pedido.notas %}<p class="text-sm text-slate-600 whitespace-pre-wrap">{{ pedido.notas|linebreaksbr }}</p>{% else %}<p class="text-sm text-slate-400 italic">Sin notas.</p>{% endif %}</div></div></div>
+</div>
 </div><div class="space-y-3">
 <div class="pd-panel" id="pdPanelDatos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-user text-indigo-500"></i> Datos del Pedido<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% with modo=pedido_canal_modo_cliente %}{% if 'ventas.editar' in user_permisos %}<div><label class="block text-xs font-semibold text-slate-600 mb-1">Canal</label>{% render_field edit_form.canal form="pedidoEditForm" class+="pd-select" %}</div><div id="bloque-uruguay-pedido" class="{% if modo != 'uruguay' %}hidden{% endif %}"><span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-sm font-bold text-indigo-700"><i class="fas fa-globe-americas"></i> Uruguay</span></div><div id="bloque-select-mayorista-pedido" class="{% if modo != 'mayorista' %}hidden{% endif %}"><label class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label>{% render_field edit_form.cliente form="pedidoEditForm" class+="pd-select" %}</div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre comprador</label>{% render_field edit_form.nombre_comprador form="pedidoEditForm" class+="pd-input" placeholder="Nombre del comprador..." %}</div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Telefono</label>{% render_field edit_form.telefono_envio form="pedidoEditForm" class+="pd-input" placeholder="Telefono..." %}</div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Localidad</label>{% render_field edit_form.localidad_envio form="pedidoEditForm" class+="pd-input" placeholder="Localidad..." %}</div></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Direccion</label>{% render_field edit_form.direccion_envio form="pedidoEditForm" class+="pd-input" placeholder="Direccion..." %}</div><div class="flex items-center gap-3"><label class="flex items-center gap-2 cursor-pointer">{% render_field edit_form.requiere_envio form="pedidoEditForm" class+="h-4 w-4 rounded border-slate-300 text-indigo-600" %}<span class="text-sm font-semibold text-slate-700"><i class="fas fa-truck text-slate-500 mr-1"></i>Requiere envio</span></label></div>{% else %}<div class="space-y-2 text-sm">{% if pedido.canal %}<div class="flex justify-between"><span class="text-slate-500">Canal:</span><span class="font-semibold">{{ pedido.canal.nombre }}</span></div>{% endif %}{% if pedido.cliente %}<div class="flex justify-between"><span class="text-slate-500">Mayorista:</span><span class="font-semibold">{{ pedido.cliente.nombre }}</span></div>{% endif %}{% if pedido.nombre_comprador %}<div class="flex justify-between"><span class="text-slate-500">Comprador:</span><span class="font-semibold">{{ pedido.nombre_comprador }}</span></div>{% endif %}{% if pedido.telefono_envio %}<div class="flex justify-between"><span class="text-slate-500">Telefono:</span><span class="font-semibold">{{ pedido.telefono_envio }}</span></div>{% endif %}{% if pedido.direccion_envio %}<div class="flex justify-between"><span class="text-slate-500">Direccion:</span><span class="font-semibold">{{ pedido.direccion_envio }}</span></div>{% endif %}{% if pedido.localidad_envio %}<div class="flex justify-between"><span class="text-slate-500">Localidad:</span><span class="font-semibold">{{ pedido.localidad_envio }}</span></div>{% endif %}<div class="flex justify-between"><span class="text-slate-500">Requiere envio:</span><span class="font-semibold">{% if pedido.requiere_envio %}Si{% else %}No{% endif %}</span></div></div>{% endif %}{% endwith %}</div></div></div>
 <div class="pd-panel" id="pdPanelPagos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-money-bill-wave text-indigo-400"></i> Pagos<span class="pd-panel-badge">{{ pagos_pedido|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% if pedido.monto_sena or pagos_pedido %}<div class="space-y-2">{% if pedido.monto_sena %}<div class="flex items-center justify-between bg-purple-50 rounded-lg px-4 py-2.5 border border-purple-200"><div><span class="text-sm font-bold text-purple-700">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span><span class="text-xs text-purple-500 ml-2">Sena original</span></div><span class="text-xs text-slate-400">{{ pedido.fecha_creacion|date:"d/m/y H:i" }}</span></div>{% endif %}{% for pago in pagos_pedido %}<div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-200"><div><span class="text-sm font-bold text-indigo-700">{% if pago.moneda == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ pago.monto|pesos }}</span>{% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}{% if pago.notas %}<span class="text-xs text-slate-400 ml-2"> &middot; {{ pago.notas }}</span>{% endif %}</div><div class="flex items-center gap-2"><span class="text-xs text-slate-400">{{ pago.fecha|date:"d/m/y H:i" }}</span><form method="post" action="{% url 'ventas:pago_pedido_delete' pago.pk %}" class="inline" onsubmit="return confirm('Eliminar este pago?')">{% csrf_token %}<button type="submit" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago"><i class="fas fa-times text-xs"></i></button></form></div></div>{% endfor %}</div>{% else %}<p class="text-sm text-slate-400 italic">Sin pagos registrados</p>{% endif %}<form method="post" action="{% url 'ventas:pago_pedido_add' pedido.pk %}" class="space-y-2 pt-2 border-t border-slate-100">{% csrf_token %}<div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Monto</label><input type="text" name="monto" required inputmode="numeric" data-pf placeholder="0" class="pd-input"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Metodo</label><select name="metodo_pago" class="pd-select"><option value="">--</option>{% for mp in metodos_pago %}<option value="{{ mp.pk }}">{{ mp.nombre }}</option>{% endfor %}</select></div></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label><select name="moneda" class="pd-select"><option value="ARS">ARS</option><option value="USD">USD</option></select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nota</label><input type="text" name="notas" placeholder="Ej: Sena, Saldo..." maxlength="255" class="pd-input"></div></div><button type="submit" class="pd-btn" style="background:#4f46e5;color:#fff;width:100%;"><i class="fas fa-plus"></i> Agregar pago</button></form></div></div></div>
-<div class="pd-panel" id="pdPanelImagenes"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-image text-sky-400"></i> Imagenes<span class="pd-panel-badge">{{ imagenes|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if imagenes %}<div class="pd-img-grid">{% for img in imagenes %}<div class="pd-img-item group"><a href="{{ img.imagen.url }}" target="_blank"><img src="{{ img.imagen.url }}" alt="{{ img.descripcion|default:'Imagen del pedido' }}" loading="lazy"></a>{% if perms.ventas.editar %}<form method="post" action="{% url 'ventas:imagen_pedido_delete' img.pk %}" class="inline" onsubmit="return confirm('Eliminar esta imagen?')">{% csrf_token %}<button type="submit" class="pd-img-delete" title="Eliminar imagen"><i class="fas fa-times"></i></button></form>{% endif %}</div>{% endfor %}</div>{% else %}<div class="flex flex-col items-center justify-center py-6 text-slate-400"><i class="fas fa-camera text-2xl mb-2"></i><p class="text-sm">Sin imagenes.</p></div>{% endif %}{% if perms.ventas.editar %}<div class="mt-3"><form method="post" action="{% url 'ventas:pedido_imagenes_upload' pedido.pk %}" enctype="multipart/form-data">{% csrf_token %}<label class="flex items-center justify-center gap-2 w-full min-h-[var(--touch-md)] rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-indigo-400 transition cursor-pointer text-sm font-semibold text-slate-600"><i class="fas fa-cloud-upload-alt text-indigo-400"></i><span>Subir imagenes</span><input type="file" name="imagenes" multiple accept="image/*" class="hidden" onchange="this.form.submit()"></label></form></div>{% endif %}</div></div></div>
-<div class="pd-panel" id="pdPanelNotas"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-sticky-note text-amber-400"></i> Notas<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if 'ventas.editar' in user_permisos %}<textarea form="pedidoEditForm" name="notas" rows="4" placeholder="Notas internas..." class="pd-input resize-y min-h-[5rem]">{{ pedido.notas|default:'' }}</textarea>{% elif pedido.notas %}<p class="text-sm text-slate-600 whitespace-pre-wrap">{{ pedido.notas|linebreaksbr }}</p>{% else %}<p class="text-sm text-slate-400 italic">Sin notas.</p>{% endif %}</div></div></div>
-</div></div>
+</div>
 <div class="space-y-4 mt-4">
 <div class="pd-panel" id="pdPanelFiscal"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-file-invoice-dollar" style="color:#f97316;"></i> Comprobante Fiscal<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if comprobante_fiscal %}<div class="space-y-3"><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Comprobante</span><span class="font-mono font-bold text-slate-800">{{ comprobante_fiscal }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">CAE</span><span class="font-mono font-bold text-orange-700">{{ comprobante_fiscal.cae }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Vencimiento CAE</span><span class="text-sm font-semibold text-slate-700">{{ comprobante_fiscal.vencimiento_cae|date:"d/m/Y" }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Estado</span>{% if comprobante_fiscal.esta_aprobado %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700"><i class="fas fa-check-circle"></i> Aprobado</span>{% elif comprobante_fiscal.resultado == 'R' %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700"><i class="fas fa-times-circle"></i> Rechazado</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700"><i class="fas fa-clock"></i> Pendiente</span>{% endif %}</div><div class="flex items-center justify-between py-1.5"><span class="text-sm text-slate-500">Total</span><span class="text-lg font-black text-emerald-600">${{ comprobante_fiscal.total|pesos }}</span></div></div>{% else %}<div class="text-center py-4"><p class="text-sm text-slate-500 mb-3">Este pedido no tiene comprobante fiscal.</p><a href="{% url 'fiscal:facturar_pedido_form' pedido.pk %}" class="pd-btn" style="background:#f97316;color:#fff;"><i class="fas fa-paper-plane"></i> Facturar</a></div>{% endif %}</div></div></div>
 <div class="pd-panel" id="pdPanelHistorial"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-history text-slate-400"></i> Historial<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-6"><div><div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Cambios en los datos del pedido</div>{% if pedido_historial_diff %}<ol class="space-y-3">{% for h in pedido_historial_diff %}<li class="pd-history-entry"><div class="pd-history-meta"><span class="font-mono text-slate-500">{{ h.history_date|date:"d/m/Y H:i" }}</span><span class="text-slate-300">&middot;</span><span class="text-slate-700 font-semibold">{% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</span><span class="text-slate-300">&middot;</span>{% if h.history_type == '+' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"><i class="fas fa-plus text-[9px]"></i> Creado</span>{% elif h.history_type == '~' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full"><i class="fas fa-pen text-[9px]"></i> Editado</span>{% else %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-trash text-[9px]"></i> Eliminado</span>{% endif %}</div><div class="pd-history-changes">{% if h.changes %}<ul class="space-y-1.5 text-sm">{% for c in h.changes %}<li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-xs font-bold text-slate-600 min-w-[8rem]">{{ c.label }}:</span><span class="line-through text-rose-600 break-words">{{ c.old_display }}</span><i class="fas fa-arrow-right text-[10px] text-slate-400"></i><span class="font-semibold text-emerald-700 break-words">{{ c.new_display }}</span></li>{% endfor %}</ul>{% elif h.history_type == '+' %}<p class="text-xs text-slate-500 italic">Pedido creado.</p>{% else %}<p class="text-xs text-slate-500 italic">Sin cambios detectables.</p>{% endif %}</div></li>{% endfor %}</ol>{% else %}<p class="text-sm text-slate-500">Sin movimientos registrados aun.</p>{% endif %}</div></div></div></div>
 {% if ml_claims %}<div class="pd-panel" style="border-color:#fde68a;"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-exclamation-triangle" style="color:#f59e0b;"></i> Reclamos de Mercado Libre<span class="pd-panel-badge">{{ ml_claims|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="p-3 space-y-2">{% for claim in ml_claims %}<div class="flex items-center justify-between bg-amber-50 rounded-lg px-4 py-3 border border-amber-200"><div class="flex items-center gap-3"><span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {% if claim.status == 'open' or claim.status == 'under_review' %}bg-red-100 text-red-700{% elif claim.status == 'resolved' %}bg-green-100 text-green-700{% else %}bg-slate-100 text-slate-700{% endif %}">{{ claim.get_status_display|default:claim.status }}</span><span class="text-sm font-medium text-slate-800">{% if claim.claim_type == 'cancel_order' %}Cancelacion{% elif claim.claim_type == 'return' %}Devolucion{% elif claim.claim_type == 'exchange' %}Cambio{% else %}{{ claim.claim_type }}{% endif %}</span></div><span class="text-xs text-slate-500">ML Claim #{{ claim.ml_claim_id }}</span></div>{% endfor %}</div></div></div>{% endif %}
 </div></div>
-<div class="pd-bottom-bar" id="pdBottomBar"><div class="pd-total-section"><div><div class="pd-bar-label">Pedido #{{ pedido.pk }}</div><div class="pd-bar-amount" id="pdBarAmount">${{ pedido.monto_total|pesos }}</div></div></div><div class="pd-bar-actions">{% if 'ventas.editar' in user_permisos %}<button type="submit" form="pedidoEditForm" class="pd-bar-btn pd-bar-btn-primary"><i class="fas fa-save"></i> Guardar</button>{% endif %}</div></div>
+{% if pedido.estado_logistico.nombre != 'Cancelado' and pedido.estado_logistico.nombre != 'Finalizado' and 'ventas.editar' in user_permisos %}
+<form method="post" action="{% url 'ventas:pedido_marcar_entregado' pedido.pk %}" id="pedidoMarcarEntregadoForm" onsubmit="return confirm('{% if not pedido.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ pedido.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');" class="hidden">
+  {% csrf_token %}
+</form>
+{% endif %}
+
+<div class="pd-bottom-bar" id="pdBottomBar">
+  <div class="pd-total-section flex items-center gap-6">
+    <div>
+      <div class="pd-bar-label flex items-center gap-1.5">
+        Pedido #{{ pedido.pk }}
+        {% if pedido.esta_abonado %}
+        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"><i class="fas fa-check-circle text-[8px]"></i> Abonado</span>
+        {% endif %}
+      </div>
+      <div class="pd-bar-amount" id="pdBarAmount">${{ pedido.monto_total|pesos }}</div>
+    </div>
+    {% if not pedido.esta_abonado %}
+    <div class="flex gap-4 border-l border-white/20 pl-4">
+      <div>
+        <div class="pd-bar-label">Pagado</div>
+        <div class="font-bold text-base" style="color: #a7f3d0;">${{ pedido.total_pagado|pesos }}</div>
+      </div>
+      <div>
+        <div class="pd-bar-label">Restante</div>
+        <div class="font-bold text-base" style="color: #fde68a;">${{ pedido.saldo_pendiente|pesos }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="pd-bar-actions flex items-center gap-2">
+    <button type="button" onclick="openDeleteModal()" class="pd-bar-btn flex items-center justify-center gap-1.5" style="background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); color: #fca5a5;"><i class="fas fa-trash"></i> Eliminar</button>
+    
+
+
+    <a href="#pedido-cambio" onclick="expandPedidoCambio()" class="pd-bar-btn flex items-center justify-center gap-1.5" style="background: rgba(254,243,199,0.15); border-color: rgba(253,230,138,0.3); color: #fde68a;"><i class="fas fa-exchange-alt"></i> Cambio</a>
+    
+    {% if pedido.estado_logistico.nombre != 'Cancelado' %}
+      {% if pedido.estado_logistico.nombre == 'Finalizado' %}
+        <span class="pd-bar-btn flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed" style="background: rgba(209,250,229,0.1); border-color: rgba(167,243,208,0.25); color: #a7f3d0;"><i class="fas fa-check-circle"></i> Entregado</span>
+      {% elif 'ventas.editar' in user_permisos %}
+        <button type="submit" form="pedidoMarcarEntregadoForm" class="pd-bar-btn flex items-center justify-center gap-1.5" style="background: #059669; border-color: #34d399; color: #fff;"><i class="fas fa-handshake"></i> {% if pedido.esta_abonado %}Entregar{% else %}Entregar y Pagar{% endif %}</button>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
 <script>
 /* ── Panel accordion toggle with max-height animation ── */
 function togglePanel(h) {
@@ -1031,10 +1290,615 @@ function togglePanel(h) {
   if (b) b.classList.toggle('open');
 }
 
-/* ── Modal helpers ── */
-function openAgregarItemModal(m){document.getElementById('agregar-item-modal').classList.remove('hidden');if(typeof initAgregarItemCascada==='function')initAgregarItemCascada(m);}
-function closeAgregarItemModal(){document.getElementById('agregar-item-modal').classList.add('hidden');}
-function confirmarAgregarItem(){if(typeof submitAgregarItem==='function')submitAgregarItem();}
+function expandPedidoCambio() {
+  var panel = document.getElementById('pedido-cambio');
+  if (panel) {
+    var header = panel.querySelector('.pd-panel-header');
+    var body = panel.querySelector('.pd-panel-body');
+    if (header && body) {
+      header.classList.add('open');
+      body.classList.add('open');
+    }
+  }
+}
+
+/* ── Inline Add Item Logic ── */
+const todosModelos = {{ todos_modelos_json|safe }};
+const modelosConStock = {{ modelos_con_stock_json|safe }};
+const metodosPago = {{ metodos_pago_json|safe }};
+const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+
+let itemIndex = 0;
+let producirIndex = 0;
+let customIndex = 0;
+let arregloIndex = 0;
+
+function getColorsForModelo(dataArray, nombre, genero) {
+  const seen = new Set();
+  dataArray.forEach(m => {
+    if (m.nombre === nombre && (m.genero || 'U') === (genero || 'U')) {
+      seen.add(m.color);
+    }
+  });
+  return Array.from(seen);
+}
+
+function getTallesForModeloColor(dataArray, nombre, genero, color) {
+  return dataArray.filter(m => 
+    m.nombre === nombre && 
+    (m.genero || 'U') === (genero || 'U') && 
+    m.color === color
+  );
+}
+
+function getDefaultMetodo() {
+  const firstMetodo = document.querySelector('select[name$="_metodo_pago"]');
+  if (firstMetodo) return firstMetodo.value;
+  return metodosPago.length > 0 ? String(metodosPago[0].pk) : '';
+}
+
+function createModeloAutocomplete(input, dataArray, onModeloSelect) {
+  const wrapper = input.parentElement;
+  let dropdown = wrapper.querySelector('.pd-autocomplete-dropdown');
+  if (!dropdown) {
+    dropdown = document.createElement('div');
+    dropdown.className = 'pd-autocomplete-dropdown absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-50 max-h-60 overflow-y-auto hidden';
+    wrapper.appendChild(dropdown);
+  }
+  let highlightedIdx = -1;
+  let currentResults = [];
+
+  function getUniqueModels() {
+    const seen = new Set();
+    return dataArray.filter(m => {
+      const key = m.nombre + '|' + (m.genero || 'U');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function filterResults(query) {
+    const all = getUniqueModels();
+    if (!query || query.length < 1) return all.slice(0, 30);
+    const q = query.toLowerCase();
+    return all.filter(o => o.nombre.toLowerCase().includes(q)).slice(0, 30);
+  }
+
+  function renderDropdown(results) {
+    currentResults = results;
+    highlightedIdx = results.length > 0 ? 0 : -1;
+    if (!results.length) { dropdown.classList.add('hidden'); dropdown.innerHTML = ''; return; }
+    dropdown.classList.remove('hidden');
+    dropdown.innerHTML = results.map((r, i) => {
+      const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+      const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+      const totalStock = r.stock_disponible !== undefined ? r.stock_disponible : (dataArray.filter(m => m.nombre === r.nombre && (m.genero || 'U') === r.genero).reduce((sum, m) => sum + (m.stock_disponible || 0), 0) || '');
+      const stockText = totalStock !== '' ? ` <span class="text-xs text-slate-500 ml-auto">${totalStock} disp.</span>` : '';
+      const cls = i === 0 ? 'pd-autocomplete-option highlighted p-2.5 border-b border-slate-50 hover:bg-indigo-50/50 cursor-pointer flex items-center gap-2 bg-indigo-50/20' : 'pd-autocomplete-option p-2.5 border-b border-slate-50 hover:bg-indigo-50/50 cursor-pointer flex items-center gap-2';
+      return `<div class="${cls}" data-index="${i}">
+        <span class="w-2 h-2 rounded-full inline-block shrink-0" style="background:${genderColor}"></span>
+        <span class="font-semibold text-xs text-slate-700">${r.nombre} <span class="text-[10px] font-normal text-slate-500">· ${generoLabel}</span></span>
+        ${stockText}
+      </div>`;
+    }).join('');
+
+    dropdown.querySelectorAll('.pd-autocomplete-option').forEach(el => {
+      el.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        const idx = parseInt(this.dataset.index);
+        if (currentResults[idx]) onModeloSelect(currentResults[idx]);
+        dropdown.classList.add('hidden');
+      });
+      el.addEventListener('mouseenter', function() {
+        highlightedIdx = parseInt(this.dataset.index);
+        dropdown.querySelectorAll('.highlighted').forEach(h => h.classList.remove('highlighted'));
+        this.classList.add('highlighted');
+      });
+    });
+  }
+
+  input.addEventListener('focus', function() {
+    const results = filterResults(this.value);
+    renderDropdown(results);
+  });
+
+  input.addEventListener('input', function() {
+    const results = filterResults(this.value);
+    renderDropdown(results);
+  });
+
+  input.addEventListener('blur', function() {
+    setTimeout(() => { dropdown.classList.add('hidden'); }, 200);
+  });
+}
+
+function setupStepper(row) {
+  const stepper = row.querySelector('.vr-stepper');
+  if (!stepper) return;
+  const decBtn = stepper.querySelector('.stepper-dec');
+  const incBtn = stepper.querySelector('.stepper-inc');
+  const valueEl = stepper.querySelector('.stepper-value');
+  const hiddenInput = row.querySelector('.item-cantidad');
+  if (!decBtn || !incBtn || !valueEl || !hiddenInput) return;
+
+  function getVal() { return parseInt(hiddenInput.value || '1', 10); }
+
+  function setVal(v) {
+    const val = Math.max(1, v);
+    hiddenInput.value = val;
+    valueEl.textContent = val;
+    recalcTotal();
+  }
+
+  decBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    setVal(getVal() - 1);
+  });
+  incBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    setVal(getVal() + 1);
+  });
+}
+
+function removeEmptyStateIfNeeded() {
+  const es = document.getElementById('itemsEmptyState');
+  if (es) es.remove();
+}
+
+function addStockItem() {
+  removeEmptyStateIfNeeded();
+  const idx = itemIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-stock';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-box"></i> Stock (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" form="pedidoEditForm" required>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Buscar Modelo</label>
+        <div class="relative">
+          <input type="text" class="pd-input w-full vr-modelo-ac" placeholder="Escribí para buscar modelo…" autocomplete="off" required>
+        </div>
+      </div>
+      <div class="vr-cascade-row space-y-3" style="display:none">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Color</label>
+          <div class="vr-color-chips flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Talle</label>
+          <div class="vr-talle-chips flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">+</button>
+            <input type="hidden" name="items[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+          <select name="items[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+          <select name="items[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+
+  const acInput = row.querySelector('.vr-modelo-ac');
+  const cascadeRow = row.querySelector('.vr-cascade-row');
+  const colorContainer = row.querySelector('.vr-color-chips');
+  const talleContainer = row.querySelector('.vr-talle-chips');
+  const pkInput = row.querySelector('.item-modelo-pk-input');
+
+  createModeloAutocomplete(acInput, modelosConStock, function(mSelected) {
+    acInput.value = mSelected.nombre;
+    cascadeRow.style.display = 'block';
+    colorContainer.innerHTML = '';
+    talleContainer.innerHTML = '';
+    pkInput.value = '';
+
+    const colors = getColorsForModelo(modelosConStock, mSelected.nombre, mSelected.genero);
+    colors.forEach(col => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95';
+      btn.textContent = col;
+      btn.addEventListener('click', function() {
+        colorContainer.querySelectorAll('.vr-color-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95'; });
+        this.classList.add('active');
+        this.className = 'vr-color-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+
+        talleContainer.innerHTML = '';
+        const talles = getTallesForModeloColor(modelosConStock, mSelected.nombre, mSelected.genero, col);
+        talles.forEach(t => {
+          const tBtn = document.createElement('button');
+          tBtn.type = 'button';
+          tBtn.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95';
+          if (t.stock_disponible <= 0) { tBtn.classList.add('disabled'); tBtn.className += ' opacity-40 cursor-not-allowed'; tBtn.disabled = true; }
+          tBtn.innerHTML = t.talle + ` <span class="text-[10px] font-normal">(${t.stock_disponible})</span>`;
+          tBtn.addEventListener('click', function() {
+            talleContainer.querySelectorAll('.vr-talle-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95'; });
+            this.classList.add('active');
+            this.className = 'vr-talle-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+            pkInput.value = t.pk;
+
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(priceInput, t.precio_lista);
+            } else {
+              priceInput.value = t.precio_lista;
+            }
+            recalcTotal();
+          });
+          talleContainer.appendChild(tBtn);
+        });
+
+        const firstTalle = talleContainer.querySelector('.vr-talle-chip:not(.disabled)');
+        if (firstTalle) firstTalle.click();
+      });
+      colorContainer.appendChild(btn);
+    });
+
+    const firstColor = colorContainer.querySelector('.vr-color-chip');
+    if (firstColor) firstColor.click();
+  });
+}
+
+function addProducirItem() {
+  removeEmptyStateIfNeeded();
+  const idx = producirIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-producir';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-industry"></i> A Producir (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <input type="hidden" name="producir[${idx}][modelo_pk]" class="item-modelo-pk-input" form="pedidoEditForm">
+      <input type="hidden" name="producir[${idx}][ref_modelo_pk]" class="item-ref-modelo-pk-input" form="pedidoEditForm">
+      <input type="hidden" name="producir[${idx}][talle_override]" class="item-talle-override-input" form="pedidoEditForm">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Buscar Modelo</label>
+        <div class="relative">
+          <input type="text" class="pd-input w-full vr-modelo-ac" placeholder="Escribí para buscar modelo…" autocomplete="off" required>
+        </div>
+      </div>
+      <div class="vr-cascade-row space-y-3" style="display:none">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Color</label>
+          <div class="vr-color-chips flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Talle</label>
+          <div class="vr-talle-chips flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="producir[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">+</button>
+            <input type="hidden" name="producir[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+          <select name="producir[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+          <select name="producir[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Notas de producción (opcional)</label>
+        <input type="text" name="producir[${idx}][notas]" placeholder="Ej: Bordado personalizado..." class="pd-input w-full" form="pedidoEditForm">
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+
+  const acInput = row.querySelector('.vr-modelo-ac');
+  const cascadeRow = row.querySelector('.vr-cascade-row');
+  const colorContainer = row.querySelector('.vr-color-chips');
+  const talleContainer = row.querySelector('.vr-talle-chips');
+  const pkInput = row.querySelector('.item-modelo-pk-input');
+  const refPkInput = row.querySelector('.item-ref-modelo-pk-input');
+  const overrideInput = row.querySelector('.item-talle-override-input');
+
+  createModeloAutocomplete(acInput, todosModelos, function(mSelected) {
+    acInput.value = mSelected.nombre;
+    cascadeRow.style.display = 'block';
+    colorContainer.innerHTML = '';
+    talleContainer.innerHTML = '';
+    pkInput.value = '';
+    refPkInput.value = '';
+    overrideInput.value = '';
+
+    const colors = getColorsForModelo(todosModelos, mSelected.nombre, mSelected.genero);
+    colors.forEach(col => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95';
+      btn.textContent = col;
+      btn.addEventListener('click', function() {
+        colorContainer.querySelectorAll('.vr-color-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95'; });
+        this.classList.add('active');
+        this.className = 'vr-color-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+
+        talleContainer.innerHTML = '';
+        const talles = getTallesForModeloColor(todosModelos, mSelected.nombre, mSelected.genero, col);
+        
+        let talleList = [...talles];
+        const standardTalles = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+        const existingTalles = talles.map(t => t.talle);
+        standardTalles.forEach(st => {
+          if (!existingTalles.includes(st)) {
+            talleList.push({
+              pk: '',
+              talle: st,
+              color: col,
+              nombre: mSelected.nombre,
+              genero: mSelected.genero,
+              precio_lista: talles.length > 0 ? talles[0].precio_lista : mSelected.precio_lista,
+              is_override: true
+            });
+          }
+        });
+
+        talleList.forEach(t => {
+          const tBtn = document.createElement('button');
+          tBtn.type = 'button';
+          tBtn.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95';
+          tBtn.innerHTML = t.talle;
+          tBtn.addEventListener('click', function() {
+            talleContainer.querySelectorAll('.vr-talle-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:border-indigo-500 font-bold bg-white text-slate-700 transition active:scale-95'; });
+            this.classList.add('active');
+            this.className = 'vr-talle-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+
+            if (t.is_override) {
+              pkInput.value = '';
+              const ref = talles.find(x => !x.is_override);
+              refPkInput.value = ref ? ref.pk : mSelected.pk;
+              overrideInput.value = t.talle;
+            } else {
+              pkInput.value = t.pk;
+              refPkInput.value = '';
+              overrideInput.value = '';
+            }
+
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(priceInput, t.precio_lista);
+            } else {
+              priceInput.value = t.precio_lista;
+            }
+            recalcTotal();
+          });
+          talleContainer.appendChild(tBtn);
+        });
+
+        const firstTalle = talleContainer.querySelector('.vr-talle-chip');
+        if (firstTalle) firstTalle.click();
+      });
+      colorContainer.appendChild(btn);
+    });
+
+    const firstColor = colorContainer.querySelector('.vr-color-chip');
+    if (firstColor) firstColor.click();
+  });
+}
+
+function addCustomItem() {
+  removeEmptyStateIfNeeded();
+  const idx = customIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-custom';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-edit"></i> Pedido libre (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Descripción del Item</label>
+        <input type="text" name="custom[${idx}][descripcion]" placeholder="Nombre / descripción del artículo…" required class="pd-input w-full" form="pedidoEditForm">
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="custom[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">+</button>
+            <input type="hidden" name="custom[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+          <select name="custom[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+          <select name="custom[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Notas de producción (opcional)</label>
+        <input type="text" name="custom[${idx}][notas]" placeholder="Notas de producción (opcional)…" class="pd-input w-full" form="pedidoEditForm">
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+}
+
+function addArregloItem() {
+  removeEmptyStateIfNeeded();
+  const idx = arregloIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const tallerOpts = [{% for tc in talleres_confeccion %}{pk: {{ tc.pk }}, nombre: "{{ tc.nombre|escapejs }}"},{% endfor %}].map(t => `<option value="${t.pk}">${t.nombre}</option>`).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-arreglo';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-tools"></i> Arreglo (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Descripción del Arreglo</label>
+        <input type="text" name="arreglo[${idx}][descripcion]" placeholder="Ej: Cambiar cierre…" required class="pd-input w-full" form="pedidoEditForm">
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="arreglo[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100">+</button>
+            <input type="hidden" name="arreglo[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+          <select name="arreglo[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label>
+          <select name="arreglo[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Taller Confección</label>
+          <select name="arreglo[${idx}][taller_confeccion_id]" class="pd-select w-full" form="pedidoEditForm">
+            <option value="">— Sin taller —</option>
+            ${tallerOpts}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Notas de producción (opcional)</label>
+          <input type="text" name="arreglo[${idx}][notas]" placeholder="Notas (opcional)…" class="pd-input w-full" form="pedidoEditForm">
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+}
 function openArregloModal(d,u){document.getElementById('arreglo-form').action='{% url "ventas:detalle_arreglo" 0 %}'.replace('/0/','/'+d+'/');document.getElementById('arreglo-modal').classList.remove('hidden');}
 function closeArregloModal(){document.getElementById('arreglo-modal').classList.add('hidden');}
 function openEnviarCorteModal(d,u){document.getElementById('enviar-corte-form').action='{% url "ventas:detalle_enviar_a_corte" 0 %}'.replace('/0/','/'+d+'/');document.getElementById('enviar-corte-modal').classList.remove('hidden');}
@@ -1106,16 +1970,62 @@ function moveBottomBarToBody() {
   }
 }
 
+/* ── Autoguardado ── */
+function initAutoguardado() {
+  var form = document.getElementById('pedidoEditForm');
+  if (!form) return;
+
+  var elements = Array.prototype.filter.call(
+    document.querySelectorAll('input, select, textarea'),
+    function(el) { return el.form === form || el.closest('#pedidoEditForm'); }
+  );
+
+  elements.forEach(function(el) {
+    if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+      el.addEventListener('change', function() {
+        form.submit();
+      });
+    } else {
+      el.addEventListener('blur', function() {
+        if (el.dataset.oldValue !== el.value) {
+          form.submit();
+        }
+      });
+      el.dataset.oldValue = el.value;
+      
+      if (el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'number' || el.type === 'tel')) {
+        el.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (el.dataset.oldValue !== el.value) {
+              form.submit();
+            }
+          }
+        });
+      }
+    }
+  });
+}
+
 /* ── Init on DOM ready ── */
 (function() {
+  function checkHash() {
+    if (window.location.hash === '#pedido-cambio') {
+      expandPedidoCambio();
+    }
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
       initMetodoChips();
       moveBottomBarToBody();
+      initAutoguardado();
+      checkHash();
     });
   } else {
     initMetodoChips();
     moveBottomBarToBody();
+    initAutoguardado();
+    checkHash();
   }
 })();
 
@@ -1238,6 +2148,5 @@ function validateDeleteInput() {
 <div id="enviar-corte-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-cut text-purple-500 mr-2"></i>Enviar a Corte</h3><button onclick="closeEnviarCorteModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="enviar-corte-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de corte</label><select name="taller_corte_id" required class="pd-select" style="border-color:#9333ea;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_corte %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_corte %} (${{ tc.precio_estandar_corte }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeEnviarCorteModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#9333ea;color:#fff;"><i class="fas fa-cut"></i> Enviar a Corte</button></div></form></div></div>
 <div id="reasignar-taller-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-exchange-alt text-rose-500 mr-2"></i>Reasignar Taller</h3><button onclick="closeReasignarTallerModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="reasignar-taller-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Nuevo taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f43f5e;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeReasignarTallerModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#e11d48;color:#fff;"><i class="fas fa-exchange-alt"></i> Reasignar</button></div></form></div></div>
 <div id="convertir-arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-exchange-alt text-amber-500 mr-2"></i>Convertir a Arreglo</h3><button onclick="closeConvertirArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="convertir-arreglo-form" method="post" action="">{% csrf_token %}<div class="pd-modal-body space-y-4"><div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800"><i class="fas fa-info-circle mr-1"></i> Esto va a convertir <strong>todos los items</strong> en arreglos.</div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select" style="border-color:#f59e0b;"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeConvertirArregloModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="submit" class="pd-btn" style="background:#d97706;color:#fff;"><i class="fas fa-exchange-alt"></i> Convertir</button></div></form></div></div>
-<div id="agregar-item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content" style="max-width:36rem;max-height:90vh;overflow-y:auto;"><div class="pd-modal-header"><h3 id="agregar-item-title"><i class="fas fa-box text-indigo-500 mr-2"></i>Agregar item</h3><button onclick="closeAgregarItemModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><div class="pd-modal-body"><div id="agregar-item-mode" data-mode="stock"></div><div id="agregar-item-body" class="space-y-3"><p class="text-sm text-slate-400 text-center py-4">Cargando...</p></div><form id="agregar-item-form" method="post" action="{% url 'ventas:pedido_detail' pedido.pk %}">{% csrf_token %}<input type="hidden" name="edit_pedido" value="1"><div id="agregar-item-hidden-fields"></div></form></div><div class="pd-modal-footer"><button onclick="closeAgregarItemModal()" class="pd-btn" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;">Cancelar</button><button type="button" id="agregar-item-confirm" class="pd-btn" style="background:#4f46e5;color:#fff;" onclick="confirmarAgregarItem()"><i class="fas fa-plus"></i> Agregar</button></div></div></div>
 <div id="correo-etiqueta-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content" style="max-height:90vh;overflow-y:auto;"><div class="pd-modal-header"><h3><i class="fas fa-tag text-emerald-500 mr-2"></i>Generar etiqueta Correo Argentino</h3><button onclick="closeCorreoEtiquetaModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><div class="pd-modal-body"><div id="correo-etiqueta-form-container"><p class="text-sm text-slate-500 text-center py-4">Cargando formulario...</p></div><div id="correo-etiqueta-result" class="hidden"></div></div></div></div>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% load ventas_tags %}
-                <tr class="hover:bg-slate-100 transition {% if p.estado_envio or p.tiene_produccion %}cursor-pointer{% endif %} {% if p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' or p.estado_logistico.nombre == 'Listo para Entregar' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="toggleExpandableRow('envio-row-{{ p.pk }}')"{% elif p.tiene_produccion %}onclick="toggleExpandableRow('prod-row-{{ p.pk }}')"{% endif %}>
+                <tr class="hover:bg-slate-100 transition {% if p.estado_envio or p.tiene_produccion %}cursor-pointer{% endif %} {% if p.estado_logistico.nombre == 'Listo para Entregar' %}bg-green-50{% elif p.estado_envio in procesando_states or p.estado_logistico.nombre == 'En Producción' %}bg-amber-50{% endif %}" {% if p.estado_envio %}onclick="toggleExpandableRow('envio-row-{{ p.pk }}')"{% elif p.tiene_produccion %}onclick="toggleExpandableRow('prod-row-{{ p.pk }}')"{% endif %}>
                     <td class="px-4 py-4 text-slate-500 font-mono">
                         <div class="leading-tight">
                             <div class="text-sm">#{{ p.pk }} {{ p.fecha_creacion|date:"d/m/y" }}</div>

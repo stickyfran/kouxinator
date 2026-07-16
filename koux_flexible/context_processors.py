@@ -129,6 +129,7 @@ def nav_badges_context(request):
         ventas_procesando_qs = list(
             Pedido.objects.filter(ventas_q)
             .select_related('cliente', 'canal')
+            .prefetch_related('pagos')
             .order_by('-fecha_creacion')[:8]
         )
         ventas_procesando_list = [
@@ -138,6 +139,7 @@ def nav_badges_context(request):
                 'estado': ESTADO_ENVIO_LABELS.get(p.estado_envio, 'En Producción'),
                 'monto': str(p.monto_total),
                 'canal': str(p.canal),
+                'saldo_pendiente': float(p.saldo_pendiente),
             }
             for p in ventas_procesando_qs
         ]

@@ -240,6 +240,12 @@ class Pedido(SoftDeleteMixin):
         return self.monto_total - self.total_pagado
 
     @property
+    def esta_abonado(self):
+        if not self.monto_sena or self.monto_sena == Decimal('0'):
+            return True
+        return self.saldo_pendiente <= Decimal('0')
+
+    @property
     def subtotal_ars(self):
         """Suma de precios de items activos en ARS."""
         total = Decimal('0')

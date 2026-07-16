@@ -989,10 +989,13 @@ def compute_progreso(pedido):
             detalle = 'Listo para despachar'
     
     f = PROGRESO_FASES[fase]
+    fase_color = f['color']
+    if log_nombre == 'Listo para Entregar':
+        fase_color = '#10b981'
     return {
         'fase': fase,
         'fase_label': f['label'],
-        'fase_color': f['color'],
+        'fase_color': fase_color,
         'fase_icono': f['icono'],
         'detalle': detalle,
         'tracking': tracking,
@@ -1200,6 +1203,282 @@ def pedido_detail(request, pk):
                     sincronizar_estado_logistico(pedido, pedido.estado_envio)
                 pedido.save()
                 _flush_pedido_detalle_updates(request, pedido, updates)
+
+                # ── Parse and create new items added inline (like venta_rapida) ──
+                # 1. Stock items
+                items_data = []
+                i = 0
+                while f'items[{i}][modelo_pk]' in request.POST:
+                    item_modelo_pk = request.POST.get(f'items[{i}][modelo_pk]')
+                    item_precio = request.POST.get(f'items[{i}][precio]', '0')
+                    item_cantidad = request.POST.get(f'items[{i}][cantidad]', '1')
+                    item_metodo = request.POST.get(f'items[{i}][metodo_pago]', '')
+                    item_moneda = request.POST.get(f'items[{i}][moneda]', 'ARS')
+                    if item_modelo_pk and item_precio:
+                        try:
+                            items_data.append({
+                                'modelo_pk': int(item_modelo_pk),
+                                'precio': Decimal(item_precio),
+                                'cantidad': int(item_cantidad),
+                                'metodo_pago': item_metodo,
+                                'moneda': item_moneda,
+                            })
+                        except (ValueError, InvalidOperation):
+                            pass
+                    i += 1
+
+                for item in items_data:
+                    try:
+                        item_modelo = Modelo.objects.get(pk=item['modelo_pk'])
+                        unidades_a_asignar = list(
+                            item_modelo.unidades.filter(q_stock_disponible_local()).order_by('pk')[:item['cantidad']]
+                        )
+                        if len(unidades_a_asignar) < item['cantidad']:
+                            messages.error(request, f'Stock insuficiente para {item_modelo}.')
+                            continue
+                        
+                        mp_line, mon_line = _resolve_metodo_moneda_from_post(item['metodo_pago'], item['moneda'])
+                        for unidad in unidades_a_asignar:
+                            DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
+                            detalle = DetallePedido.objects.create(
+                                pedido=pedido,
+                                unidad_fisica=unidad,
+                                precio_final_cobrado=item['precio'],
+                                estado_previo=unidad.estado_produccion,
+                                metodo_pago=mp_line,
+                                moneda_pago=mon_line,
+                            )
+                            if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
+                                deposito_mayorista = pedido.cliente.deposito
+                                if unidad.deposito_id != deposito_mayorista.pk:
+                                    if unidad.deposito_id:
+                                        DepositoMovimiento.objects.create(
+                                            deposito=unidad.deposito,
+                                            unidad_fisica=unidad,
+                                            tipo_movimiento='SALIDA',
+                                            usuario=request.user,
+                                            notas=f'Transferido a depósito de {pedido.cliente.nombre}',
+                                        )
+                                    unidad.deposito = deposito_mayorista
+                                    DepositoMovimiento.objects.create(
+                                        deposito=deposito_mayorista,
+                                        unidad_fisica=unidad,
+                                        tipo_movimiento='ENTRADA',
+                                        usuario=request.user,
+                                        notas=f'Reservado para Pedido #{pedido.pk}',
+                                    )
+                                unidad.pedido = pedido
+                                unidad.save()
+                            else:
+                                unidad.estado_produccion = 'VENDIDO'
+                                unidad.pedido = pedido
+                                unidad.fecha_vendido = timezone.now()
+                                if unidad.deposito_id:
+                                    DepositoMovimiento.objects.create(
+                                        deposito=unidad.deposito,
+                                        unidad_fisica=unidad,
+                                        tipo_movimiento='SALIDA',
+                                        usuario=request.user,
+                                        notas='Venta directa desde depósito',
+                                    )
+                                    unidad.deposito = None
+                                unidad.save()
+                            audit_crear(request, detalle)
+                    except Modelo.DoesNotExist:
+                        pass
+
+                # 2. Producing items
+                producir_items = []
+                k = 0
+                while f'producir[{k}][modelo_pk]' in request.POST:
+                    p_modelo_pk = request.POST.get(f'producir[{k}][modelo_pk]', '').strip()
+                    p_ref_modelo_pk = request.POST.get(f'producir[{k}][ref_modelo_pk]', '').strip()
+                    p_talle_override = request.POST.get(f'producir[{k}][talle_override]', '').strip()
+                    p_precio = request.POST.get(f'producir[{k}][precio]', '0')
+                    p_cantidad = request.POST.get(f'producir[{k}][cantidad]', '1')
+                    p_notas = request.POST.get(f'producir[{k}][notas]', '').strip()
+                    p_metodo = request.POST.get(f'producir[{k}][metodo_pago]', '')
+                    p_moneda = request.POST.get(f'producir[{k}][moneda]', 'ARS')
+                    if (p_modelo_pk or p_ref_modelo_pk) and p_precio:
+                        try:
+                            producir_items.append({
+                                'modelo_pk': int(p_modelo_pk) if p_modelo_pk else None,
+                                'ref_modelo_pk': int(p_ref_modelo_pk) if p_ref_modelo_pk else None,
+                                'talle_override': p_talle_override or None,
+                                'precio': Decimal(p_precio),
+                                'cantidad': int(p_cantidad),
+                                'notas': p_notas,
+                                'metodo_pago': p_metodo,
+                                'moneda': p_moneda,
+                            })
+                        except (ValueError, InvalidOperation):
+                            pass
+                    k += 1
+
+                for pitem in producir_items:
+                    modelo_final = None
+                    if pitem['modelo_pk']:
+                        try:
+                            modelo_final = Modelo.objects.get(pk=pitem['modelo_pk'])
+                        except Modelo.DoesNotExist:
+                            continue
+                    elif pitem['ref_modelo_pk']:
+                        try:
+                            ref = Modelo.objects.get(pk=pitem['ref_modelo_pk'])
+                            modelo_final, _ = Modelo.objects.get_or_create(
+                                nombre=ref.nombre,
+                                talle=pitem['talle_override'],
+                                color=ref.color,
+                                defaults={
+                                    'genero': ref.genero,
+                                    'precio_lista': ref.precio_lista,
+                                    'taller_corte': ref.taller_corte,
+                                    'taller_confeccion': ref.taller_confeccion,
+                                }
+                            )
+                        except Modelo.DoesNotExist:
+                            continue
+                    if modelo_final:
+                        mp_line, mon_line = _resolve_metodo_moneda_from_post(pitem['metodo_pago'], pitem['moneda'])
+                        for _ in range(pitem['cantidad']):
+                            unidad = UnidadFisica.objects.create(
+                                modelo=modelo_final,
+                                estado_produccion='PENDIENTE',
+                                pedido=pedido,
+                                notas_produccion=pitem['notas'],
+                            )
+                            detalle = DetallePedido.objects.create(
+                                pedido=pedido,
+                                unidad_fisica=unidad,
+                                precio_final_cobrado=pitem['precio'],
+                                estado_previo='PENDIENTE',
+                                metodo_pago=mp_line,
+                                moneda_pago=mon_line,
+                            )
+                            audit_crear(request, unidad)
+                            audit_crear(request, detalle)
+                        estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+                        pedido.estado_logistico = estado_prod
+                        pedido.save(update_fields=['estado_logistico'])
+
+                # 3. Custom/libre items
+                custom_items = []
+                j = 0
+                while f'custom[{j}][descripcion]' in request.POST:
+                    desc = request.POST.get(f'custom[{j}][descripcion]', '').strip()
+                    c_precio = request.POST.get(f'custom[{j}][precio]', '0')
+                    c_cantidad = request.POST.get(f'custom[{j}][cantidad]', '1')
+                    c_metodo = request.POST.get(f'custom[{j}][metodo_pago]', '')
+                    c_moneda = request.POST.get(f'custom[{j}][moneda]', 'ARS')
+                    c_notas = request.POST.get(f'custom[{j}][notas]', '').strip()
+                    if desc and c_precio:
+                        try:
+                            custom_items.append({
+                                'descripcion': desc,
+                                'precio': Decimal(c_precio),
+                                'cantidad': int(c_cantidad),
+                                'metodo_pago': c_metodo,
+                                'moneda': c_moneda,
+                                'notas': c_notas,
+                            })
+                        except (ValueError, InvalidOperation):
+                            pass
+                    j += 1
+
+                for citem in custom_items:
+                    mp_line, mon_line = _resolve_metodo_moneda_from_post(citem['metodo_pago'], citem['moneda'])
+                    for _ in range(citem['cantidad']):
+                        unidad = UnidadFisica.objects.create(
+                            modelo=None,
+                            es_personalizada=True,
+                            notas_medidas=citem['descripcion'],
+                            notas_produccion=citem['notas'],
+                            estado_produccion='PENDIENTE',
+                            pedido=pedido,
+                        )
+                        detalle = DetallePedido.objects.create(
+                            pedido=pedido,
+                            unidad_fisica=unidad,
+                            descripcion=citem['descripcion'],
+                            precio_final_cobrado=citem['precio'],
+                            estado_previo='PENDIENTE',
+                            metodo_pago=mp_line,
+                            moneda_pago=mon_line,
+                        )
+                        audit_crear(request, unidad)
+                        audit_crear(request, detalle)
+                    estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+                    pedido.estado_logistico = estado_prod
+                    pedido.save(update_fields=['estado_logistico'])
+
+                # 4. Arreglo items
+                arreglo_items = []
+                a = 0
+                while f'arreglo[{a}][descripcion]' in request.POST:
+                    a_desc = request.POST.get(f'arreglo[{a}][descripcion]', '').strip()
+                    a_precio = request.POST.get(f'arreglo[{a}][precio]', '0')
+                    a_cantidad = request.POST.get(f'arreglo[{a}][cantidad]', '1')
+                    a_metodo = request.POST.get(f'arreglo[{a}][metodo_pago]', '')
+                    a_moneda = request.POST.get(f'arreglo[{a}][moneda]', 'ARS')
+                    a_taller_id = request.POST.get(f'arreglo[{a}][taller_confeccion_id]', '').strip()
+                    a_notas = request.POST.get(f'arreglo[{a}][notas]', '').strip()
+                    if a_desc and a_precio:
+                        try:
+                            arreglo_items.append({
+                                'descripcion': a_desc,
+                                'precio': Decimal(a_precio),
+                                'cantidad': int(a_cantidad),
+                                'metodo_pago': a_metodo,
+                                'moneda': a_moneda,
+                                'taller_confeccion_id': int(a_taller_id) if a_taller_id else None,
+                                'notas': a_notas,
+                            })
+                        except (ValueError, InvalidOperation):
+                            pass
+                    a += 1
+
+                if arreglo_items:
+                    taller_ids = [item['taller_confeccion_id'] for item in arreglo_items if item['taller_confeccion_id']]
+                    talleres_arreglo = Taller.objects.in_bulk(taller_ids)
+                    for aitem in arreglo_items:
+                        mp_a, mon_a = _resolve_metodo_moneda_from_post(aitem['metodo_pago'], aitem['moneda'])
+                        taller_conf = talleres_arreglo.get(aitem['taller_confeccion_id']) if aitem['taller_confeccion_id'] else None
+                        if taller_conf:
+                            estado = 'CONFECCION'
+                            estado_previo = 'CONFECCION'
+                        else:
+                            estado = 'STOCK'
+                            estado_previo = 'STOCK'
+                        for _ in range(aitem['cantidad']):
+                            unidad = UnidadFisica.objects.create(
+                                modelo=None,
+                                es_personalizada=True,
+                                es_arreglo=True,
+                                notas_medidas=aitem['descripcion'],
+                                notas_produccion=aitem['notas'],
+                                estado_produccion=estado,
+                                taller_confeccion=taller_conf,
+                                fecha_confeccion=timezone.now() if taller_conf else None,
+                                pedido=pedido,
+                            )
+                            detalle = DetallePedido.objects.create(
+                                pedido=pedido,
+                                unidad_fisica=unidad,
+                                descripcion=aitem['descripcion'],
+                                precio_final_cobrado=aitem['precio'],
+                                estado_previo=estado_previo,
+                                tipo_item='ARREGLO',
+                                metodo_pago=mp_a,
+                                moneda_pago=mon_a,
+                            )
+                            audit_crear(request, unidad)
+                            audit_crear(request, detalle)
+                        if taller_conf:
+                            estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+                            pedido.estado_logistico = estado_prod
+                            pedido.save(update_fields=['estado_logistico'])
+
+                pedido.calcular_total()
             audit_editar(request, pedido, antes)
             # Si el pedido pasa a Cancelado, cancelar producción no fabricada (PENDIENTE/CORTE/PERSONALIZADA)
             estado_nuevo_nombre = pedido.estado_logistico.nombre if pedido.estado_logistico else ''
@@ -1826,6 +2105,85 @@ def agregar_item_pedido(request, pk):
         msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
         messages.success(request, f'Se agregaron {cantidad} item(s) personalizado(s) "{desc}".{msg_extra}')
 
+    elif tipo_item == 'arreglo':
+        desc = request.POST.get('descripcion', '').strip()
+        p_precio = request.POST.get('precio', '0').strip()
+        p_cantidad = request.POST.get('cantidad', '1').strip()
+        p_taller_id = request.POST.get('taller_confeccion_id', '').strip()
+        p_notas = request.POST.get('notas', '').strip()
+
+        if not desc:
+            messages.error(request, 'Ingresá una descripción para el arreglo.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        try:
+            precio = Decimal(p_precio)
+            cantidad = int(p_cantidad)
+        except (ValueError, InvalidOperation):
+            messages.error(request, 'Precio o cantidad inválidos.')
+            if from_dashboard:
+                return redirect('ventas:dashboard')
+            return redirect('ventas:pedido_detail', pk=pk)
+
+        taller_conf = None
+        if p_taller_id:
+            try:
+                taller_conf = Taller.objects.get(pk=int(p_taller_id))
+            except Taller.DoesNotExist:
+                messages.error(request, 'El taller seleccionado no existe.')
+                if from_dashboard:
+                    return redirect('ventas:dashboard')
+                return redirect('ventas:pedido_detail', pk=pk)
+
+        if taller_conf:
+            estado = 'CONFECCION'
+            estado_previo = 'CONFECCION'
+        else:
+            estado = 'STOCK'
+            estado_previo = 'STOCK'
+
+        mp_line, mon_line = _resolve_metodo_moneda_from_post(
+            request.POST.get('metodo_pago'),
+            request.POST.get('moneda_pago'),
+        )
+
+        with transaction.atomic():
+            for _ in range(cantidad):
+                unidad = UnidadFisica.objects.create(
+                    modelo=None,
+                    es_personalizada=True,
+                    es_arreglo=True,
+                    notas_medidas=desc,
+                    notas_produccion=p_notas,
+                    estado_produccion=estado,
+                    taller_confeccion=taller_conf,
+                    fecha_confeccion=timezone.now() if taller_conf else None,
+                    pedido=pedido,
+                )
+                detalle = DetallePedido.objects.create(
+                    pedido=pedido,
+                    unidad_fisica=unidad,
+                    descripcion=desc,
+                    precio_final_cobrado=precio,
+                    estado_previo=estado_previo,
+                    tipo_item='ARREGLO',
+                    metodo_pago=mp_line,
+                    moneda_pago=mon_line,
+                )
+                audit_crear(request, unidad)
+                audit_crear(request, detalle)
+
+            if taller_conf:
+                estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
+                pedido.estado_logistico = estado_prod
+                pedido.save(update_fields=['estado_logistico'])
+            pedido.calcular_total()
+
+        msg_extra = ' Ahora podés seleccionar el nuevo item en el cambio.' if from_dashboard else ''
+        messages.success(request, f'Se agregaron {cantidad} arreglo(s) "{desc}" al pedido.{msg_extra}')
+
     else:
         messages.error(request, 'Tipo de item no válido.')
 
@@ -1933,6 +2291,28 @@ def pedido_marcar_entregado(request, pk):
         nombre='Finalizado',
         defaults={'color': '#374151', 'icono': 'fa-flag-checkered'},
     )
+
+    saldo = pedido.saldo_pendiente
+    pago_creado = False
+    if saldo > 0:
+        metodo_pago = pedido.metodo_pago
+        if not metodo_pago:
+            for item in pedido.items.filter(is_deleted=False):
+                if item.metodo_pago:
+                    metodo_pago = item.metodo_pago
+                    break
+        
+        pago_obj = PagoPedido.objects.create(
+            pedido=pedido,
+            monto=saldo,
+            metodo_pago=metodo_pago,
+            moneda=pedido.moneda_pago or 'ARS',
+            notas='Registrado automáticamente al entregar',
+            registrado_por=request.user,
+        )
+        audit_crear(request, pago_obj)
+        pago_creado = True
+
     pedido.estado_logistico = finalizado
     pedido.save(update_fields=['estado_logistico'])
     audit_editar(request, pedido, antes)
@@ -1940,7 +2320,7 @@ def pedido_marcar_entregado(request, pk):
     # Marcar las unidades en STOCK/PERSONALIZADA como VENDIDO
     for detalle in pedido.items.select_related('unidad_fisica'):
         unidad = detalle.unidad_fisica
-        if unidad.estado_produccion in ('STOCK', 'PERSONALIZADA'):
+        if unidad and unidad.estado_produccion in ('STOCK', 'PERSONALIZADA'):
             unidad.estado_produccion = 'VENDIDO'
             if not unidad.fecha_vendido:
                 unidad.fecha_vendido = timezone.now()
@@ -1948,7 +2328,10 @@ def pedido_marcar_entregado(request, pk):
             else:
                 unidad.save(update_fields=['estado_produccion'])
 
-    messages.success(request, f'Pedido #{pedido.pk} marcado como Entregado.')
+    if pago_creado:
+        messages.success(request, f'Pedido #{pedido.pk} marcado como Entregado y se registró el pago del saldo restante de ${saldo}.')
+    else:
+        messages.success(request, f'Pedido #{pedido.pk} marcado como Entregado.')
     next_url = request.POST.get('next', '').strip()
     if next_url and next_url.startswith('/'):
         return redirect(next_url)
@@ -3065,10 +3448,15 @@ def venta_rapida(request, modelo_pk=None):
             a += 1
 
         # Seña
-        monto_sena_str = request.POST.get('monto_sena', '0').strip()
-        try:
-            monto_sena = Decimal(monto_sena_str) if monto_sena_str else Decimal('0')
-        except InvalidOperation:
+        monto_sena_str = request.POST.get('monto_sena', '').strip()
+        sena_especificada = False
+        if monto_sena_str:
+            try:
+                monto_sena = Decimal(monto_sena_str)
+                sena_especificada = True
+            except InvalidOperation:
+                monto_sena = Decimal('0')
+        else:
             monto_sena = Decimal('0')
         moneda_sena = (request.POST.get('moneda_sena', 'ARS') or 'ARS').strip().upper()
         if moneda_sena not in ('ARS', 'USD'):
@@ -3342,6 +3730,19 @@ def venta_rapida(request, modelo_pk=None):
 
             pedido.calcular_total()
             sincronizar_deposito_unidades_stock_pedido(pedido, request.user)
+
+            # Si no se especificó seña, el pago fue realizado por completo. Registramos un PagoPedido.
+            if not sena_especificada:
+                if pedido.monto_total > 0:
+                    pago_obj = PagoPedido.objects.create(
+                        pedido=pedido,
+                        monto=pedido.monto_total,
+                        metodo_pago=pedido.metodo_pago,
+                        moneda=pedido.moneda_pago or 'ARS',
+                        notas='Pago completo al realizar pedido',
+                        registrado_por=request.user,
+                    )
+                    audit_crear(request, pago_obj)
 
             # Guardar imágenes adjuntas (comprimidas a WebP)
             for f in request.FILES.getlist('imagenes'):
@@ -4268,14 +4669,22 @@ def remito_mayorista_crear(request, cliente_pk):
         except (ValueError, InvalidOperation):
             saldo_aplicar = Decimal('0')
 
-        if not selected_ids:
-            messages.error(request, 'Seleccioná al menos un ítem para entregar.')
-            return redirect('ventas:remito_mayorista_crear', cliente_pk=cliente_pk)
-
         try:
             monto_pago = Decimal(monto_pago_str) if monto_pago_str else Decimal('0')
         except (ValueError, InvalidOperation):
             monto_pago = Decimal('0')
+
+        if not selected_ids:
+            saldo_aplicar = Decimal('0')
+            if monto_pago <= 0:
+                messages.error(request, 'Seleccioná al menos un ítem para entregar o ingresá un pago.')
+                return redirect('ventas:remito_mayorista_crear', cliente_pk=cliente_pk)
+            
+            # Verificar que el cliente tenga al menos un pedido para poder asociar el pago
+            tiene_pedidos = Pedido.objects.filter(cliente=cliente, is_deleted=False).exists()
+            if not tiene_pedidos:
+                messages.error(request, 'El cliente no tiene ningún pedido registrado para poder asociar el pago.')
+                return redirect('ventas:remito_mayorista_crear', cliente_pk=cliente_pk)
 
         with transaction.atomic():
             remito = RemitoMayorista(
@@ -4346,6 +4755,56 @@ def remito_mayorista_crear(request, cliente_pk):
                             audit_crear(request, pago_obj)
                             restante -= asignar
 
+                # Si aún queda restante de pago, distribuirlo en otros pedidos activos con saldo pendiente
+                if restante > 0:
+                    otras_ordenes = Pedido.objects.filter(
+                        cliente=cliente, is_deleted=False
+                    ).exclude(
+                        estado_logistico__nombre__in=['Cancelado']
+                    ).order_by('fecha_creacion')
+                    for op in otras_ordenes:
+                        if restante <= 0:
+                            break
+                        if op.pk in pedidos_entregados:
+                            continue
+                        saldo = op.saldo_pendiente
+                        if saldo > 0:
+                            asignar = min(restante, saldo)
+                            if asignar > 0:
+                                pago_obj = PagoPedido.objects.create(
+                                    pedido=op,
+                                    monto=asignar,
+                                    metodo_pago_id=int(metodo_pago_id) if metodo_pago_id else None,
+                                    notas=f'Remito #{remito.pk}',
+                                    registrado_por=request.user,
+                                )
+                                audit_crear(request, pago_obj)
+                                restante -= asignar
+
+                # Si aún queda restante de pago, asignarlo como excedente al pedido activo más nuevo (o cualquiera que no esté eliminado)
+                if restante > 0:
+                    pedido_excedente = Pedido.objects.filter(
+                        cliente=cliente, is_deleted=False
+                    ).exclude(
+                        estado_logistico__nombre__in=['Cancelado']
+                    ).order_by('-fecha_creacion').first()
+                    
+                    if not pedido_excedente:
+                        pedido_excedente = Pedido.objects.filter(
+                            cliente=cliente, is_deleted=False
+                        ).order_by('-fecha_creacion').first()
+
+                    if pedido_excedente:
+                        pago_obj = PagoPedido.objects.create(
+                            pedido=pedido_excedente,
+                            monto=restante,
+                            metodo_pago_id=int(metodo_pago_id) if metodo_pago_id else None,
+                            notas=f'Remito #{remito.pk} (Excedente)',
+                            registrado_por=request.user,
+                        )
+                        audit_crear(request, pago_obj)
+                        restante = Decimal('0')
+
             # Aplicar saldo a favor: doble entrada contable
             # (débito en el pedido sobreabonado, crédito en el pedido de la entrega)
             if saldo_aplicar > 0:
@@ -4389,11 +4848,14 @@ def remito_mayorista_crear(request, cliente_pk):
         messages.success(request, f'Remito #{remito.pk} generado con {detalles.count()} ítems.')
         return redirect('ventas:remito_mayorista_ver', pk=remito.pk)
 
+    saldo_pendiente = _c_total_monto - (_c_pagos + _c_total_senas)
+
     return render(request, 'ventas/remito_mayorista_crear.html', {
         'cliente': cliente,
         'items_disponibles': items_disponibles,
         'metodos_pago': _metodos_pago_cached(),
         'saldo_a_favor': saldo_a_favor,
+        'saldo_pendiente': saldo_pendiente,
     })
 
 

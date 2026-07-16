@@ -34,6 +34,53 @@
   --t-normal: 0.25s ease;
   --t-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
+#montoSena::-webkit-input-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena::-moz-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena:-ms-input-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena::placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+
+html.dark #montoSena::-webkit-input-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena::-moz-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena:-ms-input-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena::placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+
+#montoSena {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html.dark #montoSena {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
 
 /* ═══════════════════════════════════════════════════════════════════
    FIX: Override base.html's contain:paint + content-visibility:auto
@@ -1050,13 +1097,9 @@ body #app-main > section {
 /* ── Seña / Restante section inside bottom bar ── */
 .vr-bottom-bar .vr-sena-section {
   display: none;
-  border-left: 1px solid rgba(255,255,255,0.25);
-  border-right: 1px solid rgba(255,255,255,0.25);
-  padding: 0 1rem;
-  text-align: center;
 }
 .vr-bottom-bar .vr-sena-section.visible {
-  display: block;
+  display: flex !important;
 }
 .vr-bottom-bar .vr-sena-amount {
   color: #fbbf24;
@@ -1571,31 +1614,30 @@ html.dark .vr-panel-header:hover { background: var(--vr-surface-hover); }
 html.dark .vr-panel-header:active { background: #334155; }
 
 /* Item cards */
-html.dark .item-row.type-stock,
-html.dark .item-row.type-custom,
-html.dark .item-row.type-producir,
-html.dark .item-row.type-arreglo {
-  background: var(--vr-panel-bg);
-}
+html.dark .item-row.type-stock { background: var(--vr-panel-bg); border-color: #312e81; }
+html.dark .item-row.type-custom { background: var(--vr-panel-bg); border-color: #78350f; }
+html.dark .item-row.type-producir { background: var(--vr-panel-bg); border-color: #581c87; }
+html.dark .item-row.type-arreglo { background: var(--vr-panel-bg); border-color: #881337; }
+
 html.dark .item-row.type-stock .card-header {
-  background: #4f46e5;
-  color: #fff;
-  border-bottom-color: #6366f1;
+  background: var(--vr-type-stock-bg);
+  color: #a5b4fc;
+  border-bottom-color: #312e81;
 }
 html.dark .item-row.type-custom .card-header {
-  background: #d97706;
-  color: #fff;
-  border-bottom-color: #f59e0b;
+  background: var(--vr-type-custom-bg);
+  color: #fde68a;
+  border-bottom-color: #78350f;
 }
 html.dark .item-row.type-producir .card-header {
-  background: #9333ea;
-  color: #fff;
-  border-bottom-color: #a855f7;
+  background: var(--vr-type-producir-bg);
+  color: #e9d5ff;
+  border-bottom-color: #581c87;
 }
 html.dark .item-row.type-arreglo .card-header {
-  background: #e11d48;
-  color: #fff;
-  border-bottom-color: #f43f5e;
+  background: var(--vr-type-arreglo-bg);
+  color: #fecdd3;
+  border-bottom-color: #881337;
 }
 
 /* Chips */
@@ -1937,51 +1979,55 @@ html.dark .divide-indigo-50 > :where(:not(:first-child)) {
    DARK MODE — COLORFUL ADD BUTTONS (Stock, Libre, Producir, Arreglo)
    ═══════════════════════════════════════════════════════════════════ */
 html.dark .vr-add-btn-stock {
-  background: #4f46e5;
-  color: #fff;
-  border-color: #6366f1;
+  background: var(--vr-type-stock-bg);
+  color: #a5b4fc;
+  border-color: #312e81;
 }
 html.dark .vr-add-btn-stock:hover {
-  background: #4338ca;
+  background: #232262;
+  border-color: #4338ca;
 }
 html.dark .vr-add-btn-stock:active {
-  background: #3730a3;
+  background: #312e81;
 }
 
 html.dark .vr-add-btn-custom {
-  background: #d97706;
-  color: #fff;
-  border-color: #f59e0b;
+  background: var(--vr-type-custom-bg);
+  color: #fde68a;
+  border-color: #78350f;
 }
 html.dark .vr-add-btn-custom:hover {
-  background: #b45309;
+  background: #542907;
+  border-color: #92400e;
 }
 html.dark .vr-add-btn-custom:active {
-  background: #92400e;
+  background: #78350f;
 }
 
 html.dark .vr-add-btn-producir {
-  background: #9333ea;
-  color: #fff;
-  border-color: #a855f7;
+  background: var(--vr-type-producir-bg);
+  color: #e9d5ff;
+  border-color: #581c87;
 }
 html.dark .vr-add-btn-producir:hover {
-  background: #7e22ce;
+  background: #3c1680;
+  border-color: #7e22ce;
 }
 html.dark .vr-add-btn-producir:active {
-  background: #6b21a8;
+  background: #581c87;
 }
 
 html.dark .vr-add-btn-arreglo {
-  background: #e11d48;
-  color: #fff;
-  border-color: #f43f5e;
+  background: var(--vr-type-arreglo-bg);
+  color: #fecdd3;
+  border-color: #881337;
 }
 html.dark .vr-add-btn-arreglo:hover {
-  background: #be123c;
+  background: #5f0824;
+  border-color: #be123c;
 }
 html.dark .vr-add-btn-arreglo:active {
-  background: #9f1239;
+  background: #881337;
 }
 
 </style>
@@ -2137,15 +2183,53 @@ html.dark .vr-add-btn-arreglo:active {
         <p class="vr-empty-sub">Buscá por nombre, color o talle</p>
       </div>
 
-      <!-- Seña (visible with production items) -->
-      <div id="senaContainer" class="hidden">
-        <label><i class="fas fa-hand-holding-usd mr-1"></i>Seña:</label>
-        <span id="senaCurrencySign" class="vr-sena-sign ars">AR$</span>
-        <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0">
-        <select name="moneda_sena" id="monedaSena" class="sena-moneda">
-          <option value="ARS" selected>ARS</option>
-          <option value="USD">USD</option>
-        </select>
+      <!-- IMÁGENES Y NOTAS (debajo de los pedidos, ocupando mitad cada uno a la misma altura) -->
+      <div class="grid grid-cols-2 gap-3 items-stretch mt-3">
+        <!-- IMÁGENES -->
+        <div class="vr-panel flex flex-col h-full" id="vrPanelImagenes">
+          <div class="vr-panel-header" data-panel-toggle="imagenes">
+            <i class="fas fa-images text-teal-500"></i>
+            Imágenes
+            <span class="panel-badge" id="vrImagenesCount">0</span>
+            <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="imagenes"></i>
+          </div>
+          <div class="vr-panel-body flex-1" data-panel-body="imagenes">
+            <div class="vr-panel-body-inner space-y-3">
+              <div id="vrImagenesEmptyState" class="text-sm text-slate-400 text-center py-4">Sin imágenes aún</div>
+              <div id="imagenesPreview" class="hidden vr-img-grid"></div>
+
+              <!-- Mobile: camera + gallery buttons -->
+              <div class="vr-img-actions">
+                <button type="button" class="vr-img-btn" id="vrCameraBtn">
+                  <i class="fas fa-camera"></i> Cámara
+                </button>
+                <button type="button" class="vr-img-btn" id="vrGalleryBtn">
+                  <i class="fas fa-images"></i> Galería
+                </button>
+              </div>
+
+              <!-- Desktop: dropzone -->
+              <div class="vr-dropzone" id="vrDropzone">
+                <p><i class="fas fa-cloud-upload-alt text-teal-400 text-xl mb-2 block"></i>
+                Arrastrá imágenes acá o <strong>hacé click</strong> para seleccionar</p>
+                <input type="file" name="imagenes" id="imagenesInput" multiple accept="image/*" capture="environment" class="vr-dropzone-input">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOTAS -->
+        <div class="vr-panel flex flex-col h-full" id="vrPanelNotas">
+          <div class="vr-panel-header" data-panel-toggle="notas">
+            <i class="fas fa-sticky-note text-amber-500"></i> Notas
+            <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="notas"></i>
+          </div>
+          <div class="vr-panel-body flex-1" data-panel-body="notas">
+            <div class="vr-panel-body-inner">
+              <textarea name="notas" rows="3" placeholder="Notas internas…" class="vr-input resize-y min-h-[5rem]">{{ prefill_fields.notas|default:'' }}</textarea>
+            </div>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -2206,75 +2290,38 @@ html.dark .vr-add-btn-arreglo:active {
         </div>
       </div>
 
-      <!-- IMÁGENES -->
-      <div class="vr-panel" id="vrPanelImagenes">
-        <div class="vr-panel-header" data-panel-toggle="imagenes">
-          <i class="fas fa-images text-teal-500"></i>
-          Imágenes
-          <span class="panel-badge" id="vrImagenesCount">0</span>
-          <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="imagenes"></i>
-        </div>
-        <div class="vr-panel-body" data-panel-body="imagenes">
-          <div class="vr-panel-body-inner space-y-3">
-            <div id="vrImagenesEmptyState" class="text-sm text-slate-400 text-center py-4">Sin imágenes aún</div>
-            <div id="imagenesPreview" class="hidden vr-img-grid"></div>
-
-            <!-- Mobile: camera + gallery buttons -->
-            <div class="vr-img-actions">
-              <button type="button" class="vr-img-btn" id="vrCameraBtn">
-                <i class="fas fa-camera"></i> Cámara
-              </button>
-              <button type="button" class="vr-img-btn" id="vrGalleryBtn">
-                <i class="fas fa-images"></i> Galería
-              </button>
-            </div>
-
-            <!-- Desktop: dropzone -->
-            <div class="vr-dropzone" id="vrDropzone">
-              <p><i class="fas fa-cloud-upload-alt text-teal-400 text-xl mb-2 block"></i>
-              Arrastrá imágenes acá o <strong>hacé click</strong> para seleccionar</p>
-              <input type="file" name="imagenes" id="imagenesInput" multiple accept="image/*" capture="environment" class="vr-dropzone-input">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- NOTAS -->
-      <div class="vr-panel" id="vrPanelNotas">
-        <div class="vr-panel-header" data-panel-toggle="notas">
-          <i class="fas fa-sticky-note text-amber-500"></i> Notas
-          <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="notas"></i>
-        </div>
-        <div class="vr-panel-body" data-panel-body="notas">
-          <div class="vr-panel-body-inner">
-            <textarea name="notas" rows="3" placeholder="Notas internas…" class="vr-input resize-y min-h-[5rem]">{{ prefill_fields.notas|default:'' }}</textarea>
-          </div>
-        </div>
-      </div>
-
     </div><!-- /right column -->
 
   </div><!-- /vr-grid -->
 
   <!-- ═══════ BOTTOM BAR ═══════ -->
   <div class="vr-bottom-bar" id="vrBottomBar">
-    <div class="vr-total-section">
+    <div class="vr-total-section flex flex-row items-center gap-6">
       <div>
-        <div class="vr-total-label">Total estimado</div>
+        <div class="vr-total-label flex flex-row items-center gap-1.5">
+          Total estimado
+          <span class="vr-item-count bg-white/20 text-white px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider inline-flex items-center" id="vrItemCount" style="color: inherit;">0 items</span>
+        </div>
         <div class="vr-total-amount" id="totalEstimado">{% if modelo %}AR$ {{ modelo.precio_lista|unlocalize }}{% else %}AR$ 0{% endif %}</div>
       </div>
-      <div class="vr-item-count" id="vrItemCount">0 items</div>
-    </div>
 
-    <!-- Seña / Restante (only visible when seña > 0) -->
-    <div class="vr-sena-section" id="vrSenaSection">
-      <div>
-        <div class="vr-sena-label"><i class="fas fa-hand-holding-usd mr-1"></i>Seña</div>
-        <div class="vr-sena-amount" id="vrSenaAmount">$0</div>
-      </div>
-      <div>
-        <div class="vr-restante-label">Restante</div>
-        <div class="vr-restante-amount" id="vrRestanteAmount">$0</div>
+      <!-- Seña / Restante (only visible when seña > 0) -->
+      <div class="vr-sena-section flex flex-row gap-4 border-l border-white/20 pl-4" id="vrSenaSection">
+        <div>
+          <div class="vr-total-label text-left">Pagado</div>
+          <div class="font-bold text-base flex flex-row items-center gap-1" style="color: #a7f3d0;">
+            <span id="senaCurrencySign" class="vr-sena-sign ars hover:bg-white/10 active:scale-95 rounded px-1 -ml-1 transition-all" style="font-size:inherit;">AR$</span>
+            <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0" class="bg-transparent border-none text-inherit font-inherit outline-none w-20 p-0 m-0 shadow-none focus:ring-0 text-left">
+            <select name="moneda_sena" id="monedaSena" class="hidden">
+              <option value="ARS" selected>ARS</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <div class="vr-total-label text-left">Restante</div>
+          <div class="font-bold text-base" style="color: #fde68a;" id="vrRestanteAmount">$0</div>
+        </div>
       </div>
     </div>
 
@@ -2442,33 +2489,33 @@ html.dark .vr-add-btn-arreglo:active {
     const senaMonedaSelect = document.getElementById('monedaSena');
     const senaCurrency = senaMonedaSelect ? senaMonedaSelect.value : 'ARS';
     let sena = 0;
+    let senaEsVacia = false;
     if (senaInput) {
-      sena = PrecioFormatter.parse(senaInput.value || '0');
+      const valStr = senaInput.value.trim();
+      if (valStr === "") {
+        senaEsVacia = true;
+      } else {
+        sena = PrecioFormatter.parse(valStr);
+      }
     }
     if (isNaN(sena)) sena = 0;
 
     // Update seña section visibility
     if (senaSection) {
-      senaSection.classList.toggle('visible', sena > 0);
+      // senaSection is now toggled by tieneProduccion logic, not by sena amount.
     }
 
     const senaFmt = function(v) { return Math.round(v).toLocaleString('es-AR'); };
 
     if (senaCurrency === 'USD') {
       // Seña en USD — restante y bottom bar en USD
-      const restante = Math.max(0, totalUsd - sena);
-      if (senaAmount) {
-        senaAmount.textContent = 'U$S ' + senaFmt(sena);
-      }
+      const restante = senaEsVacia ? 0 : Math.max(0, totalUsd - sena);
       if (restanteAmount) {
         restanteAmount.textContent = 'U$S ' + senaFmt(restante);
       }
     } else {
       // Seña en ARS (default)
-      const restante = Math.max(0, totalArs - sena);
-      if (senaAmount) {
-        senaAmount.textContent = 'AR$ ' + senaFmt(sena);
-      }
+      const restante = senaEsVacia ? 0 : Math.max(0, totalArs - sena);
       if (restanteAmount) {
         restanteAmount.textContent = 'AR$ ' + senaFmt(restante);
       }
@@ -2650,9 +2697,9 @@ html.dark .vr-add-btn-arreglo:active {
   // ── SEÑA TOGGLE ───────────────────────────────
   function toggleSenaVisibility() {
     const tieneProduccion = document.querySelectorAll('.producir-row, .arreglo-row').length > 0;
-    const senaContainer = document.getElementById('senaContainer');
-    if (senaContainer) {
-      senaContainer.style.display = tieneProduccion ? '' : 'none';
+    const senaSection = document.getElementById('vrSenaSection');
+    if (senaSection) {
+      senaSection.classList.toggle('visible', tieneProduccion);
     }
     // Si se oculta la seña, limpiar el valor y actualizar el bar
     if (!tieneProduccion) {

@@ -53,6 +53,7 @@ urlpatterns = [
     path('insumos/<int:pk>/editar/', views.insumo_edit, name='insumo_edit'),
     path('insumos/<int:pk>/eliminar/', views.insumo_delete, name='insumo_delete'),
     path('insumos/exportar/', views.insumo_export, name='insumo_export'),
+    path('insumos/importar/', views.insumo_import, name='insumo_import'),
 
     # Stock de Insumos
     path('insumos/stock/', views.insumo_stock, name='insumo_stock'),
