@@ -876,18 +876,18 @@ PROGRESO_FASES = {
 }
 
 PROD_LABELS_CORTOS = {
-    'PENDIENTE': 'pendiente',
+    'PENDIENTE': 'Corte pendiente a asignar',
     'CORTE': 'en corte',
     'CORTE_LISTO': 'corte listo',
     'CONFECCION': 'en confección',
     'STOCK': 'listo',
     'VENDIDO': 'listo',
-    'PERSONALIZADA': 'pendiente',
+    'PERSONALIZADA': 'Corte pendiente a asignar',
 }
 
 def _compute_produccion_detalle(pedido):
     """Calcula el resumen de producción para un pedido en fase PRODUCCIÓN.
-    Ej: '2 listos · 1 en corte · 1 pendiente'"""
+    Ej: '2 listos · 1 en corte · 1 Corte pendiente a asignar'"""
     items = list(pedido.items.all())
     if not items:
         return "Sin ítems"
@@ -901,7 +901,7 @@ def _compute_produccion_detalle(pedido):
         label = PROD_LABELS_CORTOS.get(u.estado_produccion, u.estado_produccion.lower())
         conteo[label] = conteo.get(label, 0) + 1
     partes = []
-    for label in ['listo', 'en confección', 'corte listo', 'en corte', 'pendiente']:
+    for label in ['listo', 'en confección', 'corte listo', 'en corte', 'Corte pendiente a asignar']:
         if conteo.get(label, 0) > 0:
             partes.append(f"{conteo[label]} {label}")
     if sin_unidad > 0:
@@ -990,13 +990,36 @@ def compute_progreso(pedido):
     
     f = PROGRESO_FASES[fase]
     fase_color = f['color']
+    fase_label = f['label']
+    fase_icono = f['icono']
+    
+    if fase == 'PRODUCCION':
+        items = list(pedido.items.all())
+        estados_activos = [
+            item.unidad_fisica.estado_produccion 
+            for item in items 
+            if item.unidad_fisica
+        ]
+        if estados_activos:
+            all_corte = all(est in ('CORTE', 'CORTE_LISTO') for est in estados_activos)
+            all_confeccion = all(est == 'CONFECCION' for est in estados_activos)
+            if all_corte:
+                fase_icono = 'fa-scissors'
+                fase_color = '#d97706'
+                fase_label = 'Corte'
+            elif all_confeccion:
+                fase_icono = 'fa-tshirt'
+                fase_color = '#2563eb'
+                fase_label = 'Confección'
+
     if log_nombre == 'Listo para Entregar':
         fase_color = '#10b981'
+        fase_label = 'Listo para Entregar'
     return {
         'fase': fase,
-        'fase_label': f['label'],
+        'fase_label': fase_label,
         'fase_color': fase_color,
-        'fase_icono': f['icono'],
+        'fase_icono': fase_icono,
         'detalle': detalle,
         'tracking': tracking,
     }
