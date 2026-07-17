@@ -134,11 +134,18 @@ def woo_order_to_prefill(order: dict) -> dict:
     dni_cuit_cuil = ''
     for meta in order.get('meta_data') or []:
         k = (meta.get('key') or '').lower()
-        if k in ('_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil'):
+        if k in (
+            '_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil',
+            '_billing_documento', 'billing_documento', '_billing_cuit_dni', 'billing_cuit_dni',
+            '_billing_nro_doc', 'billing_nro_doc', '_billing_nro_documento', 'billing_nro_documento',
+            '_billing_doc', 'billing_doc', '_billing_rut', 'billing_rut',
+            '_billing_identification', 'billing_identification', '_billing_identification_number', 'billing_identification_number',
+            '_billing_document', 'billing_document'
+        ):
             dni_cuit_cuil = str(meta.get('value') or '').strip()
             break
     if not dni_cuit_cuil:
-        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or '').strip()
+        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or billing.get('dni_cuit_cuil') or '').strip()
 
     # ── Primera pasada: resolver modelo_pk para cada línea ──
     items_raw = []
@@ -316,11 +323,18 @@ def import_woocommerce_order(
     dni_cuit_cuil = ''
     for meta in order.get('meta_data') or []:
         k = (meta.get('key') or '').lower()
-        if k in ('_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil'):
+        if k in (
+            '_billing_dni', '_billing_cuit', '_billing_cuil', 'billing_dni', 'billing_cuit', 'billing_cuil',
+            '_billing_documento', 'billing_documento', '_billing_cuit_dni', 'billing_cuit_dni',
+            '_billing_nro_doc', 'billing_nro_doc', '_billing_nro_documento', 'billing_nro_documento',
+            '_billing_doc', 'billing_doc', '_billing_rut', 'billing_rut',
+            '_billing_identification', 'billing_identification', '_billing_identification_number', 'billing_identification_number',
+            '_billing_document', 'billing_document'
+        ):
             dni_cuit_cuil = str(meta.get('value') or '').strip()
             break
     if not dni_cuit_cuil:
-        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or '').strip()
+        dni_cuit_cuil = (billing.get('dni') or billing.get('cuit') or billing.get('dni_cuit_cuil') or '').strip()
 
     metodo_pago = MetodoPago.objects.filter(activo=True, nombre__icontains='tarjeta').first()
     if not metodo_pago:
@@ -430,10 +444,41 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
     """Serializa pedido ML para venta rápida."""
     oid = str(order.get('id', ''))
     buyer = order.get('buyer') or {}
-    nickname = (buyer.get('nickname') or '').strip() or 'Cliente ML'
-    ident = buyer.get('billing_info', {}).get('doc_number') or buyer.get('identification', {}).get('number') or ''
-    ship = order.get('shipping') or {}
-    # Dirección suele requerir GET /shipments/{id} — dejamos lo mínimo
+    nickname = (buyer.get('nickname') or '').strip()
+    first_name = (buyer.get('first_name') or '').strip()
+    last_name = (buyer.get('last_name') or '').strip()
+    real_name = f"{first_name} {last_name}".strip()
+    nombre_cliente = real_name or nickname or 'Cliente ML'
+
+    ident = (
+        buyer.get('billing_info', {}).get('doc_number') or 
+        order.get('billing_info', {}).get('doc_number') or 
+        buyer.get('identification', {}).get('number') or 
+        order.get('buyer', {}).get('identification', {}).get('number') or 
+        ''
+    )
+
+    # ── Shipping address ──
+    shipping = order.get('shipping') or {}
+    receiver = shipping.get('receiver_address') or {}
+    if receiver:
+        street = (receiver.get('street_name') or '').strip()
+        number = str(receiver.get('street_number', '') or '')
+        direccion_envio = f'{street} {number}'.strip()
+        city = (receiver.get('city', {}).get('name') if isinstance(receiver.get('city'), dict) else '') or ''
+        state = (receiver.get('state', {}).get('name') if isinstance(receiver.get('state'), dict) else '') or ''
+        localidad_envio = f'{city}, {state}'.strip(', ')
+        zip_code = (receiver.get('zip_code') or '').strip()
+        if zip_code:
+            direccion_envio = f'{direccion_envio}, CP {zip_code}'.strip(', ')
+        requiere_envio = True
+        telefono_envio = (receiver.get('phone') or '').strip() or (buyer.get('phone', {}).get('number') if isinstance(buyer.get('phone'), dict) else '') or ''
+    else:
+        direccion_envio = ''
+        localidad_envio = ''
+        requiere_envio = False
+        telefono_envio = ''
+
     items_out = []
     notes_parts = [f'Prefill Mercado Libre pedido {oid}']
     for row in order.get('order_items') or []:
@@ -463,13 +508,13 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
     return {
         'source': 'mercadolibre',
         'external_id': oid,
-        'nombre_cliente_rapido': nickname,
-        'telefono_cliente': '',
-        'direccion_cliente': '',
-        'localidad_cliente': '',
+        'nombre_cliente_rapido': nombre_cliente,
+        'telefono_cliente': telefono_envio,
+        'direccion_cliente': direccion_envio,
+        'localidad_cliente': localidad_envio,
         'dni_cuit_cuil': str(ident),
         'notas': "\n".join(notes_parts),
-        'requiere_envio': False,
+        'requiere_envio': requiere_envio,
         'items': items_out,
     }
 
@@ -555,7 +600,13 @@ def import_mercadolibre_order(
 
     buyer = order.get('buyer') or {}
     nombre_comprador = (buyer.get('nickname') or '').strip() or 'Cliente ML'
-    dni_cuit_cuil = buyer.get('billing_info', {}).get('doc_number') or buyer.get('identification', {}).get('number') or ''
+    dni_cuit_cuil = (
+        buyer.get('billing_info', {}).get('doc_number') or 
+        order.get('billing_info', {}).get('doc_number') or 
+        buyer.get('identification', {}).get('number') or 
+        order.get('buyer', {}).get('identification', {}).get('number') or 
+        ''
+    )
 
     # ── Shipping address from ML order ──
     shipping = order.get('shipping') or {}

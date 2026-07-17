@@ -1074,7 +1074,27 @@ class KouxFlexible_WC_Integration {
     }
 
     private static function ml_get_order($access_token, $order_id) {
-        return self::ml_api_get('/orders/' . urlencode($order_id), $access_token);
+        $order = self::ml_api_get('/orders/' . urlencode($order_id), $access_token);
+        if (is_wp_error($order) || !is_array($order)) {
+            return $order;
+        }
+
+        // Enriquecer con datos de facturación (DNI / CUIT)
+        $billing = self::ml_api_get('/orders/' . urlencode($order_id) . '/billing_info', $access_token);
+        if (!is_wp_error($billing) && is_array($billing)) {
+            $order['billing_info'] = $billing;
+        }
+
+        // Enriquecer con dirección de entrega y datos de contacto de envío si hay shipment id
+        $ship_id = $order['shipping']['id'] ?? null;
+        if ($ship_id) {
+            $shipment = self::ml_api_get('/shipments/' . urlencode($ship_id), $access_token);
+            if (!is_wp_error($shipment) && is_array($shipment)) {
+                $order['shipping'] = $shipment;
+            }
+        }
+
+        return $order;
     }
 
     private static function ml_get_order_claims($access_token, $order_id) {
