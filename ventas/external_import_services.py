@@ -452,7 +452,9 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
 
     ident = (
         buyer.get('billing_info', {}).get('doc_number') or 
+        buyer.get('billing_info', {}).get('billing_info', {}).get('doc_number') or 
         order.get('billing_info', {}).get('doc_number') or 
+        order.get('billing_info', {}).get('billing_info', {}).get('doc_number') or 
         buyer.get('identification', {}).get('number') or 
         order.get('buyer', {}).get('identification', {}).get('number') or 
         ''
@@ -504,6 +506,49 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
             if attrs_str:
                 var_info = f" ({attrs_str})"
         notes_parts.append(f"- {title}{var_info} x{qty}")
+
+    # ── Parse Billing Address for Notes ──
+    billing_street = ''
+    billing_number = ''
+    billing_city = ''
+    billing_state = ''
+    billing_zip = ''
+    
+    billing_data = order.get('billing_info', {})
+    if 'billing_info' in billing_data:
+        billing_data = billing_data['billing_info']
+    
+    additional = billing_data.get('additional_info') or []
+    for item in additional:
+        t = (item.get('type') or '').upper()
+        v = (item.get('value') or '').strip()
+        if t == 'STREET_NAME':
+            billing_street = v
+        elif t == 'STREET_NUMBER':
+            billing_number = v
+        elif t == 'CITY_NAME':
+            billing_city = v
+        elif t == 'STATE_NAME':
+            billing_state = v
+        elif t == 'ZIP_CODE':
+            billing_zip = v
+
+    billing_parts = []
+    if billing_street:
+        if billing_number:
+            billing_parts.append(f"{billing_street} {billing_number}")
+        else:
+            billing_parts.append(billing_street)
+    if billing_city:
+        billing_parts.append(billing_city)
+    if billing_state:
+        if billing_zip:
+            billing_parts.append(f"{billing_state} (CP {billing_zip})")
+        else:
+            billing_parts.append(billing_state)
+    
+    if billing_parts:
+        notes_parts.append(f"Dirección de Facturación (Fiscal): {', '.join(billing_parts)}")
 
     return {
         'source': 'mercadolibre',
@@ -602,7 +647,9 @@ def import_mercadolibre_order(
     nombre_comprador = (buyer.get('nickname') or '').strip() or 'Cliente ML'
     dni_cuit_cuil = (
         buyer.get('billing_info', {}).get('doc_number') or 
+        buyer.get('billing_info', {}).get('billing_info', {}).get('doc_number') or 
         order.get('billing_info', {}).get('doc_number') or 
+        order.get('billing_info', {}).get('billing_info', {}).get('doc_number') or 
         buyer.get('identification', {}).get('number') or 
         order.get('buyer', {}).get('identification', {}).get('number') or 
         ''

@@ -5320,3 +5320,114 @@ def api_offline_sale(request):
     except Exception as e:
         logger.exception('Error creating offline sale')
         return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@permiso_required('envios.gestionar')
+def descargar_etiqueta_ml(request, pk):
+    """
+    Descarga la etiqueta de Mercado Libre consumiendo el plugin WP,
+    y recorta el PDF para adaptarlo a impresoras térmicas (100x150mm).
+    """
+    import base64
+    import io
+    from django.http import HttpResponse, Http404
+    from integrations.mercadolibre_pull import MLPullConfig, pull_shipment_label, MLPullError
+    from .models import PedidoExternoVinculo
+    
+    # Import pypdf for cropping
+    try:
+        from pypdf import PdfReader, PdfWriter
+        has_pypdf = True
+    except ImportError:
+        has_pypdf = False
+
+    pedido = get_object_or_404(Pedido, pk=pk)
+    
+    # Obtener el vinculo para sacar el ml_order_id, aunque en realidad necesitamos el shipment_id.
+    vinculo = PedidoExternoVinculo.objects.filter(
+        pedido=pedido,
+        source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE
+    ).first()
+    
+    if not vinculo:
+        messages.error(request, "Este pedido no está vinculado a Mercado Libre.")
+        return redirect('ventas:pedido_detail', pk=pk)
+        
+    try:
+        cfg = MLPullConfig.from_db()
+        from integrations.mercadolibre_pull import pull_order_detail
+        
+        order_detail = pull_order_detail(cfg, vinculo.external_id)
+        if not order_detail.get('ok'):
+            messages.error(request, "No se pudo obtener el detalle de ML.")
+            return redirect('ventas:pedido_detail', pk=pk)
+            
+        shipping = order_detail.get('order', {}).get('shipping', {})
+        shipment_id = shipping.get('id')
+        
+        if not shipment_id:
+            messages.error(request, "Mercado Libre no generó un ID de envío (shipment) para este pedido aún.")
+            return redirect('ventas:pedido_detail', pk=pk)
+            
+        label_res = pull_shipment_label(cfg, shipment_id)
+        if not label_res.get('ok'):
+            messages.error(request, "Error al descargar etiqueta: " + str(label_res.get('error', '')))
+            return redirect('ventas:pedido_detail', pk=pk)
+            
+        b64 = label_res.get('base64_data')
+        if not b64:
+            messages.error(request, "La etiqueta vino vacía desde WP.")
+            return redirect('ventas:pedido_detail', pk=pk)
+            
+        pdf_bytes = base64.b64decode(b64)
+        
+        # --- CROP THE PDF ---
+        # Mercado Libre A4 labels have the label in the top-left quadrant.
+        # We crop it to 100x150mm (283x425 pts)
+        if has_pypdf and label_res.get('content_type') == 'application/pdf':
+            try:
+                reader = PdfReader(io.BytesIO(pdf_bytes))
+                writer = PdfWriter()
+                
+                for page in reader.pages:
+                    box = page.mediabox
+                    width = float(box.upper_right[0]) - float(box.lower_left[0])
+                    height = float(box.upper_right[1]) - float(box.lower_left[1])
+                    
+                    # If it's larger than thermal size (like A4 which is ~595x842)
+                    if width > 350 and height > 500:
+                        target_w = 283.46  # 100 mm
+                        target_h = 425.20  # 150 mm
+                        
+                        # Origin is bottom-left. Crop top-left.
+                        page.cropbox.lower_left = (0, height - target_h)
+                        page.cropbox.upper_right = (target_w, height)
+                        
+                        # Rotate to match the landscape format used in imprimir-corte
+                        # if the user wants exactly that, we can rotate 90. 
+                        # Usually the print dialog will auto-rotate, but let's rotate 90 degrees to make it landscape 150x100
+                        page.rotate(90)
+                        
+                    writer.add_page(page)
+                    
+                out = io.BytesIO()
+                writer.write(out)
+                pdf_bytes = out.getvalue()
+            except Exception as e:
+                logger.exception("Error cropping ML label PDF")
+
+        filename = label_res.get('filename', f'etiqueta_ml_{shipment_id}.pdf')
+        content_type = label_res.get('content_type', 'application/pdf')
+        
+        response = HttpResponse(pdf_bytes, content_type=content_type)
+        response['Content-Disposition'] = f'inline; filename="{filename}"'
+        return response
+        
+    except MLPullError as e:
+        messages.error(request, str(e))
+        return redirect('ventas:pedido_detail', pk=pk)
+    except Exception as e:
+        logger.exception("Error al descargar etiqueta de ML")
+        messages.error(request, "Ocurrió un error inesperado al descargar la etiqueta.")
+        return redirect('ventas:pedido_detail', pk=pk)

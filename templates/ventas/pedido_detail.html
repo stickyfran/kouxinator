@@ -1277,6 +1277,9 @@ html.dark .delete-btn-cancel:hover { background: #475569; }
       {% if pedido.estado_logistico.nombre == 'Finalizado' %}
         <span class="pd-bar-btn flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed" style="background: rgba(209,250,229,0.1); border-color: rgba(167,243,208,0.25); color: #a7f3d0;"><i class="fas fa-check-circle"></i> Entregado</span>
       {% elif 'ventas.editar' in user_permisos %}
+        {% if pedido.canal.nombre == 'MercadoLibre' and pedido.requiere_envio %}
+        <a href="{% url 'ventas:descargar_etiqueta_ml' pedido.pk %}" target="_blank" class="pd-bar-btn flex items-center justify-center gap-1.5" style="background: #2563eb; border-color: #3b82f6; color: #fff;"><i class="fas fa-file-pdf"></i> Imprimir ML</a>
+        {% endif %}
         <button type="submit" form="pedidoMarcarEntregadoForm" class="pd-bar-btn flex items-center justify-center gap-1.5" style="background: #059669; border-color: #34d399; color: #fff;"><i class="fas fa-handshake"></i> {% if pedido.esta_abonado %}Entregar{% else %}Entregar y Pagar{% endif %}</button>
       {% endif %}
     {% endif %}

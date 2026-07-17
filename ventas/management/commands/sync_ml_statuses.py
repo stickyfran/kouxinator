@@ -33,18 +33,22 @@ from ventas.models import EstadoPedido, PedidoExternoVinculo
 
 logger = logging.getLogger(__name__)
 
-# Mapeo de estados ML → Estados logísticos de Django
-ML_STATUS_TO_LOGISTICO = {
+# Mapeo de estados ML → Estados de envío Kouxinator
+ML_STATUS_TO_ENVIO = {
+    'ready_to_ship': 'ENVIAR',
+    'shipped': 'EN_CAMINO',
+    'delivered': 'ENTREGADO',
+    'cancelled': 'DEVOLUCION',
+    'refunded': 'DEVOLUCION',
+}
+
+# Fallback para estados de orden previos al envío (pagos, confirmaciones)
+ML_STATUS_TO_LOGISTICO_FALLBACK = {
     'confirmed': 'En Producción',
     'paid': 'En Producción',
-    'ready_to_ship': 'Listo para Enviar',
-    'shipped': 'Enviado',
-    'delivered': 'Entregado',
-    'cancelled': 'Cancelado',
     'payment_required': 'Pendiente de Pago',
     'payment_in_process': 'Pendiente de Pago',
     'partially_refunded': 'En Producción',
-    'refunded': 'Cancelado',
 }
 
 
@@ -156,9 +160,11 @@ class Command(BaseCommand):
                 skipped += 1
                 continue
 
-            # Determinar nuevo estado logístico
-            estado_nombre = ML_STATUS_TO_LOGISTICO.get(new_status)
-            if not estado_nombre:
+            # Determinar nuevo estado logístico o de envío
+            nuevo_envio = ML_STATUS_TO_ENVIO.get(new_status)
+            fallback_logistico = ML_STATUS_TO_LOGISTICO_FALLBACK.get(new_status)
+
+            if not nuevo_envio and not fallback_logistico:
                 self.stdout.write(self.style.WARNING(
                     f"    ⚠️ Status ML '{new_status}' no tiene mapeo definido."
                 ))
@@ -166,7 +172,7 @@ class Command(BaseCommand):
                 continue
 
             self.stdout.write(
-                f"  🏷️ ML #{ml_order_id}: {old_status} → {new_status} (→ {estado_nombre})"
+                f"  🏷️ ML #{ml_order_id}: {old_status} → {new_status}"
             )
 
             if dry_run:
@@ -175,20 +181,36 @@ class Command(BaseCommand):
 
             try:
                 with transaction.atomic():
-                    # Buscar o crear el EstadoPedido
-                    estado_obj, _ = EstadoPedido.objects.get_or_create(
-                        nombre=estado_nombre,
-                        defaults={
-                            'color': self._color_for_status(new_status),
-                            'icono': self._icono_for_status(new_status),
-                        },
-                    )
-
-                    # Actualizar pedido
                     pedido = vinculo.pedido
                     antes = snapshot(pedido)
-                    pedido.estado_logistico = estado_obj
-                    pedido.save(update_fields=['estado_logistico'])
+
+                    if nuevo_envio:
+                        from ventas.models import sincronizar_estado_logistico, MovimientoEnvio
+                        
+                        if pedido.estado_envio != nuevo_envio:
+                            pedido.estado_envio = nuevo_envio
+                            pedido.save(update_fields=['estado_envio'])
+                            
+                            MovimientoEnvio.objects.create(
+                                pedido=pedido,
+                                estado=nuevo_envio,
+                                notas=f"Actualizado automáticamente desde Mercado Libre (status: {new_status})",
+                            )
+                            
+                            # Actualiza el estado_logistico basandose en el diccionario ENVIO_A_LOGISTICO
+                            sincronizar_estado_logistico(pedido, nuevo_envio, save=True)
+                    elif fallback_logistico:
+                        # Buscar o crear el EstadoPedido para fallbacks (En Producción, Pendiente)
+                        estado_obj, _ = EstadoPedido.objects.get_or_create(
+                            nombre=fallback_logistico,
+                            defaults={
+                                'color': self._color_for_status(new_status),
+                                'icono': self._icono_for_status(new_status),
+                            },
+                        )
+                        pedido.estado_logistico = estado_obj
+                        pedido.save(update_fields=['estado_logistico'])
+
                     audit_editar(request, pedido, antes)
 
                     # ── Notificación automática de cambio de status ──
@@ -199,7 +221,7 @@ class Command(BaseCommand):
                             titulo=f'Status ML actualizado: Pedido #{pedido.pk}',
                             mensaje=(
                                 f'Pedido #{pedido.pk} (ML #{ml_order_id}): '
-                                f'{old_status} → {new_status} (→ {estado_nombre}).'
+                                f'{old_status} → {new_status}.'
                             ),
                             enlace=f'/ventas/pedidos/{pedido.pk}/',
                         )

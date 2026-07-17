@@ -44,6 +44,7 @@ urlpatterns = [
     path('pedidos/<int:pk>/eliminar/', views.pedido_delete, name='pedido_delete'),
     path('pedidos/<int:pk>/restaurar/', views.pedido_restore, name='pedido_restore'),
     path('pedidos/<int:pk>/imagenes/', views.pedido_imagenes_upload, name='pedido_imagenes_upload'),
+    path('pedidos/<int:pk>/etiqueta-ml/', views.descargar_etiqueta_ml, name='descargar_etiqueta_ml'),
     path('imagenes/<int:pk>/eliminar/', views.imagen_pedido_delete, name='imagen_pedido_delete'),
     path('pedidos/exportar/', views.pedido_export, name='pedido_export'),
 

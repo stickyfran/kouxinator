@@ -126,6 +126,7 @@ def pull_order_detail(cfg: MLPullConfig, ml_order_id: str) -> dict:
     """Obtiene detalle completo de una orden ML específica."""
     resp = requests.get(
         _url(cfg, f"/orders/{ml_order_id}"),
+        params={"nocache": "1", "t": str(int(time.time()))},
         headers=_headers(cfg),
         timeout=cfg.timeout_s,
     )
@@ -420,3 +421,21 @@ def mark_message_processed(cfg: MLPullConfig, ml_message_id: str) -> bool:
         return bool(data.get("ok"))
     except Exception:
         raise MLPullError(f"WP plugin devolvió JSON inválido en mark_message_processed/{ml_message_id}.")
+
+
+def pull_shipment_label(cfg: MLPullConfig, shipment_id: str) -> dict:
+    """Descarga la etiqueta de envío de Mercado Libre via el plugin WP.
+
+    Returns:
+        dict con keys: ok, content_type, filename, base64_data
+    """
+    resp = requests.get(
+        _url(cfg, f"/shipments/{shipment_id}/label"),
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"pull_shipment_label/{shipment_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al obtener la etiqueta del envío {shipment_id}.")

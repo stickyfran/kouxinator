@@ -756,6 +756,13 @@ class KouxFlexible_WC_Integration {
             'permission_callback' => '__return_true',
         ]);
 
+        // ML Shipment Label download (Django → WP → ML)
+        register_rest_route(self::REST_NS, '/ml/shipments/(?P<shipment_id>[a-zA-Z0-9\-_]+)/label', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_shipment_label'],
+            'permission_callback' => '__return_true',
+        ]);
+
         // Plugin self-update (Django → WP push)
         register_rest_route(self::REST_NS, '/plugin-update', [
             'methods'             => 'POST',
@@ -1431,6 +1438,37 @@ class KouxFlexible_WC_Integration {
         }
 
         $raw = json_decode($row['raw_json'], true);
+        $debug_log = [];
+
+        // Si no tiene la clave billing_info o no tiene la clave receiver_address en shipping (debido a que se guardó antes de la actualización), forzar actualización
+        if (!isset($raw['billing_info']) || (isset($raw['shipping']) && is_array($raw['shipping']) && !isset($raw['shipping']['receiver_address']))) {
+            $debug_log[] = "refresh condition matched";
+            $token = self::ml_ensure_fresh_token();
+            if (is_wp_error($token)) {
+                $debug_log[] = "token error: " . $token->get_error_message();
+            } else {
+                $debug_log[] = "token ok";
+                $detail = self::ml_get_order($token, $ml_order_id);
+                if (is_wp_error($detail)) {
+                    $debug_log[] = "ml_get_order error: " . $detail->get_error_message();
+                } else if (!is_array($detail)) {
+                    $debug_log[] = "ml_get_order returned non-array";
+                } else {
+                    $debug_log[] = "ml_get_order ok. billing_info present: " . (isset($detail['billing_info']) ? 'yes' : 'no') . ". shipping.receiver_address present: " . (isset($detail['shipping']['receiver_address']) ? 'yes' : 'no');
+                    $raw = $detail;
+                    $updated = $wpdb->update(
+                        $table,
+                        ['raw_json' => json_encode($detail, JSON_UNESCAPED_UNICODE)],
+                        ['ml_order_id' => $ml_order_id],
+                        ['%s'],
+                        ['%s']
+                    );
+                    $debug_log[] = "db update result: " . ($updated === false ? 'fail' : 'ok (' . $updated . ' rows)');
+                }
+            }
+        } else {
+            $debug_log[] = "refresh condition not matched (already enriched)";
+        }
 
         return new WP_REST_Response([
             'ok'            => true,
@@ -1439,6 +1477,7 @@ class KouxFlexible_WC_Integration {
             'processed'     => (bool) $row['processed'],
             'date_created'  => $raw['date_created'] ?? null,
             'order'         => $raw,
+            '_debug'        => $debug_log,
         ]);
     }
 
@@ -2709,6 +2748,61 @@ class KouxFlexible_WC_Integration {
             'ok'      => true,
             'message' => 'Tracking actualizado en Mercado Libre.',
             'data'    => json_decode($resp_body, true),
+        ]);
+    }
+
+    /**
+     * GET /ml/shipments/{shipment_id}/label
+     * Descarga la etiqueta PDF/ZIP de Mercado Libre para un shipment.
+     */
+    public static function rest_ml_shipment_label($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $shipment_id = $request->get_param('shipment_id');
+
+        if (empty($shipment_id)) {
+            return new WP_Error('ml_shipment', 'Falta shipment_id.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) {
+            return $token;
+        }
+
+        $opts = self::get_options();
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+
+        // Mercado Libre API para etiquetas PDF
+        $url = self::ML_API . '/shipment_labels?shipment_ids=' . urlencode($shipment_id) . '&response_type=pdf';
+
+        $resp = wp_remote_get($url, [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $token,
+            ],
+            'timeout' => $timeout,
+        ]);
+
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'Error al obtener etiqueta: ' . $resp->get_error_message(), ['status' => 500]);
+        }
+
+        $status = wp_remote_retrieve_response_code($resp);
+        $resp_body = wp_remote_retrieve_body($resp);
+
+        if ($status < 200 || $status >= 300) {
+            return new WP_Error('ml_api', 'ML rechazó descarga de etiqueta HTTP ' . $status . ': ' . substr($resp_body, 0, 400), ['status' => $status]);
+        }
+        
+        $content_type = wp_remote_retrieve_header($resp, 'content-type');
+
+        // Retornamos el binario encodado en base64 para que el JSON pase sin problemas,
+        // o podríamos retornar raw response. Como es API REST JSON, base64 es lo más seguro.
+        return new WP_REST_Response([
+            'ok'           => true,
+            'content_type' => $content_type,
+            'filename'     => "Etiqueta_ML_{$shipment_id}.pdf",
+            'base64_data'  => base64_encode($resp_body),
         ]);
     }
 

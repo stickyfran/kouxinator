@@ -317,6 +317,20 @@
                                         <i class="fas fa-forward text-indigo-400"></i> Acciones
                                     </h4>
                                     <div class="space-y-2">
+                                        {% if p.canal.nombre == 'MercadoLibre' and p.requiere_envio %}
+                                        <div class="rounded-lg border border-blue-200 bg-blue-50/60 p-3 transition" onclick="event.stopPropagation()">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fas fa-file-pdf text-blue-500 text-xs"></i>
+                                                <span class="text-xs font-bold text-slate-700">Etiqueta Mercado Libre</span>
+                                            </div>
+                                            <p class="text-[10px] text-slate-500 mb-2 leading-snug">Descargar etiqueta de envío generada por Mercado Libre.</p>
+                                            <div class="flex items-center gap-2">
+                                                <a href="{% url 'ventas:descargar_etiqueta_ml' p.pk %}" target="_blank" class="text-[11px] font-bold px-3 py-1.5 rounded transition text-white shadow-md ring-1 inline-block" style="background-color: #3b82f6; border-color: #3b82f6;" onmouseover="this.style.backgroundColor='#2563eb'" onmouseout="this.style.backgroundColor='#3b82f6'">
+                                                    <i class="fas fa-print mr-1"></i>Imprimir Etiqueta
+                                                </a>
+                                            </div>
+                                        </div>
+                                        {% endif %}
                                         {% if p.accion_entregar %}
                                         <form method="post" action="{% url 'ventas:pedido_marcar_entregado' p.pk %}" 
                                               onsubmit="return confirm('{% if not p.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ p.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');"
