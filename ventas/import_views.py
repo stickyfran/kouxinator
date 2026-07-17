@@ -14,13 +14,16 @@ Las vistas OAuth directas están deprecadas. Usar la config en WP Admin.
 from __future__ import annotations
 
 import re
-
+import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 from integrations.mercadolibre_pull import (
     MLPullConfig,
@@ -28,6 +31,13 @@ from integrations.mercadolibre_pull import (
     pull_order_detail as ml_pull_order_detail,
     pull_orders as ml_pull_orders,
     trigger_sync,
+    pull_claims,
+    mark_claim_processed,
+    pull_messages,
+    mark_message_processed,
+    reply_order_message,
+    pull_unanswered_questions,
+    reply_question,
 )
 from integrations.woocommerce import WooConfig, WooError, get_order as woo_get_order, list_orders, update_order_status
 from koux_flexible.roles import permiso_required
@@ -36,7 +46,14 @@ from ventas.external_import_services import (
     mercadolibre_order_to_prefill,
     woo_order_to_prefill,
 )
-from ventas.models import PedidoExternoVinculo, PedidoExternoIgnorado, MLPendingItem, MLOrderClaim, MLOrderMessage
+from ventas.models import (
+    PedidoExternoVinculo,
+    PedidoExternoIgnorado,
+    MLPendingItem,
+    MLOrderClaim,
+    MLOrderMessage,
+    MLQuestion,
+)
 
 
 # ── Argentina CP → Provincia matching ─────────────────────────
@@ -308,6 +325,12 @@ def mercadolibre_orders_list(request):
         messages.error(request, f'ML Pull: {e}')
         return redirect('ventas:importaciones_hub')
 
+    # Auto-sync local claims/messages/questions at most once every 30s
+    sync_lock_key = 'ml_local_sync_lock'
+    if not cache.get(sync_lock_key):
+        sync_mercadolibre_data_local(cfg)
+        cache.set(sync_lock_key, True, 30)
+
     try:
         offset = max(0, int(request.GET.get('offset') or 0))
         data = ml_pull_orders(cfg, offset=offset, limit=50)
@@ -394,6 +417,20 @@ def mercadolibre_orders_list(request):
             'total_claims_count': len(order_claims),
         })
 
+    # Cargar reclamos y mensajes para el tab integrado
+    from .models import MLOrderMessage
+    active_only = request.GET.get('active', '1') == '1'
+    
+    claims_list = MLOrderClaim.objects.select_related('pedido__cliente').order_by('-date_created')
+    messages_list = MLOrderMessage.objects.select_related('pedido__cliente').order_by('-date_created')
+    
+    if active_only:
+        claims_list = claims_list.filter(status__in=['open', 'under_review'])
+        messages_list = messages_list.filter(is_unread=True)
+
+    from .models import MLQuestion
+    questions_list = MLQuestion.objects.filter(status='unanswered').order_by('-date_created')
+
     return render(request, 'ventas/importaciones_mercadolibre.html', {
         'orders': rows,
         'offset': offset,
@@ -401,6 +438,10 @@ def mercadolibre_orders_list(request):
         'prev_offset': prev_offset,
         'next_offset': next_offset,
         'badge_counts': badge_counts,
+        'claims': claims_list,
+        'messages': messages_list,
+        'questions': questions_list,
+        'active_only': active_only,
     })
 
 
@@ -630,11 +671,7 @@ def mercadolibre_retry_import(request):
 def woo_pending_count_api(request):
     """
     API lightweight (GET). Retorna JSON con la cantidad de pedidos
-    pendientes/procesando en WooCommerce.
-
-    Usa cache de 5 minutos para no golpear la API de WooCommerce
-    en cada request. Solo pide 1 resultado por página (lee header
-    X-WP-Total) para minimizar transferencia/tiempo.
+    pendientes reales en WooCommerce (excluyendo ya importados/archivados).
     """
     cached = cache.get('woo_pending_count')
     if cached is not None:
@@ -648,12 +685,27 @@ def woo_pending_count_api(request):
         return JsonResponse(result)
 
     total = 0
-    for status in ('pending', 'processing'):
-        try:
-            orders, hdr = list_orders(cfg, status=status, per_page=1, order='desc')
-            total += int(hdr.get('X-WP-Total') or 0)
-        except WooError:
-            pass  # Silently skip on API errors
+    try:
+        # Obtener los 50 pedidos más recientes
+        orders, hdr = list_orders(cfg, page=1, per_page=50, order='desc', orderby='date')
+        woo_order_ids = [str(o.get('id', '')) for o in orders if o.get('id')]
+
+        imported_ids = set(PedidoExternoVinculo.objects.filter(
+            source=PedidoExternoVinculo.SOURCE_WOOCOMMERCE,
+            external_id__in=woo_order_ids
+        ).values_list('external_id', flat=True))
+
+        ignored_ids = set(PedidoExternoIgnorado.objects.filter(
+            source=PedidoExternoIgnorado.SOURCE_WOOCOMMERCE,
+            external_id__in=woo_order_ids
+        ).values_list('external_id', flat=True))
+
+        total = sum(
+            1 for oid in woo_order_ids
+            if oid not in imported_ids and oid not in ignored_ids
+        )
+    except Exception:
+        pass
 
     result = {'count': total, 'has_unprocessed': total > 0}
     cache.set('woo_pending_count', result, 300)  # 5 min TTL
@@ -666,14 +718,11 @@ def ml_pending_count_api(request):
     """
     API lightweight (GET). Retorna JSON con la cantidad de items
     pendientes de vínculo + reclamos abiertos + órdenes de Mercado Libre sin importar.
-
-    Cachea 5 min.
     """
     cached = cache.get('ml_pending_count')
     if cached is not None:
         return JsonResponse(cached)
 
-    # Check if ML is configured
     try:
         cfg = MLPullConfig.from_db()
     except MLPullError:
@@ -684,6 +733,7 @@ def ml_pending_count_api(request):
     pending_items_count = 0
     open_claims_count = 0
     pending_orders_count = 0
+    unread_messages_count = 0
 
     try:
         pending_items_count = MLPendingItem.objects.filter(resolved=False).count()
@@ -698,12 +748,41 @@ def ml_pending_count_api(request):
         pass
 
     try:
-        data = ml_pull_orders(cfg, offset=0, limit=1)
-        pending_orders_count = data.get('total', 0)
+        from .models import MLOrderMessage
+        unread_messages_count = MLOrderMessage.objects.filter(is_unread=True).count()
     except Exception:
         pass
 
-    total = pending_items_count + open_claims_count + pending_orders_count
+    try:
+        data = ml_pull_orders(cfg, offset=0, limit=50)
+        orders = data.get('orders') or []
+        ml_order_ids = [str(r.get('ml_order_id', '')) for r in orders if r.get('ml_order_id')]
+
+        imported_ids = set(PedidoExternoVinculo.objects.filter(
+            source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+            external_id__in=ml_order_ids
+        ).values_list('external_id', flat=True))
+
+        ignored_ids = set(PedidoExternoIgnorado.objects.filter(
+            source=PedidoExternoIgnorado.SOURCE_MERCADOLIBRE,
+            external_id__in=ml_order_ids
+        ).values_list('external_id', flat=True))
+
+        pending_orders_count = sum(
+            1 for oid in ml_order_ids
+            if oid not in imported_ids and oid not in ignored_ids
+        )
+    except Exception:
+        pass
+
+    unanswered_questions_count = 0
+    try:
+        from .models import MLQuestion
+        unanswered_questions_count = MLQuestion.objects.filter(status='unanswered').count()
+    except Exception:
+        pass
+
+    total = pending_orders_count + open_claims_count + unread_messages_count + unanswered_questions_count
 
     result = {
         'count': total,
@@ -711,6 +790,8 @@ def ml_pending_count_api(request):
         'pending_items_count': pending_items_count,
         'open_claims_count': open_claims_count,
         'pending_orders_count': pending_orders_count,
+        'unread_messages_count': unread_messages_count,
+        'unanswered_questions_count': unanswered_questions_count,
     }
     cache.set('ml_pending_count', result, 300)  # 5 min TTL
     return JsonResponse(result)
@@ -753,6 +834,14 @@ def woocommerce_pending_items(request):
         product_id = request.POST.get('product_id', '').strip()
         modelo_id = request.POST.get('modelo_id', '').strip()
 
+        manual_val = request.POST.get('manual_val', '').strip()
+        id_type = request.POST.get('id_type', '').strip()
+        if manual_val and id_type:
+            if id_type == 'sku':
+                sku = manual_val
+            elif id_type == 'product_id':
+                product_id = manual_val
+
         if action == 'unlink':
             if sku:
                 Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
@@ -763,15 +852,20 @@ def woocommerce_pending_items(request):
 
         if action == 'link' and modelo_id:
             try:
-                modelo = Modelo.objects.get(pk=modelo_id)
+                base_modelo = Modelo.objects.get(pk=modelo_id)
+                # Buscar todas las variaciones con el mismo nombre y color
+                variations = Modelo.objects.filter(
+                    is_deleted=False,
+                    nombre__iexact=base_modelo.nombre.strip(),
+                    color__iexact=base_modelo.color.strip()
+                )
                 if sku:
                     Modelo.objects.filter(woocommerce_sku=sku).update(woocommerce_sku='')
-                    modelo.woocommerce_sku = sku
+                    variations.update(woocommerce_sku=sku)
                 if product_id:
                     Modelo.objects.filter(woocommerce_product_id=int(product_id)).update(woocommerce_product_id=None)
-                    modelo.woocommerce_product_id = int(product_id)
-                modelo.save()
-                messages.success(request, f'Vinculado exitosamente a {modelo}.')
+                    variations.update(woocommerce_product_id=int(product_id))
+                messages.success(request, f'Vinculado exitosamente "{base_modelo.nombre} ({base_modelo.color})" a WooCommerce.')
             except Modelo.DoesNotExist:
                 messages.error(request, 'El modelo seleccionado no existe.')
             return redirect('ventas:woocommerce_pending_items')
@@ -779,10 +873,10 @@ def woocommerce_pending_items(request):
     # Pull de órdenes recientes para escanear SKUs sin mapear
     pending_items = []
     try:
-        cache_key = 'woo_pending_items_scan_v2'
+        cache_key = 'woo_pending_items_scan_v4'
         cached_pending = cache.get(cache_key)
         if cached_pending is None:
-            orders, hdr = list_orders(cfg, page=1, per_page=50, order='desc', orderby='date')
+            orders, hdr = list_orders(cfg, page=1, per_page=100, order='desc', orderby='date')
             
             # Obtener SKUs y Product IDs ya mapeados
             mapped_skus = set(Modelo.objects.exclude(woocommerce_sku='').values_list('woocommerce_sku', flat=True))
@@ -794,10 +888,15 @@ def woocommerce_pending_items(request):
                     sku = (line.get('sku') or '').strip()
                     product_id = line.get('product_id')
                     
+                    try:
+                        p_id = int(product_id) if product_id else None
+                    except (ValueError, TypeError):
+                        p_id = None
+
                     is_mapped = False
                     if sku and sku in mapped_skus:
                         is_mapped = True
-                    if product_id and int(product_id) in mapped_product_ids:
+                    if p_id and p_id in mapped_product_ids:
                         is_mapped = True
 
                     if not is_mapped:
@@ -819,13 +918,32 @@ def woocommerce_pending_items(request):
     except Exception as e:
         messages.warning(request, f'No se pudieron escanear pedidos de WooCommerce: {e}')
 
-    # Modelos locales ordenados para seleccionar en el dropdown
-    modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'color', 'talle')
+    # Modelos locales únicos por nombre y color
+    modelos_qs = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'color')
+    modelos = []
+    seen_modelos = set()
+    for m in modelos_qs:
+        key = (m.nombre.strip().lower(), m.color.strip().lower())
+        if key not in seen_modelos:
+            seen_modelos.add(key)
+            modelos.append(m)
 
-    # Modelos ya vinculados a WooCommerce (tienen SKU o Product ID)
-    linked_items = Modelo.objects.filter(is_deleted=False).filter(
+    # Modelos ya vinculados a WooCommerce (tienen SKU o Product ID), agrupados para visualización condensada
+    raw_linked = Modelo.objects.filter(is_deleted=False).filter(
         Q(woocommerce_product_id__isnull=False) | ~Q(woocommerce_sku='')
-    ).order_by('nombre', 'color', 'talle')
+    ).order_by('nombre', 'color')
+    
+    linked_items = []
+    seen_links = set()
+    for l in raw_linked:
+        if l.woocommerce_sku:
+            link_key = ('sku', l.woocommerce_sku)
+        else:
+            link_key = ('product_id', l.woocommerce_product_id)
+            
+        if link_key not in seen_links:
+            seen_links.add(link_key)
+            linked_items.append(l)
 
     return render(request, 'ventas/woo_pending_items.html', {
         'pending_items': pending_items,
@@ -833,3 +951,228 @@ def woocommerce_pending_items(request):
         'modelos': modelos,
         'cfg': cfg,
     })
+
+
+def sync_mercadolibre_data_local(cfg: MLPullConfig):
+    """Sincroniza reclamos, mensajes y preguntas locales desde el plugin de WordPress."""
+    # 1. Sync claims
+    try:
+        claims_data = pull_claims(cfg, limit=50)
+        for claim in claims_data.get("claims") or []:
+            ml_claim_id = claim.get("ml_claim_id", "")
+            ml_order_id = claim.get("ml_order_id", "")
+            if ml_claim_id and ml_order_id:
+                vinculo = PedidoExternoVinculo.objects.filter(
+                    source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+                    external_id=ml_order_id,
+                ).select_related('pedido').first()
+                if vinculo:
+                    from dateutil.parser import parse as parse_date
+                    date_created = parse_date(claim.get('date_created')) if claim.get('date_created') else timezone.now()
+                    MLOrderClaim.objects.update_or_create(
+                        ml_claim_id=ml_claim_id,
+                        ml_order_id=ml_order_id,
+                        defaults={
+                            'pedido': vinculo.pedido,
+                            'claim_type': claim.get("type", ""),
+                            'status': claim.get("status", ""),
+                            'date_created': date_created,
+                            'raw_json': claim,
+                        },
+                    )
+                    mark_claim_processed(cfg, ml_claim_id)
+    except Exception as e:
+        logger.warning(f"Error syncing claims: {e}")
+
+    # 2. Sync messages
+    try:
+        messages_data = pull_messages(cfg, limit=50)
+        for msg in messages_data.get("messages") or []:
+            ml_message_id = msg.get("ml_message_id", "")
+            ml_order_id = msg.get("ml_order_id", "")
+            if ml_message_id and ml_order_id:
+                vinculo = PedidoExternoVinculo.objects.filter(
+                    source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+                    external_id=ml_order_id,
+                ).select_related('pedido').first()
+                if vinculo:
+                    from dateutil.parser import parse as parse_date
+                    date_created = parse_date(msg.get('date_created')) if msg.get('date_created') else timezone.now()
+                    MLOrderMessage.objects.update_or_create(
+                        ml_message_id=ml_message_id,
+                        ml_order_id=ml_order_id,
+                        defaults={
+                            'pedido': vinculo.pedido,
+                            'sender_role': msg.get("sender_role", "buyer"),
+                            'sender_name': msg.get("sender_name", ""),
+                            'message_text': msg.get("message_text", ""),
+                            'is_unread': msg.get("is_unread", True),
+                            'date_created': date_created,
+                        },
+                    )
+                    mark_message_processed(cfg, ml_message_id)
+    except Exception as e:
+        logger.warning(f"Error syncing messages: {e}")
+
+    # 3. Sync questions
+    try:
+        questions_data = pull_unanswered_questions(cfg)
+        for q in questions_data.get("questions") or []:
+            ml_question_id = q.get("ml_question_id", "")
+            if ml_question_id:
+                from dateutil.parser import parse as parse_date
+                date_created = parse_date(q.get('date_created')) if q.get('date_created') else timezone.now()
+                MLQuestion.objects.update_or_create(
+                    ml_question_id=ml_question_id,
+                    defaults={
+                        'ml_item_id': q.get("ml_item_id", ""),
+                        'ml_item_title': q.get("ml_item_title", ""),
+                        'question_text': q.get("question_text", ""),
+                        'status': q.get("status", "unanswered"),
+                        'answer_text': q.get("answer_text", ""),
+                        'date_created': date_created,
+                    },
+                )
+    except Exception as e:
+        logger.warning(f"Error syncing questions: {e}")
+
+
+@login_required
+@permiso_required('ventas.crear')
+@require_POST
+def mercadolibre_reply_message(request):
+    """Envía un mensaje post-venta y actualiza localmente el chat."""
+    ml_order_id = request.POST.get('ml_order_id', '').strip()
+    message_text = request.POST.get('message_text', '').strip()
+
+    if not ml_order_id or not message_text:
+        return JsonResponse({'ok': False, 'error': 'Faltan parámetros ml_order_id o message_text'}, status=400)
+
+    try:
+        cfg = MLPullConfig.from_db()
+    except Exception as e:
+        return JsonResponse({'ok': False, 'error': f'Configuración inválida: {e}'}, status=500)
+
+    try:
+        # Enviar vía plugin WP a Mercado Libre
+        reply_order_message(cfg, ml_order_id, message_text)
+
+        # Buscar el pedido vinculado
+        vinculo = PedidoExternoVinculo.objects.filter(
+            source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
+            external_id=ml_order_id,
+        ).select_related('pedido').first()
+
+        # Guardar localmente para simular respuesta en el chat local
+        if vinculo:
+            import uuid
+            # Generar un ID local único
+            ml_message_id = f"local-reply-{uuid.uuid4()}"
+            MLOrderMessage.objects.create(
+                pedido=vinculo.pedido,
+                ml_message_id=ml_message_id,
+                ml_order_id=ml_order_id,
+                sender_role='seller',
+                sender_name=request.user.get_full_name() or request.user.username,
+                message_text=message_text,
+                is_unread=False,
+                date_created=timezone.now(),
+            )
+            # Marcar mensajes del comprador de este pedido como leídos ya que respondimos
+            MLOrderMessage.objects.filter(pedido=vinculo.pedido, is_unread=True).update(is_unread=False)
+
+        return JsonResponse({'ok': True})
+    except Exception as e:
+        return JsonResponse({'ok': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@permiso_required('ventas.crear')
+def mercadolibre_questions(request):
+    """Muestra la lista de preguntas pre-venta."""
+    try:
+        cfg = MLPullConfig.from_db()
+    except Exception:
+        cfg = None
+
+    # Intentar forzar sync de preguntas si hay config
+    if cfg:
+        # Sincronizamos en segundo plano ligero
+        try:
+            questions_data = pull_unanswered_questions(cfg)
+            for q in questions_data.get("questions") or []:
+                ml_question_id = q.get("ml_question_id", "")
+                if ml_question_id:
+                    from dateutil.parser import parse as parse_date
+                    date_created = parse_date(q.get('date_created')) if q.get('date_created') else timezone.now()
+                    MLQuestion.objects.update_or_create(
+                        ml_question_id=ml_question_id,
+                        defaults={
+                            'ml_item_id': q.get("ml_item_id", ""),
+                            'ml_item_title': q.get("ml_item_title", ""),
+                            'question_text': q.get("question_text", ""),
+                            'status': q.get("status", "unanswered"),
+                            'answer_text': q.get("answer_text", ""),
+                            'date_created': date_created,
+                        },
+                    )
+        except Exception:
+            pass
+
+    # Traer de la DB
+    questions = MLQuestion.objects.filter(status='unanswered').order_by('-date_created')
+    return render(request, 'ventas/mercadolibre_preguntas.html', {
+        'questions': questions,
+    })
+
+
+@login_required
+@permiso_required('ventas.crear')
+@require_POST
+def mercadolibre_reply_question(request):
+    """Envía la respuesta a una pregunta pre-venta y actualiza localmente."""
+    ml_question_id = request.POST.get('ml_question_id', '').strip()
+    answer_text = request.POST.get('answer_text', '').strip()
+
+    if not ml_question_id or not answer_text:
+        return JsonResponse({'ok': False, 'error': 'Faltan parámetros ml_question_id o answer_text'}, status=400)
+
+    try:
+        cfg = MLPullConfig.from_db()
+    except Exception as e:
+        return JsonResponse({'ok': False, 'error': f'Configuración inválida: {e}'}, status=500)
+
+    try:
+        # Enviar vía plugin WP a Mercado Libre
+        reply_question(cfg, ml_question_id, answer_text)
+
+        # Actualizar base de datos local
+        MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
+            status='answered',
+            answer_text=answer_text,
+            answered_at=timezone.now(),
+        )
+
+        return JsonResponse({'ok': True})
+    except Exception as e:
+        return JsonResponse({'ok': False, 'error': str(e)}, status=500)
+
+
+@login_required
+def mercadolibre_order_messages(request, ml_order_id):
+    """Devuelve el historial completo de mensajes vinculados a una orden."""
+    msgs = MLOrderMessage.objects.filter(ml_order_id=ml_order_id).order_by('date_created')
+    data = []
+    for m in msgs:
+        data.append({
+            'ml_message_id': m.ml_message_id,
+            'sender_role': m.sender_role,
+            'sender_name': m.sender_name or m.sender_role,
+            'message_text': m.message_text,
+            'is_unread': m.is_unread,
+            'date_created': m.date_created.isoformat() if m.date_created else None,
+        })
+    # Marcar como leídos al abrirlos
+    MLOrderMessage.objects.filter(ml_order_id=ml_order_id, is_unread=True).update(is_unread=False)
+    return JsonResponse({'ok': True, 'messages': data})
+

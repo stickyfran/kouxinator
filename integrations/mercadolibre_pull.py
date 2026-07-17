@@ -302,3 +302,121 @@ def update_shipment_tracking(
         return resp.json()
     except Exception:
         raise MLPullError(f"WP plugin devolvió JSON inválido en shipment/{shipment_id}/tracking.")
+
+
+def reply_order_message(
+    cfg: MLPullConfig,
+    ml_order_id: str,
+    message_text: str,
+) -> dict:
+    """Envía un mensaje post-venta para una orden de Mercado Libre via WP plugin.
+
+    Returns:
+        dict con la respuesta de ML.
+    """
+    body = json.dumps({
+        "ml_order_id": ml_order_id,
+        "message_text": message_text,
+    })
+    resp = requests.post(
+        _url(cfg, "/messages/reply"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"reply_order_message/{ml_order_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al responder mensaje de orden {ml_order_id}.")
+
+
+def pull_unanswered_questions(cfg: MLPullConfig) -> dict:
+    """Trae las preguntas pendientes de respuesta de Mercado Libre via WP plugin.
+
+    Returns:
+        dict con keys: questions[]
+    """
+    resp = requests.get(
+        _url(cfg, "/questions/pending"),
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "pull_unanswered_questions")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido al consultar preguntas pendientes.")
+
+
+def reply_question(
+    cfg: MLPullConfig,
+    question_id: str,
+    text: str,
+) -> dict:
+    """Envía una respuesta a una pregunta pre-venta de Mercado Libre via WP plugin.
+
+    Returns:
+        dict con la respuesta de ML.
+    """
+    body = json.dumps({
+        "question_id": question_id,
+        "text": text,
+    })
+    resp = requests.post(
+        _url(cfg, "/questions/reply"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"reply_question/{question_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al responder la pregunta {question_id}.")
+
+
+def pull_messages(cfg: MLPullConfig, limit: int = 50) -> dict:
+    """Obtiene mensajes no procesados desde el plugin WP.
+
+    Returns:
+        dict con keys: messages[]
+    """
+    params = {"limit": min(100, max(1, limit))}
+    resp = requests.get(
+        _url(cfg, "/messages"),
+        params=params,
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "pull_messages")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en messages.")
+
+
+def mark_message_processed(cfg: MLPullConfig, ml_message_id: str) -> bool:
+    """Marca un mensaje como procesado en el plugin WP."""
+    body = '{}'
+    resp = requests.post(
+        _url(cfg, f"/messages/{ml_message_id}/processed"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"mark_message_processed/{ml_message_id}")
+    try:
+        data = resp.json()
+        return bool(data.get("ok"))
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido en mark_message_processed/{ml_message_id}.")

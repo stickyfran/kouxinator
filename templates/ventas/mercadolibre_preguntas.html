@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Preguntas Mercado Libre — {{ app_name }}{% endblock %}
+
+{% block breadcrumb %}
+<i class="fas fa-question-circle mr-2 text-yellow-500"></i>
+<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> /
+<a href="{% url 'ventas:importaciones_hub' %}" class="hover:text-slate-700">Importar</a> /
+<a href="{% url 'ventas:mercadolibre_orders' %}" class="hover:text-slate-700">Mercado Libre</a> / Preguntas Pre-Venta
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-question-circle text-yellow-500"></i> Preguntas Pre-Venta de Mercado Libre
+            </h1>
+            <p class="text-xs text-slate-500">Respondé directamente a los clientes interesados en tus productos publicados.</p>
+        </div>
+        <div>
+            <button onclick="location.reload()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs shadow-sm transition flex items-center gap-1 border border-slate-200">
+                <i class="fas fa-sync-alt"></i> Sincronizar / Actualizar
+            </button>
+        </div>
+    </div>
+
+    <!-- Questions Container -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
+            <i class="fas fa-list text-indigo-500"></i>
+            <h2 class="font-bold text-slate-800 text-sm uppercase tracking-wider">Preguntas Pendientes ({{ questions|length }})</h2>
+        </div>
+
+        {% if questions %}
+        <div class="divide-y divide-slate-100">
+            {% for q in questions %}
+            <div id="question-card-{{ q.ml_question_id }}" class="p-5 flex flex-col gap-3 hover:bg-slate-50/50 transition">
+                <div class="flex items-center justify-between gap-4">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-semibold text-slate-400">Publicación</span>
+                        <a href="https://articulo.mercadolibre.com.ar/MLA-{{ q.ml_item_id|slice:"3:" }}" target="_blank" class="text-sm font-bold text-indigo-600 hover:underline flex items-center gap-1">
+                            <i class="fas fa-external-link-alt text-[10px]"></i> {{ q.ml_item_title|default:q.ml_item_id }}
+                        </a>
+                    </div>
+                    <div class="text-right text-xs text-slate-400">
+                        <i class="far fa-clock mr-1"></i> {{ q.date_created|date:"d/m/Y H:i" }}
+                    </div>
+                </div>
+
+                <!-- Pregunta Text -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-slate-800 text-sm relative">
+                    <div class="absolute -top-2 left-4 px-2 bg-white text-[10px] text-slate-400 border border-slate-200 rounded font-semibold uppercase">Pregunta</div>
+                    <p class="mt-1 font-medium">{{ q.question_text }}</p>
+                </div>
+
+                <!-- Respuesta Form -->
+                <div id="answer-form-{{ q.ml_question_id }}" class="mt-2 flex flex-col gap-2">
+                    <textarea id="answer-input-{{ q.ml_question_id }}" rows="2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 resize-none" placeholder="Escribe tu respuesta a esta pregunta..."></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button onclick="submitAnswer('{{ q.ml_question_id }}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-sm">
+                            <i class="fas fa-paper-plane text-[10px]"></i> Responder Pregunta
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-12 text-center text-slate-400 text-sm flex flex-col items-center gap-2">
+            <i class="fas fa-check-circle text-4xl text-emerald-500 mb-2"></i>
+            <h3 class="font-bold text-slate-700 text-base">¡Al día!</h3>
+            <p>No tienes preguntas de pre-venta pendientes de respuesta en este momento.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- CSRF Token helper -->
+<div class="hidden">
+    {% csrf_token %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function submitAnswer(questionId) {
+        const input = document.getElementById('answer-input-' + questionId);
+        if (!input || !input.value.trim()) return;
+        const answer = input.value.trim();
+
+        const csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+        const formData = new FormData();
+        formData.append('ml_question_id', questionId);
+        formData.append('answer_text', answer);
+        formData.append('csrfmiddlewaretoken', csrfToken);
+
+        input.disabled = true;
+
+        fetch('{% url "ventas:mercadolibre_reply_question" %}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.ok) {
+                // Fade out question card from view
+                const card = document.getElementById('question-card-' + questionId);
+                if (card) {
+                    card.style.transition = 'all 0.5s ease';
+                    card.style.opacity = '0';
+                    card.style.height = '0';
+                    card.style.padding = '0';
+                    card.style.margin = '0';
+                    setTimeout(() => {
+                        card.remove();
+                        // Reload if empty to show checkmark
+                        if (document.querySelectorAll('[id^="question-card-"]').length === 0) {
+                            location.reload();
+                        }
+                    }, 500);
+                }
+            } else {
+                input.disabled = false;
+                alert('Error al enviar la respuesta: ' + (data.error || 'desconocido'));
+            }
+        })
+        .catch(err => {
+            input.disabled = false;
+            alert('Error de red al enviar la respuesta.');
+        });
+    }
+</script>
+{% endblock %}

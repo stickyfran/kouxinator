@@ -43,6 +43,55 @@
             <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Productos no mapeados de ventas recientes</h2>
         </div>
 
+        <!-- Formulario de Mapeo Manual -->
+        <div class="p-5 border-b border-slate-100 bg-slate-50/10">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                <i class="fas fa-plus-circle text-indigo-500"></i> Vincular Producto / ID Manualmente
+            </h3>
+            <form method="POST" action="" class="flex flex-wrap items-end gap-4 m-0">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="link">
+                
+                <div class="flex flex-col gap-1 w-44">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase">Tipo de Identificador</label>
+                    <select name="id_type" id="manual-id-type" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                        <option value="product_id" selected>Woo Product ID</option>
+                        <option value="sku">Woo SKU</option>
+                    </select>
+                </div>
+                
+                <div class="flex flex-col gap-1 w-48">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase">Valor (ID o SKU)</label>
+                    <input type="text" name="manual_val" required placeholder="Ej: 1916 o sku-campera" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase">Mapear a Modelo (Color)</label>
+                    <!-- Custom Interactive Autocomplete Dropdown -->
+                    <div class="relative w-72 custom-select-container">
+                        <input type="text" placeholder="Buscar modelo (nombre/color)..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off">
+                        <input type="hidden" name="modelo_id" required class="custom-select-value">
+                        
+                        <div class="custom-select-dropdown hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg">
+                            <div class="p-1 divide-y divide-slate-50">
+                                {% for m in modelos %}
+                                <div class="custom-select-item px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer rounded transition" data-value="{{ m.pk }}">
+                                    {{ m.nombre }} ({{ m.color|default:"—" }})
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <button type="submit" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl transition shadow-sm">
+                        Vincular Manualmente
+                    </button>
+                </div>
+            </form>
+        </div>
+
         {% if pending_items %}
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -82,14 +131,14 @@
                                 
                                 <!-- Custom Interactive Autocomplete Dropdown -->
                                 <div class="relative w-72 custom-select-container">
-                                    <input type="text" placeholder="Buscar modelo (nombre/color/talle)..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off">
+                                    <input type="text" placeholder="Buscar modelo (nombre/color)..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off">
                                     <input type="hidden" name="modelo_id" required class="custom-select-value">
                                     
                                     <div class="custom-select-dropdown hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg">
                                         <div class="p-1 divide-y divide-slate-50">
                                             {% for m in modelos %}
                                             <div class="custom-select-item px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer rounded transition" data-value="{{ m.pk }}">
-                                                {{ m.nombre }} ({% if m.talle %}{{ m.talle }}{% else %}—{% endif %} / {% if m.color %}{{ m.color }}{% else %}—{% endif %})
+                                                {{ m.nombre }} ({{ m.color|default:"—" }})
                                             </div>
                                             {% endfor %}
                                         </div>
@@ -146,7 +195,7 @@
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 font-semibold text-slate-800">
-                            {{ l.nombre }} ({% if l.talle %}{{ l.talle }}{% else %}—{% endif %} / {% if l.color %}{{ l.color }}{% else %}—{% endif %})
+                            {{ l.nombre }} ({{ l.color|default:"—" }})
                         </td>
                         <td class="px-4 py-3">
                             <form method="POST" action="" class="flex items-center gap-2 m-0">
@@ -157,15 +206,15 @@
                                 
                                 <!-- Custom Interactive Autocomplete Dropdown -->
                                 <div class="relative w-72 custom-select-container">
-                                    <input type="text" placeholder="Buscar modelo (nombre/color/talle)..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off"
-                                           value="{{ l.nombre }} ({{ l.talle|default:"—" }} / {{ l.color|default:"—" }})">
+                                    <input type="text" placeholder="Buscar modelo (nombre/color)..." class="custom-select-search w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-indigo-500 focus:border-indigo-500 bg-white" autocomplete="off"
+                                           value="{{ l.nombre }} ({{ l.color|default:"—" }})">
                                     <input type="hidden" name="modelo_id" required class="custom-select-value" value="{{ l.pk }}">
                                     
                                     <div class="custom-select-dropdown hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg">
                                         <div class="p-1 divide-y divide-slate-50">
                                             {% for m in modelos %}
                                             <div class="custom-select-item px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer rounded transition" data-value="{{ m.pk }}">
-                                                {{ m.nombre }} ({% if m.talle %}{{ m.talle }}{% else %}—{% endif %} / {% if m.color %}{{ m.color }}{% else %}—{% endif %})
+                                                {{ m.nombre }} ({{ m.color|default:"—" }})
                                             </div>
                                             {% endfor %}
                                         </div>

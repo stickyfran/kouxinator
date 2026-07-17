@@ -571,6 +571,31 @@
                         <i class="fas fa-bars text-lg"></i>
                     </button>
                     <span class="text-slate-500 font-medium text-sm truncate">{% block breadcrumb %}{% endblock %}</span>
+
+                    <!-- Mercado Libre & WooCommerce Header Buttons -->
+                    {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}
+                    {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
+                    <a id="ml-header-btn"
+                       href="{% url 'ventas:mercadolibre_orders' %}"
+                       class="flex items-center justify-center transition shadow-sm shrink-0"
+                       style="background-color: #ffe600; color: #1a1a2e; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; transition: max-width 0.4s ease-in-out, transform 0.15s, box-shadow 0.15s, background-color 0.15s; max-width: 65px; overflow: hidden; white-space: nowrap; text-decoration: none;"
+                       onmouseover="this.style.transform='scale(1.03)'; this.style.backgroundColor='#ebd500';"
+                       onmouseout="this.style.transform=''; this.style.backgroundColor='#ffe600';"
+                       title="Mercado Libre">
+                        <span id="ml-header-text">(0)</span>
+                    </a>
+                    
+                    <a id="woo-header-btn"
+                       href="{% url 'ventas:woocommerce_orders' %}"
+                       class="flex items-center justify-center transition shadow-sm shrink-0"
+                       style="background-color: #7c3aed; color: #ffffff; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; transition: max-width 0.4s ease-in-out, transform 0.15s, box-shadow 0.15s, background-color 0.15s; max-width: 65px; overflow: hidden; white-space: nowrap; text-decoration: none;"
+                       onmouseover="this.style.transform='scale(1.03)'; this.style.backgroundColor='#6d28d9';"
+                       onmouseout="this.style.transform=''; this.style.backgroundColor='#7c3aed';"
+                       title="WooCommerce">
+                        <span id="woo-header-text">(0)</span>
+                    </a>
+                    {% endif %}
+                    {% endif %}
                 </div>
 
                 <!-- Right: Filters + Actions -->
@@ -1328,6 +1353,79 @@
         }
     })();
     </script>
+
+    {# ── Mercado Libre / WooCommerce Header Count Sync ── #}
+    {% if request.resolver_match.url_name == 'dashboard' and 'ventas' in request.path %}
+    <script>
+    (function() {
+        var mlBtn = document.getElementById('ml-header-btn');
+        var wooBtn = document.getElementById('woo-header-btn');
+        if (!mlBtn && !wooBtn) return;
+        
+        const POLL_INTERVAL_MS = 15 * 60 * 1000; // 15 min
+
+        async function checkWooPending() {
+            try {
+                var resp = await fetch('/ventas/api/woo-pending-count/');
+                var data = await resp.json();
+                var textEl = document.getElementById('woo-header-text');
+                if (!textEl || !wooBtn) return;
+                var orders = data.count || 0;
+                var label = '(0)';
+                if (orders > 0) {
+                    label = '(' + orders + (orders === 1 ? ' Venta' : ' Ventas') + ')';
+                    wooBtn.style.maxWidth = '300px';
+                } else {
+                    wooBtn.style.maxWidth = '65px';
+                }
+                textEl.textContent = label;
+            } catch(e) {}
+        }
+
+        async function checkMLPending() {
+            try {
+                var resp = await fetch('/ventas/api/ml-pending-count/');
+                var data = await resp.json();
+                var textEl = document.getElementById('ml-header-text');
+                if (!textEl || !mlBtn) return;
+                
+                var orders = data.pending_orders_count || 0;
+                var messages = data.unread_messages_count || 0;
+                var claims = data.open_claims_count || 0;
+                var questions = data.unanswered_questions_count || 0;
+                
+                var parts = [];
+                if (orders > 0) {
+                    parts.push(orders + (orders === 1 ? ' Venta' : ' Ventas'));
+                }
+                if (messages > 0) {
+                    parts.push(messages + (messages === 1 ? ' Mensaje' : ' Mensajes'));
+                }
+                if (claims > 0) {
+                    parts.push(claims + (claims === 1 ? ' Reclamo' : ' Reclamos'));
+                }
+                if (questions > 0) {
+                    parts.push(questions + (questions === 1 ? ' Pregunta' : ' Preguntas'));
+                }
+                
+                var label = '(0)';
+                if (parts.length > 0) {
+                    label = '(' + parts.join(') (') + ')';
+                    mlBtn.style.maxWidth = '500px';
+                } else {
+                    mlBtn.style.maxWidth = '65px';
+                }
+                textEl.textContent = label;
+            } catch(e) {}
+        }
+
+        checkWooPending();
+        checkMLPending();
+        setInterval(checkWooPending, POLL_INTERVAL_MS);
+        setInterval(checkMLPending, POLL_INTERVAL_MS);
+    })();
+    </script>
+    {% endif %}
 
     {# ── Offline Sync Listener ── #}
     <script>

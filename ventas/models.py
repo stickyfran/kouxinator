@@ -803,3 +803,32 @@ class MLOrderMessage(models.Model):
 
     def __str__(self):
         return f'Mensaje {self.ml_message_id} de {self.sender_name or self.sender_role} — Pedido #{self.pedido_id}'
+
+
+class MLQuestion(models.Model):
+    """Preguntas de pre-venta de Mercado Libre."""
+    ml_question_id = models.CharField(max_length=64, unique=True, verbose_name='ML Question ID')
+    ml_item_id = models.CharField(max_length=64, db_index=True, verbose_name='ML Item ID')
+    ml_item_title = models.CharField(max_length=255, blank=True, default='', verbose_name='Título de publicación')
+    question_text = models.TextField(verbose_name='Texto de la pregunta')
+    status = models.CharField(
+        max_length=20, default='unanswered',
+        choices=[
+            ('unanswered', 'Sin responder'),
+            ('answered', 'Respondida'),
+            ('deleted', 'Eliminada'),
+        ],
+        verbose_name='Estado'
+    )
+    answer_text = models.TextField(blank=True, default='', verbose_name='Texto de la respuesta')
+    date_created = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de creación en ML')
+    answered_at = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de respuesta')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Pregunta Mercado Libre'
+        verbose_name_plural = 'Preguntas Mercado Libre'
+        ordering = ['-date_created']
+
+    def __str__(self):
+        return f'Pregunta {self.ml_question_id} sobre {self.ml_item_id}'

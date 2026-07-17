@@ -113,6 +113,26 @@ urlpatterns = [
         import_views.mercadolibre_retry_import,
         name='mercadolibre_retry_import',
     ),
+    path(
+        'importaciones/mercadolibre/reply-message/',
+        import_views.mercadolibre_reply_message,
+        name='mercadolibre_reply_message',
+    ),
+    path(
+        'importaciones/mercadolibre/questions/',
+        import_views.mercadolibre_questions,
+        name='mercadolibre_questions',
+    ),
+    path(
+        'importaciones/mercadolibre/questions/reply/',
+        import_views.mercadolibre_reply_question,
+        name='mercadolibre_reply_question',
+    ),
+    path(
+        'importaciones/mercadolibre/messages/<str:ml_order_id>/',
+        import_views.mercadolibre_order_messages,
+        name='mercadolibre_order_messages',
+    ),
 
     # Pedidos en Producción
     path('pedidos-produccion/', views.pedidos_produccion, name='pedidos_produccion'),
