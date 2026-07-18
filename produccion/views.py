@@ -2085,7 +2085,31 @@ def taller_list(request):
     q = request.GET.get('q', '').strip()
     taller_filter = request.GET.get('taller', '').strip()
     vista_filter = request.GET.get('vista', '').strip()  # 'corte' | 'confeccion' | ''
-    
+
+    # POST: Confirmar o ignorar sugerencia de corte
+    if request.method == 'POST' and 'confirmar_sugerencia' in request.POST:
+        modelo_id = request.POST.get('modelo_id')
+        modelo = get_object_or_404(Modelo, pk=modelo_id)
+        unidad = UnidadFisica.objects.create(modelo=modelo, estado_produccion='PENDIENTE')
+        audit_crear(request, unidad)
+        return _ajax_or_redirect(request, f'Sugerencia confirmada: se envió a cortar {modelo.nombre} (Talle: {modelo.talle}, Color: {modelo.color}).', 'produccion:taller_list')
+
+    if request.method == 'POST' and 'ignorar_sugerencia' in request.POST:
+        modelo_id = request.POST.get('modelo_id')
+        modelo = get_object_or_404(Modelo, pk=modelo_id)
+        from .models import SugerenciaCorteIgnorada
+        unidad_vendida = UnidadFisica.objects.filter(
+            modelo=modelo,
+            estado_produccion='VENDIDO',
+            is_deleted=False,
+            es_arreglo=False,
+            sugerencia_ignorada__isnull=True
+        ).first()
+        if unidad_vendida:
+            SugerenciaCorteIgnorada.objects.create(unidad_vendida=unidad_vendida)
+            return _ajax_or_redirect(request, f'Sugerencia ignorada para {modelo.nombre} (Talle: {modelo.talle}, Color: {modelo.color}).', 'produccion:taller_list')
+        return redirect('produccion:taller_list')
+
     # POST: asignar corte listo a taller de confección, o asignar pendiente a taller de corte
     if request.method == 'POST' and 'asignar_confeccion' in request.POST:
         unidad_id = request.POST.get('unidad_id')
@@ -2476,6 +2500,78 @@ def taller_list(request):
         Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).order_by('nombre')
     )
 
+    # Calcular sugerencias de corte dynamically
+    from .models import SugerenciaCorteIgnorada
+    from django.db.models import Count, Q
+    
+    ventas_qs = (
+        UnidadFisica.objects.filter(
+            estado_produccion='VENDIDO',
+            is_deleted=False,
+            es_arreglo=False,
+            sugerencia_ignorada__isnull=True
+        )
+        .values('modelo')
+        .annotate(total_ventas=Count('id'))
+    )
+    ventas_por_modelo = {item['modelo']: item['total_ventas'] for item in ventas_qs if item['modelo']}
+    
+    produccion_qs = (
+        UnidadFisica.objects.filter(
+            estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
+            is_deleted=False
+        )
+        .values('modelo')
+        .annotate(total_produccion=Count('id'))
+    )
+    produccion_por_modelo = {item['modelo']: item['total_produccion'] for item in produccion_qs if item['modelo']}
+    
+    sugerencias = []
+    modelo_ids_candidatos = set(ventas_por_modelo.keys())
+    if modelo_ids_candidatos:
+        modelos_dict = {m.pk: m for m in Modelo.objects.filter(pk__in=modelo_ids_candidatos, is_deleted=False)}
+        
+        # Obtener existencias actuales para los modelos candidatos
+        existencias_qs = (
+            UnidadFisica.objects.filter(
+                modelo__in=modelo_ids_candidatos,
+                is_deleted=False
+            )
+            .values('modelo', 'estado_produccion')
+            .annotate(count=Count('id'))
+        )
+        
+        existencias = {}
+        for item in existencias_qs:
+            m_id = item['modelo']
+            est = item['estado_produccion']
+            cnt = item['count']
+            if m_id not in existencias:
+                existencias[m_id] = {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0}
+            
+            if est == 'STOCK':
+                existencias[m_id]['STOCK'] += cnt
+            elif est in ['PENDIENTE', 'CORTE', 'CORTE_LISTO']:
+                existencias[m_id]['CORTE'] += cnt
+            elif est == 'CONFECCION':
+                existencias[m_id]['CONFECCION'] += cnt
+
+        for m_id, v_count in ventas_por_modelo.items():
+            p_count = produccion_por_modelo.get(m_id, 0)
+            if v_count > p_count:
+                modelo_obj = modelos_dict.get(m_id)
+                if modelo_obj:
+                    model_ex = existencias.get(m_id, {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0})
+                    total_ex = sum(model_ex.values())
+                    sugerencias.append({
+                        'modelo': modelo_obj,
+                        'cantidad': v_count - p_count,
+                        'stock_count': model_ex['STOCK'],
+                        'corte_count': model_ex['CORTE'],
+                        'confeccion_count': model_ex['CONFECCION'],
+                        'tiene_existencias': total_ex > 0
+                    })
+
     return render(request, 'produccion/taller_list.html', {
         'q': q,
         'taller_filter': taller_filter,
@@ -2490,6 +2586,7 @@ def taller_list(request):
         'unidades_en_confeccion': unidades_en_confeccion,
         'talleres_corte': talleres_corte,
         'talleres_confeccion': talleres_confeccion,
+        'sugerencias': sugerencias,
     })
 
 

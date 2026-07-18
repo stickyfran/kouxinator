@@ -1639,3 +1639,17 @@ def _borrar_archivos_imagenes_comprobante(sender, instance, **kwargs):
     for ic in instance.imagenes_comprobante.all():
         if ic.imagen:
             ic.imagen.delete(save=False)
+
+
+class SugerenciaCorteIgnorada(models.Model):
+    unidad_vendida = models.OneToOneField(
+        'UnidadFisica',
+        on_delete=models.CASCADE,
+        related_name='sugerencia_ignorada'
+    )
+    fecha_ignorado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Sugerencia de Corte Ignorada'
+        verbose_name_plural = 'Sugerencias de Corte Ignoradas'
+
