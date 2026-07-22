@@ -2425,7 +2425,7 @@ def taller_list(request):
     # para que select_related pueda resolver los FK sin queries extra.
     all_active_units = list(UnidadFisica.objects.filter(
         estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION']
-    ).select_related('modelo', 'taller_corte', 'taller_confeccion')
+    ).select_related('modelo', 'taller_corte', 'taller_confeccion', 'pedido', 'pedido__cliente')
      .only(
         'pk', 'estado_produccion', 'fecha_creacion',
         'modelo_id',
@@ -2440,6 +2440,10 @@ def taller_list(request):
         'pagado_confeccion', 'fecha_pago_confeccion',
         'notas_medidas',
         'es_arreglo',
+        'pedido_id',
+        'pedido__id',
+        'pedido__nombre_comprador',
+        'pedido__cliente__nombre',
     ).order_by('fecha_creacion'))
     
     unidades_pendientes_corte = [u for u in all_active_units if u.estado_produccion == 'PENDIENTE']
@@ -2653,7 +2657,7 @@ def taller_detail(request, pk):
 
     all_taller_units = list(
         UnidadFisica.objects.filter(active_filter)
-        .select_related('modelo')
+        .select_related('modelo', 'pedido', 'pedido__cliente')
         .only(
             'pk', 'estado_produccion', 'fecha_creacion',
             'modelo_id',
@@ -2665,6 +2669,10 @@ def taller_detail(request, pk):
             'pagado_confeccion', 'fecha_pago_confeccion',
             'notas_medidas',
             'es_arreglo',
+            'pedido_id',
+            'pedido__id',
+            'pedido__nombre_comprador',
+            'pedido__cliente__nombre',
         )
         .order_by('fecha_creacion')
     )
@@ -2687,13 +2695,18 @@ def taller_detail(request, pk):
     # Ordenar: unidades todavía en producción primero, luego por fecha más reciente
     qs_completadas = (
         UnidadFisica.objects.filter(completadas_q)
-        .select_related('modelo')
+        .select_related('modelo', 'pedido', 'pedido__cliente')
         .prefetch_related('remitos_taller')
         .only(
             'pk', 'estado_produccion', 'fecha_actualizacion',
             'modelo_id',
             'modelo__nombre', 'modelo__talle', 'modelo__color',
             'notas_medidas',
+            'es_arreglo',
+            'pedido_id',
+            'pedido__id',
+            'pedido__nombre_comprador',
+            'pedido__cliente__nombre',
         )
         .annotate(
             en_produccion=Case(
