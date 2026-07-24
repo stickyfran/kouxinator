@@ -3342,7 +3342,7 @@ def taller_remito_create(request, pk):
             taller_confeccion=taller,
         ).filter(
             Q(estado_produccion='CONFECCION') | Q(estado_produccion='STOCK', pagado_confeccion=False)
-        ).select_related('modelo').order_by('estado_produccion', 'fecha_creacion')
+        ).select_related('modelo', 'pedido', 'pedido__cliente').order_by('estado_produccion', 'fecha_creacion')
     )
     prechecked_ids = [u.pk for u in unidades_no_pagadas if u.estado_produccion == 'CONFECCION']
 

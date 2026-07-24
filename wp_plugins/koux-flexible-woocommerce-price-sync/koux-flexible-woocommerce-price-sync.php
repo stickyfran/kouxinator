@@ -3309,7 +3309,7 @@ class KouxFlexible_WC_Integration {
                     <span style="font-size: 16px; font-weight: 400; color: %s;">%s</span>
                 </span>
                 <span class="installment-info-row" style="display: block; font-size: 16px;">
-                    <strong style="color: %s !important; font-weight: 700 !important;">%s %s%s</strong>
+                    <strong style="color: %s !important; font-weight: 700 !important;">%d %s %s%s</strong>
                     <i style="font-style: italic; font-weight: 400; color: %s;">%s%s%s%s</i>
                 </span>
             </span>',
@@ -3319,6 +3319,7 @@ class KouxFlexible_WC_Integration {
             esc_attr($opts['pricing_text_color'] ?? '#ffffff'),
             esc_html($cash_label),
             esc_attr($opts['pricing_installment_color'] ?? '#FFD700'),
+            $installments,
             esc_html($installment_prefix),
             $currency,
             self::pricing_format_number($valor_cuota),
@@ -3407,7 +3408,7 @@ class KouxFlexible_WC_Integration {
                     '</span>' +
                     '<span class="installment-info-row" style="display: block; font-size: 16px;">' +
                         '<strong style="color: <?php echo $installment_color; ?> !important; font-weight: 700 !important;">' +
-                            '<?php echo $installment_prefix; ?> ' + currency + formatNumber(cuota) +
+                            '<?php echo $installments; ?> <?php echo $installment_prefix; ?> ' + currency + formatNumber(cuota) +
                         '</strong> ' +
                         '<i style="font-style: italic; font-weight: 400; color: <?php echo $text_color; ?>;">' +
                             '<?php echo $total_prefix; ?>' + currency + formatNumber(precioMP) + '<?php echo $total_suffix; ?>' +

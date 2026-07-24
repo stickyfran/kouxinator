@@ -79,7 +79,14 @@ Producción / <a href="{% url 'produccion:taller_list' %}" class="hover:text-sla
                                 <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
                                 {% else %}
                                 <div class="font-semibold text-purple-700">{{ u.notas_medidas|default:"Personalizada" }}</div>
+                                {% if u.pedido %}
+                                <div class="text-xs text-purple-600 font-medium">
+                                    <i class="fas fa-receipt mr-0.5"></i>
+                                    <a href="{% url 'ventas:pedido_detail' u.pedido.pk %}" class="font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ u.pedido.pk }}</a>{% if u.pedido.cliente.nombre or u.pedido.nombre_comprador %} - {{ u.pedido.cliente.nombre|default:u.pedido.nombre_comprador }}{% endif %}
+                                </div>
+                                {% else %}
                                 <div class="text-xs text-purple-400">Producción personalizada</div>
+                                {% endif %}
                                 {% endif %}
                             </td>
                             <td class="px-4 py-3 text-center text-xs">
