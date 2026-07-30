@@ -609,6 +609,24 @@
                                    min="5" max="120"
                                    class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
                         </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Comisión Clásica (%)</label>
+                            <input type="number" step="0.01" name="ml_comision_clasica_porcentaje" value="{{ intcfg.ml_comision_clasica_porcentaje }}"
+                                   placeholder="16.50"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Comisión Premium (%)</label>
+                            <input type="number" step="0.01" name="ml_comision_premium_porcentaje" value="{{ intcfg.ml_comision_premium_porcentaje }}"
+                                   placeholder="33.00"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Costo Fijo / Envío por Venta ($)</label>
+                            <input type="number" step="0.01" name="ml_costo_fijo_por_venta" value="{{ intcfg.ml_costo_fijo_por_venta }}"
+                                   placeholder="0.00"
+                                   class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
                     </div>
                 </fieldset>
 

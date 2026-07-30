@@ -523,6 +523,21 @@ def ajustes(request):
         except (ValueError, TypeError):
             intcfg.ml_pull_timeout_s = 25
 
+        try:
+            intcfg.ml_comision_clasica_porcentaje = Decimal(request.POST.get('ml_comision_clasica_porcentaje', '16.50'))
+        except (ValueError, TypeError):
+            intcfg.ml_comision_clasica_porcentaje = Decimal('16.50')
+
+        try:
+            intcfg.ml_comision_premium_porcentaje = Decimal(request.POST.get('ml_comision_premium_porcentaje', '33.00'))
+        except (ValueError, TypeError):
+            intcfg.ml_comision_premium_porcentaje = Decimal('33.00')
+
+        try:
+            intcfg.ml_costo_fijo_por_venta = Decimal(request.POST.get('ml_costo_fijo_por_venta', '0.00'))
+        except (ValueError, TypeError):
+            intcfg.ml_costo_fijo_por_venta = Decimal('0.00')
+
         # WooCommerce (importación)
         intcfg.woo_base_url = request.POST.get('woo_base_url', '').strip().rstrip('/')[:300]
         intcfg.woo_consumer_key = request.POST.get('woo_consumer_key', '').strip()[:200]
@@ -1055,7 +1070,7 @@ def aplicar_precio_sugerido(request):
 def canales_metodos(request):
     """Página unificada de gestión de Canales de Venta, Métodos de Pago y Esquemas de Precio."""
     from ventas.models import CanalVenta, MetodoPago, EsquemaPrecioCanal
-    from .models import ConfiguracionSistema
+    from .models import ConfiguracionSistema, ConfiguracionIntegraciones
 
     canales = CanalVenta.objects.filter(is_deleted=False).select_related(
         'metodo_pago_default'
@@ -1066,6 +1081,7 @@ def canales_metodos(request):
         .filter(is_deleted=False).all()
     )
     cfg = ConfiguracionSistema.get_solo()
+    cfg_int = ConfiguracionIntegraciones.get_solo()
 
     # Build matrix: list of rows where each row is (canal, [cells_per_method])
     matrix_rows = []
@@ -1089,6 +1105,7 @@ def canales_metodos(request):
         'metodos': metodos,
         'matrix_rows': matrix_rows,
         'margen_objetivo': cfg.margen_objetivo,
+        'cfg_int': cfg_int,
     })
 
 

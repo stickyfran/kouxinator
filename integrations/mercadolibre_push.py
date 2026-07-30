@@ -7,14 +7,31 @@ from typing import Any, Iterable
 from integrations.mercadolibre_pull import MLPullConfig, MLPullError, bulk_update_prices
 
 
-def _ml_sync_canal_metodo_comision() -> tuple[str, str, Decimal]:
-    """Lee ML_SYNC_CANAL, ML_SYNC_METODO_PAGO y ML_COMISION_PORCENTAJE desde DB (o defaults)."""
+def get_ml_commission_for_listing_type(listing_type_id: str | None = None) -> Decimal:
+    """Devuelve la comisión de ML según el tipo de publicación (gold_pro -> Premium, gold_special -> Clásica)."""
+    try:
+        from produccion.models import ConfiguracionIntegraciones
+        cfg = ConfiguracionIntegraciones.get_solo()
+        if listing_type_id == "gold_pro":
+            return Decimal(str(cfg.ml_comision_premium_porcentaje or "33.00"))
+        elif listing_type_id == "gold_special":
+            return Decimal(str(cfg.ml_comision_clasica_porcentaje or "16.50"))
+        else:
+            return Decimal(str(cfg.ml_comision_clasica_porcentaje or cfg.ml_comision_porcentaje or "16.50"))
+    except Exception:
+        if listing_type_id == "gold_pro":
+            return Decimal("33.00")
+        return Decimal("16.50")
+
+
+def _ml_sync_canal_metodo_comision(listing_type_id: str | None = None) -> tuple[str, str, Decimal]:
+    """Lee ML_SYNC_CANAL, ML_SYNC_METODO_PAGO y la comisión correspondiente según el listing_type_id."""
+    comision = get_ml_commission_for_listing_type(listing_type_id)
     try:
         from produccion.models import ConfiguracionIntegraciones
         cfg = ConfiguracionIntegraciones.get_solo()
         canal = (cfg.ml_sync_canal or "").strip()
         metodo = (cfg.ml_sync_metodo_pago or "").strip()
-        comision = Decimal(str(cfg.ml_comision_porcentaje or "13.00"))
         if canal and metodo:
             return canal, metodo, comision
     except Exception:
@@ -22,13 +39,14 @@ def _ml_sync_canal_metodo_comision() -> tuple[str, str, Decimal]:
     return (
         (os.getenv("ML_SYNC_CANAL") or "MercadoLibre").strip(),
         (os.getenv("ML_SYNC_METODO_PAGO") or "Transferencia").strip(),
-        Decimal(os.getenv("ML_COMISION_PORCENTAJE") or "13.00"),
+        comision,
     )
 
 
 def ml_price_for_precio_lista(
     precio_lista: Decimal | str,
     custom_comision_pct: Decimal | str | None = None,
+    listing_type_id: str | None = None,
 ) -> Decimal:
     """
     Calcula el precio final a publicar en MercadoLibre.
@@ -46,7 +64,7 @@ def ml_price_for_precio_lista(
     """
     from ventas.models import CanalVenta, EsquemaPrecioCanal, MetodoPago
 
-    canal_nombre, metodo_nombre, default_comision = _ml_sync_canal_metodo_comision()
+    canal_nombre, metodo_nombre, default_comision = _ml_sync_canal_metodo_comision(listing_type_id)
     comision_pct = Decimal(str(custom_comision_pct)) if custom_comision_pct is not None else default_comision
 
     # Prevenir división por cero si la comisión es 100% o superior
@@ -88,7 +106,7 @@ def aggregate_ml_items_by_item_id(
     """
     from ventas.models import ModeloMercadoLibre
 
-    by_ml_item: dict[str, Decimal] = {}
+    by_target: dict[tuple[str, str | None], Decimal] = {}
     conflicts: dict[str, set[str]] = {}
     skipped = 0
 
@@ -102,19 +120,23 @@ def aggregate_ml_items_by_item_id(
 
         for link in links:
             ml_id = str(link.ml_item_id).strip()
+            var_id = str(link.ml_variation_id).strip() if link.ml_variation_id else None
             if not ml_id:
                 continue
 
-            if ml_id not in by_ml_item:
-                by_ml_item[ml_id] = price
-            elif by_ml_item[ml_id] != price:
-                conflicts.setdefault(ml_id, set()).add(str(by_ml_item[ml_id]))
+            target_key = (ml_id, var_id)
+            if target_key not in by_target:
+                by_target[target_key] = price
+            elif by_target[target_key] != price:
+                conflicts.setdefault(ml_id, set()).add(str(by_target[target_key]))
                 conflicts[ml_id].add(str(price))
 
-    items = [
-        {"ml_item_id": ml_id, "price": f"{price:.2f}"}
-        for ml_id, price in by_ml_item.items()
-    ]
+    items = []
+    for (ml_id, var_id), price in by_target.items():
+        it: dict[str, Any] = {"ml_item_id": ml_id, "price": f"{price:.2f}"}
+        if var_id:
+            it["ml_variation_id"] = var_id
+        items.append(it)
 
     return items, skipped, conflicts
 
@@ -139,7 +161,7 @@ def run_ml_price_push_for_queryset(
 
 def single_modelo_ml_price_push(modelo: Any, dry_run: bool = False) -> tuple[dict, Decimal]:
     """
-    Push de precio para un solo modelo.
+    Push de precio para un solo modelo hacia todas sus publicaciones / variaciones de ML.
     """
     from ventas.models import ModeloMercadoLibre
 
@@ -148,7 +170,12 @@ def single_modelo_ml_price_push(modelo: Any, dry_run: bool = False) -> tuple[dic
         raise MLPullError(f"El modelo '{modelo.nombre}' no tiene vínculo con MercadoLibre (ModeloMercadoLibre).")
 
     price = ml_price_for_precio_lista(modelo.precio_lista)
-    items = [{"ml_item_id": link.ml_item_id, "price": f"{price:.2f}"} for link in links]
+    items = []
+    for link in links:
+        it: dict[str, Any] = {"ml_item_id": link.ml_item_id, "price": f"{price:.2f}"}
+        if link.ml_variation_id:
+            it["ml_variation_id"] = link.ml_variation_id
+        items.append(it)
 
     cfg = MLPullConfig.from_db()
     res = bulk_update_prices(cfg, items, dry_run=dry_run)

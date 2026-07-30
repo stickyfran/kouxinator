@@ -3115,6 +3115,7 @@ class KouxFlexible_WC_Integration {
 
         foreach ($items as $it) {
             $ml_id = strval($it['ml_item_id'] ?? $it['id'] ?? '');
+            $var_id = strval($it['ml_variation_id'] ?? $it['variation_id'] ?? '');
             $price = floatval($it['price'] ?? 0);
             if (empty($ml_id) || $price <= 0) {
                 continue;
@@ -3125,9 +3126,20 @@ class KouxFlexible_WC_Integration {
                 continue;
             }
 
-            $res = self::ml_api_put('/items/' . urlencode($ml_id), $token, [
-                'price' => $price,
-            ]);
+            if (!empty($var_id)) {
+                $payload = [
+                    'variations' => [
+                        [
+                            'id'    => is_numeric($var_id) ? intval($var_id) : $var_id,
+                            'price' => $price,
+                        ]
+                    ]
+                ];
+            } else {
+                $payload = ['price' => $price];
+            }
+
+            $res = self::ml_api_put('/items/' . urlencode($ml_id), $token, $payload);
 
             if (is_wp_error($res)) {
                 $errors[] = [

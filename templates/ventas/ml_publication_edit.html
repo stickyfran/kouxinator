@@ -106,14 +106,26 @@
                         </div>
                     </div>
 
-                    {% if modelo %}
-                    <div class="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 flex items-center justify-between">
-                        <div>
-                            <span class="font-bold">Modelo Vinculado:</span> {{ modelo.nombre }} ({{ modelo.color }}) — Precio Lista: ${{ modelo.precio_lista|floatformat:2 }}
+                    <div class="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                            <span class="font-bold flex items-center gap-1.5 shrink-0 text-slate-800">
+                                <i class="fas fa-tshirt text-indigo-600"></i> Modelo Koux Vinculado:
+                            </span>
+                            <select id="rootModeloSelect" onchange="linkRootModelo()" class="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 max-w-full sm:max-w-xs cursor-pointer">
+                                <option value="">-- Sin vincular --</option>
+                                {% for m in all_modelos %}
+                                <option value="{{ m.pk }}" {% if modelo and modelo.pk == m.pk %}selected{% endif %}>
+                                    {{ m.nombre }} ({{ m.talle }}/{{ m.color }}) — ${{ m.precio_lista|floatformat:2 }}
+                                </option>
+                                {% endfor %}
+                            </select>
                         </div>
-                        <a href="{% url 'produccion:modelo_edit' modelo.pk %}" class="text-indigo-600 font-semibold hover:underline">Ver Modelo</a>
+                        {% if modelo %}
+                        <a href="{% url 'produccion:modelo_edit' modelo.pk %}" class="text-indigo-600 font-semibold hover:underline text-[11px] shrink-0">
+                            Ver Modelo <i class="fas fa-external-link-alt ml-1"></i>
+                        </a>
+                        {% endif %}
                     </div>
-                    {% endif %}
 
                     <div class="flex justify-end">
                         <button type="button" onclick="savePrice()" id="btnSavePrice"
@@ -306,21 +318,71 @@
                 </div>
                 <div class="flex justify-between text-xs py-1 border-b border-slate-100">
                     <span class="text-slate-500">Tipo Publicación</span>
-                    <span class="font-semibold text-slate-700">{{ item.listing_type_id|default:'N/A' }}</span>
+                    <span class="font-semibold text-slate-700">
+                        {% if neto_info.es_premium %}
+                        <span class="text-purple-700 font-bold">Premium (Cuotas)</span>
+                        {% else %}
+                        <span class="text-blue-700 font-bold">Clásica</span>
+                        {% endif %}
+                    </span>
                 </div>
                 <div class="flex justify-between text-xs py-1 border-b border-slate-100">
                     <span class="text-slate-500">Vendidos</span>
                     <span class="font-bold text-slate-800">{{ item.sold_quantity|default:0 }}</span>
-                </div>
-                <div class="flex justify-between text-xs py-1 border-b border-slate-100">
-                    <span class="text-slate-500">Comisión Base</span>
-                    <span class="font-semibold text-slate-700">{{ comision_default }}%</span>
                 </div>
                 <div class="flex justify-between text-xs py-1">
                     <span class="text-slate-500">Condición</span>
                     <span class="capitalize text-slate-700">{{ item.condition|default:'N/A' }}</span>
                 </div>
             </div>
+
+            <!-- Desglose de Neto Estimado -->
+            {% if neto_info %}
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl shadow-lg p-6 space-y-4 border border-slate-700">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-yellow-400 flex items-center gap-2">
+                    <i class="fas fa-calculator text-yellow-400"></i> Desglose Neto de Venta
+                </h3>
+
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between text-slate-300">
+                        <span>Precio Venta ML:</span>
+                        <span class="font-bold text-white">${{ item.price|floatformat:2 }}</span>
+                    </div>
+                    <div class="flex justify-between text-rose-300">
+                        <span>Comisión ML ({{ neto_info.comision_pct }}%):</span>
+                        <span class="font-semibold">-${{ neto_info.comision_monto|floatformat:2 }}</span>
+                    </div>
+                    {% if neto_info.costo_fijo > 0 %}
+                    <div class="flex justify-between text-rose-300">
+                        <span>Costo Fijo / Envío ML:</span>
+                        <span class="font-semibold">-${{ neto_info.costo_fijo|floatformat:2 }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="flex justify-between text-amber-300">
+                        <span>Costo Producción Modelo:</span>
+                        <span class="font-semibold">-${{ neto_info.costo_produccion|floatformat:2 }}</span>
+                    </div>
+
+                    <hr class="border-slate-700 my-2">
+
+                    <div class="flex justify-between items-center text-sm pt-1">
+                        <span class="font-bold text-slate-200">Neto Estimado:</span>
+                        <span class="text-base font-extrabold {% if neto_info.neto_limpio > 0 %}text-emerald-400{% else %}text-rose-400{% endif %}">
+                            ${{ neto_info.neto_limpio|floatformat:2 }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="text-[10px] text-slate-400 bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/50">
+                    <i class="fas fa-info-circle text-yellow-400/80 mr-1"></i>
+                    {% if neto_info.es_premium %}
+                    Publicación Premium absorbe costo de financiación en cuotas ({{ neto_info.comision_pct }}%).
+                    {% else %}
+                    Publicación Clásica aplica comisión estándar ({{ neto_info.comision_pct }}%).
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
 
         </div>
 
@@ -619,6 +681,29 @@ function linkModelo(varId) {
             } else {
                 console.log(`Variación ${varId} desvinculada.`);
             }
+        } else {
+            alert('❌ Error al vincular modelo: ' + (data.error || ''));
+        }
+    })
+    .catch(err => alert('Error de conexión: ' + err));
+}
+function linkRootModelo() {
+    const modeloId = document.getElementById('rootModeloSelect')?.value || '';
+
+    const formData = new FormData();
+    formData.append('ml_item_id', '{{ ml_item_id }}');
+    formData.append('modelo_id', modeloId);
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+    fetch("{% url 'ventas:ajax_ml_link_modelo' %}", {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            location.reload();
         } else {
             alert('❌ Error al vincular modelo: ' + (data.error || ''));
         }

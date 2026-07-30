@@ -1394,8 +1394,23 @@ class ConfiguracionIntegraciones(models.Model):
     )
     ml_comision_porcentaje = models.DecimalField(
         max_digits=6, decimal_places=2, default=Decimal('13.00'),
-        verbose_name='Comisión ML (%)',
-        help_text='Porcentaje de comisión total de MercadoLibre para ajustar el precio final: precio_con_markup / (1 - comision/100)',
+        verbose_name='Comisión ML Genérica (%)',
+        help_text='Porcentaje de comisión legacy/fallback de MercadoLibre.',
+    )
+    ml_comision_clasica_porcentaje = models.DecimalField(
+        max_digits=6, decimal_places=2, default=Decimal('16.50'),
+        verbose_name='Comisión ML Clásica (%)',
+        help_text='Porcentaje de comisión para publicaciones Clásicas (gold_special). Default: 16.50%',
+    )
+    ml_comision_premium_porcentaje = models.DecimalField(
+        max_digits=6, decimal_places=2, default=Decimal('33.00'),
+        verbose_name='Comisión ML Premium (%)',
+        help_text='Porcentaje de comisión para publicaciones Premium con cuotas (gold_pro). Default: 33.00%',
+    )
+    ml_costo_fijo_por_venta = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Costo Fijo ML por Venta ($)',
+        help_text='Costo fijo o de envío asignado por venta en MercadoLibre.',
     )
 
     # ── Correo Argentino (consulta de tracking) ─────────────────

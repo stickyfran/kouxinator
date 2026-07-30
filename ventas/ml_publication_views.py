@@ -32,7 +32,7 @@ def ml_publications_list(request):
     """
     Lista las publicaciones de MercadoLibre del vendedor.
     Cruza cada publicación con ModeloMercadoLibre para mostrar si está vinculada a un Modelo local
-    y calcula el precio sugerido según el esquema de costos + comisión de ML.
+    y calcula el precio sugerido y neto estimado según el esquema de costos + comisión de ML (Clásica vs Premium).
     """
     offset = int(request.GET.get('offset', 0))
     limit = int(request.GET.get('limit', 20))
@@ -40,7 +40,9 @@ def ml_publications_list(request):
     query = request.GET.get('q', '').strip() or None
 
     cfg_db = ConfiguracionIntegraciones.get_solo()
-    comision_default = cfg_db.ml_comision_porcentaje or Decimal("13.00")
+    comision_clasica = cfg_db.ml_comision_clasica_porcentaje or Decimal("16.50")
+    comision_premium = cfg_db.ml_comision_premium_porcentaje or Decimal("33.00")
+    costo_fijo = cfg_db.ml_costo_fijo_por_venta or Decimal("0.00")
 
     items = []
     total = 0
@@ -61,10 +63,22 @@ def ml_publications_list(request):
             item_id = it.get('id', '')
             link = link_map.get(item_id)
             precio_actual = Decimal(str(it.get('price', 0)))
+            listing_type_id = it.get('listing_type_id', '')
+
+            comision_pct = comision_premium if listing_type_id == 'gold_pro' else comision_clasica
+            comision_monto = (precio_actual * comision_pct / Decimal("100")).quantize(Decimal("0.01"))
+
             precio_sugerido = None
+            costo_produccion = Decimal("0.00")
+            neto_estimado = None
+            es_premium = listing_type_id == 'gold_pro'
 
             if link and link.modelo:
-                precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, comision_default)
+                precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, listing_type_id=listing_type_id)
+                costo_produccion = link.modelo.costo_total
+                neto_estimado = (precio_actual - comision_monto - costo_fijo - costo_produccion).quantize(Decimal("0.01"))
+            else:
+                neto_estimado = (precio_actual - comision_monto - costo_fijo).quantize(Decimal("0.01"))
 
             items.append({
                 'id': item_id,
@@ -76,7 +90,13 @@ def ml_publications_list(request):
                 'available_quantity': it.get('available_quantity', 0),
                 'permalink': it.get('permalink', ''),
                 'category_id': it.get('category_id', ''),
-                'listing_type_id': it.get('listing_type_id', ''),
+                'listing_type_id': listing_type_id,
+                'es_premium': es_premium,
+                'comision_pct': comision_pct,
+                'comision_monto': comision_monto,
+                'costo_fijo': costo_fijo,
+                'costo_produccion': costo_produccion,
+                'neto_estimado': neto_estimado,
                 'link': link,
                 'modelo': link.modelo if link else None,
             })
@@ -93,7 +113,9 @@ def ml_publications_list(request):
         'limit': limit,
         'status': status or '',
         'query': query or '',
-        'comision_default': comision_default,
+        'comision_clasica': comision_clasica,
+        'comision_premium': comision_premium,
+        'costo_fijo': costo_fijo,
         'error_msg': error_msg,
     }
     return render(request, 'ventas/ml_publications_list.html', context)
@@ -103,9 +125,12 @@ def ml_publications_list(request):
 def ml_publication_edit(request, ml_item_id):
     """
     Página de edición completa para una publicación individual de Mercado Libre.
+    Muestra desglose de neto estimado contemplando envío/comisiones/cuotas de ML.
     """
     cfg_db = ConfiguracionIntegraciones.get_solo()
-    comision_default = cfg_db.ml_comision_porcentaje or Decimal("13.00")
+    comision_clasica = cfg_db.ml_comision_clasica_porcentaje or Decimal("16.50")
+    comision_premium = cfg_db.ml_comision_premium_porcentaje or Decimal("33.00")
+    costo_fijo = cfg_db.ml_costo_fijo_por_venta or Decimal("0.00")
 
     item = None
     error_msg = None
@@ -114,6 +139,7 @@ def ml_publication_edit(request, ml_item_id):
         link = ModeloMercadoLibre.objects.filter(ml_item_id=ml_item_id).select_related('modelo').first()
 
     precio_sugerido = None
+    neto_info = None
     all_modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'talle', 'color')
 
     # Links para variaciones
@@ -130,15 +156,34 @@ def ml_publication_edit(request, ml_item_id):
         else:
             item = res
 
-        if item and 'variations' in item and isinstance(item['variations'], list):
-            for var in item['variations']:
-                var_id_str = str(var.get('id', ''))
-                vl = variation_links.get(var_id_str)
-                var['link'] = vl
-                var['modelo_id'] = vl.modelo_id if vl else None
+        if item:
+            precio_actual = Decimal(str(item.get('price', 0)))
+            listing_type_id = item.get('listing_type_id', '')
+            comision_pct = comision_premium if listing_type_id == 'gold_pro' else comision_clasica
+            comision_monto = (precio_actual * comision_pct / Decimal("100")).quantize(Decimal("0.01"))
+            costo_prod = link.modelo.costo_total if (link and link.modelo) else Decimal("0.00")
+            neto_limpio = (precio_actual - comision_monto - costo_fijo - costo_prod).quantize(Decimal("0.01"))
 
-        if link and link.modelo and item:
-            precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, comision_default)
+            neto_info = {
+                'listing_type_id': listing_type_id,
+                'es_premium': listing_type_id == 'gold_pro',
+                'tipo_nombre': 'Premium (Cuotas sin interés)' if listing_type_id == 'gold_pro' else 'Clásica',
+                'comision_pct': comision_pct,
+                'comision_monto': comision_monto,
+                'costo_fijo': costo_fijo,
+                'costo_produccion': costo_prod,
+                'neto_limpio': neto_limpio,
+            }
+
+            if link and link.modelo:
+                precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, listing_type_id=listing_type_id)
+
+            if 'variations' in item and isinstance(item['variations'], list):
+                for var in item['variations']:
+                    var_id_str = str(var.get('id', ''))
+                    vl = variation_links.get(var_id_str)
+                    var['link'] = vl
+                    var['modelo_id'] = vl.modelo_id if vl else None
 
     except MLPullError as e:
         error_msg = str(e)
@@ -151,7 +196,10 @@ def ml_publication_edit(request, ml_item_id):
         'link': link,
         'modelo': link.modelo if link else None,
         'precio_sugerido': precio_sugerido,
-        'comision_default': comision_default,
+        'neto_info': neto_info,
+        'comision_clasica': comision_clasica,
+        'comision_premium': comision_premium,
+        'costo_fijo': costo_fijo,
         'error_msg': error_msg,
         'all_modelos': all_modelos,
         'variation_links': variation_links,

@@ -14,7 +14,71 @@
 {% csrf_token %}
 <div class="max-w-7xl mx-auto space-y-4">
 
-    <!-- Margen objetivo info -->
+    <!-- Mercado Libre Comisiones Info -->
+    {% if cfg_int %}
+    <div class="bg-gradient-to-r from-yellow-500/10 via-amber-500/5 to-slate-50 border border-yellow-300/60 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                    <span class="p-1.5 bg-yellow-500 text-white rounded-lg text-xs font-bold shadow-xs">
+                        <i class="fas fa-shopping-bag"></i>
+                    </span>
+                    <h2 class="text-sm font-bold text-slate-800">Comisiones Mercado Libre (Márgenes Netos)</h2>
+                </div>
+                <p class="text-xs text-slate-600">
+                    Las comisiones de MercadoLibre se calculan dinámicamente según el tipo de publicación:
+                </p>
+            </div>
+            <a href="{% url 'produccion:ajustes' %}#integraciones" class="text-xs font-bold text-amber-700 hover:text-amber-900 bg-yellow-200/60 hover:bg-yellow-200 px-3 py-1.5 rounded-xl transition shrink-0 flex items-center gap-1">
+                <i class="fas fa-cog"></i> Editar Comisiones
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+            <!-- Clásica -->
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] font-bold text-blue-700 flex items-center gap-1">
+                        <i class="fas fa-tag"></i> Clásica (gold_special)
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Exposición Estándar</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-slate-800">{{ cfg_int.ml_comision_clasica_porcentaje|default:"16.50" }}%</span>
+                    <span class="block text-[9px] text-slate-400">comisión</span>
+                </div>
+            </div>
+
+            <!-- Premium -->
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] font-bold text-purple-700 flex items-center gap-1">
+                        <i class="fas fa-credit-card"></i> Premium (gold_pro)
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Cuotas sin interés</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-purple-700">{{ cfg_int.ml_comision_premium_porcentaje|default:"33.00" }}%</span>
+                    <span class="block text-[9px] text-slate-400">comisión (absorbe cuotas)</span>
+                </div>
+            </div>
+
+            <!-- Costo Fijo -->
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between sm:col-span-2 lg:col-span-1">
+                <div>
+                    <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                        <i class="fas fa-truck"></i> Costo Fijo / Envío
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Deducible por venta</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-slate-800">${{ cfg_int.ml_costo_fijo_por_venta|floatformat:2 }}</span>
+                    <span class="block text-[9px] text-slate-400">por unidad</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden">
         <div class="px-6 py-3 border-b border-emerald-200 bg-emerald-50 flex items-center gap-3">
             <i class="fas fa-percentage text-emerald-600 text-sm"></i>

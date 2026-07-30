@@ -81,9 +81,10 @@
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
                         <th class="py-3.5 px-4">Publicación</th>
+                        <th class="py-3.5 px-4 text-center">Tipo ML</th>
                         <th class="py-3.5 px-4 text-center">Estado</th>
                         <th class="py-3.5 px-4 text-right">Precio ML</th>
-                        <th class="py-3.5 px-4 text-right">Precio Sugerido</th>
+                        <th class="py-3.5 px-4 text-right">Neto Estimado</th>
                         <th class="py-3.5 px-4 text-center">Stock</th>
                         <th class="py-3.5 px-4">Modelo Local</th>
                         <th class="py-3.5 px-4 text-center">Acciones</th>
@@ -118,6 +119,19 @@
                             </div>
                         </td>
 
+                        <!-- Tipo ML (Clásica vs Premium) -->
+                        <td class="py-3 px-4 text-center">
+                            {% if item.es_premium %}
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200" title="Cuotas sin interés habilitadas ({{ item.comision_pct }}% comision)">
+                                <i class="fas fa-credit-card text-[9px]"></i> Premium ({{ item.comision_pct }}%)
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200" title="Exposición estándar ({{ item.comision_pct }}% comisión)">
+                                <i class="fas fa-tag text-[9px]"></i> Clásica ({{ item.comision_pct }}%)
+                            </span>
+                            {% endif %}
+                        </td>
+
                         <!-- Status Badge -->
                         <td class="py-3 px-4 text-center">
                             {% if item.status == 'active' %}
@@ -140,11 +154,18 @@
                             ${{ item.price|floatformat:2 }}
                         </td>
 
-                        <!-- Suggested Price -->
+                        <!-- Neto Estimado -->
                         <td class="py-3 px-4 text-right">
-                            {% if item.precio_sugerido %}
-                                <span class="font-semibold text-slate-600">${{ item.precio_sugerido|floatformat:2 }}</span>
-                                <div class="text-[9px] text-slate-400">c/ {{ comision_default }}% comision</div>
+                            {% if item.neto_estimado %}
+                                <div class="font-bold {% if item.neto_estimado > 0 %}text-emerald-600{% else %}text-rose-600{% endif %} text-sm">
+                                    ${{ item.neto_estimado|floatformat:2 }}
+                                </div>
+                                <div class="text-[9px] text-slate-400">
+                                    -{{ item.comision_pct }}% ML (-${{ item.comision_monto|floatformat:0 }})
+                                    {% if item.modelo %}
+                                    <span class="block text-[9px] text-slate-500">Prod: -${{ item.costo_produccion|floatformat:0 }}</span>
+                                    {% endif %}
+                                </div>
                             {% else %}
                                 <span class="text-slate-300">—</span>
                             {% endif %}
@@ -165,9 +186,9 @@
                                 <i class="fas fa-tshirt"></i> {{ item.modelo.nombre }} ({{ item.modelo.color }})
                             </a>
                             {% else %}
-                            <a href="{% url 'ventas:mercadolibre_pending_items' %}"
-                               class="text-[11px] text-slate-400 hover:text-slate-600 italic">
-                                + Vincular modelo
+                            <a href="{% url 'ventas:ml_publication_edit' item.id %}"
+                               class="text-[11px] text-amber-700 hover:text-amber-900 font-semibold bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                                <i class="fas fa-link text-[10px]"></i> + Vincular modelo
                             </a>
                             {% endif %}
                         </td>
