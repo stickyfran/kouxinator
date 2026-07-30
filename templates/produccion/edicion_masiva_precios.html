@@ -101,6 +101,30 @@
                 <div id="woo-results" class="hidden mt-4 space-y-1 text-xs"></div>
             </div>
 
+            <!-- Mercado Libre: sincronización masiva de precios -->
+            <div class="rounded-2xl border border-yellow-200 bg-yellow-50/50 p-4" id="ml-section">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-bold text-yellow-900 flex items-center gap-2">
+                            <i class="fas fa-box text-yellow-600"></i> Mercado Libre
+                        </div>
+                        <div class="text-xs text-slate-600 mt-0.5">
+                            Envía el precio calculado (lista + esquema ML + % comisión ML) de todos los modelos vinculados via <span class="font-semibold">ModeloMercadoLibre</span>.
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="triggerMLPushMassive(true)"
+                                class="inline-flex items-center gap-2 border border-yellow-400 bg-white text-yellow-800 font-bold text-sm px-4 py-2 rounded-xl hover:bg-yellow-100 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-vial"></i> Simular (Dry-run)
+                        </button>
+                        <button type="button" onclick="triggerMLPushMassive(false)"
+                                class="inline-flex items-center gap-2 bg-yellow-500 text-white font-bold text-sm px-4 py-2 rounded-xl hover:bg-yellow-600 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-cloud-upload-alt"></i> Sincronizar a ML
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Margen objetivo -->
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -650,5 +674,29 @@
         });
     }
 })();
+
+function triggerMLPushMassive(dryRun = false) {
+    const actionName = dryRun ? 'simular' : 'sincronizar';
+    if (!confirm(`¿Deseás ${actionName} los precios en Mercado Libre para todos los modelos vinculados?`)) return;
+
+    const formData = new FormData();
+    if (dryRun) formData.append('dry_run', '1');
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch("{% url 'produccion:edicion_masiva_ml_push' %}", {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            alert(`Mercado Libre: ${dryRun ? 'Simulación' : 'Sincronización'} OK!\nÍtems procesados: ${data.items_sent}\nActualizados: ${data.updated}`);
+        } else {
+            alert('Error: ' + (data.error_msg || 'No se pudo completar la sincronización.'));
+        }
+    })
+    .catch(err => alert('Error de conexión: ' + err));
+}
 </script>
 {% endblock %}

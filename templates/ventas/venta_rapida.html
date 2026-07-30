@@ -2260,7 +2260,7 @@ html.dark .vr-add-btn-arreglo:active {
               <select id="id_cliente" name="cliente_id" class="vr-client-select">
                 <option value="">— Elegir mayorista —</option>
                 {% for cliente in clientes %}
-                <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
+                <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-email="{{ cliente.email }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -2273,9 +2273,12 @@ html.dark .vr-add-btn-arreglo:active {
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <input type="tel" id="id_telefono_cliente" name="telefono_cliente" value="{{ prefill_fields.telefono_cliente|default:'' }}" placeholder="Teléfono…" autocomplete="tel" class="vr-client-field">
-                <input type="text" id="id_localidad_cliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default:'' }}" placeholder="Localidad…" autocomplete="address-level2" class="vr-client-field">
+                <input type="email" id="id_email_cliente" name="email_cliente" value="{{ prefill_fields.email_cliente|default:'' }}" placeholder="Email…" autocomplete="email" class="vr-client-field">
               </div>
-              <input type="text" id="id_direccion_cliente" name="direccion_cliente" value="{{ prefill_fields.direccion_cliente|default:'' }}" placeholder="Dirección…" autocomplete="street-address" class="vr-client-field">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="id_localidad_cliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default:'' }}" placeholder="Localidad…" autocomplete="address-level2" class="vr-client-field">
+                <input type="text" id="id_direccion_cliente" name="direccion_cliente" value="{{ prefill_fields.direccion_cliente|default:'' }}" placeholder="Dirección…" autocomplete="street-address" class="vr-client-field">
+              </div>
             </div>
 
             <!-- Envío -->
@@ -3978,6 +3981,7 @@ html.dark .vr-add-btn-arreglo:active {
   // ── CLIENTE AUTOFILL ──────────────────────────
   const clienteSelect = document.getElementById('id_cliente');
   const telefonoCliente = document.getElementById('id_telefono_cliente');
+  const emailCliente = document.getElementById('id_email_cliente');
   const direccionCliente = document.getElementById('id_direccion_cliente');
   const nombreComprador = document.getElementById('id_nombre_comprador');
   if (clienteSelect && telefonoCliente && direccionCliente) {
@@ -3985,9 +3989,11 @@ html.dark .vr-add-btn-arreglo:active {
       const opt = this.selectedOptions[0];
       if (this.value && opt) {
         telefonoCliente.value = opt.dataset.telefono || '';
+        if (emailCliente) emailCliente.value = opt.dataset.email || '';
         direccionCliente.value = opt.dataset.direccion || '';
       } else {
         telefonoCliente.value = '';
+        if (emailCliente) emailCliente.value = '';
         direccionCliente.value = '';
       }
       updateClienteBadge();

@@ -29,7 +29,7 @@
                 <i class="fas fa-search"></i>
             </button>
         </form>
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3">
             {% if totales.total %}
             <div class="flex items-center gap-4 text-sm">
                 <span class="text-slate-500">Total facturado:</span>
@@ -39,11 +39,16 @@
                 <span class="font-bold text-blue-600">${{ totales.total_iva|floatformat:2 }}</span>
             </div>
             {% endif %}
+            <a href="#importar-csv-section"
+               class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition text-sm shadow flex items-center gap-1">
+                <i class="fas fa-file-csv mr-1"></i> Importar CSV
+            </a>
             <a href="{% url 'fiscal:facturar_manual_form' %}"
                class="px-4 py-2 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition text-sm shadow">
                 <i class="fas fa-plus mr-1"></i> Facturar Manual
             </a>
         </div>
+
     </div>
 
     <!-- Tabla -->
@@ -124,5 +129,38 @@
             </table>
         </div>
     </div>
+
+    <!-- Sección de Importación CSV ARCA -->
+    <div id="importar-csv-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center font-bold">
+                    <i class="fas fa-file-csv text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">Importar Comprobantes de Venta (CSV ARCA / AFIP)</h3>
+                    <p class="text-xs text-slate-500">Sube el archivo CSV exportado desde 'Mis Comprobantes Emitidos' de ARCA para cargar facturas y notas de crédito automáticamente.</p>
+                </div>
+            </div>
+        </div>
+
+        <form action="{% url 'fiscal:importar_comprobantes_venta' %}" method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-4 pt-2">
+            {% csrf_token %}
+            <div class="flex-1 min-w-[280px]">
+                <input type="file" name="archivo" accept=".csv,.txt" required
+                       class="w-full text-sm text-slate-600 border border-slate-300 rounded-xl px-3 py-2
+                              file:mr-4 file:py-1.5 file:px-4 file:rounded-lg file:border-0
+                              file:text-xs file:font-bold file:bg-violet-100 file:text-violet-700
+                              hover:file:bg-violet-200 transition cursor-pointer">
+            </div>
+            <button type="submit" class="px-5 py-2.5 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition text-sm shadow flex items-center gap-2">
+                <i class="fas fa-cloud-arrow-up"></i> Importar CSV ARCA
+            </button>
+        </form>
+        <p class="text-xs text-slate-400">
+            <i class="fas fa-info-circle mr-1"></i> Formatos aceptados: CSV o TXT exportados de ARCA. Los comprobantes que ya existan se omitirán automáticamente para evitar duplicados.
+        </p>
+    </div>
 </div>
 {% endblock %}
+

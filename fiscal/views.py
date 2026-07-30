@@ -193,6 +193,36 @@ def comprobantes_venta(request):
 
 
 @login_required
+@permiso_required('fiscal.crear')
+def importar_comprobantes_venta(request):
+    """Importa comprobantes de venta emitidos desde un archivo CSV de ARCA."""
+    if request.method == 'POST' and request.FILES.get('archivo'):
+        archivo = request.FILES['archivo']
+        from fiscal.importers.arca_ventas import procesar_csv_arca_ventas
+
+        res = procesar_csv_arca_ventas(archivo)
+
+        if res['importados'] > 0:
+            msg = f"Se importaron {res['importados']} comprobante(s) exitosamente."
+            if res['omitidos'] > 0:
+                msg += f" (Se omitieron {res['omitidos']} por estar duplicados)."
+            messages.success(request, msg)
+        elif res['omitidos'] > 0:
+            messages.warning(request, f"No se importó ningún comprobante nuevo. {res['omitidos']} comprobante(s) ya existían en el sistema.")
+        else:
+            messages.info(request, "No se encontraron comprobantes para importar en el archivo.")
+
+        if res['errores']:
+            for err in res['errores'][:5]:
+                messages.error(request, err)
+    else:
+        messages.error(request, "Debes seleccionar un archivo CSV para importar.")
+
+    return redirect('fiscal:comprobantes_venta')
+
+
+
+@login_required
 @permiso_required('fiscal.ver')
 def descargar_pdf_factura(request, pk):
     """Descarga el PDF de un comprobante de venta."""

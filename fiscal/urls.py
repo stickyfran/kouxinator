@@ -15,9 +15,11 @@ urlpatterns = [
 
     # Comprobantes de Venta
     path('comprobantes-venta/', views.comprobantes_venta, name='comprobantes_venta'),
+    path('comprobantes-venta/importar/', views.importar_comprobantes_venta, name='importar_comprobantes_venta'),
     path('comprobantes-venta/<int:pk>/pdf/', views.descargar_pdf_factura, name='descargar_pdf_factura'),
     path('comprobantes-venta/<int:pk>/nota-credito/', views.nota_credito_form, name='nota_credito_form'),
     path('comprobantes-venta/<int:pk>/nota-credito/emitir/', views.nota_credito_emitir, name='nota_credito_emitir'),
+
 
     # Comprobantes de Compra
     path('comprobantes-compra/', views.comprobantes_compra, name='comprobantes_compra'),

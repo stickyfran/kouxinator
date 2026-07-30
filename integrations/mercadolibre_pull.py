@@ -439,3 +439,130 @@ def pull_shipment_label(cfg: MLPullConfig, shipment_id: str) -> dict:
         return resp.json()
     except Exception:
         raise MLPullError(f"WP plugin devolvió JSON inválido al obtener la etiqueta del envío {shipment_id}.")
+
+
+# ─────────────────────────────────────────────────────────────
+# PUBLICACIONES / ITEMS (Mercado Libre CRUD & Bulk Price Push)
+# ─────────────────────────────────────────────────────────────
+
+def list_items(
+    cfg: MLPullConfig,
+    *,
+    offset: int = 0,
+    limit: int = 50,
+    status: str | None = None,
+    query: str | None = None,
+) -> dict:
+    """Obtiene la lista de publicaciones del vendedor desde Mercado Libre via WP plugin."""
+    params = {"offset": max(0, offset), "limit": min(100, max(1, limit))}
+    if status:
+        params["status"] = status
+    if query:
+        params["q"] = query
+
+    resp = requests.get(
+        _url(cfg, "/items"),
+        params=params,
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "list_items")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en list_items.")
+
+
+def get_item_detail(cfg: MLPullConfig, ml_item_id: str) -> dict:
+    """Obtiene detalle completo de una publicación (con descripción) via WP plugin."""
+    resp = requests.get(
+        _url(cfg, f"/items/{ml_item_id}"),
+        headers=_headers(cfg),
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"get_item_detail/{ml_item_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al consultar ítem {ml_item_id}.")
+
+
+def update_item(cfg: MLPullConfig, ml_item_id: str, data: dict) -> dict:
+    """Actualiza campos de una publicación en ML (title, price, available_quantity, status, etc.) via WP plugin."""
+    body = json.dumps(data, ensure_ascii=False)
+    resp = requests.put(
+        _url(cfg, f"/items/{ml_item_id}"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"update_item/{ml_item_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al actualizar ítem {ml_item_id}.")
+
+
+def update_item_description(cfg: MLPullConfig, ml_item_id: str, description: str) -> dict:
+    """Actualiza la descripción de una publicación en ML via WP plugin."""
+    body = json.dumps({"description": description}, ensure_ascii=False)
+    resp = requests.put(
+        _url(cfg, f"/items/{ml_item_id}/description"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"update_item_description/{ml_item_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al actualizar descripción de ítem {ml_item_id}.")
+
+
+def update_item_pictures(cfg: MLPullConfig, ml_item_id: str, pictures: list[dict]) -> dict:
+    """Actualiza la lista de imágenes de una publicación en ML via WP plugin."""
+    body = json.dumps({"pictures": pictures}, ensure_ascii=False)
+    resp = requests.put(
+        _url(cfg, f"/items/{ml_item_id}/pictures"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, f"update_item_pictures/{ml_item_id}")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError(f"WP plugin devolvió JSON inválido al actualizar fotos de ítem {ml_item_id}.")
+
+
+def bulk_update_prices(cfg: MLPullConfig, items: list[dict], dry_run: bool = False) -> dict:
+    """Envío masivo de actualización de precios a Mercado Libre via WP plugin.
+
+    items: [{"ml_item_id": "MLA123...", "price": 16666.67}, ...]
+    """
+    payload = {"items": items, "dry_run": bool(dry_run)}
+    body = json.dumps(payload, ensure_ascii=False)
+    resp = requests.post(
+        _url(cfg, "/items/bulk-update-prices"),
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **_headers(cfg, body),
+        },
+        timeout=cfg.timeout_s,
+    )
+    _maybe_raise(resp, "bulk_update_prices")
+    try:
+        return resp.json()
+    except Exception:
+        raise MLPullError("WP plugin devolvió JSON inválido en bulk_update_prices.")
+

@@ -763,6 +763,38 @@ class KouxFlexible_WC_Integration {
             'permission_callback' => '__return_true',
         ]);
 
+        // ML Items / Publications management (Django → WP → ML)
+        register_rest_route(self::REST_NS, '/ml/items', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_items_list'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/bulk-update-prices', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_items_bulk_update_prices'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/(?P<item_id>[a-zA-Z0-9\-_]+)', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_items_get'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/(?P<item_id>[a-zA-Z0-9\-_]+)', [
+            'methods'             => 'PUT',
+            'callback'            => [__CLASS__, 'rest_ml_items_update'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/(?P<item_id>[a-zA-Z0-9\-_]+)/description', [
+            'methods'             => 'PUT',
+            'callback'            => [__CLASS__, 'rest_ml_items_update_description'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/(?P<item_id>[a-zA-Z0-9\-_]+)/pictures', [
+            'methods'             => 'PUT',
+            'callback'            => [__CLASS__, 'rest_ml_items_update_pictures'],
+            'permission_callback' => '__return_true',
+        ]);
+
         // Plugin self-update (Django → WP push)
         register_rest_route(self::REST_NS, '/plugin-update', [
             'methods'             => 'POST',
@@ -1068,8 +1100,69 @@ class KouxFlexible_WC_Integration {
         return json_decode($body, true);
     }
 
+    private static function ml_api_put($path, $access_token, $data = []) {
+        $opts = self::get_options();
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+        $url = self::ML_API . $path;
+        $resp = wp_remote_request($url, [
+            'method'  => 'PUT',
+            'headers' => [
+                'Authorization' => 'Bearer ' . $access_token,
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => json_encode($data, JSON_UNESCAPED_UNICODE),
+            'timeout' => $timeout,
+        ]);
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'ML API error: ' . $resp->get_error_message());
+        }
+        $status = wp_remote_retrieve_response_code($resp);
+        $body = wp_remote_retrieve_body($resp);
+        if ($status < 200 || $status >= 300) {
+            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 400));
+        }
+        return json_decode($body, true);
+    }
+
+    private static function ml_api_post($path, $access_token, $data = []) {
+        $opts = self::get_options();
+        $timeout = $opts['ml_timeout_s'] ?? 25;
+        $url = self::ML_API . $path;
+        $resp = wp_remote_post($url, [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $access_token,
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => is_string($data) ? $data : json_encode($data, JSON_UNESCAPED_UNICODE),
+            'timeout' => $timeout,
+        ]);
+        if (is_wp_error($resp)) {
+            return new WP_Error('ml_api', 'ML API error: ' . $resp->get_error_message());
+        }
+        $status = wp_remote_retrieve_response_code($resp);
+        $body = wp_remote_retrieve_body($resp);
+        if ($status < 200 || $status >= 300) {
+            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 400));
+        }
+        return json_decode($body, true);
+    }
+
     private static function ml_get_my_user($access_token) {
         return self::ml_api_get('/users/me', $access_token);
+    }
+
+    private static function ml_search_items($access_token, $seller_id, $offset = 0, $limit = 50, $status = null, $query = null) {
+        $params = [
+            'offset' => max(0, $offset),
+            'limit'  => min(100, max(1, $limit)),
+        ];
+        if (!empty($status)) {
+            $params['status'] = $status;
+        }
+        if (!empty($query)) {
+            $params['q'] = $query;
+        }
+        return self::ml_api_get('/users/' . urlencode($seller_id) . '/items/search', $access_token, $params);
     }
 
     private static function ml_search_orders($access_token, $seller_id, $offset = 0, $limit = 50) {
@@ -2803,6 +2896,254 @@ class KouxFlexible_WC_Integration {
             'content_type' => $content_type,
             'filename'     => "Etiqueta_ML_{$shipment_id}.pdf",
             'base64_data'  => base64_encode($resp_body),
+        ]);
+    }
+
+    /**
+     * GET /ml/items
+     * Obtiene lista de publicaciones del vendedor en Mercado Libre.
+     */
+    public static function rest_ml_items_list($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $opts = self::get_options();
+        $seller_id = $opts['ml_seller_id'] ?? '';
+        if (empty($seller_id)) {
+            $me = self::ml_get_my_user($token);
+            if (is_wp_error($me)) return $me;
+            $seller_id = strval($me['id'] ?? '');
+            $opts['ml_seller_id'] = $seller_id;
+            update_option(self::OPT_KEY, $opts);
+        }
+
+        $offset = intval($request->get_param('offset') ?? 0);
+        $limit  = intval($request->get_param('limit') ?? 50);
+        $status = $request->get_param('status');
+        $query  = $request->get_param('q');
+
+        $search = self::ml_search_items($token, $seller_id, $offset, $limit, $status, $query);
+        if (is_wp_error($search)) return $search;
+
+        $item_ids = $search['results'] ?? [];
+        $items_detail = [];
+
+        if (!empty($item_ids)) {
+            // Multiget items up to 50 at a time
+            $chunks = array_chunk($item_ids, 20);
+            foreach ($chunks as $chunk) {
+                $ids_str = implode(',', $chunk);
+                $res = self::ml_api_get('/items', $token, ['ids' => $ids_str]);
+                if (!is_wp_error($res) && is_array($res)) {
+                    foreach ($res as $item_node) {
+                        if (($item_node['code'] ?? 0) === 200 && !empty($item_node['body'])) {
+                            $b = $item_node['body'];
+                            $items_detail[] = [
+                                'id'                 => $b['id'] ?? '',
+                                'title'              => $b['title'] ?? '',
+                                'price'              => $b['price'] ?? 0,
+                                'thumbnail'          => $b['thumbnail'] ?? '',
+                                'status'             => $b['status'] ?? '',
+                                'available_quantity' => $b['available_quantity'] ?? 0,
+                                'permalink'          => $b['permalink'] ?? '',
+                                'category_id'        => $b['category_id'] ?? '',
+                                'listing_type_id'    => $b['listing_type_id'] ?? '',
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+
+        return new WP_REST_Response([
+            'ok'      => true,
+            'total'   => intval($search['paging']['total'] ?? count($items_detail)),
+            'offset'  => $offset,
+            'limit'   => $limit,
+            'results' => $items_detail,
+        ]);
+    }
+
+    /**
+     * GET /ml/items/{item_id}
+     * Obtiene detalle completo de una publicación de ML (con descripción).
+     */
+    public static function rest_ml_items_get($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $item_id = $request->get_param('item_id');
+        if (empty($item_id)) {
+            return new WP_Error('ml_item', 'Falta item_id.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $detail = self::ml_api_get('/items/' . urlencode($item_id), $token);
+        if (is_wp_error($detail)) return $detail;
+
+        $desc = self::ml_api_get('/items/' . urlencode($item_id) . '/description', $token);
+        $plain_text = '';
+        if (!is_wp_error($desc) && isset($desc['plain_text'])) {
+            $plain_text = $desc['plain_text'];
+        }
+
+        $detail['description'] = $plain_text;
+
+        return new WP_REST_Response([
+            'ok'   => true,
+            'item' => $detail,
+        ]);
+    }
+
+    /**
+     * PUT /ml/items/{item_id}
+     * Actualiza campos de la publicación en Mercado Libre (title, price, available_quantity, status, etc.)
+     */
+    public static function rest_ml_items_update($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $item_id = $request->get_param('item_id');
+        if (empty($item_id)) {
+            return new WP_Error('ml_item', 'Falta item_id.', ['status' => 400]);
+        }
+
+        $body = $request->get_json_params();
+        if (empty($body) || !is_array($body)) {
+            return new WP_Error('ml_item', 'Body JSON inválido.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $res = self::ml_api_put('/items/' . urlencode($item_id), $token, $body);
+        if (is_wp_error($res)) return $res;
+
+        return new WP_REST_Response([
+            'ok'   => true,
+            'item' => $res,
+        ]);
+    }
+
+    /**
+     * PUT /ml/items/{item_id}/description
+     * Actualiza la descripción de una publicación en Mercado Libre.
+     */
+    public static function rest_ml_items_update_description($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $item_id = $request->get_param('item_id');
+        if (empty($item_id)) {
+            return new WP_Error('ml_item', 'Falta item_id.', ['status' => 400]);
+        }
+
+        $body = $request->get_json_params();
+        $desc_text = strval($body['description'] ?? '');
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $res = self::ml_api_put('/items/' . urlencode($item_id) . '/description', $token, [
+            'plain_text' => $desc_text,
+        ]);
+        if (is_wp_error($res)) return $res;
+
+        return new WP_REST_Response([
+            'ok'   => true,
+            'data' => $res,
+        ]);
+    }
+
+    /**
+     * PUT /ml/items/{item_id}/pictures
+     * Actualiza las imágenes de una publicación en Mercado Libre (reordena/agrega/quita).
+     */
+    public static function rest_ml_items_update_pictures($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $item_id = $request->get_param('item_id');
+        if (empty($item_id)) {
+            return new WP_Error('ml_item', 'Falta item_id.', ['status' => 400]);
+        }
+
+        $body = $request->get_json_params();
+        $pictures = $body['pictures'] ?? [];
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $res = self::ml_api_put('/items/' . urlencode($item_id), $token, [
+            'pictures' => $pictures,
+        ]);
+        if (is_wp_error($res)) return $res;
+
+        return new WP_REST_Response([
+            'ok'   => true,
+            'item' => $res,
+        ]);
+    }
+
+    /**
+     * POST /ml/items/bulk-update-prices
+     * Actualización masiva de precios en Mercado Libre.
+     * Payload: { "items": [ {"ml_item_id": "MLA...", "price": 12345.67}, ... ], "dry_run": false }
+     */
+    public static function rest_ml_items_bulk_update_prices($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $body = $request->get_json_params();
+        $items = $body['items'] ?? [];
+        $dry_run = !empty($body['dry_run']);
+
+        if (empty($items) || !is_array($items)) {
+            return new WP_Error('ml_bulk', 'No se proporcionaron ítems para actualizar.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $updated = 0;
+        $errors = [];
+
+        foreach ($items as $it) {
+            $ml_id = strval($it['ml_item_id'] ?? $it['id'] ?? '');
+            $price = floatval($it['price'] ?? 0);
+            if (empty($ml_id) || $price <= 0) {
+                continue;
+            }
+
+            if ($dry_run) {
+                $updated++;
+                continue;
+            }
+
+            $res = self::ml_api_put('/items/' . urlencode($ml_id), $token, [
+                'price' => $price,
+            ]);
+
+            if (is_wp_error($res)) {
+                $errors[] = [
+                    'ml_item_id' => $ml_id,
+                    'error'      => $res->get_error_message(),
+                ];
+            } else {
+                $updated++;
+            }
+        }
+
+        return new WP_REST_Response([
+            'ok'      => true,
+            'updated' => $updated,
+            'dry_run' => $dry_run,
+            'errors'  => $errors,
         ]);
     }
 

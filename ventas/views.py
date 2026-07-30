@@ -1203,6 +1203,7 @@ def pedido_detail(request, pk):
             'monto_sena': str(pedido.monto_sena),
             'moneda_sena': pedido.moneda_sena or 'ARS',
             'telefono_envio': pedido.telefono_envio or '',
+            'email_envio': pedido.email_envio or '',
             'direccion_envio': pedido.direccion_envio or '',
             'localidad_envio': pedido.localidad_envio or '',
             'requiere_envio': pedido.requiere_envio,
@@ -1530,6 +1531,7 @@ def pedido_detail(request, pk):
                 'monto_sena': 'Seña',
                 'moneda_sena': 'Moneda seña',
                 'telefono_envio': 'Teléfono (envío)',
+                'email_envio': 'Email (envío)',
                 'direccion_envio': 'Dirección (envío)',
                 'localidad_envio': 'Localidad',
                 'requiere_envio': 'Requiere envío',
@@ -1733,6 +1735,7 @@ def pedido_detail(request, pk):
         'monto_sena': 'Seña',
         'monto_total': 'Monto total',
         'telefono_envio': 'Teléfono',
+        'email_envio': 'Email',
         'direccion_envio': 'Dirección',
         'localidad_envio': 'Localidad',
         'requiere_envio': 'Requiere envío',
@@ -1803,9 +1806,9 @@ def pedido_detail(request, pk):
     except Exception:
         historial_precios = []
 
-    cm_rows = Cliente.objects.filter(es_mayorista=True, is_deleted=False).values('pk', 'telefono', 'direccion')
+    cm_rows = Cliente.objects.filter(es_mayorista=True, is_deleted=False).values('pk', 'telefono', 'email', 'direccion')
     clientes_contacto_json = json.dumps(
-        {str(r['pk']): {'telefono': r['telefono'] or '', 'direccion': r['direccion'] or ''} for r in cm_rows},
+        {str(r['pk']): {'telefono': r['telefono'] or '', 'email': r['email'] or '', 'direccion': r['direccion'] or ''} for r in cm_rows},
         cls=DjangoJSONEncoder,
     )
     cu = cliente_mayorista_uruguay()
@@ -3092,11 +3095,11 @@ def venta_rapida(request, modelo_pk=None):
 
     canales = list(CanalVenta.objects.filter(is_deleted=False))
     estados = list(EstadoPedido.objects.all())
-    # Sólo necesitamos los campos usados en el <select>; evita traer notas, email,
+    # Sólo necesitamos los campos usados en el <select>; evita traer notas,
     # historial, etc. que no se renderizan.
     clientes = list(
         Cliente.objects.filter(es_mayorista=True, is_deleted=False)
-        .only('pk', 'nombre', 'telefono', 'direccion')
+        .only('pk', 'nombre', 'telefono', 'email', 'direccion')
         .order_by('nombre')
     )
 
@@ -3217,6 +3220,7 @@ def venta_rapida(request, modelo_pk=None):
                 prefill_fields = {
                     'nombre_cliente_rapido': raw.get('nombre_cliente_rapido') or '',
                     'telefono_cliente': raw.get('telefono_cliente') or '',
+                    'email_cliente': raw.get('email_cliente') or '',
                     'direccion_cliente': raw.get('direccion_cliente') or '',
                     'localidad_cliente': raw.get('localidad_cliente') or '',
                     'dni_cuit_cuil': raw.get('dni_cuit_cuil') or '',
@@ -3312,13 +3316,18 @@ def venta_rapida(request, modelo_pk=None):
         modo_canal = canal_modo_cliente(canal.nombre)
 
         telefono_cli = request.POST.get('telefono_cliente', '').strip()
+        email_cli = request.POST.get('email_cliente', '').strip()
         direccion_cli = request.POST.get('direccion_cliente', '').strip()
         localidad_cli = request.POST.get('localidad_cliente', '').strip()
-        # Envío (tel_envio / dir_envio / localidad_envio) tiene prioridad sobre el bloque cliente.
+        # Envío (tel_envio / email_envio / dir_envio / localidad_envio) tiene prioridad sobre el bloque cliente.
         telefono = (
             request.POST.get('telefono_envio', '').strip()
             or request.POST.get('tel_envio', '').strip()
             or telefono_cli
+        )
+        email_envio = (
+            request.POST.get('email_envio', '').strip()
+            or email_cli
         )
         direccion = (
             request.POST.get('direccion_envio', '').strip()
@@ -3557,6 +3566,7 @@ def venta_rapida(request, modelo_pk=None):
                 monto_sena=monto_sena,
                 moneda_sena=moneda_sena,
                 telefono_envio=telefono,
+                email_envio=email_envio,
                 direccion_envio=direccion,
                 localidad_envio=localidad,
                 notas=notas,

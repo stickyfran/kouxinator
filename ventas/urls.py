@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, import_views
+from . import views, import_views, ml_publication_views
 
 app_name = 'ventas'
 
@@ -133,6 +133,68 @@ urlpatterns = [
         'importaciones/mercadolibre/messages/<str:ml_order_id>/',
         import_views.mercadolibre_order_messages,
         name='mercadolibre_order_messages',
+    ),
+
+    # ML Publicaciones (edición y gestión)
+    path(
+        'importaciones/mercadolibre/publicaciones/',
+        ml_publication_views.ml_publications_list,
+        name='ml_publications_list',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/<str:ml_item_id>/editar/',
+        ml_publication_views.ml_publication_edit,
+        name='ml_publication_edit',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-title/',
+        ml_publication_views.ajax_ml_update_title,
+        name='ajax_ml_update_title',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-price/',
+        ml_publication_views.ajax_ml_update_price,
+        name='ajax_ml_update_price',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-description/',
+        ml_publication_views.ajax_ml_update_description,
+        name='ajax_ml_update_description',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-stock/',
+        ml_publication_views.ajax_ml_update_stock,
+        name='ajax_ml_update_stock',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-status/',
+        ml_publication_views.ajax_ml_update_status,
+        name='ajax_ml_update_status',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-images/',
+        ml_publication_views.ajax_ml_update_images,
+        name='ajax_ml_update_images',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/upload-image/',
+        ml_publication_views.ajax_ml_upload_image,
+        name='ajax_ml_upload_image',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/delete-image/',
+        ml_publication_views.ajax_ml_delete_image,
+        name='ajax_ml_delete_image',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/update-variation/',
+        ml_publication_views.ajax_ml_update_variation,
+        name='ajax_ml_update_variation',
+    ),
+    path(
+        'importaciones/mercadolibre/publicaciones/link-modelo/',
+        ml_publication_views.ajax_ml_link_modelo,
+        name='ajax_ml_link_modelo',
     ),
 
     # Pedidos en Producción

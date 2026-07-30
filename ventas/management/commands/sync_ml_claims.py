@@ -108,8 +108,13 @@ class Command(BaseCommand):
                 date_created_raw = claim.get('date_created')
                 if date_created_raw:
                     try:
-                        from dateutil.parser import parse as parse_date
-                        date_created = parse_date(date_created_raw)
+                        from django.utils.dateparse import parse_datetime
+                        dt = parse_datetime(str(date_created_raw))
+                        if not dt:
+                            dt = datetime.fromisoformat(str(date_created_raw))
+                        if timezone.is_naive(dt):
+                            dt = timezone.make_aware(dt, timezone.utc)
+                        date_created = dt
                     except Exception:
                         date_created = timezone.now()
                 else:

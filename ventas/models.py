@@ -189,6 +189,10 @@ class Pedido(SoftDeleteMixin):
         max_length=50, blank=True, default='',
         verbose_name="Teléfono de contacto"
     )
+    email_envio = models.EmailField(
+        blank=True, default='',
+        verbose_name="Email de contacto"
+    )
     direccion_envio = models.TextField(
         blank=True, default='',
         verbose_name="Dirección de envío"
@@ -703,18 +707,22 @@ class PedidoExternoIgnorado(models.Model):
 
 
 class ModeloMercadoLibre(models.Model):
-    """Mapea publicación ML (item_id) → Modelo de producción para importar ventas."""
+    """Mapea publicación ML (item_id) o variación (variation_id) → Modelo de producción para importar ventas."""
     modelo = models.ForeignKey(
         'produccion.Modelo', on_delete=models.CASCADE, related_name='mercadolibre_links', verbose_name='Modelo'
     )
-    ml_item_id = models.CharField(max_length=32, unique=True, verbose_name='ML item id', db_index=True)
+    ml_item_id = models.CharField(max_length=32, verbose_name='ML item id', db_index=True)
+    ml_variation_id = models.CharField(max_length=32, blank=True, null=True, verbose_name='ML variation id', db_index=True)
     notas = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
         verbose_name = 'Publicación Mercado Libre'
         verbose_name_plural = 'Publicaciones Mercado Libre'
+        unique_together = (('ml_item_id', 'ml_variation_id'),)
 
     def __str__(self):
+        if self.ml_variation_id:
+            return f'{self.ml_item_id} (var {self.ml_variation_id}) → {self.modelo}'
         return f'{self.ml_item_id} → {self.modelo}'
 
 

@@ -1381,6 +1381,23 @@ class ConfiguracionIntegraciones(models.Model):
         help_text='Timeout en segundos para consultas al plugin WP para ML pull.',
     )
 
+    # ── Mercado Libre Push — cálculo de precios ──────────────────
+    ml_sync_canal = models.CharField(
+        max_length=100, blank=True, default='MercadoLibre',
+        verbose_name='ML Sync Canal',
+        help_text='Nombre del canal de venta para calcular precio ML.',
+    )
+    ml_sync_metodo_pago = models.CharField(
+        max_length=100, blank=True, default='Transferencia',
+        verbose_name='ML Sync Método de Pago',
+        help_text='Nombre del método de pago para calcular precio ML.',
+    )
+    ml_comision_porcentaje = models.DecimalField(
+        max_digits=6, decimal_places=2, default=Decimal('13.00'),
+        verbose_name='Comisión ML (%)',
+        help_text='Porcentaje de comisión total de MercadoLibre para ajustar el precio final: precio_con_markup / (1 - comision/100)',
+    )
+
     # ── Correo Argentino (consulta de tracking) ─────────────────
     correo_tracking_url = models.CharField(
         max_length=300, blank=True, default='',

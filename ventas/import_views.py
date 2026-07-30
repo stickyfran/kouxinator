@@ -15,13 +15,16 @@ from __future__ import annotations
 
 import re
 import logging
+from datetime import datetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.db.models import F
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -315,6 +318,25 @@ def woocommerce_bulk_action(request):
     return redirect('ventas:woocommerce_orders')
 
 
+def _parse_ml_date(val):
+    if not val:
+        return None
+    if isinstance(val, datetime):
+        if timezone.is_naive(val):
+            return timezone.make_aware(val, timezone.utc)
+        return val
+    try:
+        s = str(val).strip()
+        dt = parse_datetime(s)
+        if not dt:
+            dt = datetime.fromisoformat(s)
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt, timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
 @login_required
 @permiso_required('ventas.crear')
 def mercadolibre_orders_list(request):
@@ -385,6 +407,8 @@ def mercadolibre_orders_list(request):
         if not date_created and raw_json:
             date_created = raw_json.get('date_created', '')
 
+        date_created_dt = _parse_ml_date(date_created)
+
         # Count pending claims
         order_claims = claims_by_order.get(oid, [])
         open_claims = [c for c in order_claims if c.status in ('open', 'under_review')]
@@ -410,6 +434,7 @@ def mercadolibre_orders_list(request):
             'buyer_nickname': buyer.get('nickname', ''),
             'buyer_name': f"{buyer.get('first_name', '')} {buyer.get('last_name', '')}".strip(),
             'date_created': date_created,
+            'date_created_dt': date_created_dt,
             'items_count': len(items),
             'already_imported': already,
             'pedido_id': vinculos.get(oid),
@@ -417,19 +442,28 @@ def mercadolibre_orders_list(request):
             'total_claims_count': len(order_claims),
         })
 
+    # Ordenar de más reciente a más antiguo independientemente del filtro o formato de fecha
+    def _order_sort_key(item):
+        dt = item.get('date_created_dt')
+        if dt:
+            return dt
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+    rows.sort(key=_order_sort_key, reverse=True)
+
     # Cargar reclamos y mensajes para el tab integrado
     from .models import MLOrderMessage
     active_only = request.GET.get('active', '1') == '1'
     
-    claims_list = MLOrderClaim.objects.select_related('pedido__cliente').order_by('-date_created')
-    messages_list = MLOrderMessage.objects.select_related('pedido__cliente').order_by('-date_created')
+    claims_list = MLOrderClaim.objects.select_related('pedido__cliente').order_by(F('date_created').desc(nulls_last=True))
+    messages_list = MLOrderMessage.objects.select_related('pedido__cliente').order_by(F('date_created').desc(nulls_last=True))
     
     if active_only:
         claims_list = claims_list.filter(status__in=['open', 'under_review'])
         messages_list = messages_list.filter(is_unread=True)
 
     from .models import MLQuestion
-    questions_list = MLQuestion.objects.filter(status='unanswered').order_by('-date_created')
+    questions_list = MLQuestion.objects.filter(status='unanswered').order_by(F('date_created').desc(nulls_last=True))
 
     return render(request, 'ventas/importaciones_mercadolibre.html', {
         'orders': rows,
@@ -967,8 +1001,7 @@ def sync_mercadolibre_data_local(cfg: MLPullConfig):
                     external_id=ml_order_id,
                 ).select_related('pedido').first()
                 if vinculo:
-                    from dateutil.parser import parse as parse_date
-                    date_created = parse_date(claim.get('date_created')) if claim.get('date_created') else timezone.now()
+                    date_created = _parse_ml_date(claim.get('date_created')) or timezone.now()
                     MLOrderClaim.objects.update_or_create(
                         ml_claim_id=ml_claim_id,
                         ml_order_id=ml_order_id,
@@ -996,8 +1029,7 @@ def sync_mercadolibre_data_local(cfg: MLPullConfig):
                     external_id=ml_order_id,
                 ).select_related('pedido').first()
                 if vinculo:
-                    from dateutil.parser import parse as parse_date
-                    date_created = parse_date(msg.get('date_created')) if msg.get('date_created') else timezone.now()
+                    date_created = _parse_ml_date(msg.get('date_created')) or timezone.now()
                     MLOrderMessage.objects.update_or_create(
                         ml_message_id=ml_message_id,
                         ml_order_id=ml_order_id,
@@ -1020,8 +1052,7 @@ def sync_mercadolibre_data_local(cfg: MLPullConfig):
         for q in questions_data.get("questions") or []:
             ml_question_id = q.get("ml_question_id", "")
             if ml_question_id:
-                from dateutil.parser import parse as parse_date
-                date_created = parse_date(q.get('date_created')) if q.get('date_created') else timezone.now()
+                date_created = _parse_ml_date(q.get('date_created')) or timezone.now()
                 MLQuestion.objects.update_or_create(
                     ml_question_id=ml_question_id,
                     defaults={
@@ -1103,8 +1134,7 @@ def mercadolibre_questions(request):
             for q in questions_data.get("questions") or []:
                 ml_question_id = q.get("ml_question_id", "")
                 if ml_question_id:
-                    from dateutil.parser import parse as parse_date
-                    date_created = parse_date(q.get('date_created')) if q.get('date_created') else timezone.now()
+                    date_created = _parse_ml_date(q.get('date_created')) or timezone.now()
                     MLQuestion.objects.update_or_create(
                         ml_question_id=ml_question_id,
                         defaults={

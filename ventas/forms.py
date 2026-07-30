@@ -77,12 +77,13 @@ class PedidoForm(forms.ModelForm):
         fields = [
             'canal', 'cliente', 'nombre_comprador',
             'monto_sena', 'moneda_sena',
-            'telefono_envio', 'direccion_envio', 'localidad_envio',
+            'telefono_envio', 'email_envio', 'direccion_envio', 'localidad_envio',
             'requiere_envio', 'notas',
         ]
         labels = {
             'nombre_comprador': 'Nombre comprador',
             'telefono_envio': 'Teléfono',
+            'email_envio': 'Email',
             'direccion_envio': 'Dirección',
             'localidad_envio': 'Localidad / Partido',
         }
@@ -91,6 +92,7 @@ class PedidoForm(forms.ModelForm):
             'direccion_envio': forms.TextInput(attrs={'placeholder': 'Dirección…', 'class': _ROW_CTRL, 'id': 'id_direccion_cliente'}),
             'nombre_comprador': forms.TextInput(attrs={'placeholder': 'Nombre comprador…', 'class': _ROW_CTRL, 'id': 'id_nombre_comprador'}),
             'telefono_envio': forms.TextInput(attrs={'placeholder': 'Teléfono…', 'type': 'tel', 'class': _ROW_CTRL, 'id': 'id_telefono_cliente'}),
+            'email_envio': forms.EmailInput(attrs={'placeholder': 'Email…', 'class': _ROW_CTRL, 'id': 'id_email_cliente'}),
             'localidad_envio': forms.TextInput(attrs={'placeholder': 'Localidad…', 'class': _ROW_CTRL, 'id': 'id_localidad_cliente'}),
             'canal': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_canal'}),
             'cliente': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_cliente'}),
