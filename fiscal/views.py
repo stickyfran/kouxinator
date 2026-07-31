@@ -224,8 +224,19 @@ def importar_comprobantes_venta(request):
 
 @login_required
 @permiso_required('fiscal.ver')
+def imprimir_factura(request, pk):
+    """Vista de impresión de la factura original (comprobante de venta)."""
+    from fiscal.services.pdf_factura import obtener_contexto_factura
+
+    comprobante = get_object_or_404(ComprobanteVenta, pk=pk)
+    context = obtener_contexto_factura(comprobante)
+    return render(request, 'fiscal/imprimir_factura.html', context)
+
+
+@login_required
+@permiso_required('fiscal.ver')
 def descargar_pdf_factura(request, pk):
-    """Descarga el PDF de un comprobante de venta."""
+    """Descarga o visualiza en línea el PDF de un comprobante de venta."""
     from django.http import HttpResponse
     from fiscal.services.pdf_factura import generar_pdf_factura
 
@@ -235,9 +246,11 @@ def descargar_pdf_factura(request, pk):
     tipo_str = comprobante.get_tipo_display().replace(' ', '_')
     filename = f'{tipo_str}_{comprobante.punto_venta:05d}_{comprobante.numero:08d}.pdf'
 
+    disposition = 'attachment' if request.GET.get('download') else 'inline'
     response = HttpResponse(pdf_bytes, content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
     return response
+
 
 
 # ═══════════════════════════════════════════════════════════════

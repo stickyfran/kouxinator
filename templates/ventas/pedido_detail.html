@@ -1363,6 +1363,40 @@ html.dark .vr-bottom-sheet-option .bs-stock {
         <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Confeccion</label><input form="pedidoEditForm" name="detalle_{{ d.pk }}_costo_confeccion_manual" value="{{ d.costo_confeccion_manual }}" inputmode="decimal" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 outline-none"></div>
       </div></div>
     </details>{% endif %}
+    {% if u and u.historial_list %}
+    <details class="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden text-left">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100/80 transition select-none [&::-webkit-details-marker]:hidden">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-history text-indigo-500 text-[11px]"></i>
+          <span>Historial de producción</span>
+          <span class="text-[10px] font-semibold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded-full">{{ u.historial_list|length }} eventos</span>
+        </div>
+        <i class="fas fa-chevron-right text-[10px] text-slate-400 transition-transform duration-200 [details[open]_&]:rotate-90"></i>
+      </summary>
+      <div class="px-3 pb-3 pt-2.5 border-t border-slate-200/80 bg-white">
+        <div class="relative pl-4 space-y-2 border-l-2 border-slate-200 ml-1.5 my-1">
+          {% for h in u.historial_list %}
+          <div class="relative text-xs">
+            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border-2 border-white {% if h.estado_code == 'VENDIDO' %}bg-green-500{% elif h.estado_code == 'STOCK' %}bg-emerald-500{% elif h.estado_code == 'CONFECCION' %}bg-blue-500{% elif h.estado_code == 'CORTE' or h.estado_code == 'CORTE_LISTO' %}bg-amber-500{% else %}bg-slate-400{% endif %}"></div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-bold text-slate-800">{{ h.estado_label }}</span>
+              {% if h.taller %}
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded-md">
+                  <i class="fas fa-building text-[9px]"></i> Taller: {{ h.taller }}
+                </span>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
+              <span><i class="far fa-clock text-[9px] mr-0.5"></i>{{ h.date|date:"d/m/Y H:i" }}</span>
+              <span>&bull;</span>
+              <span><i class="far fa-user text-[9px] mr-0.5"></i>{{ h.user }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
   </div>
   <div class="pd-card-footer"><div class="pd-item-actions justify-end">
     {% if d.metodo_pago or d.moneda_pago %}<span class="text-[10px] text-slate-500 mr-1 self-center">{% if d.metodo_pago %}{{ d.metodo_pago.nombre }}{% endif %}{% if d.metodo_pago and d.moneda_pago %} &middot; {% endif %}{% if d.moneda_pago %}{{ d.moneda_pago }}{% endif %}</span>{% endif %}
@@ -1374,7 +1408,49 @@ html.dark .vr-bottom-sheet-option .bs-stock {
 {% elif u and not u.modelo %}
 <div class="pd-item-row {% if u.es_arreglo %}type-arreglo{% else %}type-producir{% endif %}">
   <div class="pd-card-header"><i class="fas {% if u.es_arreglo %}fa-tools{% else %}fa-industry{% endif %}"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span><button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div>
-  <div class="pd-card-body"><div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2"><div class="min-w-0 flex-1"><a href="{% url 'ventas:unidad_historial' u.pk %}" class="font-bold text-sm text-purple-600 hover:text-purple-800 hover:underline">{{ d.descripcion|default:u.notas_medidas|default:"Personalizada" }}</a>{% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}</div><div class="text-right shrink-0"><div class="pd-price">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
+  <div class="pd-card-body">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+      <div class="min-w-0 flex-1">
+        <a href="{% url 'ventas:unidad_historial' u.pk %}" class="font-bold text-sm text-purple-600 hover:text-purple-800 hover:underline">{{ d.descripcion|default:u.notas_medidas|default:"Personalizada" }}</a>
+        {% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}
+      </div>
+      <div class="text-right shrink-0"><div class="pd-price">${{ d.precio_final_cobrado|pesos }}</div></div>
+    </div>
+    {% if u and u.historial_list %}
+    <details class="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden text-left">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100/80 transition select-none [&::-webkit-details-marker]:hidden">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-history text-indigo-500 text-[11px]"></i>
+          <span>Historial de producción</span>
+          <span class="text-[10px] font-semibold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded-full">{{ u.historial_list|length }} eventos</span>
+        </div>
+        <i class="fas fa-chevron-right text-[10px] text-slate-400 transition-transform duration-200 [details[open]_&]:rotate-90"></i>
+      </summary>
+      <div class="px-3 pb-3 pt-2.5 border-t border-slate-200/80 bg-white">
+        <div class="relative pl-4 space-y-2 border-l-2 border-slate-200 ml-1.5 my-1">
+          {% for h in u.historial_list %}
+          <div class="relative text-xs">
+            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border-2 border-white {% if h.estado_code == 'VENDIDO' %}bg-green-500{% elif h.estado_code == 'STOCK' %}bg-emerald-500{% elif h.estado_code == 'CONFECCION' %}bg-blue-500{% elif h.estado_code == 'CORTE' or h.estado_code == 'CORTE_LISTO' %}bg-amber-500{% else %}bg-slate-400{% endif %}"></div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-bold text-slate-800">{{ h.estado_label }}</span>
+              {% if h.taller %}
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded-md">
+                  <i class="fas fa-building text-[9px]"></i> Taller: {{ h.taller }}
+                </span>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
+              <span><i class="far fa-clock text-[9px] mr-0.5"></i>{{ h.date|date:"d/m/Y H:i" }}</span>
+              <span>&bull;</span>
+              <span><i class="far fa-user text-[9px] mr-0.5"></i>{{ h.user }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
+  </div>
   <div class="pd-card-footer"><div class="pd-item-actions justify-end">{% if d.metodo_pago %}<span class="text-[10px] text-slate-500 mr-1 self-center">{{ d.metodo_pago.nombre }}</span>{% endif %}</div></div>
 </div>
 {% else %}
@@ -1456,7 +1532,8 @@ html.dark .vr-bottom-sheet-option .bs-stock {
 <div class="pd-panel" id="pdPanelPagos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-money-bill-wave text-indigo-400"></i> Pagos<span class="pd-panel-badge">{{ pagos_pedido|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% if pedido.monto_sena or pagos_pedido %}<div class="space-y-2">{% if pedido.monto_sena %}<div class="flex items-center justify-between bg-purple-50 rounded-lg px-4 py-2.5 border border-purple-200"><div><span class="text-sm font-bold text-purple-700">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span><span class="text-xs text-purple-500 ml-2">Sena original</span></div><span class="text-xs text-slate-400">{{ pedido.fecha_creacion|date:"d/m/y H:i" }}</span></div>{% endif %}{% for pago in pagos_pedido %}<div class="flex items-center justify-between bg-slate-50 rounded-lg px-4 py-2.5 border border-slate-200"><div><span class="text-sm font-bold text-indigo-700">{% if pago.moneda == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ pago.monto|pesos }}</span>{% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}{% if pago.notas %}<span class="text-xs text-slate-400 ml-2"> &middot; {{ pago.notas }}</span>{% endif %}</div><div class="flex items-center gap-2"><span class="text-xs text-slate-400">{{ pago.fecha|date:"d/m/y H:i" }}</span><form method="post" action="{% url 'ventas:pago_pedido_delete' pago.pk %}" class="inline" onsubmit="return confirm('Eliminar este pago?')">{% csrf_token %}<button type="submit" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago"><i class="fas fa-times text-xs"></i></button></form></div></div>{% endfor %}</div>{% else %}<p class="text-sm text-slate-400 italic">Sin pagos registrados</p>{% endif %}<form method="post" action="{% url 'ventas:pago_pedido_add' pedido.pk %}" class="space-y-2 pt-2 border-t border-slate-100">{% csrf_token %}<div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Monto</label><input type="text" name="monto" required inputmode="numeric" data-pf placeholder="0" class="pd-input"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Metodo</label><select name="metodo_pago" class="pd-select"><option value="">--</option>{% for mp in metodos_pago %}<option value="{{ mp.pk }}">{{ mp.nombre }}</option>{% endfor %}</select></div></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Moneda</label><select name="moneda" class="pd-select"><option value="ARS">ARS</option><option value="USD">USD</option></select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nota</label><input type="text" name="notas" placeholder="Ej: Sena, Saldo..." maxlength="255" class="pd-input"></div></div><button type="submit" class="pd-btn" style="background:#4f46e5;color:#fff;width:100%;"><i class="fas fa-plus"></i> Agregar pago</button></form></div></div></div>
 </div>
 <div class="space-y-4 mt-4">
-<div class="pd-panel" id="pdPanelFiscal"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-file-invoice-dollar" style="color:#f97316;"></i> Comprobante Fiscal<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if comprobante_fiscal %}<div class="space-y-3"><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Comprobante</span><span class="font-mono font-bold text-slate-800">{{ comprobante_fiscal }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">CAE</span><span class="font-mono font-bold text-orange-700">{{ comprobante_fiscal.cae }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Vencimiento CAE</span><span class="text-sm font-semibold text-slate-700">{{ comprobante_fiscal.vencimiento_cae|date:"d/m/Y" }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Estado</span>{% if comprobante_fiscal.esta_aprobado %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700"><i class="fas fa-check-circle"></i> Aprobado</span>{% elif comprobante_fiscal.resultado == 'R' %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700"><i class="fas fa-times-circle"></i> Rechazado</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700"><i class="fas fa-clock"></i> Pendiente</span>{% endif %}</div><div class="flex items-center justify-between py-1.5"><span class="text-sm text-slate-500">Total</span><span class="text-lg font-black text-emerald-600">${{ comprobante_fiscal.total|pesos }}</span></div></div>{% else %}<div class="text-center py-4"><p class="text-sm text-slate-500 mb-3">Este pedido no tiene comprobante fiscal.</p><a href="{% url 'fiscal:facturar_pedido_form' pedido.pk %}" class="pd-btn" style="background:#f97316;color:#fff;"><i class="fas fa-paper-plane"></i> Facturar</a></div>{% endif %}</div></div></div>
+<div class="pd-panel" id="pdPanelFiscal"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-file-invoice-dollar" style="color:#f97316;"></i> Comprobante Fiscal<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if comprobante_fiscal %}<div class="space-y-3"><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Comprobante</span><span class="font-mono font-bold text-slate-800">{{ comprobante_fiscal }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">CAE</span><span class="font-mono font-bold text-orange-700">{{ comprobante_fiscal.cae }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Vencimiento CAE</span><span class="text-sm font-semibold text-slate-700">{{ comprobante_fiscal.vencimiento_cae|date:"d/m/Y" }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Estado</span>{% if comprobante_fiscal.esta_aprobado %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700"><i class="fas fa-check-circle"></i> Aprobado</span>{% elif comprobante_fiscal.resultado == 'R' %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700"><i class="fas fa-times-circle"></i> Rechazado</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700"><i class="fas fa-clock"></i> Pendiente</span>{% endif %}</div><div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-sm text-slate-500">Total</span><span class="text-lg font-black text-emerald-600">${{ comprobante_fiscal.total|pesos }}</span></div><div class="flex items-center gap-2 pt-1"><a href="{% url 'fiscal:imprimir_factura' comprobante_fiscal.pk %}" target="_blank" class="pd-btn flex-1 justify-center" style="background:#1e293b;color:#fff;"><i class="fas fa-print"></i> Imprimir</a><a href="{% url 'fiscal:descargar_pdf_factura' comprobante_fiscal.pk %}?download=1" class="pd-btn flex-1 justify-center" style="background:#7c3aed;color:#fff;"><i class="fas fa-file-pdf"></i> PDF</a></div></div>{% else %}<div class="text-center py-4"><p class="text-sm text-slate-500 mb-3">Este pedido no tiene comprobante fiscal.</p><a href="{% url 'fiscal:facturar_pedido_form' pedido.pk %}" class="pd-btn" style="background:#f97316;color:#fff;"><i class="fas fa-paper-plane"></i> Facturar</a></div>{% endif %}</div></div></div>
+
 <div class="pd-panel" id="pdPanelHistorial"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-history text-slate-400"></i> Historial<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-6"><div><div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Cambios en los datos del pedido</div>{% if pedido_historial_diff %}<ol class="space-y-3">{% for h in pedido_historial_diff %}<li class="pd-history-entry"><div class="pd-history-meta"><span class="font-mono text-slate-500">{{ h.history_date|date:"d/m/Y H:i" }}</span><span class="text-slate-300">&middot;</span><span class="text-slate-700 font-semibold">{% if h.history_user %}{{ h.history_user.get_full_name|default:h.history_user.username }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</span><span class="text-slate-300">&middot;</span>{% if h.history_type == '+' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"><i class="fas fa-plus text-[9px]"></i> Creado</span>{% elif h.history_type == '~' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full"><i class="fas fa-pen text-[9px]"></i> Editado</span>{% else %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-trash text-[9px]"></i> Eliminado</span>{% endif %}</div><div class="pd-history-changes">{% if h.changes %}<ul class="space-y-1.5 text-sm">{% for c in h.changes %}<li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-xs font-bold text-slate-600 min-w-[8rem]">{{ c.label }}:</span><span class="line-through text-rose-600 break-words">{{ c.old_display }}</span><i class="fas fa-arrow-right text-[10px] text-slate-400"></i><span class="font-semibold text-emerald-700 break-words">{{ c.new_display }}</span></li>{% endfor %}</ul>{% elif h.history_type == '+' %}<p class="text-xs text-slate-500 italic">Pedido creado.</p>{% else %}<p class="text-xs text-slate-500 italic">Sin cambios detectables.</p>{% endif %}</div></li>{% endfor %}</ol>{% else %}<p class="text-sm text-slate-500">Sin movimientos registrados aun.</p>{% endif %}</div></div></div></div>
 {% if ml_claims %}<div class="pd-panel" style="border-color:#fde68a;"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-exclamation-triangle" style="color:#f59e0b;"></i> Reclamos de Mercado Libre<span class="pd-panel-badge">{{ ml_claims|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="p-3 space-y-2">{% for claim in ml_claims %}<div class="flex items-center justify-between bg-amber-50 rounded-lg px-4 py-3 border border-amber-200"><div class="flex items-center gap-3"><span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {% if claim.status == 'open' or claim.status == 'under_review' %}bg-red-100 text-red-700{% elif claim.status == 'resolved' %}bg-green-100 text-green-700{% else %}bg-slate-100 text-slate-700{% endif %}">{{ claim.get_status_display|default:claim.status }}</span><span class="text-sm font-medium text-slate-800">{% if claim.claim_type == 'cancel_order' %}Cancelacion{% elif claim.claim_type == 'return' %}Devolucion{% elif claim.claim_type == 'exchange' %}Cambio{% else %}{{ claim.claim_type }}{% endif %}</span></div><span class="text-xs text-slate-500">ML Claim #{{ claim.ml_claim_id }}</span></div>{% endfor %}</div></div></div>{% endif %}
 </div></div>

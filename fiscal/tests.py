@@ -1132,3 +1132,57 @@ class FacturarManualViewTest(FiscalTestBase):
         self.client.login(username='testadmin', password='test1234')
         response = self.client.get(reverse('fiscal:facturar_manual_emitir'))
         self.assertIn(response.status_code, [302, 405])
+
+
+class ImprimirYPdfFacturaViewTest(FiscalTestBase):
+    """Tests para vistas de impresión HTML y descarga/visualización PDF de facturas."""
+
+    def setUp(self):
+        super().setUp()
+        self.cbte = ComprobanteVenta.objects.create(
+            tipo=6,
+            punto_venta=1,
+            numero=100,
+            fecha_emision=date.today(),
+            tipo_doc_receptor=99,
+            nro_doc_receptor='0',
+            razon_social_receptor='Cliente Prueba',
+            condicion_iva_receptor='CF',
+            neto_gravado=Decimal('1000.00'),
+            iva_21=Decimal('210.00'),
+            total=Decimal('1210.00'),
+            cae='12345678901234',
+            cae_vto=date.today(),
+            resultado='A',
+            created_by=self.user,
+        )
+
+    def test_imprimir_factura_requires_login(self):
+        url = reverse('fiscal:imprimir_factura', args=[self.cbte.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+
+    def test_imprimir_factura_renders(self):
+        self.client.login(username='testadmin', password='test1234')
+        url = reverse('fiscal:imprimir_factura', args=[self.cbte.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Cliente Prueba')
+        self.assertContains(response, '12345678901234')
+
+    def test_descargar_pdf_factura_inline(self):
+        self.client.login(username='testadmin', password='test1234')
+        url = reverse('fiscal:descargar_pdf_factura', args=[self.cbte.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
+
+    def test_descargar_pdf_factura_attachment(self):
+        self.client.login(username='testadmin', password='test1234')
+        url = reverse('fiscal:descargar_pdf_factura', args=[self.cbte.pk]) + '?download=1'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+

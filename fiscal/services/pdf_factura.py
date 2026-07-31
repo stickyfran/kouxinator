@@ -72,15 +72,15 @@ def _tipo_comprobante_letra(tipo: int) -> str:
     return letras.get(tipo, '')
 
 
-def generar_pdf_factura(comprobante) -> bytes:
+def obtener_contexto_factura(comprobante) -> dict:
     """
-    Genera PDF de una factura/comprobante de venta.
+    Construye el diccionario de contexto unificado para renderizar la factura.
 
     Args:
         comprobante: instancia de ComprobanteVenta
 
     Returns:
-        bytes del PDF generado
+        dict de contexto
     """
     config = ConfiguracionFiscal.get()
 
@@ -89,9 +89,17 @@ def generar_pdf_factura(comprobante) -> bytes:
     if comprobante.cae:
         qr_data_uri = _generar_qr_arca(comprobante)
 
-    context = {
+    # Obtenemos items si está vinculado a un pedido
+    items = []
+    if comprobante.pedido:
+        items = comprobante.pedido.items.select_related(
+            'unidad_fisica', 'unidad_fisica__modelo', 'metodo_pago'
+        ).all()
+
+    return {
         'c': comprobante,
         'config': config,
+        'items': items,
         'qr_data_uri': qr_data_uri,
         'cuit_formateado': _formato_cuit(config.cuit),
         'cuit_receptor_formateado': _formato_cuit(comprobante.nro_doc_receptor),
@@ -104,6 +112,18 @@ def generar_pdf_factura(comprobante) -> bytes:
         ),
     }
 
+
+def generar_pdf_factura(comprobante) -> bytes:
+    """
+    Genera PDF de una factura/comprobante de venta.
+
+    Args:
+        comprobante: instancia de ComprobanteVenta
+
+    Returns:
+        bytes del PDF generado
+    """
+    context = obtener_contexto_factura(comprobante)
     html = render_to_string('fiscal/factura_pdf.html', context)
 
     buffer = io.BytesIO()
@@ -113,3 +133,4 @@ def generar_pdf_factura(comprobante) -> bytes:
         logger.error(f'Error generando PDF para comprobante #{comprobante.pk}: {pisa_status.err}')
 
     return buffer.getvalue()
+

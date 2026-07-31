@@ -134,11 +134,20 @@ def tarjeta_price_for_precio_lista(precio_lista: Decimal | str) -> Decimal:
     canal_nombre, metodo_nombre = _woo_sync_canal_metodo()
     canal = CanalVenta.objects.filter(nombre__iexact=canal_nombre, is_deleted=False).first()
     if not canal:
-        raise WooPushError(f'No existe canal "{canal_nombre}" para calcular precio tarjeta (WOO_SYNC_CANAL).')
+        canal = CanalVenta.objects.filter(nombre__iexact="Web", is_deleted=False).first()
+    if not canal:
+        return Decimal(precio_lista).quantize(Decimal("0.01"))
+
     metodo = MetodoPago.objects.filter(nombre__iexact=metodo_nombre, activo=True).first()
     if not metodo:
-        raise WooPushError(f'No existe método de pago "{metodo_nombre}" (WOO_SYNC_METODO_PAGO).')
-    esquema = EsquemaPrecioCanal.objects.filter(canal=canal, metodo_pago=metodo).first()
+        metodo = MetodoPago.objects.filter(nombre__icontains="Tarjeta", activo=True).first()
+    
+    esquema = None
+    if metodo:
+        esquema = EsquemaPrecioCanal.objects.filter(canal=canal, metodo_pago=metodo, is_deleted=False).first()
+    if not esquema:
+        esquema = EsquemaPrecioCanal.objects.filter(canal=canal, is_deleted=False).exclude(porcentaje=0).first()
+
     porcentaje = esquema.porcentaje_efectivo if esquema else Decimal("0")
     return (
         Decimal(precio_lista) * (Decimal("1") + (Decimal(porcentaje) / Decimal("100")))

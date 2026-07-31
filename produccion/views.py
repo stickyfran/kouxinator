@@ -718,7 +718,58 @@ def edicion_masiva_precios(request):
     rows.sort(key=lambda r: (r['precio'] is None, r['precio'] or ZERO), reverse=True)
 
     # Use all existing PrecioCategoria records dynamically (no hardcoded A–F)
+    from integrations.woocommerce_push import tarjeta_price_for_precio_lista
+    from integrations.mercadolibre_push import ml_price_for_precio_lista
+    from ventas.models import CanalVenta, EsquemaPrecioCanal
+    from .models import ConfiguracionIntegraciones
+
+    cfg_int = ConfiguracionIntegraciones.get_solo()
+    comision_clasica_val = float(cfg_int.ml_comision_clasica_porcentaje or 16.50)
+    comision_premium_val = float(cfg_int.ml_comision_premium_porcentaje or 33.00)
+
+    web_canal = CanalVenta.objects.filter(nombre__iexact='Web', is_deleted=False).first()
+    web_esq = EsquemaPrecioCanal.objects.filter(canal=web_canal, is_deleted=False).exclude(porcentaje=0).first() if web_canal else None
+    web_markup_val = float(web_esq.porcentaje_efectivo) if web_esq else 0.0
+
+    ml_canal = CanalVenta.objects.filter(nombre__iexact='MercadoLibre', is_deleted=False).first()
+    ml_esq = EsquemaPrecioCanal.objects.filter(canal=ml_canal, is_deleted=False).exclude(porcentaje=0).first() if ml_canal else None
+    ml_markup_val = float(ml_esq.porcentaje_efectivo) if ml_esq else 0.0
+
     categorias = list(PrecioCategoria.objects.all().order_by('letra'))
+
+    cat_rows = []
+    for c in categorias:
+        base_p = c.precio or ZERO
+        if base_p > ZERO:
+            p_local = base_p
+            try:
+                p_web = tarjeta_price_for_precio_lista(base_p)
+            except Exception:
+                p_web = base_p
+            try:
+                p_ml_clasica = ml_price_for_precio_lista(base_p, listing_type_id='gold_special')
+            except Exception:
+                p_ml_clasica = base_p
+            try:
+                p_ml_premium = ml_price_for_precio_lista(base_p, listing_type_id='gold_pro')
+            except Exception:
+                p_ml_premium = base_p
+        else:
+            p_local = ZERO
+            p_web = ZERO
+            p_ml_clasica = ZERO
+            p_ml_premium = ZERO
+
+        cat_rows.append({
+            'letra': c.letra,
+            'nombre': c.nombre,
+            'precio': c.precio,
+            'display': c.display_name(),
+            'precio_local': p_local,
+            'precio_web': p_web,
+            'precio_ml_clasica': p_ml_clasica,
+            'precio_ml_premium': p_ml_premium,
+        })
 
     rows_uncat = [r for r in rows if not r['categoria']]
     rows_by_cat = {c.letra: [r for r in rows if r['categoria'] == c.letra] for c in categorias}
@@ -731,8 +782,12 @@ def edicion_masiva_precios(request):
         'rows_by_cat': rows_by_cat,
         'categorias': categorias,
         'cat_by_letra': cat_by_letra,
-        'cat_rows': [{'letra': c.letra, 'nombre': c.nombre, 'precio': c.precio, 'display': c.display_name()} for c in categorias],
+        'cat_rows': cat_rows,
         'margen_objetivo': margen_obj,
+        'web_markup_val': web_markup_val,
+        'ml_markup_val': ml_markup_val,
+        'comision_clasica_val': comision_clasica_val,
+        'comision_premium_val': comision_premium_val,
     })
 
 

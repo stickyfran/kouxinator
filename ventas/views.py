@@ -1155,6 +1155,48 @@ def pedido_edit(request, pk):
     return redirect('ventas:pedido_detail', pk=pk)
 
 
+def _obtener_historiales_produccion(unidades_ids):
+    if not unidades_ids:
+        return {}
+    from produccion.models import UnidadFisica
+    Hist = UnidadFisica.history.model
+    records = list(
+        Hist.objects.filter(id__in=unidades_ids)
+        .select_related('history_user', 'taller_confeccion', 'taller_corte')
+        .order_by('id', 'history_date')
+    )
+    estados_dict = dict(UnidadFisica.ESTADOS)
+    resultado = {}
+    
+    for r in records:
+        uid = r.id
+        if uid not in resultado:
+            resultado[uid] = []
+            
+        taller = r.taller_confeccion.nombre if r.taller_confeccion else (r.taller_corte.nombre if r.taller_corte else None)
+        user_name = (r.history_user.get_full_name() or r.history_user.username) if r.history_user else 'Sistema'
+        estado_lbl = estados_dict.get(r.estado_produccion, r.estado_produccion)
+        
+        item = {
+            'date': r.history_date,
+            'estado_code': r.estado_produccion,
+            'estado_label': estado_lbl,
+            'taller': taller,
+            'user': user_name,
+            'history_type': r.history_type,
+        }
+        
+        prev_list = resultado[uid]
+        if prev_list:
+            last = prev_list[-1]
+            if last['estado_code'] == item['estado_code'] and last['taller'] == item['taller']:
+                continue
+                
+        resultado[uid].append(item)
+        
+    return resultado
+
+
 @login_required
 @permiso_required('ventas.ver')
 def pedido_detail(request, pk):
@@ -1471,8 +1513,8 @@ def pedido_detail(request, pk):
                             estado = 'CONFECCION'
                             estado_previo = 'CONFECCION'
                         else:
-                            estado = 'STOCK'
-                            estado_previo = 'STOCK'
+                            estado = 'PENDIENTE'
+                            estado_previo = 'PENDIENTE'
                         for _ in range(aitem['cantidad']):
                             unidad = UnidadFisica.objects.create(
                                 modelo=None,
@@ -1818,6 +1860,13 @@ def pedido_detail(request, pk):
 
     from produccion.models import TipoCambio
     tipo_cambio = float(TipoCambio.dolar_actual())
+
+    # ── Adjuntar historial de producción a las unidades ──
+    u_ids = [d.unidad_fisica_id for d in detalles if d.unidad_fisica_id]
+    historiales_prod = _obtener_historiales_produccion(u_ids)
+    for d in detalles:
+        if d.unidad_fisica:
+            d.unidad_fisica.historial_list = historiales_prod.get(d.unidad_fisica_id, [])
 
     return render(request, 'ventas/pedido_detail.html', {
         'pedido': pedido,
@@ -2167,8 +2216,8 @@ def agregar_item_pedido(request, pk):
             estado = 'CONFECCION'
             estado_previo = 'CONFECCION'
         else:
-            estado = 'STOCK'
-            estado_previo = 'STOCK'
+            estado = 'PENDIENTE'
+            estado_previo = 'PENDIENTE'
 
         mp_line, mon_line = _resolve_metodo_moneda_from_post(
             request.POST.get('metodo_pago'),
@@ -3720,8 +3769,8 @@ def venta_rapida(request, modelo_pk=None):
                     estado = 'CONFECCION'
                     estado_previo = 'CONFECCION'
                 else:
-                    estado = 'STOCK'
-                    estado_previo = 'STOCK'
+                    estado = 'PENDIENTE'
+                    estado_previo = 'PENDIENTE'
                 for _ in range(aitem['cantidad']):
                     unidad = UnidadFisica.objects.create(
                         modelo=None,
