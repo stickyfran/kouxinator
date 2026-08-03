@@ -1,0 +1,2483 @@
+<?php
+/**
+ * Koux Catálogo Beta — Módulo de catálogo snap-scroll premium.
+ *
+ * Crea la ruta virtual /categoria-producto/prueba que muestra un catálogo
+ * con scroll snap por fila, imágenes 4:5, estética Apple-grade y múltiples
+ * variantes de diseño intercambiables desde el panel de administración.
+ *
+ * Patrones: igual que el módulo Uruguay (virtual-page hijacking).
+ */
+
+if (!defined('ABSPATH')) { exit; }
+
+class Koux_Catalogo_Beta {
+
+    // Query var para detectar la ruta virtual
+    const QV_CATALOGO = 'koux_catalogo_beta';
+
+    // Slug de la ruta virtual (sin el prefijo de categoría de WC)
+    const SLUG = 'prueba';
+
+    // Full path que interceptamos
+    const PATH = 'categoria-producto/prueba';
+
+    // ═══════════════════════════════════════════════════════════
+    //  INIT — se llama desde el plugin principal
+    // ═══════════════════════════════════════════════════════════
+
+    public static function init() {
+        // Routing
+        add_action('parse_request', [__CLASS__, 'catalogo_redirect'], 4);
+        add_filter('template_include', [__CLASS__, 'catalogo_template'], 102);
+        add_filter('query_vars', [__CLASS__, 'catalogo_query_vars']);
+
+        // AJAX: load more products (infinite scroll + category filter)
+        add_action('wp_ajax_koux_catalogo_load_more',        [__CLASS__, 'ajax_load_more']);
+        add_action('wp_ajax_nopriv_koux_catalogo_load_more', [__CLASS__, 'ajax_load_more']);
+
+        // AJAX & WooCommerce Fragments: Side Cart
+        add_action('wp_ajax_koux_catalogo_cart_update_qty',        [__CLASS__, 'ajax_cart_update_qty']);
+        add_action('wp_ajax_nopriv_koux_catalogo_cart_update_qty', [__CLASS__, 'ajax_cart_update_qty']);
+
+        add_action('wp_ajax_koux_catalogo_cart_remove_item',        [__CLASS__, 'ajax_cart_remove_item']);
+        add_action('wp_ajax_nopriv_koux_catalogo_cart_remove_item', [__CLASS__, 'ajax_cart_remove_item']);
+
+        add_action('wp_ajax_koux_catalogo_get_side_cart',          [__CLASS__, 'ajax_get_side_cart']);
+        add_action('wp_ajax_nopriv_koux_catalogo_get_side_cart',   [__CLASS__, 'ajax_get_side_cart']);
+
+        add_filter('woocommerce_add_to_cart_fragments', [__CLASS__, 'add_to_cart_fragments']);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ROUTING — virtual page hijack
+    // ═══════════════════════════════════════════════════════════
+
+    public static function catalogo_query_vars($vars) {
+        $vars[] = self::QV_CATALOGO;
+        return $vars;
+    }
+
+    /**
+     * Detecta la URL /categoria-producto/prueba[/] y activa el query var.
+     */
+    public static function catalogo_redirect($wp) {
+        $request = trim($wp->request ?? '', '/');
+
+        // Exacto: /categoria-producto/prueba
+        if ($request === self::PATH || $request === self::PATH . '/') {
+            $wp->query_vars[self::QV_CATALOGO] = '1';
+        }
+    }
+
+    /**
+     * Cuando el query var está activo, carga el template standalone.
+     */
+    public static function catalogo_template($template) {
+        global $wp;
+        if (!empty($wp->query_vars[self::QV_CATALOGO])) {
+            $tpl = __DIR__ . '/../templates/catalogo-beta.php';
+            if (file_exists($tpl)) {
+                return $tpl;
+            }
+        }
+        return $template;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SETTINGS — defaults, sanitize, get
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Valores por defecto del módulo.
+     * NOTA: se almacenan mezclados dentro de la misma option del plugin principal
+     * (self::OPT_KEY de KouxFlexible_WC_Integration) para mantener la misma
+     * lógica de merge que ya usa el plugin.
+     */
+    public static function default_options() {
+        return [
+            // General
+            'catalogo_beta_enabled'             => true,
+            'catalogo_beta_design'              => 'minimal',
+            'catalogo_beta_columns_desktop'     => 3,
+            'catalogo_beta_columns_mobile'      => 2,
+            'catalogo_beta_rows_desktop'        => 1,
+            'catalogo_beta_rows_mobile'         => 1,
+            'catalogo_beta_products_per_page'   => 24,
+            'catalogo_beta_show_all_categories' => true,
+            // Colores
+            'catalogo_beta_bg_color'            => '#0a0a0a',
+            'catalogo_beta_card_bg'             => '#141414',
+            'catalogo_beta_text_color'          => '#ffffff',
+            'catalogo_beta_accent_color'        => '#c9a84c',
+            'catalogo_beta_price_color'         => '#a8f0c6',
+            'catalogo_beta_installment_color'   => '#FFD700',
+            'catalogo_beta_header_bg'           => '#0a0a0a',
+            // Tipografía
+            'catalogo_beta_font_family'         => 'Inter',
+            'catalogo_beta_font_weight_title'   => '600',
+            'catalogo_beta_font_size_title'     => 13,
+            'catalogo_beta_font_size_price'     => 17,
+            'catalogo_beta_scale_title_desktop' => 40,
+            'catalogo_beta_scale_price_desktop' => 40,
+            'catalogo_beta_scale_aux_desktop'   => 40,
+            'catalogo_beta_desktop_font_scale'  => 40,
+            // Layout & Imágenes
+            'catalogo_beta_border_radius'       => 10,
+            'catalogo_beta_show_category_filter'=> true,
+            'catalogo_beta_show_installments'   => true,
+            'catalogo_beta_image_ratio'         => '4/5',
+            'catalogo_beta_image_fit'           => 'cover',
+            'catalogo_beta_image_bg'            => '#1a1a2e',
+            'catalogo_beta_text_align'          => 'left',
+            'catalogo_beta_compact_spacing'     => true,
+            'catalogo_beta_logo_collapsed_size' => 36,
+            // Indicador Scroll
+            'catalogo_beta_show_scroll_arrow'   => true,
+            'catalogo_beta_scroll_arrow_style'  => 'minimal',
+            'catalogo_beta_scroll_arrow_autohide' => true,
+            'catalogo_beta_controls_autofade'         => true,
+            'catalogo_beta_controls_autofade_delay'   => 2500,
+            'catalogo_beta_controls_autofade_opacity' => 20,
+            'catalogo_beta_arrow_vertical_size_mobile'   => 14,
+            'catalogo_beta_arrow_vertical_size_desktop'  => 18,
+            'catalogo_beta_arrow_horizontal_size_mobile' => 14,
+            'catalogo_beta_arrow_horizontal_size_desktop'=> 20,
+            // Gestos y Affordance Horizontal
+            'catalogo_beta_enable_horizontal_swipe' => true,
+            'catalogo_beta_show_edge_arrows'        => true,
+            'catalogo_beta_edge_arrows_autocollapse'=> true,
+            'catalogo_beta_intro_wiggle'            => true,
+            // Animaciones y Segunda Foto
+            'catalogo_beta_text_animation'      => 'slide_fade',
+            'catalogo_beta_hover_effect'        => 'none',
+            'catalogo_beta_gallery_transition'  => 'crossfade',
+            'catalogo_beta_enable_secondary_img'=> true,
+            'catalogo_beta_show_gallery_dots'   => true,
+            'catalogo_beta_auto_gallery'        => false,
+            'catalogo_beta_auto_gallery_desktop' => true,
+            'catalogo_beta_auto_gallery_mobile'  => false,
+            'catalogo_beta_auto_gallery_interval' => 5,
+            'catalogo_beta_anim_duration'         => 0.45,
+            'catalogo_beta_price_merge_delay'     => 600,
+            'catalogo_beta_price_unmerge_timeout' => 20000,
+            'catalogo_beta_price_fold_direction'  => 'unmerged_to_merged',
+            'catalogo_beta_edge_collapse_timeout' => 2500,
+            'catalogo_beta_title_overlay_anim'    => false,
+            'catalogo_beta_title_anim_duration'   => 1.2,
+            'catalogo_beta_title_overlay_color'   => '#FFD700',
+            'catalogo_beta_initial_title_color'   => '#FFD700',
+            'catalogo_beta_final_title_color'     => '#FFFFFF',
+            'catalogo_beta_logo_merge'            => true,
+            // Sneak Peek & Intro Animation
+            'catalogo_beta_sneak_peek'            => 'subtle',
+            'catalogo_beta_intro_bounce'          => false,
+            'catalogo_beta_intro_mode_desktop'    => 'slide_down',
+            'catalogo_beta_intro_mode_mobile'     => 'slide_down',
+        ];
+    }
+
+    /**
+     * Sanitiza los campos del módulo.
+     * Se llama desde KouxFlexible_WC_Integration::sanitize_options() pasando
+     * el array completo $clean por referencia.
+     */
+    public static function sanitize_into(&$clean, $opts) {
+        $raw_post = isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : [];
+        $is_tab_submit = !empty($raw_post['_catalogo_form_submitted']) || isset($raw_post['catalogo_beta_font_family']) || isset($raw_post['catalogo_beta_design']) || isset($raw_post['catalogo_beta_products_per_page']);
+
+        $bool_val = function($key) use ($is_tab_submit, $raw_post, $opts) {
+            if ($is_tab_submit) {
+                return !empty($raw_post[$key]);
+            }
+            return !empty($opts[$key]);
+        };
+
+        $clean['catalogo_beta_enabled']              = $bool_val('catalogo_beta_enabled');
+        $design = $opts['catalogo_beta_design'] ?? 'minimal';
+        $clean['catalogo_beta_design']               = in_array($design, ['minimal', 'editorial', 'brutalist'], true) ? $design : 'minimal';
+        $clean['catalogo_beta_columns_desktop']      = max(2, min(4, intval($opts['catalogo_beta_columns_desktop'] ?? 3)));
+        $clean['catalogo_beta_columns_mobile']       = max(1, min(2, intval($opts['catalogo_beta_columns_mobile'] ?? 2)));
+        $clean['catalogo_beta_rows_desktop']         = max(1, min(4, intval($opts['catalogo_beta_rows_desktop'] ?? 1)));
+        $clean['catalogo_beta_rows_mobile']          = max(1, min(4, intval($opts['catalogo_beta_rows_mobile'] ?? 1)));
+        $clean['catalogo_beta_products_per_page']    = max(4, min(96, intval($opts['catalogo_beta_products_per_page'] ?? 24)));
+        $clean['catalogo_beta_show_all_categories']  = $bool_val('catalogo_beta_show_all_categories');
+        // Colores
+        $clean['catalogo_beta_bg_color']             = sanitize_hex_color($opts['catalogo_beta_bg_color'] ?? '#0a0a0a') ?: '#0a0a0a';
+        $clean['catalogo_beta_card_bg']              = sanitize_hex_color($opts['catalogo_beta_card_bg'] ?? '#141414') ?: '#141414';
+        $clean['catalogo_beta_text_color']           = sanitize_hex_color($opts['catalogo_beta_text_color'] ?? '#ffffff') ?: '#ffffff';
+        $clean['catalogo_beta_accent_color']         = sanitize_hex_color($opts['catalogo_beta_accent_color'] ?? '#c9a84c') ?: '#c9a84c';
+        $clean['catalogo_beta_price_color']          = sanitize_hex_color($opts['catalogo_beta_price_color'] ?? '#a8f0c6') ?: '#a8f0c6';
+        $clean['catalogo_beta_installment_color']    = sanitize_hex_color($opts['catalogo_beta_installment_color'] ?? '#FFD700') ?: '#FFD700';
+        $clean['catalogo_beta_header_bg']            = sanitize_hex_color($opts['catalogo_beta_header_bg'] ?? '#0a0a0a') ?: '#0a0a0a';
+        // Tipografía
+        $allowed_fonts = ['Inter', 'Outfit', 'Space Grotesk', 'Roboto', 'DM Sans', 'Plus Jakarta Sans', 'Montserrat'];
+        $font = $opts['catalogo_beta_font_family'] ?? 'Inter';
+        $clean['catalogo_beta_font_family']          = in_array($font, $allowed_fonts, true) ? $font : 'Inter';
+        $allowed_weights = ['300', '400', '500', '600', '700', '800'];
+        $weight = $opts['catalogo_beta_font_weight_title'] ?? '600';
+        $clean['catalogo_beta_font_weight_title']    = in_array($weight, $allowed_weights, true) ? $weight : '600';
+        $clean['catalogo_beta_font_size_title']      = max(10, min(24, intval($opts['catalogo_beta_font_size_title'] ?? 13)));
+        $clean['catalogo_beta_font_size_price']      = max(12, min(32, intval($opts['catalogo_beta_font_size_price'] ?? 17)));
+        $clean['catalogo_beta_scale_title_desktop']  = max(0, min(200, intval($opts['catalogo_beta_scale_title_desktop'] ?? 40)));
+        $clean['catalogo_beta_scale_price_desktop']  = max(0, min(200, intval($opts['catalogo_beta_scale_price_desktop'] ?? 40)));
+        $clean['catalogo_beta_scale_aux_desktop']    = max(0, min(200, intval($opts['catalogo_beta_scale_aux_desktop'] ?? 40)));
+        $clean['catalogo_beta_desktop_font_scale']  = $clean['catalogo_beta_scale_title_desktop'];
+        // Layout
+        $clean['catalogo_beta_border_radius']        = max(0, min(32, intval($opts['catalogo_beta_border_radius'] ?? 10)));
+        $clean['catalogo_beta_show_category_filter'] = $bool_val('catalogo_beta_show_category_filter');
+        $clean['catalogo_beta_show_installments']    = $bool_val('catalogo_beta_show_installments');
+        $clean['catalogo_beta_logo_collapsed_size'] = max(14, min(120, intval($opts['catalogo_beta_logo_collapsed_size'] ?? 36)));
+        // Imágenes
+        $ratios = ['1/1', '4/5', '3/4', '16/9', 'auto'];
+        $clean['catalogo_beta_image_ratio']          = in_array($opts['catalogo_beta_image_ratio'] ?? '', $ratios, true) ? $opts['catalogo_beta_image_ratio'] : '4/5';
+        $clean['catalogo_beta_image_fit']            = ($opts['catalogo_beta_image_fit'] ?? 'cover') === 'contain' ? 'contain' : 'cover';
+        $clean['catalogo_beta_image_bg']             = sanitize_hex_color($opts['catalogo_beta_image_bg'] ?? '#1a1a2e') ?: '#1a1a2e';
+
+        // Alineación y Espaciado
+        $aligns = ['left', 'center', 'right'];
+        $clean['catalogo_beta_text_align']           = in_array($opts['catalogo_beta_text_align'] ?? '', $aligns, true) ? $opts['catalogo_beta_text_align'] : 'left';
+        $clean['catalogo_beta_compact_spacing']      = $bool_val('catalogo_beta_compact_spacing');
+
+        // Indicador Scroll
+        $clean['catalogo_beta_show_scroll_arrow']    = $bool_val('catalogo_beta_show_scroll_arrow');
+        $arrow_styles = ['minimal', 'pill', 'chevron'];
+        $clean['catalogo_beta_scroll_arrow_style']   = in_array($opts['catalogo_beta_scroll_arrow_style'] ?? '', $arrow_styles, true) ? $opts['catalogo_beta_scroll_arrow_style'] : 'minimal';
+        $clean['catalogo_beta_scroll_arrow_autohide']= $bool_val('catalogo_beta_scroll_arrow_autohide');
+
+        // Gestos y Affordance Horizontal
+        $clean['catalogo_beta_enable_horizontal_swipe'] = $bool_val('catalogo_beta_enable_horizontal_swipe');
+        $clean['catalogo_beta_show_edge_arrows']        = $bool_val('catalogo_beta_show_edge_arrows');
+        $clean['catalogo_beta_edge_arrows_autocollapse']= $bool_val('catalogo_beta_edge_arrows_autocollapse');
+        $clean['catalogo_beta_intro_wiggle']            = $bool_val('catalogo_beta_intro_wiggle');
+
+        // Animaciones y Segunda Foto
+        $anim_styles = ['none', 'slide_fade', 'blur_in', 'mask_reveal', 'title_overlay'];
+        $clean['catalogo_beta_text_animation']       = in_array($opts['catalogo_beta_text_animation'] ?? '', $anim_styles, true) ? $opts['catalogo_beta_text_animation'] : 'slide_fade';
+        $hover_styles = ['none', 'lift_shadow', 'scale_image', 'glow', 'border_beam'];
+        $clean['catalogo_beta_hover_effect']         = in_array($opts['catalogo_beta_hover_effect'] ?? '', $hover_styles, true) ? $opts['catalogo_beta_hover_effect'] : 'none';
+        $gal_styles = ['crossfade', 'slide', 'zoom'];
+        $clean['catalogo_beta_gallery_transition']   = in_array($opts['catalogo_beta_gallery_transition'] ?? '', $gal_styles, true) ? $opts['catalogo_beta_gallery_transition'] : 'crossfade';
+        $clean['catalogo_beta_enable_secondary_img'] = $bool_val('catalogo_beta_enable_secondary_img');
+        $clean['catalogo_beta_show_gallery_dots']   = $bool_val('catalogo_beta_show_gallery_dots');
+        $clean['catalogo_beta_auto_gallery']         = $bool_val('catalogo_beta_auto_gallery');
+        $clean['catalogo_beta_auto_gallery_desktop'] = $bool_val('catalogo_beta_auto_gallery_desktop');
+        $clean['catalogo_beta_auto_gallery_mobile']  = $bool_val('catalogo_beta_auto_gallery_mobile');
+        $clean['catalogo_beta_auto_gallery_interval'] = max(2, min(15, intval($opts['catalogo_beta_auto_gallery_interval'] ?? 5)));
+        $clean['catalogo_beta_anim_duration']         = max(0.1, min(3.0, floatval($opts['catalogo_beta_anim_duration'] ?? 0.45)));
+        $clean['catalogo_beta_price_merge_delay']     = max(0, min(5000, intval($opts['catalogo_beta_price_merge_delay'] ?? 600)));
+        $clean['catalogo_beta_price_unmerge_timeout'] = max(1000, min(120000, intval($opts['catalogo_beta_price_unmerge_timeout'] ?? 20000)));
+        $fold_dirs = ['unmerged_to_merged', 'merged_to_unmerged'];
+        $clean['catalogo_beta_price_fold_direction']  = in_array($opts['catalogo_beta_price_fold_direction'] ?? '', $fold_dirs, true) ? $opts['catalogo_beta_price_fold_direction'] : 'unmerged_to_merged';
+        $clean['catalogo_beta_edge_collapse_timeout'] = max(500, min(15000, intval($opts['catalogo_beta_edge_collapse_timeout'] ?? 2500)));
+        $clean['catalogo_beta_title_overlay_anim']    = $bool_val('catalogo_beta_title_overlay_anim');
+        $clean['catalogo_beta_title_anim_duration']   = max(0.2, min(5.0, floatval($opts['catalogo_beta_title_anim_duration'] ?? 1.2)));
+        $clean['catalogo_beta_title_overlay_color']   = sanitize_hex_color($opts['catalogo_beta_title_overlay_color'] ?? '#FFD700') ?: '#FFD700';
+        $clean['catalogo_beta_initial_title_color']   = sanitize_hex_color($opts['catalogo_beta_initial_title_color'] ?? '#FFD700') ?: '#FFD700';
+        $clean['catalogo_beta_final_title_color']     = sanitize_hex_color($opts['catalogo_beta_final_title_color'] ?? '#FFFFFF') ?: '#FFFFFF';
+        $clean['catalogo_beta_logo_merge']            = $bool_val('catalogo_beta_logo_merge');
+
+        // Auto-transparencia de controles
+        $clean['catalogo_beta_controls_autofade']         = $bool_val('catalogo_beta_controls_autofade');
+        $clean['catalogo_beta_controls_autofade_delay']   = max(500, min(30000, intval($opts['catalogo_beta_controls_autofade_delay'] ?? 2500)));
+        $clean['catalogo_beta_controls_autofade_opacity'] = max(0, min(100, intval($opts['catalogo_beta_controls_autofade_opacity'] ?? 20)));
+
+        // Tamaños de Flechas
+        $clean['catalogo_beta_arrow_vertical_size_mobile']    = max(8, min(48, intval($opts['catalogo_beta_arrow_vertical_size_mobile'] ?? 14)));
+        $clean['catalogo_beta_arrow_vertical_size_desktop']   = max(8, min(64, intval($opts['catalogo_beta_arrow_vertical_size_desktop'] ?? 18)));
+        $clean['catalogo_beta_arrow_horizontal_size_mobile']  = max(8, min(48, intval($opts['catalogo_beta_arrow_horizontal_size_mobile'] ?? 14)));
+        $clean['catalogo_beta_arrow_horizontal_size_desktop'] = max(8, min(64, intval($opts['catalogo_beta_arrow_horizontal_size_desktop'] ?? 20)));
+
+        // Sneak Peek & Intro Animation
+        $peeks = ['none', 'subtle', 'medium', 'large'];
+        $clean['catalogo_beta_sneak_peek']           = in_array($opts['catalogo_beta_sneak_peek'] ?? '', $peeks, true) ? $opts['catalogo_beta_sneak_peek'] : 'subtle';
+        $clean['catalogo_beta_intro_bounce']         = $bool_val('catalogo_beta_intro_bounce');
+
+        $intro_modes = ['none', 'bounce', 'slide_down'];
+        $clean['catalogo_beta_intro_mode_desktop']  = in_array($opts['catalogo_beta_intro_mode_desktop'] ?? '', $intro_modes, true) ? $opts['catalogo_beta_intro_mode_desktop'] : 'slide_down';
+        $clean['catalogo_beta_intro_mode_mobile']   = in_array($opts['catalogo_beta_intro_mode_mobile'] ?? '', $intro_modes, true) ? $opts['catalogo_beta_intro_mode_mobile'] : 'slide_down';
+    }
+
+    /**
+     * Lee los settings combinados (defaults + guardados).
+     */
+    public static function get_options() {
+        $all = get_option('koux_wc_sync_options', []);
+        return wp_parse_args($all, self::default_options());
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PRODUCT QUERY
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Retorna productos de WooCommerce para el catálogo.
+     *
+     * @param int    $per_page  Cantidad de productos.
+     * @param int    $page      Número de página (1-based).
+     * @param string $cat_slug  Slug de categoría ('all' para todas).
+     * @return array { products: WC_Product[], has_more: bool, total: int }
+     */
+    public static function get_products($per_page = 24, $page = 1, $cat_slug = 'all') {
+        $args = [
+            'status'   => 'publish',
+            'limit'    => $per_page,
+            'page'     => $page,
+            'orderby'  => 'date',
+            'order'    => 'DESC',
+            'return'   => 'objects',
+        ];
+
+        if ($cat_slug && $cat_slug !== 'all') {
+            $args['category'] = [$cat_slug];
+        }
+
+        $products = wc_get_products($args);
+
+        // Count total for has_more
+        $count_args = [
+            'status'   => 'publish',
+            'limit'    => -1,
+            'return'   => 'ids',
+        ];
+        if ($cat_slug && $cat_slug !== 'all') {
+            $count_args['category'] = [$cat_slug];
+        }
+        $all_ids = wc_get_products($count_args);
+        $total   = count($all_ids);
+
+        return [
+            'products' => $products,
+            'has_more' => ($page * $per_page) < $total,
+            'total'    => $total,
+        ];
+    }
+
+    /**
+     * Retorna todas las categorías de productos visibles.
+     *
+     * @return WP_Term[]
+     */
+    public static function get_categories() {
+        return get_terms([
+            'taxonomy'   => 'product_cat',
+            'hide_empty' => true,
+            'orderby'    => 'count',
+            'order'      => 'DESC',
+            'exclude'    => [get_option('default_product_cat')],
+        ]);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PRICING — reutiliza la lógica del plugin principal
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Calcula precios y cuotas para un producto.
+     * Replica la lógica de KouxFlexible_WC_Integration::pricing_format_price_html()
+     * pero devuelve datos estructurados en lugar de HTML.
+     *
+     * @param  WC_Product $product
+     * @param  array      $plugin_opts  Opciones del plugin principal.
+     * @return array { cash_price: string, mp_price: string, installment_amount: string, installments: int }
+     */
+    public static function calculate_pricing($product, $plugin_opts) {
+        $factor       = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($plugin_opts['pricing_installments'] ?? 6);
+
+        // Precio base (efectivo) — para variables, tomamos el mínimo
+        if ($product->is_type('variable')) {
+            $price = floatval($product->get_variation_price('min', true));
+        } else {
+            $price = floatval($product->get_price());
+        }
+
+        if ($price <= 0) {
+            return null;
+        }
+
+        $mp_price    = $price * $factor;
+        $installment = $mp_price / max(1, $installments);
+
+        return [
+            'cash_price'         => number_format($price, 0, ',', '.'),
+            'mp_price'           => number_format($mp_price, 0, ',', '.'),
+            'installment_amount' => number_format($installment, 0, ',', '.'),
+            'installments'       => $installments,
+            'raw_price'          => $price,
+        ];
+    }
+
+    /**
+     * Renderiza el HTML de una card de producto.
+     * Se usa tanto en el template PHP inicial como en el AJAX de load-more.
+     *
+     * @param WC_Product $product
+     * @param array      $opts        Opciones del catálogo beta.
+     * @param array      $plugin_opts Opciones generales del plugin.
+     * @return string HTML de la card.
+     */
+    public static function render_product_card($product, $opts, $plugin_opts) {
+        $id          = $product->get_id();
+        $name        = $product->get_name();
+        $link        = get_permalink($id);
+        $img_id      = $product->get_image_id();
+        $img_url     = $img_id ? wp_get_attachment_image_url($img_id, 'woocommerce_single') : wc_placeholder_img_src('woocommerce_single');
+        $img_srcset  = $img_id ? wp_get_attachment_image_srcset($img_id, 'woocommerce_single') : '';
+        $pricing     = self::calculate_pricing($product, $plugin_opts);
+        $show_inst   = !empty($opts['catalogo_beta_show_installments']);
+        $design      = $opts['catalogo_beta_design'] ?? 'minimal';
+        $radius      = intval($opts['catalogo_beta_border_radius'] ?? 10);
+        $enable_sec  = !empty($opts['catalogo_beta_enable_secondary_img']);
+        $gal_trans   = $opts['catalogo_beta_gallery_transition'] ?? 'crossfade';
+        $hover_fx    = $opts['catalogo_beta_hover_effect'] ?? 'none';
+
+        $img2_url    = '';
+        $img2_srcset = '';
+        if ($enable_sec) {
+            $gallery_ids = $product->get_gallery_image_ids();
+            if (!empty($gallery_ids)) {
+                $img2_id     = $gallery_ids[0];
+                $img2_url    = wp_get_attachment_image_url($img2_id, 'woocommerce_single');
+                $img2_srcset = wp_get_attachment_image_srcset($img2_id, 'woocommerce_single');
+            }
+        }
+
+        ob_start();
+        ?>
+        <article class="cb-card cb-card--<?php echo esc_attr($design); ?> cb-gal-<?php echo esc_attr($gal_trans); ?> cb-hover-<?php echo esc_attr($hover_fx); ?><?php if ($img2_url) echo ' cb-card--has-gallery'; ?>" data-product-id="<?php echo esc_attr($id); ?>">
+            <a href="<?php echo esc_url($link); ?>" class="cb-card__link" aria-label="<?php echo esc_attr($name); ?>">
+                <div class="cb-card__image-wrap">
+                    <img
+                        class="cb-card__image cb-card__image--primary"
+                        src="<?php echo esc_url($img_url); ?>"
+                        <?php if ($img_srcset): ?>srcset="<?php echo esc_attr($img_srcset); ?>"<?php endif; ?>
+                        alt="<?php echo esc_attr($name); ?>"
+                        loading="lazy"
+                        decoding="async"
+                    >
+                    <?php if ($img2_url): ?>
+                    <img
+                        class="cb-card__image cb-card__image--secondary"
+                        src="<?php echo esc_url($img2_url); ?>"
+                        <?php if ($img2_srcset): ?>srcset="<?php echo esc_attr($img2_srcset); ?>"<?php endif; ?>
+                        alt="<?php echo esc_attr($name); ?> - Foto 2"
+                        loading="lazy"
+                        decoding="async"
+                    >
+                    <?php if ($img2_url && !empty($opts['catalogo_beta_show_gallery_dots'])): ?>
+                    <div class="cb-card__gallery-dots" aria-hidden="true">
+                        <span class="cb-gallery-dot active"></span>
+                        <span class="cb-gallery-dot"></span>
+                    </div>
+                    <?php endif; ?>
+                    <?php endif; ?>
+                    <?php if ($design === 'brutalist' && $pricing): ?>
+                    <div class="cb-card__price-badge">
+                        <span class="cb-card__price-badge-cash">$<?php echo esc_html($pricing['cash_price']); ?></span>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($design === 'editorial' && $show_inst && $pricing): ?>
+                    <div class="cb-card__installment-badge">
+                        <?php echo esc_html($pricing['installments']); ?>p de $<?php echo esc_html($pricing['installment_amount']); ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="cb-card__info">
+                    <h2 class="cb-card__name"><?php echo esc_html($name); ?></h2>
+                    <?php if ($pricing): ?>
+                        <?php
+                        $fold_dir = $opts['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged';
+                        $pb_class = ($fold_dir === 'merged_to_unmerged') ? 'cb-price-block cb-price-merged' : 'cb-price-block';
+                        ?>
+                        <?php if ($design !== 'brutalist'): ?>
+                        <div class="<?php echo $pb_class; ?>">
+                            <div class="cb-price-row">
+                                <span class="cb-price-amount">$<?php echo esc_html($pricing['cash_price']); ?></span>
+                                <span class="cb-price-label">en Transferencia</span>
+                            </div>
+                            <?php if ($show_inst && $design !== 'editorial'): ?>
+                            <div class="cb-inst-row">
+                                <span class="cb-inst-text"><?php echo esc_html($pricing['installments']); ?> pagos de $<?php echo esc_html($pricing['installment_amount']); ?></span>
+                                <span class="cb-inst-total">($<?php echo esc_html($pricing['installment_total'] ?? number_format(floatval(str_replace('.', '', $pricing['installment_amount'])) * intval($pricing['installments']), 0, ',', '.')); ?>)</span>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($design === 'brutalist'): ?>
+                        <div class="<?php echo $pb_class; ?>">
+                            <div class="cb-inst-row">
+                                <span class="cb-inst-text"><?php echo esc_html($pricing['installments']); ?>p · $<?php echo esc_html($pricing['installment_amount']); ?></span>
+                                <span class="cb-inst-total cb-inst-total--subtle"><?php echo esc_html($pricing['installments']); ?>p</span>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <div class="cb-price-block">
+                            <div class="cb-price-row">
+                                <span class="cb-price-amount cb-price-amount--empty">—</span>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </a>
+        </article>
+        <?php
+        return ob_get_clean();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  AJAX — load more / filter by category
+    // ═══════════════════════════════════════════════════════════
+
+    public static function ajax_load_more() {
+        check_ajax_referer('koux_catalogo_nonce', 'nonce');
+
+        $page     = max(1, intval($_POST['page'] ?? 1));
+        $cat_slug = sanitize_text_field($_POST['category'] ?? 'all');
+
+        $opts        = self::get_options();
+        $plugin_opts = get_option('koux_wc_sync_options', []);
+        $per_page    = intval($opts['catalogo_beta_products_per_page'] ?? 24);
+
+        $result   = self::get_products($per_page, $page, $cat_slug);
+        $products = $result['products'];
+
+        $html = '';
+        foreach ($products as $product) {
+            $html .= self::render_product_card($product, $opts, $plugin_opts);
+        }
+
+        wp_send_json_success([
+            'html'     => $html,
+            'has_more' => $result['has_more'],
+            'total'    => $result['total'],
+            'page'     => $page,
+        ]);
+    }
+
+    /**
+     * Renderiza la estructura interna del Carrito Desplegable (Side Cart)
+     */
+    public static function render_side_cart_html() {
+        ob_start();
+        $cart = (function_exists('WC') && WC()->cart) ? WC()->cart : null;
+        $items = $cart ? $cart->get_cart() : [];
+        $cart_count = $cart ? $cart->get_cart_contents_count() : 0;
+        $subtotal = $cart ? $cart->get_cart_subtotal() : '$0';
+        $checkout_url = function_exists('wc_get_checkout_url') ? wc_get_checkout_url() : home_url('/finalizar-compra/');
+        $cart_url = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
+        ?>
+        <div class="cb-side-cart-header">
+            <div class="cb-side-cart-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+                <span>Tu Carrito</span>
+                <span class="cb-side-cart-badge-count"><?php echo esc_html($cart_count); ?></span>
+            </div>
+            <button type="button" class="cb-side-cart-close" id="cb-side-cart-close" aria-label="Cerrar carrito">&times;</button>
+        </div>
+
+        <div class="cb-side-cart-body">
+            <?php if (empty($items)): ?>
+                <div class="cb-side-cart-empty">
+                    <div class="cb-side-cart-empty-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                        </svg>
+                    </div>
+                    <p class="cb-side-cart-empty-title">Tu carrito está vacío</p>
+                    <p class="cb-side-cart-empty-subtitle">Descubre nuestros productos y suma tus favoritos.</p>
+                    <button type="button" class="cb-side-cart-explore-btn" id="cb-side-cart-close-btn">Explorar Productos</button>
+                </div>
+            <?php else: ?>
+                <ul class="cb-side-cart-items">
+                    <?php foreach ($items as $cart_item_key => $cart_item): 
+                        $_product   = apply_filters('woocommerce_cart_item_product', $cart_item['data'], $cart_item, $cart_item_key);
+                        if (!$_product || !$_product->exists() || $cart_item['quantity'] < 1) continue;
+
+                        $product_name  = $_product->get_name();
+                        $thumbnail     = $_product->get_image('thumbnail');
+                        $product_price = WC()->cart->get_product_price($_product);
+                        $line_subtotal = WC()->cart->get_product_subtotal($_product, $cart_item['quantity']);
+                        $quantity      = $cart_item['quantity'];
+                    ?>
+                        <li class="cb-side-cart-item" data-key="<?php echo esc_attr($cart_item_key); ?>">
+                            <div class="cb-side-cart-item-thumb">
+                                <?php echo $thumbnail; ?>
+                            </div>
+                            <div class="cb-side-cart-item-details">
+                                <div class="cb-side-cart-item-header">
+                                    <h4 class="cb-side-cart-item-name"><?php echo esc_html($product_name); ?></h4>
+                                    <button type="button" class="cb-side-cart-remove" data-key="<?php echo esc_attr($cart_item_key); ?>" title="Eliminar producto">&times;</button>
+                                </div>
+                                <div class="cb-side-cart-item-price">
+                                    <?php echo $product_price; ?>
+                                </div>
+                                <div class="cb-side-cart-item-actions">
+                                    <div class="cb-side-cart-qty-control">
+                                        <button type="button" class="cb-cart-qty-btn cb-cart-qty-minus" data-key="<?php echo esc_attr($cart_item_key); ?>" data-qty="<?php echo $quantity - 1; ?>">-</button>
+                                        <span class="cb-cart-qty-val"><?php echo intval($quantity); ?></span>
+                                        <button type="button" class="cb-cart-qty-btn cb-cart-qty-plus" data-key="<?php echo esc_attr($cart_item_key); ?>" data-qty="<?php echo $quantity + 1; ?>">+</button>
+                                    </div>
+                                    <div class="cb-side-cart-item-subtotal">
+                                        <?php echo $line_subtotal; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+
+        <?php if (!empty($items)): ?>
+            <div class="cb-side-cart-footer">
+                <div class="cb-side-cart-subtotal-row">
+                    <span>Subtotal</span>
+                    <span class="cb-side-cart-subtotal-amount"><?php echo $subtotal; ?></span>
+                </div>
+                <div class="cb-side-cart-badge-promo">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <span>Hasta 6 cuotas sin interés con Mercado Pago</span>
+                </div>
+                <a href="<?php echo esc_url($checkout_url); ?>" class="cb-side-cart-checkout-btn">
+                    <span>Finalizar Compra</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </a>
+                <a href="<?php echo esc_url($cart_url); ?>" class="cb-side-cart-view-cart-link">Ver Carrito Completo</a>
+            </div>
+        <?php endif; ?>
+        <?php
+        return ob_get_clean();
+    }
+
+    public static function ajax_cart_update_qty() {
+        check_ajax_referer('koux_catalogo_nonce', 'nonce');
+        $cart_item_key = sanitize_text_field($_POST['key'] ?? '');
+        $qty           = intval($_POST['qty'] ?? 1);
+
+        if ($cart_item_key && function_exists('WC') && WC()->cart) {
+            if ($qty > 0) {
+                WC()->cart->set_quantity($cart_item_key, $qty);
+            } else {
+                WC()->cart->remove_cart_item($cart_item_key);
+            }
+        }
+
+        $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+        $html       = self::render_side_cart_html();
+
+        wp_send_json_success([
+            'html'       => $html,
+            'cart_count' => $cart_count,
+        ]);
+    }
+
+    public static function ajax_cart_remove_item() {
+        check_ajax_referer('koux_catalogo_nonce', 'nonce');
+        $cart_item_key = sanitize_text_field($_POST['key'] ?? '');
+
+        if ($cart_item_key && function_exists('WC') && WC()->cart) {
+            WC()->cart->remove_cart_item($cart_item_key);
+        }
+
+        $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+        $html       = self::render_side_cart_html();
+
+        wp_send_json_success([
+            'html'       => $html,
+            'cart_count' => $cart_count,
+        ]);
+    }
+
+    public static function ajax_get_side_cart() {
+        $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+        $html       = self::render_side_cart_html();
+
+        wp_send_json_success([
+            'html'       => $html,
+            'cart_count' => $cart_count,
+        ]);
+    }
+
+    public static function add_to_cart_fragments($fragments) {
+        $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+        $badge_html = '<span class="cb-cart-badge">' . esc_html($cart_count) . '</span>';
+        if ($cart_count <= 0) {
+            $badge_html = '';
+        }
+        $fragments['.cb-cart-badge'] = $badge_html;
+        $fragments['#cb-side-cart-inner'] = '<div id="cb-side-cart-inner">' . self::render_side_cart_html() . '</div>';
+        return $fragments;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN TAB RENDER
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * ═══════════════════════════════════════════════════════════════════════════
+     *  POLÍTICA DE DESARROLLO DE AJUSTES (VISUAL INTERFACE GUIDELINES)
+     * ═══════════════════════════════════════════════════════════════════════════
+     *  IMPORTANTE PARA FUTURAS FEATURES Y MODIFICACIONES:
+     *  Toda nueva opción visual o de comportamiento agregada al Catálogo Beta DEBE:
+     *   1. Estar expuesta en default_options() y sanitizada en sanitize_into().
+     *   2. Implementarse en render_settings_tab() mediante TARJETAS VISUALES 
+     *      CLICKEABLES (.cb-vcard) o Sliders con mini-previsualización contextual,
+     *      EVITANDO menús desplegables <select> abstractos.
+     *   3. Actualizar la función JS updateCBPreview() para inyectar su variable
+     *      CSS o reflejar su efecto en tiempo real dentro del Device Simulator 2.0.
+     * ═══════════════════════════════════════════════════════════════════════════
+     */
+    public static function render_settings_tab($opts) {
+        $d = wp_parse_args($opts, self::default_options());
+        $form_url = admin_url('options.php');
+
+        $fonts = [
+            'Inter'             => 'Inter',
+            'Outfit'            => 'Outfit',
+            'Space Grotesk'     => 'Space Grotesk',
+            'Roboto'            => 'Roboto',
+            'DM Sans'           => 'DM Sans',
+            'Plus Jakarta Sans' => 'Plus Jakarta Sans',
+            'Montserrat'        => 'Montserrat',
+        ];
+        ?>
+        <style>
+        .cb-admin-wrap { max-width: 1040px; margin-top: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #e0e0e0; }
+        .cb-admin-section { background: #161626; border: 1px solid #2a2a44; border-radius: 14px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .cb-admin-section h3 { color: #c9a84c; margin: 0 0 18px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(201, 168, 76, 0.15); padding-bottom: 10px; }
+        .cb-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+        .cb-admin-field { display: flex; flex-direction: column; gap: 6px; }
+        .cb-admin-field label { color: #aaa; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .cb-admin-field input[type="text"],
+        .cb-admin-field input[type="number"],
+        .cb-admin-field select { background: #0b0b14; border: 1px solid #2d2d48; border-radius: 8px; color: #fff; padding: 9px 12px; font-size: 13px; width: 100%; transition: border-color 0.2s; }
+        .cb-admin-field input[type="text"]:focus,
+        .cb-admin-field input[type="number"]:focus,
+        .cb-admin-field select:focus { border-color: #c9a84c; outline: none; }
+        .cb-admin-field input[type="range"] { width: 100%; accent-color: #c9a84c; cursor: pointer; }
+        .cb-admin-field .cb-range-val { color: #c9a84c; font-size: 12px; font-weight: 700; text-align: right; }
+        .cb-color-row { display: flex; align-items: center; gap: 10px; }
+        .cb-color-row input[type="color"] { width: 40px; height: 36px; border-radius: 6px; border: 1px solid #444; background: none; cursor: pointer; padding: 2px; }
+        .cb-color-row input[type="text"] { flex: 1; }
+        .cb-toggle-row { display: flex; align-items: center; gap: 12px; }
+        .cb-toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+        .cb-toggle input { opacity: 0; width: 0; height: 0; }
+        .cb-toggle-slider { position: absolute; inset: 0; border-radius: 12px; background: #2a2a40; cursor: pointer; transition: background 0.2s; }
+        .cb-toggle-slider::before { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+        .cb-toggle input:checked + .cb-toggle-slider { background: #c9a84c; }
+        .cb-toggle input:checked + .cb-toggle-slider::before { transform: translateX(20px); }
+        .cb-toggle-label { color: #ddd; font-size: 13px; font-weight: 500; cursor: pointer; }
+        
+        /* Visual Cards Grid & Styles */
+        .cb-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 8px; }
+        .cb-vgrid--2col { grid-template-columns: repeat(2, 1fr); }
+        .cb-vgrid--3col { grid-template-columns: repeat(3, 1fr); }
+        .cb-vgrid--4col { grid-template-columns: repeat(4, 1fr); }
+        @media (max-width: 768px) { .cb-vgrid--2col, .cb-vgrid--3col, .cb-vgrid--4col { grid-template-columns: 1fr; } }
+        
+        .cb-vcard { position: relative; background: #0c0c18; border: 2px solid #282840; border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; gap: 6px; user-select: none; }
+        .cb-vcard:hover { border-color: rgba(201, 168, 76, 0.5); background: rgba(255, 255, 255, 0.03); transform: translateY(-2px); }
+        .cb-vcard.active { border-color: #c9a84c; background: rgba(201, 168, 76, 0.08); box-shadow: 0 0 15px rgba(201, 168, 76, 0.15); }
+        .cb-vcard input[type="radio"] { display: none; }
+        .cb-vcard-header { display: flex; align-items: center; gap: 8px; }
+        .cb-vcard-icon { font-size: 18px; line-height: 1; }
+        .cb-vcard-title { font-weight: 700; color: #fff; font-size: 13px; flex: 1; }
+        .cb-vcard-badge { font-size: 10px; background: rgba(255,255,255,0.1); color: #aaa; padding: 2px 6px; border-radius: 4px; }
+        .cb-vcard.active .cb-vcard-badge { background: #c9a84c; color: #000; font-weight: 700; }
+        .cb-vcard-demo { margin-top: 8px; background: #00000044; border: 1px dashed #333355; border-radius: 6px; padding: 8px; font-size: 11px; color: #aaa; }
+
+        /* Snippet Preview Boxes */
+        .cb-snippet-box { background: #0c0c18; border: 1px solid #282840; border-radius: 10px; padding: 14px; margin-top: 16px; }
+        .cb-snippet-header { font-size: 11px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+        .cb-snippet-preview { background: #000; border-radius: 8px; padding: 12px; }
+
+        .cb-save-btn { background: #c9a84c; color: #000; border: none; border-radius: 8px; padding: 12px 24px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform 0.2s, background 0.2s; }
+        .cb-save-btn:hover { background: #dfbb59; transform: translateY(-2px); }
+        .cb-admin-url { color: #c9a84c; text-decoration: none; font-weight: 600; }
+        .cb-admin-url:hover { text-decoration: underline; }
+        </style>
+
+        <div class="cb-admin-wrap">
+            <form method="post" action="<?php echo esc_url($form_url); ?>" id="cb-admin-form">
+                <?php settings_fields('koux_wc_sync'); ?>
+                <input type="hidden" name="koux_wc_sync_options[_catalogo_form_submitted]" value="1">
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 1: Layout & Estructura del Grid
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>📐 1. Layout & Estructura del Grid</h3>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_enabled'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Activar Catálogo Beta en Vivo</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_category_filter]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_show_category_filter'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Mostrar filtro de categorías superior</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_compact_spacing]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_compact_spacing'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Modo espaciado compacto (sin huecos)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enable_horizontal_swipe]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_enable_horizontal_swipe'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Navegación horizontal (swipe) entre categorías</span>
+                        </div>
+                    </div>
+
+                    <p style="color:#888; font-size:12px; margin:0 0 16px;">
+                        URL de la vista de catálogo:
+                        <a class="cb-admin-url" href="<?php echo esc_url(home_url('/categoria-producto/prueba/')); ?>" target="_blank">
+                            <?php echo esc_html(home_url('/categoria-producto/prueba/')); ?> ↗
+                        </a>
+                    </p>
+
+                    <div class="cb-admin-grid">
+                        <div class="cb-admin-field">
+                            <label>Productos por Carga</label>
+                            <input type="number" name="koux_wc_sync_options[catalogo_beta_products_per_page]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_products_per_page']); ?>"
+                                   min="4" max="96" step="4" onchange="updateCBPreview()">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Columnas Desktop</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_columns_desktop]" onchange="updateCBPreview()">
+                                <?php foreach ([2, 3, 4] as $c): ?>
+                                    <option value="<?php echo $c; ?>" <?php selected($d['catalogo_beta_columns_desktop'], $c); ?>><?php echo $c; ?> columnas por fila</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Columnas Mobile</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_columns_mobile]" onchange="updateCBPreview()">
+                                <option value="1" <?php selected($d['catalogo_beta_columns_mobile'], 1); ?>>1 columna por fila</option>
+                                <option value="2" <?php selected($d['catalogo_beta_columns_mobile'], 2); ?>>2 columnas por fila</option>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Filas por Pantalla (Desktop)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_rows_desktop]" onchange="updateCBPreview()">
+                                <?php foreach ([1, 2, 3] as $r): ?>
+                                    <option value="<?php echo $r; ?>" <?php selected($d['catalogo_beta_rows_desktop'] ?? 1, $r); ?>><?php echo $r; ?> <?php echo $r === 1 ? 'fila (100% alto)' : 'filas por pantalla'; ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Filas por Pantalla (Mobile)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_rows_mobile]" onchange="updateCBPreview()">
+                                <?php foreach ([1, 2, 3] as $r): ?>
+                                    <option value="<?php echo $r; ?>" <?php selected($d['catalogo_beta_rows_mobile'] ?? 1, $r); ?>><?php echo $r; ?> <?php echo $r === 1 ? 'fila (100% alto)' : 'filas por pantalla'; ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Proporción de Imagen</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_image_ratio]" onchange="updateCBPreview()">
+                                <option value="4/5" <?php selected($d['catalogo_beta_image_ratio'], '4/5'); ?>>4:5 (Vertical) — Recomendado</option>
+                                <option value="3/4" <?php selected($d['catalogo_beta_image_ratio'], '3/4'); ?>>3:4 (Vertical)</option>
+                                <option value="1/1" <?php selected($d['catalogo_beta_image_ratio'], '1/1'); ?>>1:1 (Cuadrado)</option>
+                                <option value="16/9" <?php selected($d['catalogo_beta_image_ratio'], '16/9'); ?>>16:9 (Horizontal)</option>
+                                <option value="auto" <?php selected($d['catalogo_beta_image_ratio'], 'auto'); ?>>Original</option>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Ajuste de Imagen</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_image_fit]" onchange="updateCBPreview()">
+                                <option value="cover" <?php selected($d['catalogo_beta_image_fit'], 'cover'); ?>>Recortar y centrar (Cover)</option>
+                                <option value="contain" <?php selected($d['catalogo_beta_image_fit'], 'contain'); ?>>Ajustar completo (Contain)</option>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Alineación de Texto</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_text_align]" onchange="updateCBPreview()">
+                                <option value="left" <?php selected($d['catalogo_beta_text_align'], 'left'); ?>>Izquierda</option>
+                                <option value="center" <?php selected($d['catalogo_beta_text_align'], 'center'); ?>>Centro (Simétrico)</option>
+                                <option value="right" <?php selected($d['catalogo_beta_text_align'], 'right'); ?>>Derecha</option>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Color de fondo para relleno (Contain)</label>
+                            <div class="cb-color-row">
+                                <input type="color"
+                                       value="<?php echo esc_attr($d['catalogo_beta_image_bg']); ?>"
+                                       oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                       onchange="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text"
+                                       name="koux_wc_sync_options[catalogo_beta_image_bg]"
+                                       value="<?php echo esc_attr($d['catalogo_beta_image_bg']); ?>"
+                                       maxlength="7"
+                                       oninput="this.previousElementSibling.value=this.value; updateCBPreview();"
+                                       style="width: 90px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Guía de Dimensiones Recomendadas por Aspect Ratio -->
+                    <div style="background: rgba(201, 168, 76, 0.08); border: 1px solid rgba(201, 168, 76, 0.3); border-radius: 8px; padding: 12px 14px; margin-top: 14px; font-size: 11.5px; color: #e0e0e0;">
+                        <strong style="color: #c9a84c; font-size: 12px; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                            📐 Guía de Resolución Ideal de Fotografías por Aspect Ratio:
+                        </strong>
+                        <ul style="margin: 0; padding-left: 18px; line-height: 1.6;">
+                            <li><strong>4:5 (Vertical Moda - Recomendado):</strong> <span style="color:#a8f0c6;">800 × 1000 px</span> (o 1200 × 1500 px Retina/4K). Es el estándar global para moda y tiendas textil.</li>
+                            <li><strong>1:1 (Cuadrado Estándar):</strong> <span style="color:#a8f0c6;">800 × 800 px</span> (o 1000 × 1000 px). Formato universal ideal para calzado, accesorios u objetos.</li>
+                            <li><strong>3:4 (Retrato Alto):</strong> <span style="color:#a8f0c6;">750 × 1000 px</span> (o 900 × 1200 px). Excelente para encuadres de cuerpo entero de modelos sin cortar calzado.</li>
+                            <li><strong>16:9 (Horizontal / Panorámico):</strong> <span style="color:#a8f0c6;">1200 × 675 px</span> (o 1920 × 1080 px). Recomendado para banners o fotografía apaisada.</li>
+                            <li><strong>Original (Auto):</strong> Se aconseja subir las imágenes manteniendo un ancho fijo constante de <span style="color:#a8f0c6;">800 px</span>.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 1 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Grid, Proporción & Alineación</div>
+                        <div class="cb-snippet-preview" id="cb-snip1-box" style="display:flex; flex-direction:column; gap:10px; background:#0a0a0a;">
+                            <div id="cb-snip1-cats" style="display:flex; gap:6px; font-size:10px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px;">
+                                <span style="background:#c9a84c; color:#000; padding:2px 6px; border-radius:10px; font-weight:bold;">Todos</span>
+                                <span style="background:rgba(255,255,255,0.1); color:#ccc; padding:2px 6px; border-radius:10px;">Camperas</span>
+                            </div>
+                            <div id="cb-snip1-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                                <div style="background:#141414; border-radius:8px; overflow:hidden; display:flex; flex-direction:column;">
+                                    <div id="cb-snip1-img-wrap" style="aspect-ratio:4/5; background:#1a1a2e; width:100%; position:relative;">
+                                        <img id="cb-snip1-img" src="https://images.unsplash.com/photo-1544441893-675973e31985?w=200&q=80" style="width:100%; height:100%; object-fit:cover;">
+                                    </div>
+                                    <div id="cb-snip1-info" style="padding:6px; text-align:left;">
+                                        <div style="font-size:11px; font-weight:600; color:#fff;">Campera Puffer</div>
+                                        <div style="font-size:12px; font-weight:bold; color:#a8f0c6;">$89.000</div>
+                                    </div>
+                                </div>
+                                <div style="background:#141414; border-radius:8px; overflow:hidden; display:flex; flex-direction:column;">
+                                    <div id="cb-snip1-img-wrap2" style="aspect-ratio:4/5; background:#1a1a2e; width:100%; position:relative;">
+                                        <img id="cb-snip1-img2" src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=200&q=80" style="width:100%; height:100%; object-fit:cover;">
+                                    </div>
+                                    <div id="cb-snip1-info2" style="padding:6px; text-align:left;">
+                                        <div style="font-size:11px; font-weight:600; color:#fff;">Buzo Oversized</div>
+                                        <div style="font-size:12px; font-weight:bold; color:#a8f0c6;">$64.000</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 2: Variante de Diseño de Tarjeta
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🎭 2. Variante de Diseño de Tarjeta</h3>
+                    <p style="color:#888; font-size:12px; margin-top:-10px; margin-bottom:14px;">Elegí el estilo estético general de las tarjetas de producto:</p>
+
+                    <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:16px;">
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'minimal' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="minimal" <?php checked($d['catalogo_beta_design'], 'minimal'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">◻</span>
+                                <span class="cb-vcard-title">Minimal Grid</span>
+                                <span class="cb-vcard-badge">Zara / Apple</span>
+                            </div>
+                            <div class="cb-vcard-desc">Grid sobrio e impecable. La imagen es la gran protagonista, textos limpios y tipografía liviana.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'editorial' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="editorial" <?php checked($d['catalogo_beta_design'], 'editorial'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">▧</span>
+                                <span class="cb-vcard-title">Editorial Magazine</span>
+                                <span class="cb-vcard-badge">Vogue / Net-a-Porter</span>
+                            </div>
+                            <div class="cb-vcard-desc">Layout estilo revista digital. Badges flotantes de cuotas sobre las fotos y tipografías destacadas.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'brutalist' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="brutalist" <?php checked($d['catalogo_beta_design'], 'brutalist'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">▪</span>
+                                <span class="cb-vcard-title">Brutalist App</span>
+                                <span class="cb-vcard-badge">GOAT / StockX</span>
+                            </div>
+                            <div class="cb-vcard-desc">Estética urbana native app. Bordes sólidos, contraste alto y pill badges de precios.</div>
+                        </label>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 2 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Variante de Diseño Seleccionada</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; display:flex; justify-content:center;">
+                            <div id="cb-snip2-card" style="width:180px; background:#141414; border-radius:10px; overflow:hidden; position:relative; border:1px solid #282840;">
+                                <div style="width:100%; aspect-ratio:4/5; background:#1a1a2e; position:relative;">
+                                    <img src="https://images.unsplash.com/photo-1544441893-675973e31985?w=300&q=80" style="width:100%; height:100%; object-fit:cover;">
+                                    <div id="cb-snip2-badge-edit" style="position:absolute; bottom:6px; left:6px; background:rgba(0,0,0,0.7); color:#fff; font-size:9px; padding:2px 6px; border-radius:4px; display:none;">6p de $21.190</div>
+                                    <div id="cb-snip2-badge-brut" style="position:absolute; top:6px; right:6px; background:#c9a84c; color:#000; font-weight:bold; font-size:10px; padding:2px 6px; border-radius:4px; display:none;">$89.000</div>
+                                </div>
+                                <div style="padding:8px;">
+                                    <div style="font-size:12px; font-weight:bold; color:#fff;">Campera Puffer Matte</div>
+                                    <div id="cb-snip2-price" style="font-size:13px; font-weight:bold; color:#a8f0c6; margin-top:2px;">$89.000</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 3: Carga Inicial & Gestos de Scroll
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🚀 3. Carga Inicial & Animaciones de Scroll</h3>
+
+                    <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
+                        Modo de Carga Inicial (Intro Mode) — Indicar comportamiento al entrar a la página:
+                    </label>
+
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:20px;">
+                        <div>
+                            <span style="color:#c9a84c; font-size:12px; font-weight:600; display:block; margin-bottom:6px;">💻 Configuración Desktop</span>
+                            <div class="cb-vgrid cb-vgrid--1col">
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'slide_down' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">⬇️</span>
+                                        <span class="cb-vcard-title">Deslizar 2 ➔ 1</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Pasa fluidamente de la fila 2 a la 1 sin hacer rebotes raros. (Fix 1-2-1)</div>
+                                </label>
+
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'bounce' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">↕️</span>
+                                        <span class="cb-vcard-title">Bounce Intro (1 ➔ 2 ➔ 1)</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Hace un rebote vertical rápido de cortesía para mostrar la fila 2.</div>
+                                </label>
+
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="none" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">🛑</span>
+                                        <span class="cb-vcard-title">Sin Animación</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Carga fija directamente en Fila 1 de inmediato.</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span style="color:#c9a84c; font-size:12px; font-weight:600; display:block; margin-bottom:6px;">📱 Configuración Mobile</span>
+                            <div class="cb-vgrid cb-vgrid--1col">
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'slide_down' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">⬇️</span>
+                                        <span class="cb-vcard-title">Deslizar 2 ➔ 1</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Solución recomendada para móviles. Evita textos invisibles.</div>
+                                </label>
+
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'bounce' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">↕️</span>
+                                        <span class="cb-vcard-title">Bounce Intro (1 ➔ 2 ➔ 1)</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Rebote clásico para dar affordance de scroll.</div>
+                                </label>
+
+                                <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="none" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
+                                    <div class="cb-vcard-header">
+                                        <span class="cb-vcard-icon">🛑</span>
+                                        <span class="cb-vcard-title">Sin Animación</span>
+                                    </div>
+                                    <div class="cb-vcard-desc">Aparece estático en la fila 1 instantáneamente.</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Indicador Flechas y Sneak Peek -->
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
+                        <div class="cb-admin-field">
+                            <label>Vista previa de Fila Siguiente (Sneak Peek)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_sneak_peek]" onchange="updateCBPreview()">
+                                <option value="none" <?php selected($d['catalogo_beta_sneak_peek'], 'none'); ?>>Desactivado (100% alto completo)</option>
+                                <option value="subtle" <?php selected($d['catalogo_beta_sneak_peek'], 'subtle'); ?>>Sutil (6% visible)</option>
+                                <option value="medium" <?php selected($d['catalogo_beta_sneak_peek'], 'medium'); ?>>Medio (12% visible — Recomendado)</option>
+                                <option value="large" <?php selected($d['catalogo_beta_sneak_peek'], 'large'); ?>>Amplio (18% visible)</option>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Tamaño Logo Contraído (px)</label>
+                            <input type="number" step="1" min="14" max="80" name="koux_wc_sync_options[catalogo_beta_logo_collapsed_size]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_logo_collapsed_size'] ?? 22); ?>" onchange="updateCBPreview()">
+                        </div>
+                    </div>
+
+                    <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
+                        Indicador de Scroll Flotante (Flecha Inferior):
+                    </label>
+                    <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:16px;">
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'minimal' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="minimal" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'minimal'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">↓</span>
+                                <span class="cb-vcard-title">Flecha Minimalista</span>
+                            </div>
+                            <div class="cb-vcard-demo">↓ Flecha delgada en fondo de cristal</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'pill' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="pill" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'pill'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">🏷️</span>
+                                <span class="cb-vcard-title">Píldora con Texto</span>
+                            </div>
+                            <div class="cb-vcard-demo">"Deslizá para explorar ↓"</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'chevron' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="chevron" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'chevron'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⨠</span>
+                                <span class="cb-vcard-title">Chevron Doble</span>
+                            </div>
+                            <div class="cb-vcard-demo">︾ Ícono chevron animado</div>
+                        </label>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_scroll_arrow]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_show_scroll_arrow'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Mostrar flecha indicadora de scroll</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_autohide]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_scroll_arrow_autohide'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Ocultar flecha automáticamente tras el primer scroll</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_intro_wiggle]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_intro_wiggle'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Wiggle hint (pequeño balanceo inicial)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_edge_arrows]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_show_edge_arrows'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Flechas indicadoras flotantes en orillas (‹ / ›)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_edge_arrows_autocollapse]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_edge_arrows_autocollapse'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Auto-contraer texto de flechas laterales tras inactividad</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_merge]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_logo_merge'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Transición de Logo Texto a Ícono al scrollear</span>
+                        </div>
+                    </div>
+
+                    <div style="border-top:1px solid #2d2d48; padding-top:16px; margin-top:16px;">
+                        <label style="color:#c9a84c; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:12px;">
+                            🏹 Controles de Flechas & Auto-transparencia por Inactividad:
+                        </label>
+                        <div class="cb-admin-grid">
+                            <div class="cb-admin-field">
+                                <label>Flecha Vertical (Móvil) <span class="cb-range-val" id="cb-v-size-mb-val"><?php echo esc_html($d['catalogo_beta_arrow_vertical_size_mobile'] ?? 14); ?>px</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_vertical_size_mobile]" min="8" max="48" step="1"
+                                       value="<?php echo esc_attr($d['catalogo_beta_arrow_vertical_size_mobile'] ?? 14); ?>"
+                                       oninput="document.getElementById('cb-v-size-mb-val').textContent=this.value+'px'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Flecha Vertical (Desktop) <span class="cb-range-val" id="cb-v-size-dt-val"><?php echo esc_html($d['catalogo_beta_arrow_vertical_size_desktop'] ?? 18); ?>px</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_vertical_size_desktop]" min="8" max="64" step="1"
+                                       value="<?php echo esc_attr($d['catalogo_beta_arrow_vertical_size_desktop'] ?? 18); ?>"
+                                       oninput="document.getElementById('cb-v-size-dt-val').textContent=this.value+'px'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Flecha Horizontal (Móvil) <span class="cb-range-val" id="cb-h-size-mb-val"><?php echo esc_html($d['catalogo_beta_arrow_horizontal_size_mobile'] ?? 14); ?>px</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_horizontal_size_mobile]" min="8" max="48" step="1"
+                                       value="<?php echo esc_attr($d['catalogo_beta_arrow_horizontal_size_mobile'] ?? 14); ?>"
+                                       oninput="document.getElementById('cb-h-size-mb-val').textContent=this.value+'px'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Flecha Horizontal (Desktop) <span class="cb-range-val" id="cb-h-size-dt-val"><?php echo esc_html($d['catalogo_beta_arrow_horizontal_size_desktop'] ?? 20); ?>px</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_horizontal_size_desktop]" min="8" max="64" step="1"
+                                       value="<?php echo esc_attr($d['catalogo_beta_arrow_horizontal_size_desktop'] ?? 20); ?>"
+                                       oninput="document.getElementById('cb-h-size-dt-val').textContent=this.value+'px'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Inactividad Transparencia (ms)</label>
+                                <input type="number" step="250" min="500" max="30000" name="koux_wc_sync_options[catalogo_beta_controls_autofade_delay]"
+                                       value="<?php echo esc_attr($d['catalogo_beta_controls_autofade_delay'] ?? 2500); ?>" onchange="updateCBPreview()">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Opacidad Transparente <span class="cb-range-val" id="cb-fade-op-val"><?php echo esc_html($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>%</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_controls_autofade_opacity]" min="0" max="100" step="5"
+                                       value="<?php echo esc_attr($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>"
+                                       oninput="document.getElementById('cb-fade-op-val').textContent=this.value+'%'; updateCBPreview();">
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-wrap:wrap; gap:20px; margin-top:14px;">
+                            <div class="cb-toggle-row">
+                                <label class="cb-toggle">
+                                    <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_controls_autofade]" value="1"
+                                        <?php checked(!empty($d['catalogo_beta_controls_autofade'])); ?> onchange="updateCBPreview()">
+                                    <span class="cb-toggle-slider"></span>
+                                </label>
+                                <span class="cb-toggle-label">Auto-transparencia de controles tras inactividad (Swipe & Scroll)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 3 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Flecha de Scroll & Sneak Peek</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; height:120px; position:relative; overflow:hidden; border-radius:8px;">
+                            <div style="font-size:10px; color:#888; text-align:center; padding-top:6px;">Fila 1 (100% Pantalla)</div>
+                            <div id="cb-snip3-sneak" style="position:absolute; bottom:0; left:0; right:0; height:20px; background:#141414; border-top:1px solid #333; font-size:9px; color:#666; display:flex; align-items:center; justify-content:center;">
+                                Fila Siguiente (Sneak Peek)
+                            </div>
+                            <div id="cb-snip3-arrow" style="position:absolute; bottom:28px; left:50%; transform:translateX(-50%); background:rgba(20,20,20,0.9); border:1px solid rgba(255,255,255,0.2); color:#c9a84c; padding:3px 10px; border-radius:12px; font-size:10px; font-weight:bold;">
+                                ↓
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 4: Interacción de Tarjetas (Hover & Galería)
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>✨ 4. Interacción de Tarjetas (Hover & Galería)</h3>
+
+                    <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
+                        Efectos de Hover / Click en Tarjetas:
+                    </label>
+                    <div class="cb-vgrid cb-vgrid--4col" style="margin-bottom:20px;">
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="none" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'none'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⏹</span>
+                                <span class="cb-vcard-title">Sin Efecto</span>
+                            </div>
+                            <div class="cb-vcard-desc">Simple e instantáneo.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'lift_shadow' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="lift_shadow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'lift_shadow'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⬆️</span>
+                                <span class="cb-vcard-title">Elevación Suave</span>
+                            </div>
+                            <div class="cb-vcard-desc">La tarjeta flota sutilmente con sombra profunda.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'scale_image' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="scale_image" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'scale_image'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">🔍</span>
+                                <span class="cb-vcard-title">Zoom Imagen</span>
+                            </div>
+                            <div class="cb-vcard-desc">Zoom progresivo continuo sobre la foto.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'glow' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="glow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'glow'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">✨</span>
+                                <span class="cb-vcard-title">Resplandor Dorado</span>
+                            </div>
+                            <div class="cb-vcard-desc">Borde con resplandor dorado sutil.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'border_beam' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="border_beam" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'border_beam'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⚡</span>
+                                <span class="cb-vcard-title">Línea de Luz & Glow</span>
+                                <span class="cb-vcard-badge">Pro</span>
+                            </div>
+                            <div class="cb-vcard-desc">Resplandor con haz de luz brillante que recorre los 4 bordes continuamente.</div>
+                        </label>
+                    </div>
+
+                    <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
+                        Transición a la 2ª Foto del Producto:
+                    </label>
+                    <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:18px;">
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'crossfade' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="crossfade" <?php checked($d['catalogo_beta_gallery_transition'], 'crossfade'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">🌌</span>
+                                <span class="cb-vcard-title">Crossfade Apple</span>
+                            </div>
+                            <div class="cb-vcard-desc">Desvanecimiento elegante y suave.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'slide' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="slide" <?php checked($d['catalogo_beta_gallery_transition'], 'slide'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">↔️</span>
+                                <span class="cb-vcard-title">Slide Horizontal</span>
+                            </div>
+                            <div class="cb-vcard-desc">Estilo Zara/Asos, la 2ª foto entra deslizándose.</div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'zoom' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="zoom" <?php checked($d['catalogo_beta_gallery_transition'], 'zoom'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">💥</span>
+                                <span class="cb-vcard-title">Zoom & Swap</span>
+                            </div>
+                            <div class="cb-vcard-desc">Efecto dinámico editorial con escalado.</div>
+                        </label>
+                    </div>
+
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
+                        <div class="cb-admin-field">
+                            <label>Intervalo Auto-Galería (segundos)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_auto_gallery_interval]" onchange="updateCBPreview()">
+                                <option value="3" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 3); ?>>3 segundos (Rápido)</option>
+                                <option value="5" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 5); ?>>5 segundos (Recomendado)</option>
+                                <option value="8" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 8); ?>>8 segundos (Sutil)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enable_secondary_img]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_enable_secondary_img'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Activar 2ª foto en hover / touch</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_auto_gallery_desktop]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_auto_gallery_desktop'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Auto-Galería Desktop</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_gallery_dots]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_show_gallery_dots'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Mostrar circulitos indicadores de fotos (Galería Dots)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_auto_gallery_mobile]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_auto_gallery_mobile'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Auto-Galería Mobile</span>
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 4 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Prueba Interactivamente el Hover aquí (Posá el Mouse)</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; display:flex; justify-content:center; padding:20px;">
+                            <div id="cb-snip4-card" style="width:160px; background:#141414; border-radius:10px; overflow:hidden; transition:all 0.3s ease; cursor:pointer;" onmouseenter="this.classList.add('hover-test')" onmouseleave="this.classList.remove('hover-test')">
+                                <div style="width:100%; aspect-ratio:4/5; background:#1a1a2e; position:relative; overflow:hidden;">
+                                    <img id="cb-snip4-img1" src="https://images.unsplash.com/photo-1544441893-675973e31985?w=300&q=80" style="width:100%; height:100%; object-fit:cover; transition:all 0.4s ease; position:absolute; inset:0;">
+                                    <img id="cb-snip4-img2" src="https://images.unsplash.com/photo-1551028719-00167b16eac5?w=300&q=80" style="width:100%; height:100%; object-fit:cover; transition:all 0.4s ease; position:absolute; inset:0; opacity:0;">
+                                </div>
+                                <div style="padding:8px; text-align:center;">
+                                    <div style="font-size:11px; font-weight:bold; color:#fff;">Pasa el mouse aquí</div>
+                                    <div style="font-size:10px; color:#c9a84c;">Probar Hover & Galería</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 5: Animaciones de Texto & Plegado de Precios
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>💳 5. Animaciones de Texto & Plegado de Precios</h3>
+
+                    <!-- TOGGLE CRÍTICO DE MOSTRAR CUOTAS -->
+                    <div style="background: rgba(201, 168, 76, 0.08); border: 1px solid rgba(201, 168, 76, 0.3); border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_installments]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_show_installments'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label" style="font-weight:700; color:#fff; font-size:14px;">
+                                💳 Mostrar información de cuotas / pagos (Ej: 6 pagos de $15.238)
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Dirección de Plegado -->
+                    <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
+                        Dirección del Plegado de Precio / Cuotas:
+                    </label>
+                    <div class="cb-vgrid cb-vgrid--2col" style="margin-bottom:20px;">
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged') === 'unmerged_to_merged' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_price_fold_direction]" value="unmerged_to_merged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'unmerged_to_merged'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⬇️</span>
+                                <span class="cb-vcard-title">Desplegado ➔ Plegado (Normal)</span>
+                            </div>
+                            <div class="cb-vcard-desc">El precio empieza desplegado con las cuotas visibles y se pliega a un badge compacto tras el retraso.</div>
+                            <div class="cb-vcard-demo">
+                                <span style="color:#a8f0c6; font-weight:bold;">$89.000 (6 pagos)</span> ➔ <span style="color:#c9a84c;">$89.000</span>
+                            </div>
+                        </label>
+
+                        <label class="cb-vcard <?php echo ($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged') === 'merged_to_unmerged' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_price_fold_direction]" value="merged_to_unmerged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'merged_to_unmerged'); ?> onchange="updateCBPreview()">
+                            <div class="cb-vcard-header">
+                                <span class="cb-vcard-icon">⬆️</span>
+                                <span class="cb-vcard-title">Plegado ➔ Desplegado (Inverso)</span>
+                            </div>
+                            <div class="cb-vcard-desc">El precio empieza como un badge compacto y se despliega mostrando cuotas al scrollear o parar.</div>
+                            <div class="cb-vcard-demo">
+                                <span style="color:#c9a84c;">$89.000</span> ➔ <span style="color:#a8f0c6; font-weight:bold;">$89.000 (6 pagos)</span>
+                            </div>
+                        </label>
+                        </label>
+                    </div>
+
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
+                        <div class="cb-admin-field">
+                            <label>Retraso Plegado Precio (ms)</label>
+                            <input type="number" step="50" min="0" max="5000" name="koux_wc_sync_options[catalogo_beta_price_merge_delay]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_price_merge_delay'] ?? 600); ?>" onchange="updateCBPreview()">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Inactividad Despliegue (ms)</label>
+                            <input type="number" step="1000" min="1000" max="120000" name="koux_wc_sync_options[catalogo_beta_price_unmerge_timeout]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_price_unmerge_timeout'] ?? 20000); ?>" onchange="updateCBPreview()">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Duración Animación Texto (s)</label>
+                            <input type="number" step="0.05" min="0.1" max="3" name="koux_wc_sync_options[catalogo_beta_anim_duration]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_anim_duration'] ?? 0.45); ?>" onchange="updateCBPreview()">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Duración Animación Título (s)</label>
+                            <input type="number" step="0.1" min="0.2" max="5.0" name="koux_wc_sync_options[catalogo_beta_title_anim_duration]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_title_anim_duration'] ?? 1.2); ?>" onchange="updateCBPreview()">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Tiempo Pliegue Flechas Laterales (ms)</label>
+                            <input type="number" step="100" min="500" max="15000" name="koux_wc_sync_options[catalogo_beta_edge_collapse_timeout]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_edge_collapse_timeout'] ?? 2500); ?>" onchange="updateCBPreview()">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_title_overlay_anim]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_title_overlay_anim'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Animación del Título del Producto (superpuesto en foto a posición normal)</span>
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 5 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Plegado de Precios Simulados</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; padding:16px; border-radius:8px;">
+                            <div id="cb-snip5-box" style="background:#141414; padding:10px; border-radius:6px;">
+                                <div style="font-size:11px; color:#aaa;">Vista de Bloque de Precio:</div>
+                                <div id="cb-snip5-price" style="font-size:15px; font-weight:bold; color:#a8f0c6; margin-top:4px;">$89.000 <span style="font-size:10px; color:#aaa;">en Transferencia</span></div>
+                                <div id="cb-snip5-inst" style="font-size:11px; color:#FFD700; margin-top:2px;">6 pagos de $21.190 ($127.140)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 6: Tipografía & Escalas con Recuadro Aislado (Snippets)
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🔤 6. Tipografía & Aumentos % Desktop</h3>
+
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
+                        <div class="cb-admin-field">
+                            <label>Familia Tipográfica</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_font_family]" onchange="updateCBPreview()">
+                                <?php foreach ($fonts as $font_val => $font_label): ?>
+                                    <option value="<?php echo esc_attr($font_val); ?>" <?php selected($d['catalogo_beta_font_family'], $font_val); ?>>
+                                        <?php echo esc_html($font_label); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Peso del Título</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_font_weight_title]" onchange="updateCBPreview()">
+                                <?php foreach (['300' => 'Light 300', '400' => 'Regular 400', '500' => 'Medium 500', '600' => 'SemiBold 600', '700' => 'Bold 700', '800' => 'ExtraBold 800'] as $w => $wl): ?>
+                                    <option value="<?php echo esc_attr($w); ?>" <?php selected($d['catalogo_beta_font_weight_title'], $w); ?>>
+                                        <?php echo esc_html($wl); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Tamaño Título <span class="cb-range-val" id="cb-title-size-val"><?php echo esc_html($d['catalogo_beta_font_size_title']); ?>px</span></label>
+                            <input type="range" name="koux_wc_sync_options[catalogo_beta_font_size_title]"
+                                   min="10" max="24" step="1"
+                                   value="<?php echo esc_attr($d['catalogo_beta_font_size_title']); ?>"
+                                   oninput="document.getElementById('cb-title-size-val').textContent=this.value+'px'; updateCBPreview();">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Tamaño Precio <span class="cb-range-val" id="cb-price-size-val"><?php echo esc_html($d['catalogo_beta_font_size_price']); ?>px</span></label>
+                            <input type="range" name="koux_wc_sync_options[catalogo_beta_font_size_price]"
+                                   min="12" max="32" step="1"
+                                   value="<?php echo esc_attr($d['catalogo_beta_font_size_price']); ?>"
+                                   oninput="document.getElementById('cb-price-size-val').textContent=this.value+'px'; updateCBPreview();">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Border Radius Cards <span class="cb-range-val" id="cb-radius-val"><?php echo esc_html($d['catalogo_beta_border_radius']); ?>px</span></label>
+                            <input type="range" name="koux_wc_sync_options[catalogo_beta_border_radius]"
+                                   min="0" max="32" step="1"
+                                   value="<?php echo esc_attr($d['catalogo_beta_border_radius']); ?>"
+                                   oninput="document.getElementById('cb-radius-val').textContent=this.value+'px'; updateCBPreview();">
+                        </div>
+                    </div>
+
+                    <div style="border-top:1px solid #2d2d48; padding-top:16px; margin-top:16px;">
+                        <label style="color:#c9a84c; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:12px;">
+                            ⚙️ Aumentos Porcentuales Granulares en Desktop (respecto a Mobile):
+                        </label>
+                        <div class="cb-admin-grid">
+                            <div class="cb-admin-field">
+                                <label>Aumento Título Desktop <span class="cb-range-val" id="cb-scale-title-val">+<?php echo esc_html($d['catalogo_beta_scale_title_desktop'] ?? 40); ?>%</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_title_desktop]"
+                                       min="0" max="200" step="5"
+                                       value="<?php echo esc_attr($d['catalogo_beta_scale_title_desktop'] ?? 40); ?>"
+                                       oninput="document.getElementById('cb-scale-title-val').textContent='+'+this.value+'%'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Aumento Precio Desktop <span class="cb-range-val" id="cb-scale-price-val">+<?php echo esc_html($d['catalogo_beta_scale_price_desktop'] ?? 40); ?>%</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_price_desktop]"
+                                       min="0" max="200" step="5"
+                                       value="<?php echo esc_attr($d['catalogo_beta_scale_price_desktop'] ?? 40); ?>"
+                                       oninput="document.getElementById('cb-scale-price-val').textContent='+'+this.value+'%'; updateCBPreview();">
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Aumento Auxiliares Desktop <span class="cb-range-val" id="cb-scale-aux-val">+<?php echo esc_html($d['catalogo_beta_scale_aux_desktop'] ?? 40); ?>%</span></label>
+                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_aux_desktop]"
+                                       min="0" max="200" step="5"
+                                       value="<?php echo esc_attr($d['catalogo_beta_scale_aux_desktop'] ?? 40); ?>"
+                                       oninput="document.getElementById('cb-scale-aux-val').textContent='+'+this.value+'%'; updateCBPreview();">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 6 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Comparación Móvil vs Desktop</div>
+                        <div class="cb-snippet-preview" id="cb-snippet-card" style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                            <div style="background:#141414; padding:12px; border-radius:8px; border:1px solid #333;">
+                                <div style="font-size:9px; color:#888; text-transform:uppercase; margin-bottom:6px;">📱 En Dispositivos Móviles:</div>
+                                <div id="cb-snippet-name" style="color:var(--cb-text,#fff); font-family:var(--cb-font,sans-serif); font-size:var(--cb-fs-title,13px); font-weight:var(--cb-fw-title,600);">
+                                    Campera Puffer Matte
+                                </div>
+                                <div id="cb-snippet-price" style="color:var(--cb-price,#a8f0c6); font-family:var(--cb-font,sans-serif); font-size:var(--cb-fs-price,17px); font-weight:700; margin-top:2px;">
+                                    $89.000
+                                </div>
+                                <div id="cb-snippet-inst" style="color:var(--cb-installment,#FFD700); font-family:var(--cb-font,sans-serif); font-size:10px; margin-top:2px;">
+                                    6 pagos de $21.190
+                                </div>
+                            </div>
+                            <div style="background:#141414; padding:12px; border-radius:8px; border:1px solid #c9a84c;">
+                                <div style="font-size:9px; color:#c9a84c; text-transform:uppercase; margin-bottom:6px;">💻 En Desktop (con aumento %):</div>
+                                <div id="cb-snip6-dt-name" style="color:var(--cb-text,#fff); font-family:var(--cb-font,sans-serif); font-weight:var(--cb-fw-title,600);">
+                                    Campera Puffer Matte
+                                </div>
+                                <div id="cb-snip6-dt-price" style="color:var(--cb-price,#a8f0c6); font-family:var(--cb-font,sans-serif); font-weight:700; margin-top:2px;">
+                                    $89.000
+                                </div>
+                                <div id="cb-snip6-dt-inst" style="color:var(--cb-installment,#FFD700); font-family:var(--cb-font,sans-serif); margin-top:2px;">
+                                    6 pagos de $21.190
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 7: Paleta de Colores
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🎨 7. Paleta de Colores</h3>
+                    <div class="cb-admin-grid">
+                        <?php
+                        $color_fields = [
+                            'catalogo_beta_bg_color'            => 'Fondo principal',
+                            'catalogo_beta_card_bg'             => 'Fondo de tarjetas',
+                            'catalogo_beta_text_color'          => 'Texto principal',
+                            'catalogo_beta_accent_color'        => 'Acento / hover',
+                            'catalogo_beta_price_color'         => 'Precio efectivo',
+                            'catalogo_beta_installment_color'   => 'Cuotas',
+                            'catalogo_beta_initial_title_color' => 'Título animado (Color Inicial)',
+                            'catalogo_beta_final_title_color'   => 'Título animado (Color Final)',
+                            'catalogo_beta_header_bg'           => 'Fondo del header',
+                        ];
+                        foreach ($color_fields as $field => $label):
+                            $val = esc_attr($d[$field] ?? '#000000');
+                        ?>
+                        <div class="cb-admin-field">
+                            <label><?php echo esc_html($label); ?></label>
+                            <div class="cb-color-row">
+                                <input type="color"
+                                       value="<?php echo $val; ?>"
+                                       oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                       onchange="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text"
+                                       name="koux_wc_sync_options[<?php echo esc_attr($field); ?>]"
+                                       value="<?php echo $val; ?>"
+                                       maxlength="7"
+                                       oninput="this.previousElementSibling.value=this.value; updateCBPreview();"
+                                       style="width: 90px;">
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div style="text-align:right; margin-top:14px; margin-bottom:16px;">
+                        <button type="button" class="button" onclick="resetCBColors()" style="font-size:11px; color:#888;">
+                            ↺ Restaurar Colores Por Defecto
+                        </button>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Sección 7 -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Desglose Completo de Colores</div>
+                        <div id="cb-snip7-bg" style="background:#0a0a0a; padding:16px; border-radius:8px;">
+                            <div id="cb-snip7-header" style="background:#0a0a0a; padding:8px 12px; border-radius:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
+                                <span style="font-weight:bold; font-size:12px;">Header BG</span>
+                                <span id="cb-snip7-accent" style="font-size:10px; background:#c9a84c; color:#000; padding:2px 6px; border-radius:4px; font-weight:bold;">Acento Hover</span>
+                            </div>
+                            <div id="cb-snip7-card" style="background:#141414; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+                                <div id="cb-snip7-text" style="color:#ffffff; font-weight:600; font-size:13px;">Texto Principal de Producto</div>
+                                <div id="cb-snip7-price" style="color:#a8f0c6; font-weight:700; font-size:15px; margin-top:2px;">$89.000 (Precio Efectivo)</div>
+                                <div id="cb-snip7-inst" style="color:#FFD700; font-size:11px; margin-top:2px;">6 pagos de $21.190 (Cuotas)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     LIVE PREVIEW 2.0 (Device Simulator)
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <h3 style="margin:0; border:none; padding:0;">📱 Simulador Interactivo en Vivo (Device Simulator 2.0)</h3>
+                            <p style="color:#888; font-size:12px; margin:4px 0 0;">
+                                Mirá en tiempo real exactamente cómo se desplaza y ve el catálogo real antes de guardar tus cambios.
+                            </p>
+                        </div>
+                        <div class="cb-sim-toolbar">
+                            <button type="button" class="button button-primary cb-sim-btn active" id="cb-sim-btn-mobile" onclick="switchSimDevice('mobile')">
+                                📱 Móvil (390px)
+                            </button>
+                            <button type="button" class="button cb-sim-btn" id="cb-sim-btn-desktop" onclick="switchSimDevice('desktop')">
+                                💻 Desktop
+                            </button>
+                            <button type="button" class="button cb-sim-btn" onclick="restartSimScroll()">
+                                🔄 Reiniciar Scroll
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Simulator Frame -->
+                    <div class="cb-sim-outer">
+                        <div id="cb-sim-device" class="cb-sim-device cb-sim-mode--mobile">
+                            <div class="cb-sim-notch"></div>
+                            <div id="cb-sim-screen" class="cb-sim-screen">
+                                
+                                <!-- Header simulado -->
+                                <header class="cb-sim-header" id="cb-sim-header">
+                                    <div class="cb-sim-logo"><?php bloginfo('name'); ?></div>
+                                    <div class="cb-sim-cats" id="cb-sim-cats">
+                                        <button type="button" class="cb-sim-pill active">Todos</button>
+                                        <button type="button" class="cb-sim-pill">Camperas</button>
+                                        <button type="button" class="cb-sim-pill">Buzos</button>
+                                        <button type="button" class="cb-sim-pill">Remeras</button>
+                                    </div>
+                                </header>
+
+                                <!-- Catálogo snap-scroll simulado -->
+                                <main class="cb-sim-catalog" id="cb-sim-catalog">
+                                    
+                                    <!-- Fila 0 -->
+                                    <div class="cb-sim-row" data-row="0">
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1544441893-675973e31985?w=500&q=80" alt="Puffer Jacket">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&q=80" alt="Puffer Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Campera Puffer Matte</div>
+                                                <div class="cb-sim-price">$89.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $21.190</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=500&q=80" alt="Buzo Oversized">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1509631179647-0177331693ae?w=500&q=80" alt="Buzo Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Buzo Oversized Dark</div>
+                                                <div class="cb-sim-price">$64.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $15.238</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card cb-sim-card--extra">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&q=80" alt="Remera Heavy">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=500&q=80" alt="Remera Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Remera Boxy Heavyweight</div>
+                                                <div class="cb-sim-price">$38.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $9.047</div>
+                                            </div>
+                                        </article>
+                                    </div>
+
+                                    <!-- Fila 1 -->
+                                    <div class="cb-sim-row" data-row="1">
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=500&q=80" alt="Cargo Pants">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1517445312882-bc9910d016b7?w=500&q=80" alt="Cargo Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Pantalón Cargo Tactical</div>
+                                                <div class="cb-sim-price">$72.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $17.142</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=500&q=80" alt="Tapado Coat">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?w=500&q=80" alt="Tapado Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Tapado Wool Black</div>
+                                                <div class="cb-sim-price">$145.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $34.523</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card cb-sim-card--extra">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=500&q=80" alt="Musculosa Rib">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1503342394128-c104d54dba01?w=500&q=80" alt="Musculosa Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Musculosa Rib Essential</div>
+                                                <div class="cb-sim-price">$29.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $6.904</div>
+                                            </div>
+                                        </article>
+                                    </div>
+
+                                    <!-- Fila 2 -->
+                                    <div class="cb-sim-row" data-row="2">
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=500&q=80" alt="Jacket Denim">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?w=500&q=80" alt="Jacket Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Campera Denim Vintage</div>
+                                                <div class="cb-sim-price">$98.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $23.333</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=500&q=80" alt="T-Shirt Minimal">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&q=80" alt="T-Shirt Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Remera Minimal Core</div>
+                                                <div class="cb-sim-price">$32.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $7.619</div>
+                                            </div>
+                                        </article>
+
+                                        <article class="cb-sim-card cb-sim-card--extra">
+                                            <div class="cb-sim-img-wrap">
+                                                <img class="cb-sim-img cb-sim-img--primary" src="https://images.unsplash.com/photo-1608256246200-53e635b5b65f?w=500&q=80" alt="Short Athletic">
+                                                <img class="cb-sim-img cb-sim-img--secondary" src="https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=500&q=80" alt="Short Detail">
+                                                <div class="cb-sim-dots"><span></span><span></span></div>
+                                            </div>
+                                            <div class="cb-sim-info">
+                                                <div class="cb-sim-name">Short Nylon Tech</div>
+                                                <div class="cb-sim-price">$42.000</div>
+                                                <div class="cb-sim-inst">6 pagos de $10.000</div>
+                                            </div>
+                                        </article>
+                                    </div>
+
+                                </main>
+
+                                <!-- Indicador Flechas Simulador -->
+                                <div class="cb-sim-arrow" id="cb-sim-arrow">
+                                    <span id="cb-sim-arrow-inner">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                                    </span>
+                                </div>
+
+                                <div class="cb-sim-progress" id="cb-sim-progress">
+                                    <span class="active"></span><span></span><span></span>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <style>
+                /* Estilos integrados del Device Simulator 2.0 */
+                .cb-sim-toolbar { display: flex; gap: 8px; align-items: center; }
+                .cb-sim-btn { cursor: pointer; }
+                .cb-sim-btn.active { background: #2271b1 !important; color: #fff !important; border-color: #2271b1 !important; }
+
+                .cb-sim-outer {
+                    background: #111;
+                    padding: 24px 12px;
+                    border-radius: 12px;
+                    display: flex;
+                    justify-content: center;
+                    overflow: hidden;
+                    box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+                }
+
+                .cb-sim-device {
+                    position: relative;
+                    background: #000;
+                    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+                    transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1), height 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+                    margin: 0 auto;
+                }
+                .cb-sim-mode--mobile {
+                    width: 390px;
+                    height: 660px;
+                    border-radius: 36px;
+                    border: 10px solid #222;
+                }
+                .cb-sim-mode--desktop {
+                    width: 100%;
+                    max-width: 780px;
+                    height: 560px;
+                    border-radius: 12px;
+                    border: 2px solid #333;
+                }
+
+                .cb-sim-notch { display: none; }
+                .cb-sim-mode--mobile .cb-sim-notch {
+                    display: block;
+                    position: absolute;
+                    top: 6px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 90px;
+                    height: 18px;
+                    background: #222;
+                    border-radius: 10px;
+                    z-index: 100;
+                }
+
+                .cb-sim-screen {
+                    width: 100%;
+                    height: 100%;
+                    background: var(--cb-bg, #0a0a0a);
+                    color: var(--cb-text, #fff);
+                    font-family: var(--cb-font, sans-serif);
+                    position: relative;
+                    overflow: hidden;
+                    display: flex;
+                    flex-direction: column;
+                    border-radius: inherit;
+                }
+
+                .cb-sim-header {
+                    height: 48px;
+                    background: var(--cb-header-bg, #0a0a0a);
+                    display: flex;
+                    align-items: center;
+                    padding: 0 12px;
+                    gap: 10px;
+                    z-index: 10;
+                    border-bottom: 1px solid rgba(255,255,255,0.06);
+                    flex-shrink: 0;
+                }
+                .cb-sim-logo { font-weight: 700; font-size: 13px; letter-spacing: 1px; }
+                .cb-sim-cats { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+                .cb-sim-pill {
+                    background: rgba(255,255,255,0.08);
+                    border: none;
+                    color: #fff;
+                    font-size: 10px;
+                    padding: 3px 8px;
+                    border-radius: 12px;
+                    white-space: nowrap;
+                    cursor: pointer;
+                }
+                .cb-sim-pill.active { background: var(--cb-accent, #c9a84c); color: #000; font-weight: 600; }
+
+                .cb-sim-catalog {
+                    flex: 1;
+                    overflow-y: auto;
+                    scroll-snap-type: y mandatory;
+                    scroll-behavior: smooth;
+                    position: relative;
+                }
+
+                .cb-sim-row {
+                    scroll-snap-align: start;
+                    scroll-snap-stop: always;
+                    height: calc(((100% - 48px) / var(--cb-rows-mb, 1)) * var(--cb-peek-factor, 0.94));
+                    max-height: calc(((100% - 48px) / var(--cb-rows-mb, 1)) * var(--cb-peek-factor, 0.94));
+                    display: grid;
+                    grid-template-columns: repeat(var(--cb-cols-mb, 2), 1fr);
+                    grid-auto-rows: 1fr;
+                    gap: 6px;
+                    padding: 6px;
+                    align-items: stretch;
+                    box-sizing: border-box;
+                    overflow: hidden;
+                }
+                .cb-sim-mode--desktop .cb-sim-row {
+                    grid-template-columns: repeat(var(--cb-cols, 3), 1fr);
+                    height:     calc(((100% - 48px) / var(--cb-rows-dt, 1)) * var(--cb-peek-factor, 0.94));
+                    max-height: calc(((100% - 48px) / var(--cb-rows-dt, 1)) * var(--cb-peek-factor, 0.94));
+                }
+
+                .cb-sim-card--extra { display: flex; }
+
+                .cb-sim-card {
+                    background: var(--cb-card-bg, #141414);
+                    border-radius: var(--cb-radius, 10px);
+                    overflow: hidden;
+                    display: flex;
+                    flex-direction: column;
+                    position: relative;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                    min-height: 0;
+                    height: 100%;
+                }
+                .cb-sim-img-wrap {
+                    position: relative;
+                    flex: 1 1 0;
+                    min-height: 0;
+                    aspect-ratio: var(--cb-img-ratio, 4/5);
+                    max-height: 100%;
+                    max-width: 100%;
+                    width: auto;
+                    align-self: center;
+                    overflow: hidden;
+                    background: var(--cb-img-bg, #1a1a2e);
+                }
+                .cb-sim-img {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: var(--cb-img-fit, cover);
+                    object-position: center center;
+                    display: block;
+                    transition: transform 0.4s ease, opacity 0.4s ease;
+                }
+                .cb-sim-img--primary { position: absolute; inset: 0; z-index: 1; }
+                .cb-sim-img--secondary { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; }
+
+                .cb-sim-dots {
+                    position: absolute;
+                    bottom: 4px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    display: flex;
+                    gap: 3px;
+                    z-index: 3;
+                }
+                .cb-sim-dots span { width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+                .cb-sim-dots span:first-child { background: #fff; }
+
+                /* Transiciones de 2da Foto */
+                .cb-gal-crossfade.cb-sim-card:hover .cb-sim-img--secondary,
+                .cb-gal-crossfade.cb-sim-card.active-touch .cb-sim-img--secondary { opacity: 1; transform: scale(1.02); }
+
+                .cb-gal-slide .cb-sim-img--secondary { opacity: 1; transform: translateX(100%); }
+                .cb-gal-slide.cb-sim-card:hover .cb-sim-img--secondary,
+                .cb-gal-slide.cb-sim-card.active-touch .cb-sim-img--secondary { transform: translateX(0); }
+
+                .cb-gal-zoom .cb-sim-img--secondary { transform: scale(1.15); opacity: 0; }
+                .cb-gal-zoom.cb-sim-card:hover .cb-sim-img--primary { transform: scale(0.92); opacity: 0.3; }
+                .cb-gal-zoom.cb-sim-card:hover .cb-sim-img--secondary { opacity: 1; transform: scale(1); }
+
+                .cb-sim-info {
+                    padding: 8px;
+                    flex: 0 0 auto;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: flex-end;
+                    text-align: var(--cb-text-align, left);
+                    background: linear-gradient(to bottom, transparent 0%, var(--cb-card-bg, #141414) 100%);
+                }
+                .cb-sim-name {
+                    font-size: var(--cb-fs-title, 13px);
+                    font-weight: var(--cb-fw-title, 600);
+                    color: var(--cb-text, #fff);
+                    margin-bottom: 2px;
+                    line-height: 1.2;
+                }
+                .cb-sim-price {
+                    font-size: var(--cb-fs-price, 17px);
+                    font-weight: 700;
+                    color: var(--cb-price, #a8f0c6);
+                }
+                .cb-sim-inst {
+                    font-size: 10px;
+                    color: var(--cb-installment, #FFD700);
+                    margin-top: 1px;
+                }
+
+                .cb-sim-arrow {
+                    position: absolute;
+                    bottom: 12px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    z-index: 20;
+                    cursor: pointer;
+                    background: rgba(20,20,20,0.85);
+                    backdrop-filter: blur(8px);
+                    border: 1px solid rgba(255,255,255,0.15);
+                    color: var(--cb-accent, #c9a84c);
+                    padding: 5px 10px;
+                    border-radius: 16px;
+                    font-size: 10px;
+                    font-weight: 600;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    transition: opacity 0.3s ease;
+                    animation: cb-sim-bounce 2s infinite ease-in-out;
+                }
+                .cb-sim-arrow.hidden { opacity: 0; pointer-events: none; }
+                @keyframes cb-sim-bounce {
+                    0%, 100% { transform: translateX(-50%) translateY(0); }
+                    50% { transform: translateX(-50%) translateY(-4px); }
+                }
+
+                .cb-sim-progress {
+                    position: absolute;
+                    right: 6px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                    z-index: 20;
+                }
+                .cb-sim-progress span { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,0.3); }
+                .cb-sim-progress span.active { background: var(--cb-accent, #c9a84c); transform: scale(1.4); }
+                
+                /* Helper para prueba de hover en Snippet 4 */
+                #cb-snip4-card.hover-test {
+                    transform: translateY(-4px);
+                }
+                #cb-snip4-card.hover-test #cb-snip4-img1 { opacity: 0; transform: scale(0.95); }
+                #cb-snip4-card.hover-test #cb-snip4-img2 { opacity: 1; transform: scale(1); }
+                </style>
+
+                <div style="text-align:center; margin-top:24px;">
+                    <button type="submit" class="cb-save-btn">💾 Guardar Todos los Ajustes del Catálogo</button>
+                </div>
+            </form>
+        </div>
+
+        <script>
+        // Función para seleccionar tarjeta visual (.cb-vcard)
+        function selectVCard(cardEl) {
+            const radio = cardEl.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+                const grid = cardEl.closest('.cb-vgrid');
+                if (grid) {
+                    grid.querySelectorAll('.cb-vcard').forEach(c => c.classList.remove('active'));
+                }
+                cardEl.classList.add('active');
+                updateCBPreview();
+            }
+        }
+
+        // Sync color pickers bidireccional
+        document.querySelectorAll('.cb-color-row').forEach(row => {
+            const [picker, text] = row.querySelectorAll('input');
+            if (picker && text) {
+                picker.addEventListener('input', () => { text.value = picker.value; updateCBPreview(); });
+                text.addEventListener('input', () => {
+                    if (/^#[0-9a-fA-F]{6}$/.test(text.value)) picker.value = text.value;
+                    updateCBPreview();
+                });
+            }
+        });
+
+        // Escucha universal en el formulario
+        document.getElementById('cb-admin-form')?.addEventListener('change', updateCBPreview);
+        document.getElementById('cb-admin-form')?.addEventListener('input', updateCBPreview);
+
+        function getFieldVal(name) {
+            const el = document.querySelector(`[name="koux_wc_sync_options[${name}]"]:checked`) ||
+                       document.querySelector(`[name="koux_wc_sync_options[${name}]"]`);
+            return el ? el.value : '';
+        }
+
+        function switchSimDevice(mode) {
+            const dev = document.getElementById('cb-sim-device');
+            const btnMob = document.getElementById('cb-sim-btn-mobile');
+            const btnDt  = document.getElementById('cb-sim-btn-desktop');
+
+            if (mode === 'mobile') {
+                dev.className = 'cb-sim-device cb-sim-mode--mobile';
+                btnMob.classList.add('active', 'button-primary');
+                btnDt.classList.remove('active', 'button-primary');
+            } else {
+                dev.className = 'cb-sim-device cb-sim-mode--desktop';
+                btnDt.classList.add('active', 'button-primary');
+                btnMob.classList.remove('active', 'button-primary');
+            }
+            updateCBPreview();
+        }
+
+        function restartSimScroll() {
+            const catalog = document.getElementById('cb-sim-catalog');
+            if (catalog) catalog.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        let simObserver;
+        function initSimObserver() {
+            const catalog = document.getElementById('cb-sim-catalog');
+            if (!catalog) return;
+            if (simObserver) simObserver.disconnect();
+
+            const rows = catalog.querySelectorAll('.cb-sim-row');
+            const dots = document.querySelectorAll('#cb-sim-progress span');
+            const arrow = document.getElementById('cb-sim-arrow');
+
+            simObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting && entry.intersectionRatio > 0.4) {
+                        const rowIdx = parseInt(entry.target.dataset.row, 10);
+                        rows.forEach(r => r.classList.remove('cb-sim-row--active'));
+                        entry.target.classList.add('cb-sim-row--active');
+
+                        dots.forEach((d, i) => d.classList.toggle('active', i === rowIdx));
+                        if (arrow) {
+                            if (rowIdx > 0) arrow.classList.add('hidden');
+                            else arrow.classList.remove('hidden');
+                        }
+                    }
+                });
+            }, { root: catalog, threshold: 0.4 });
+
+            rows.forEach(r => simObserver.observe(r));
+        }
+
+        function updateCBPreview() {
+            const screen = document.getElementById('cb-sim-screen');
+            if (!screen) return;
+
+            const bg       = getFieldVal('catalogo_beta_card_bg')          || '#141414';
+            const text     = getFieldVal('catalogo_beta_text_color')        || '#ffffff';
+            const price    = getFieldVal('catalogo_beta_price_color')       || '#a8f0c6';
+            const inst     = getFieldVal('catalogo_beta_installment_color') || '#FFD700';
+            const accent   = getFieldVal('catalogo_beta_accent_color')      || '#c9a84c';
+            const font     = getFieldVal('catalogo_beta_font_family')       || 'Inter';
+            const weight   = getFieldVal('catalogo_beta_font_weight_title') || '600';
+            const titleSz  = getFieldVal('catalogo_beta_font_size_title')   || '13';
+            const priceSz  = getFieldVal('catalogo_beta_font_size_price')   || '17';
+            const radius   = getFieldVal('catalogo_beta_border_radius')     || '10';
+            const mainBg   = getFieldVal('catalogo_beta_bg_color')          || '#0a0a0a';
+            const headerBg = getFieldVal('catalogo_beta_header_bg')        || '#0a0a0a';
+            const imgBg    = getFieldVal('catalogo_beta_image_bg')          || '#1a1a2e';
+            const imgFit   = getFieldVal('catalogo_beta_image_fit')         || 'cover';
+            const txtAlign = getFieldVal('catalogo_beta_text_align')        || 'left';
+            const arrowSt  = getFieldVal('catalogo_beta_scroll_arrow_style')  || 'minimal';
+            const textAnim = getFieldVal('catalogo_beta_text_animation')      || 'slide_fade';
+            const galTrans = getFieldVal('catalogo_beta_gallery_transition')  || 'crossfade';
+            const colsDt   = getFieldVal('catalogo_beta_columns_desktop')     || '3';
+            const colsMb   = getFieldVal('catalogo_beta_columns_mobile')      || '2';
+            const rowsDt   = getFieldVal('catalogo_beta_rows_desktop')        || '1';
+            const rowsMb   = getFieldVal('catalogo_beta_rows_mobile')         || '1';
+            const design   = getFieldVal('catalogo_beta_design')              || 'minimal';
+            const foldDir  = getFieldVal('catalogo_beta_price_fold_direction')|| 'unmerged_to_merged';
+            const scaleT   = parseInt(getFieldVal('catalogo_beta_scale_title_desktop') || '40', 10);
+            const scaleP   = parseInt(getFieldVal('catalogo_beta_scale_price_desktop') || '40', 10);
+            const scaleA   = parseInt(getFieldVal('catalogo_beta_scale_aux_desktop')   || '40', 10);
+
+            const showArrow = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_scroll_arrow]"]')?.checked;
+            const showInst  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_installments]"]')?.checked;
+            const showCats  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_category_filter]"]')?.checked;
+            const secImgEn  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_enable_secondary_img]"]')?.checked;
+
+            let imgRatio = getFieldVal('catalogo_beta_image_ratio') || '4/5';
+            if (imgRatio === 'auto') imgRatio = '4/5';
+
+            // ─── ACTUALIZAR VISTAS PREVIAS CONTEXTUALES DE LAS 7 SECCIONES ───
+
+            // Snippet 1: Aspect Ratio, Image Fit, Background & Align
+            const snip1Wrap1 = document.getElementById('cb-snip1-img-wrap');
+            const snip1Wrap2 = document.getElementById('cb-snip1-img-wrap2');
+            const snip1Img1  = document.getElementById('cb-snip1-img');
+            const snip1Img2  = document.getElementById('cb-snip1-img2');
+            const snip1Info1 = document.getElementById('cb-snip1-info');
+            const snip1Info2 = document.getElementById('cb-snip1-info2');
+            const snip1Cats  = document.getElementById('cb-snip1-cats');
+            if (snip1Wrap1 && snip1Wrap2) {
+                snip1Wrap1.style.aspectRatio = imgRatio;
+                snip1Wrap2.style.aspectRatio = imgRatio;
+                snip1Wrap1.style.background = imgBg;
+                snip1Wrap2.style.background = imgBg;
+            }
+            if (snip1Img1 && snip1Img2) {
+                snip1Img1.style.objectFit = imgFit;
+                snip1Img2.style.objectFit = imgFit;
+            }
+            if (snip1Info1 && snip1Info2) {
+                snip1Info1.style.textAlign = txtAlign;
+                snip1Info2.style.textAlign = txtAlign;
+            }
+            if (snip1Cats) snip1Cats.style.display = showCats ? 'flex' : 'none';
+
+            // Snippet 2: Variante de Diseño
+            const bEdit = document.getElementById('cb-snip2-badge-edit');
+            const bBrut = document.getElementById('cb-snip2-badge-brut');
+            if (bEdit && bBrut) {
+                bEdit.style.display = (design === 'editorial' && showInst) ? 'block' : 'none';
+                bBrut.style.display = (design === 'brutalist') ? 'block' : 'none';
+            }
+
+            // Snippet 3: Flechas & Sneak Peek
+            const snip3Arrow = document.getElementById('cb-snip3-arrow');
+            if (snip3Arrow) {
+                snip3Arrow.style.display = showArrow ? 'block' : 'none';
+                if (arrowSt === 'pill') snip3Arrow.innerHTML = 'Deslizá ↓';
+                else if (arrowSt === 'chevron') snip3Arrow.innerHTML = '︾';
+                else snip3Arrow.innerHTML = '↓';
+            }
+
+            // Snippet 5: Plegado de Precios & Texto
+            const snip5Price = document.getElementById('cb-snip5-price');
+            const snip5Inst  = document.getElementById('cb-snip5-inst');
+            if (snip5Price && snip5Inst) {
+                snip5Inst.style.display = showInst ? 'block' : 'none';
+                if (foldDir === 'merged_to_unmerged') {
+                    snip5Price.innerHTML = '$89.000 <span style="font-size:9px; background:#c9a84c; color:#000; padding:2px 4px; border-radius:3px;">Plegado Inicial</span>';
+                } else {
+                    snip5Price.innerHTML = '$89.000 <span style="font-size:10px; color:#aaa;">en Transferencia (Desplegado)</span>';
+                }
+            }
+
+            // Snippet 6: Comparativo Escalas Desktop vs Mobile
+            const dtName = document.getElementById('cb-snip6-dt-name');
+            const dtPrice = document.getElementById('cb-snip6-dt-price');
+            const dtInst = document.getElementById('cb-snip6-dt-inst');
+            if (dtName && dtPrice && dtInst) {
+                const titleBase = parseInt(titleSz, 10);
+                const priceBase = parseInt(priceSz, 10);
+                dtName.style.fontSize = Math.round(titleBase * (1 + scaleT / 100)) + 'px';
+                dtPrice.style.fontSize = Math.round(priceBase * (1 + scaleP / 100)) + 'px';
+                dtInst.style.fontSize = Math.round(10 * (1 + scaleA / 100)) + 'px';
+                dtInst.style.display = showInst ? 'block' : 'none';
+            }
+
+            // Snippet 7: Desglose Completo de Colores
+            const snip7Bg     = document.getElementById('cb-snip7-bg');
+            const snip7Head   = document.getElementById('cb-snip7-header');
+            const snip7Card   = document.getElementById('cb-snip7-card');
+            const snip7Text   = document.getElementById('cb-snip7-text');
+            const snip7Price  = document.getElementById('cb-snip7-price');
+            const snip7Inst   = document.getElementById('cb-snip7-inst');
+            const snip7Accent = document.getElementById('cb-snip7-accent');
+
+            if (snip7Bg)     snip7Bg.style.background = mainBg;
+            if (snip7Head)   snip7Head.style.background = headerBg;
+            if (snip7Card)   snip7Card.style.background = bg;
+            if (snip7Text)   snip7Text.style.color = text;
+            if (snip7Price)  snip7Price.style.color = price;
+            if (snip7Inst)   { snip7Inst.style.color = inst; snip7Inst.style.display = showInst ? 'block' : 'none'; }
+            if (snip7Accent) snip7Accent.style.background = accent;
+
+            // Inyectar variables CSS al simulador principal
+            screen.style.setProperty('--cb-bg', mainBg);
+            screen.style.setProperty('--cb-card-bg', bg);
+            screen.style.setProperty('--cb-text', text);
+            screen.style.setProperty('--cb-accent', accent);
+            screen.style.setProperty('--cb-price', price);
+            screen.style.setProperty('--cb-installment', inst);
+            screen.style.setProperty('--cb-header-bg', headerBg);
+            screen.style.setProperty('--cb-font', `'${font}', -apple-system, sans-serif`);
+            screen.style.setProperty('--cb-fw-title', weight);
+            screen.style.setProperty('--cb-fs-title', titleSz + 'px');
+            screen.style.setProperty('--cb-fs-price', priceSz + 'px');
+            screen.style.setProperty('--cb-radius', radius + 'px');
+            screen.style.setProperty('--cb-img-ratio', imgRatio);
+            screen.style.setProperty('--cb-img-fit', imgFit);
+            screen.style.setProperty('--cb-img-bg', imgBg);
+            screen.style.setProperty('--cb-text-align', txtAlign);
+            screen.style.setProperty('--cb-cols', colsDt);
+            screen.style.setProperty('--cb-cols-mb', colsMb);
+            screen.style.setProperty('--cb-rows-dt', rowsDt);
+            screen.style.setProperty('--cb-rows-mb', rowsMb);
+
+            // Toggle elementos de visibilidad
+            const headerCats = document.getElementById('cb-sim-cats');
+            if (headerCats) headerCats.style.display = showCats ? 'flex' : 'none';
+
+            screen.querySelectorAll('.cb-sim-inst').forEach(el => {
+                el.style.display = showInst ? 'block' : 'none';
+            });
+
+            // Flecha indicadora
+            const arrowEl = document.getElementById('cb-sim-arrow');
+            const arrowInner = document.getElementById('cb-sim-arrow-inner');
+            if (arrowEl && arrowInner) {
+                if (!showArrow) {
+                    arrowEl.style.display = 'none';
+                } else {
+                    arrowEl.style.display = 'flex';
+                    if (arrowSt === 'pill') {
+                        arrowInner.innerHTML = '<span>Deslizá para explorar</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
+                    } else if (arrowSt === 'chevron') {
+                        arrowInner.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 13l5 5 5-5M7 6l5 5 5-5"/></svg>';
+                    } else {
+                        arrowInner.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
+                    }
+                }
+            }
+
+            // Aplicar clases de animación y galería a cards simuladas
+            screen.querySelectorAll('.cb-sim-card').forEach(card => {
+                card.className = `cb-sim-card cb-anim-${textAnim} cb-gal-${galTrans}` + (card.classList.contains('cb-sim-card--extra') ? ' cb-sim-card--extra' : '');
+                
+                const secImg = card.querySelector('.cb-sim-img--secondary');
+                const dots = card.querySelector('.cb-sim-dots');
+                if (secImg) secImg.style.display = secImgEn ? 'block' : 'none';
+                if (dots) dots.style.display = secImgEn ? 'flex' : 'none';
+            });
+        }
+
+        function resetCBColors() {
+            const defaults = {
+                'catalogo_beta_bg_color':          '#0a0a0a',
+                'catalogo_beta_card_bg':           '#141414',
+                'catalogo_beta_text_color':        '#ffffff',
+                'catalogo_beta_accent_color':      '#c9a84c',
+                'catalogo_beta_price_color':       '#a8f0c6',
+                'catalogo_beta_installment_color': '#FFD700',
+                'catalogo_beta_title_overlay_color': '#FFD700',
+                'catalogo_beta_initial_title_color': '#FFD700',
+                'catalogo_beta_final_title_color':   '#FFFFFF',
+                'catalogo_beta_header_bg':         '#0a0a0a',
+                'catalogo_beta_image_bg':          '#1a1a2e',
+            };
+            Object.entries(defaults).forEach(([key, val]) => {
+                const row = document.querySelector(`[name="koux_wc_sync_options[${key}]"]`);
+                if (row) {
+                    row.value = val;
+                    const picker = row.previousElementSibling;
+                    if (picker && picker.type === 'color') picker.value = val;
+                }
+            });
+            updateCBPreview();
+        }
+
+        // Click en flecha simulador -> scroll a fila 1
+        document.getElementById('cb-sim-arrow')?.addEventListener('click', () => {
+            const catalog = document.getElementById('cb-sim-catalog');
+            const rows = catalog?.querySelectorAll('.cb-sim-row');
+            if (rows && rows[1]) {
+                rows[1].scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+
+        // Init observer y preview en load
+        document.addEventListener('DOMContentLoaded', () => {
+            initSimObserver();
+            updateCBPreview();
+        });
+        if (document.readyState !== 'loading') {
+            initSimObserver();
+            updateCBPreview();
+        }
+        </script>
+        <?php
+    }
+}

@@ -622,6 +622,26 @@ class TopeMonotributo(models.Model):
     vigente_hasta = models.DateField(
         null=True, blank=True, verbose_name='Vigente hasta',
     )
+    impuesto_integrado = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Impuesto integrado',
+    )
+    aportes_sipa = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Aportes SIPA',
+    )
+    aportes_obra_social = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Aportes Obra Social',
+    )
+    total_cuota_bienes = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Total cuota mensual (bienes)',
+    )
+    total_cuota_servicios = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        verbose_name='Total cuota mensual (servicios)',
+    )
 
     class Meta:
         verbose_name = 'Tope Monotributo'

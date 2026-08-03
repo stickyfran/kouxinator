@@ -55,6 +55,9 @@ urlpatterns = [
     # Importar Retenciones (Fase 4)
     path('importar-retenciones/', views.importar_retenciones, name='importar_retenciones'),
 
+    # Escalas y Topes Monotributo
+    path('topes-monotributo/', views.topes_monotributo, name='topes_monotributo'),
+
     # Conciliación automática (Fase 4)
     path('conciliar/', views.conciliar_retenciones_view, name='conciliar_retenciones'),
     path('marcar-aplicadas/', views.marcar_aplicadas_view, name='marcar_aplicadas'),

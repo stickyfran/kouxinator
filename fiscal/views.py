@@ -1269,3 +1269,54 @@ def marcar_aplicadas_view(request):
         messages.info(request, f'No hay retenciones pendientes para el período {periodo}.')
 
     return redirect('fiscal:dashboard')
+
+
+# ═══════════════════════════════════════════════════════════════
+# Escalas y Topes de Monotributo (Fase 6)
+# ═══════════════════════════════════════════════════════════════
+
+@login_required
+@permiso_required('fiscal.ver')
+def topes_monotributo(request):
+    """Muestra y permite actualizar las escalas y topes vigentes del Monotributo."""
+    from fiscal.models import TopeMonotributo
+    from fiscal.services.monotributo import obtener_datos_monotributo
+
+    if request.method == 'POST' and request.user.has_perm('fiscal.configurar'):
+        categoria = request.POST.get('categoria', '').upper().strip()
+        tope_bienes = request.POST.get('tope_anual_bienes', '0')
+        tope_servicios = request.POST.get('tope_anual_servicios', '0')
+        impuesto = request.POST.get('impuesto_integrado', '0')
+        sipa = request.POST.get('aportes_sipa', '0')
+        obra_social = request.POST.get('aportes_obra_social', '0')
+        fecha_str = request.POST.get('vigente_desde', '')
+
+        try:
+            vigente_desde = parse_date(fecha_str) or timezone.now().date()
+            TopeMonotributo.objects.update_or_create(
+                categoria=categoria,
+                vigente_desde=vigente_desde,
+                defaults={
+                    'tope_anual_bienes': Decimal(tope_bienes),
+                    'tope_anual_servicios': Decimal(tope_servicios),
+                    'impuesto_integrado': Decimal(impuesto),
+                    'aportes_sipa': Decimal(sipa),
+                    'aportes_obra_social': Decimal(obra_social),
+                    'total_cuota_bienes': Decimal(impuesto) + Decimal(sipa) + Decimal(obra_social),
+                    'total_cuota_servicios': Decimal(impuesto) + Decimal(sipa) + Decimal(obra_social),
+                }
+            )
+            messages.success(request, f'Escala Categoría {categoria} actualizada correctamente.')
+        except Exception as e:
+            messages.error(request, f'Error al guardar la escala: {e}')
+
+        return redirect('fiscal:topes_monotributo')
+
+    topes = TopeMonotributo.objects.all().order_by('-vigente_desde', 'categoria')
+    monotributo_data = obtener_datos_monotributo()
+
+    return render(request, 'fiscal/topes_monotributo.html', {
+        'topes': topes,
+        'monotributo_data': monotributo_data,
+    })
+

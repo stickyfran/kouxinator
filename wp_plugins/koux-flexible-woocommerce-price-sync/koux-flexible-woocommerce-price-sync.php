@@ -32,6 +32,7 @@ require_once __DIR__ . '/includes/class-stats-webhook.php';
 require_once __DIR__ . '/includes/class-invoice-admin.php';
 require_once __DIR__ . '/includes/class-prompt-generator.php';
 require_once __DIR__ . '/includes/class-uruguay.php';
+require_once __DIR__ . '/includes/class-catalogo-beta.php';
 
 class KouxFlexible_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
@@ -114,7 +115,7 @@ class KouxFlexible_WC_Integration {
             }
             if (!empty($pricing_opts['pricing_enable_frontend'])) {
                 add_filter('woocommerce_get_price_html', [__CLASS__, 'pricing_format_price_html'], 999, 2);
-                add_action('wp_enqueue_scripts', [__CLASS__, 'pricing_enqueue_styles']);
+                add_action('wp_head', [__CLASS__, 'pricing_enqueue_styles']);
                 add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
             }
         }
@@ -165,6 +166,9 @@ class KouxFlexible_WC_Integration {
         // ── Uruguay Admin (snapshot timeline + rollback) ──
         add_action('parse_request', [__CLASS__, 'uruguay_admin_redirect'], 3);
         add_filter('template_include', [__CLASS__, 'uruguay_admin_template'], 101);
+
+        // ── Catálogo Beta (snap-scroll catalog) ──
+        Koux_Catalogo_Beta::init();
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -384,6 +388,7 @@ class KouxFlexible_WC_Integration {
             'swatches_selected_bg_color'   => '#00d4aa',
             'swatches_selected_text_color' => '#000000',
             'swatches_hover_bg_color'      => '#3d3d5c',
+            'swatches_hover_text_color'    => '#000000',
             'swatches_border_radius'       => '30px',
             'swatches_font_size'           => '14px',
             'swatches_padding'             => '8px 18px',
@@ -398,7 +403,7 @@ class KouxFlexible_WC_Integration {
             'whatsapp_size'                => 56,
             'whatsapp_delay'               => 3,
             'whatsapp_mobile_only'         => false,
-        ];
+        ] + Koux_Catalogo_Beta::default_options();
     }
 
     public static function sanitize_options($opts) {
@@ -507,6 +512,7 @@ class KouxFlexible_WC_Integration {
         $clean['swatches_selected_bg_color']   = sanitize_hex_color($opts['swatches_selected_bg_color'] ?? '#00d4aa') ?: '#00d4aa';
         $clean['swatches_selected_text_color'] = sanitize_hex_color($opts['swatches_selected_text_color'] ?? '#000000') ?: '#000000';
         $clean['swatches_hover_bg_color']      = sanitize_hex_color($opts['swatches_hover_bg_color'] ?? '#3d3d5c') ?: '#3d3d5c';
+        $clean['swatches_hover_text_color']    = sanitize_hex_color($opts['swatches_hover_text_color'] ?? '#000000') ?: '#000000';
         $clean['swatches_border_radius']       = sanitize_text_field(trim($opts['swatches_border_radius'] ?? '30px'));
         $clean['swatches_font_size']           = sanitize_text_field(trim($opts['swatches_font_size'] ?? '14px'));
         $clean['swatches_padding']             = sanitize_text_field(trim($opts['swatches_padding'] ?? '8px 18px'));
@@ -534,6 +540,9 @@ class KouxFlexible_WC_Integration {
             }
         }
         $clean['whatsapp_exclude_pages'] = implode("\n", $cleaned);
+
+        // ── Catálogo Beta ──
+        Koux_Catalogo_Beta::sanitize_into($clean, $opts);
 
         return $clean;
     }
@@ -2282,7 +2291,10 @@ class KouxFlexible_WC_Integration {
                    💬 WhatsApp</a>
                 <a href="?page=koux-flexible-sync&tab=uruguay"
                    class="nav-tab <?php echo $active_tab === 'uruguay' ? 'nav-tab-active' : ''; ?>">
-                   🧥 Uruguay</a>
+                    🧥 Uruguay</a>
+                 <a href="?page=koux-flexible-sync&tab=catalogo"
+                    class="nav-tab <?php echo $active_tab === 'catalogo' ? 'nav-tab-active' : ''; ?>">
+                    🛍️ Catálogo Beta</a>
             </nav>
 
            <?php if ($active_tab === 'sync'): ?>
@@ -2305,6 +2317,8 @@ class KouxFlexible_WC_Integration {
                <?php self::render_whatsapp_tab($opts); ?>
            <?php elseif ($active_tab === 'uruguay'): ?>
                <?php self::render_uruguay_tab(); ?>
+           <?php elseif ($active_tab === 'catalogo'): ?>
+               <?php Koux_Catalogo_Beta::render_settings_tab($opts); ?>
            <?php else: ?>
                <?php self::render_tracking_tab($opts); ?>
            <?php endif; ?>
@@ -3659,11 +3673,11 @@ class KouxFlexible_WC_Integration {
             '<span class="woocommerce-Price-amount amount" style="display: block;">
                 <span class="full-price-row" style="display: block; margin-bottom: 4px;">
                     <strong style="color: %s !important; font-weight: 700 !important; font-size: 24px;">%s%s</strong>
-                    <span style="font-size: 16px; font-weight: 400; color: %s;">%s</span>
+                    <span class="koux-cash-label" style="font-size: 16px; font-weight: 400; color: %s;">%s</span>
                 </span>
                 <span class="installment-info-row" style="display: block; font-size: 16px;">
                     <strong style="color: %s !important; font-weight: 700 !important;">%d %s %s%s</strong>
-                    <i style="font-style: italic; font-weight: 400; color: %s;">%s%s%s%s</i>
+                    <i class="koux-installment-total" style="font-style: italic; font-weight: 400; color: %s;">%s%s%s%s</i>
                 </span>
             </span>',
             esc_attr($opts['pricing_cash_color'] ?? '#a8f0c6'),
@@ -3693,7 +3707,7 @@ class KouxFlexible_WC_Integration {
         $installment_color = esc_attr($opts['pricing_installment_color'] ?? '#FFD700');
         $text_color = esc_attr($opts['pricing_text_color'] ?? '#ffffff');
 
-        $custom_css = "
+        echo "<style id='koux-pricing-custom-hover-css'>
             .woocommerce-Price-amount.amount {
                 display: block !important;
             }
@@ -3707,6 +3721,22 @@ class KouxFlexible_WC_Integration {
             .installment-info-row i {
                 color: {$text_color} !important;
             }
+            .product_item:hover .full-price-row span,
+            .product_item:hover .installment-info-row i,
+            .product_item--inner:hover .full-price-row span,
+            .product_item--inner:hover .installment-info-row i,
+            .product-inner:hover .full-price-row span,
+            .product-inner:hover .installment-info-row i,
+            .product:hover .full-price-row span,
+            .product:hover .installment-info-row i,
+            li.product:hover .full-price-row span,
+            li.product:hover .installment-info-row i,
+            .product_item:hover .koux-cash-label,
+            .product_item:hover .koux-installment-total,
+            .product_item--inner:hover .koux-cash-label,
+            .product_item--inner:hover .koux-installment-total {
+                color: #000000 !important;
+            }
             @media (max-width: 768px) {
                 .full-price-row strong { font-size: 20px !important; }
                 .full-price-row span { font-size: 14px !important; }
@@ -3714,8 +3744,7 @@ class KouxFlexible_WC_Integration {
                 .installment-info-row strong,
                 .installment-info-row i { font-size: 14px !important; }
             }
-        ";
-        wp_add_inline_style('woocommerce-general', $custom_css);
+        </style>";
     }
 
     /**
@@ -3757,13 +3786,13 @@ class KouxFlexible_WC_Integration {
                         '<strong style="color: <?php echo $cash_color; ?> !important; font-weight: 700 !important; font-size: 24px;">' +
                             currency + formatNumber(precioEfectivo) +
                         '</strong> ' +
-                        '<span style="font-size: 16px; font-weight: 400; color: <?php echo $text_color; ?>;"><?php echo $cash_label; ?></span>' +
+                        '<span class="koux-cash-label" style="font-size: 16px; font-weight: 400; color: <?php echo $text_color; ?>;"><?php echo $cash_label; ?></span>' +
                     '</span>' +
                     '<span class="installment-info-row" style="display: block; font-size: 16px;">' +
                         '<strong style="color: <?php echo $installment_color; ?> !important; font-weight: 700 !important;">' +
                             '<?php echo $installments; ?> <?php echo $installment_prefix; ?> ' + currency + formatNumber(cuota) +
                         '</strong> ' +
-                        '<i style="font-style: italic; font-weight: 400; color: <?php echo $text_color; ?>;">' +
+                        '<i class="koux-installment-total" style="font-style: italic; font-weight: 400; color: <?php echo $text_color; ?>;">' +
                             '<?php echo $total_prefix; ?>' + currency + formatNumber(precioMP) + '<?php echo $total_suffix; ?>' +
                         '</i>' +
                     '</span>';
@@ -4875,6 +4904,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         $selected_bg         = $opts['swatches_selected_bg_color'] ?? '#00d4aa';
         $selected_text       = $opts['swatches_selected_text_color'] ?? '#000000';
         $hover_bg            = $opts['swatches_hover_bg_color'] ?? '#3d3d5c';
+        $hover_text          = $opts['swatches_hover_text_color'] ?? '#000000';
         $border_radius       = $opts['swatches_border_radius'] ?? '30px';
         $font_size           = $opts['swatches_font_size'] ?? '14px';
         $padding             = $opts['swatches_padding'] ?? '8px 18px';
@@ -4958,6 +4988,17 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                                 value="<?php echo esc_attr($hover_bg); ?>" />
                             <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($hover_bg); ?></span>
                             <p class="description">Color de fondo al pasar el mouse.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="swatches_hover_text_color">Texto hover</label></th>
+                        <td>
+                            <input type="color"
+                                name="<?php echo esc_attr(self::OPT_KEY); ?>[swatches_hover_text_color]"
+                                id="swatches_hover_text_color"
+                                value="<?php echo esc_attr($hover_text); ?>" />
+                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($hover_text); ?></span>
+                            <p class="description">Color del texto al pasar el mouse.</p>
                         </td>
                     </tr>
                 </table>
@@ -5116,6 +5157,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         $selected_bg     = $opts['swatches_selected_bg_color'] ?? '#00d4aa';
         $selected_text   = $opts['swatches_selected_text_color'] ?? '#000000';
         $hover_bg        = $opts['swatches_hover_bg_color'] ?? '#3d3d5c';
+        $hover_text      = $opts['swatches_hover_text_color'] ?? '#000000';
         $border_radius   = $opts['swatches_border_radius'] ?? '30px';
         $font_size       = $opts['swatches_font_size'] ?? '14px';
         $padding         = $opts['swatches_padding'] ?? '8px 18px';
@@ -5154,6 +5196,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             }
             .koux-var-item:hover {
                 background: ' . $hover_bg . ';
+                color: ' . $hover_text . ';
             }
             .koux-var-item.koux-var-selected {
                 background: ' . $selected_bg . ';
@@ -5163,6 +5206,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             }
             .koux-var-item.koux-var-selected:hover {
                 background: ' . $selected_bg . ';
+                color: ' . $selected_text . ';
             }
             .koux-var-item .koux-var-item-span {
                 display: block;

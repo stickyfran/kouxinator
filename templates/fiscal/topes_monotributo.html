@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Escalas y Topes del Monotributo | Koux Flexible{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0 text-gray-800">
+                <i class="fas fa-layer-group text-primary me-2"></i>Escalas y Topes de Monotributo
+            </h1>
+            <p class="text-muted small mb-0">Gestión dinámica de los límites de facturación y categorías de AFIP / ARCA.</p>
+        </div>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaEscala">
+            <i class="fas fa-plus me-1"></i> Nueva / Actualizar Escala
+        </button>
+    </div>
+
+    {% if monotributo_data %}
+    <!-- Resumen Contribuyente -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Categoría Actual</div>
+                    <div class="h3 mb-0 font-weight-bold text-gray-800">Cat. {{ monotributo_data.categoria_actual }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-4 border-info">
+                <div class="card-body">
+                    <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Ventas Últimos 12 Meses</div>
+                    <div class="h4 mb-0 font-weight-bold text-gray-800">${{ monotributo_data.ventas_acumuladas|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Categoría Proyectada</div>
+                    <div class="h4 mb-0 font-weight-bold text-gray-800">Cat. {{ monotributo_data.categoria_proyectada }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Uso de Categoría Actual</div>
+                    <div class="h4 mb-0 font-weight-bold text-gray-800">{{ monotributo_data.porcentaje_limite }}%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Tabla de Escalas -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">Escalas Vigentes Registradas</h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Categoría</th>
+                            <th>Vigente Desde</th>
+                            <th>Tope Anual (Bienes)</th>
+                            <th>Tope Anual (Servicios)</th>
+                            <th>Impuesto Integrado</th>
+                            <th>SIPA / Obra Social</th>
+                            <th>Cuota Estimada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in topes %}
+                        <tr>
+                            <td><span class="badge bg-primary fs-6">Categoría {{ t.categoria }}</span></td>
+                            <td>{{ t.vigente_desde|date:"d/m/Y" }}</td>
+                            <td><strong>${{ t.tope_anual_bienes|floatformat:2 }}</strong></td>
+                            <td><strong>${{ t.tope_anual_servicios|floatformat:2 }}</strong></td>
+                            <td>${{ t.impuesto_integrado|floatformat:2 }}</td>
+                            <td>${{ t.aportes_sipa|floatformat:2 }} / ${{ t.aportes_obra_social|floatformat:2 }}</td>
+                            <td><span class="badge bg-success">${{ t.total_cuota_bienes|floatformat:2 }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">
+                                <i class="fas fa-info-circle me-1"></i> No se han registrado escalas. Podés cargar una haciendo clic en "Nueva / Actualizar Escala" o ejecutando `python manage.py seed_monotributo`.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Escala -->
+<div class="modal fade" id="modalNuevaEscala" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'fiscal:topes_monotributo' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Actualizar Escala de Monotributo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Categoría</label>
+                        <select name="categoria" class="form-select" required>
+                            {% for c in "ABCDEFGHIJK" %}
+                            <option value="{{ c }}">Categoría {{ c }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vigente Desde</label>
+                        <input type="date" name="vigente_desde" class="form-control" required value="{% now 'Y-01-01' %}">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tope Anual Bienes ($)</label>
+                            <input type="number" step="0.01" name="tope_anual_bienes" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tope Anual Servicios ($)</label>
+                            <input type="number" step="0.01" name="tope_anual_servicios" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Imp. Integrado ($)</label>
+                            <input type="number" step="0.01" name="impuesto_integrado" class="form-control" value="0.00">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">SIPA ($)</label>
+                            <input type="number" step="0.01" name="aportes_sipa" class="form-control" value="0.00">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Obra Social ($)</label>
+                            <input type="number" step="0.01" name="aportes_obra_social" class="form-control" value="0.00">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Escala</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
