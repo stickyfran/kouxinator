@@ -174,6 +174,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_intro_bounce'          => false,
             'catalogo_beta_intro_mode_desktop'    => 'slide_down',
             'catalogo_beta_intro_mode_mobile'     => 'slide_down',
+            'catalogo_beta_category_config'       => [],
         ];
     }
 
@@ -296,6 +297,20 @@ class Koux_Catalogo_Beta {
         $intro_modes = ['none', 'bounce', 'slide_down'];
         $clean['catalogo_beta_intro_mode_desktop']  = in_array($opts['catalogo_beta_intro_mode_desktop'] ?? '', $intro_modes, true) ? $opts['catalogo_beta_intro_mode_desktop'] : 'slide_down';
         $clean['catalogo_beta_intro_mode_mobile']   = in_array($opts['catalogo_beta_intro_mode_mobile'] ?? '', $intro_modes, true) ? $opts['catalogo_beta_intro_mode_mobile'] : 'slide_down';
+
+        // Editor de Categorías del Header
+        $cat_config = [];
+        if (isset($opts['catalogo_beta_category_config']) && is_array($opts['catalogo_beta_category_config'])) {
+            foreach ($opts['catalogo_beta_category_config'] as $slug => $c_data) {
+                $slug_clean = sanitize_key($slug);
+                $cat_config[$slug_clean] = [
+                    'enabled' => !empty($c_data['enabled']),
+                    'label'   => sanitize_text_field($c_data['label'] ?? ''),
+                    'order'   => intval($c_data['order'] ?? 0),
+                ];
+            }
+        }
+        $clean['catalogo_beta_category_config'] = $cat_config;
     }
 
     /**
@@ -354,18 +369,87 @@ class Koux_Catalogo_Beta {
     }
 
     /**
-     * Retorna todas las categorías de productos visibles.
+     * Retorna todas las categorías de productos visibles respetando el Editor de Categorías.
      *
      * @return WP_Term[]
      */
     public static function get_categories() {
-        return get_terms([
+        $terms = get_terms([
             'taxonomy'   => 'product_cat',
             'hide_empty' => true,
             'orderby'    => 'count',
             'order'      => 'DESC',
             'exclude'    => [get_option('default_product_cat')],
         ]);
+
+        if (is_wp_error($terms) || empty($terms)) {
+            return [];
+        }
+
+        $opts   = self::get_options();
+        $config = $opts['catalogo_beta_category_config'] ?? [];
+
+        $filtered = [];
+        $i = 1;
+        foreach ($terms as $term) {
+            $slug  = $term->slug;
+            $c_opt = $config[$slug] ?? null;
+
+            // Si está explícitamente configurada y deshabilitada, se oculta
+            if ($c_opt && isset($c_opt['enabled']) && !$c_opt['enabled']) {
+                continue;
+            }
+
+            // Nombre personalizado si existe
+            if ($c_opt && !empty($c_opt['label'])) {
+                $term->custom_label = $c_opt['label'];
+            } else {
+                $term->custom_label = $term->name;
+            }
+
+            // Orden personalizado
+            $term->custom_order = isset($c_opt['order']) ? intval($c_opt['order']) : ($i * 10);
+
+            $filtered[] = $term;
+            $i++;
+        }
+
+        // Ordenar por custom_order ascendente
+        usort($filtered, function($a, $b) {
+            return $a->custom_order <=> $b->custom_order;
+        });
+
+        return $filtered;
+    }
+
+    /**
+     * Retorna la configuración para la opción 'Todos' del header.
+     *
+     * @return array { enabled: bool, label: string }
+     */
+    public static function get_all_category_config() {
+        $opts   = self::get_options();
+        $config = $opts['catalogo_beta_category_config']['all'] ?? [];
+        return [
+            'enabled' => !isset($config['enabled']) || !empty($config['enabled']),
+            'label'   => !empty($config['label']) ? $config['label'] : 'Todos',
+            'order'   => intval($config['order'] ?? 0),
+        ];
+    }
+
+    /**
+     * Retorna la configuración para la opción 'Índice' (Página de Inicio) del header.
+     *
+     * @return array { enabled: bool, label: string, order: int }
+     */
+    public static function get_index_category_config() {
+        $opts   = self::get_options();
+        $config = $opts['catalogo_beta_category_config']['index'] ?? [];
+        return [
+            'enabled' => !isset($config['enabled']) || !empty($config['enabled']),
+            'label'   => !empty($config['label']) ? $config['label'] : 'Índice',
+            'order'   => intval($config['order'] ?? 0),
+        ];
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1715,6 +1799,197 @@ class Koux_Catalogo_Beta {
                 </div>
 
                 <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 8: Editor de Categorías del Header
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🏷️ 8. Editor de Categorías del Header</h3>
+                    <p style="color:#aaa; font-size:12px; margin-bottom:18px;">
+                        Gestioná qué categorías se muestran en la barra navegable del encabezado del catálogo. Podés activar/desactivar cada categoría y modificar libremente el texto visible que se mostrará en los botones (píldoras de navegación).
+                    </p>
+
+                    <?php
+                    $all_wc_terms = get_terms([
+                        'taxonomy'   => 'product_cat',
+                        'hide_empty' => false,
+                        'exclude'    => [get_option('default_product_cat')],
+                    ]);
+                    $cat_cfg = $d['catalogo_beta_category_config'] ?? [];
+                    ?>
+
+                    <style>
+                    .cb-cat-editor-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+                    .cb-cat-editor-table th { text-align: left; padding: 10px 12px; background: #0b0b14; color: #c9a84c; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #2d2d48; }
+                    .cb-cat-editor-table td { padding: 12px; border-bottom: 1px solid #2a2a40; vertical-align: middle; }
+                    .cb-cat-editor-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+                    .cb-slug-badge { font-size: 10px; background: rgba(201, 168, 76, 0.15); color: #c9a84c; padding: 2px 6px; border-radius: 4px; font-family: monospace; margin-left: 6px; }
+                    </style>
+
+                    <div style="overflow-x: auto;">
+                        <table class="cb-cat-editor-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 70px; text-align: center;">Visible</th>
+                                    <th style="width: 80px; text-align: center;">Orden</th>
+                                    <th>Categoría Original</th>
+                                    <th>Nombre Personalizado a Mostrar</th>
+                                    <th style="width: 90px; text-align: right;">Productos</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Opción 'Índice' (Página de Inicio) -->
+                                <?php
+                                $idx_opt = $cat_cfg['index'] ?? [];
+                                $idx_is_vis = !isset($idx_opt['enabled']) || !empty($idx_opt['enabled']);
+                                $idx_lbl    = esc_attr($idx_opt['label'] ?? 'Índice');
+                                $idx_ord    = intval($idx_opt['order'] ?? 0);
+                                ?>
+                                <tr>
+                                    <td style="text-align: center;">
+                                        <label class="cb-toggle" style="margin: 0 auto;">
+                                            <input type="checkbox"
+                                                   name="koux_wc_sync_options[catalogo_beta_category_config][index][enabled]"
+                                                   value="1"
+                                                   <?php checked($idx_is_vis); ?>
+                                                   onchange="updateCBPreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <input type="number"
+                                               name="koux_wc_sync_options[catalogo_beta_category_config][index][order]"
+                                               value="<?php echo $idx_ord; ?>"
+                                               min="0" max="999"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td>
+                                        <strong style="color: #fff;">Índice (Página de Inicio)</strong>
+                                        <div style="font-size: 11px; color: #888;">Panel lateral deslizante de la portada principal</div>
+                                    </td>
+                                    <td>
+                                        <input type="text"
+                                               name="koux_wc_sync_options[catalogo_beta_category_config][index][label]"
+                                               value="<?php echo $idx_lbl; ?>"
+                                               placeholder="Índice"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td style="text-align: right; color: #888;">
+                                        <em>Portada</em>
+                                    </td>
+                                </tr>
+
+                                <!-- Opción 'Todos' -->
+                                <?php
+                                $all_opt = $cat_cfg['all'] ?? [];
+                                $all_is_vis = !isset($all_opt['enabled']) || !empty($all_opt['enabled']);
+                                $all_lbl    = esc_attr($all_opt['label'] ?? 'Todos');
+                                $all_ord    = intval($all_opt['order'] ?? 10);
+                                ?>
+                                <tr>
+                                    <td style="text-align: center;">
+                                        <label class="cb-toggle" style="margin: 0 auto;">
+                                            <input type="checkbox"
+                                                   name="koux_wc_sync_options[catalogo_beta_category_config][all][enabled]"
+                                                   value="1"
+                                                   <?php checked($all_is_vis); ?>
+                                                   onchange="updateCBPreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <input type="number"
+                                               name="koux_wc_sync_options[catalogo_beta_category_config][all][order]"
+                                               value="<?php echo $all_ord; ?>"
+                                               min="0" max="999"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td>
+                                        <strong style="color: #fff;">Todos (Global)</strong>
+                                        <div style="font-size: 11px; color: #888;">Filtro inicial de todos los productos</div>
+                                    </td>
+                                    <td>
+                                        <input type="text"
+                                               name="koux_wc_sync_options[catalogo_beta_category_config][all][label]"
+                                               value="<?php echo $all_lbl; ?>"
+                                               placeholder="Todos"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td style="text-align: right; color: #888;">
+                                        <em>General</em>
+                                    </td>
+                                </tr>
+
+                                <!-- Categorías WooCommerce ordenadas por su orden guardado -->
+                                <?php if (!empty($all_wc_terms) && !is_wp_error($all_wc_terms)): 
+                                    $idx_counter = 1;
+                                    foreach ($all_wc_terms as $term) {
+                                        $slug = $term->slug;
+                                        $t_cfg = $cat_cfg[$slug] ?? [];
+                                        $term->custom_order = isset($t_cfg['order']) ? intval($t_cfg['order']) : ($idx_counter * 10);
+                                        $idx_counter++;
+                                    }
+                                    usort($all_wc_terms, function($a, $b) {
+                                        return $a->custom_order <=> $b->custom_order;
+                                    });
+                                    foreach ($all_wc_terms as $term):
+                                        $slug     = $term->slug;
+                                        $t_cfg    = $cat_cfg[$slug] ?? [];
+                                        $is_vis   = !isset($t_cfg['enabled']) || !empty($t_cfg['enabled']);
+                                        $cust_lbl = esc_attr($t_cfg['label'] ?? '');
+                                        $ord_val  = intval($term->custom_order);
+                                ?>
+                                    <tr>
+                                        <td style="text-align: center;">
+                                            <label class="cb-toggle" style="margin: 0 auto;">
+                                                <input type="checkbox"
+                                                       name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][enabled]"
+                                                       value="1"
+                                                       <?php checked($is_vis); ?>
+                                                       onchange="updateCBPreview()">
+                                                <span class="cb-toggle-slider"></span>
+                                            </label>
+                                        </td>
+                                        <td style="text-align: center;">
+                                            <input type="number"
+                                                   name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][order]"
+                                                   value="<?php echo $ord_val; ?>"
+                                                   min="0" max="999"
+                                                   style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                                   oninput="updateCBPreview()">
+                                        </td>
+                                        <td>
+                                            <strong style="color: #fff;"><?php echo esc_html($term->name); ?></strong>
+                                            <span class="cb-slug-badge"><?php echo esc_html($slug); ?></span>
+                                        </td>
+                                        <td>
+                                            <input type="text"
+                                                   name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][label]"
+                                                   value="<?php echo $cust_lbl; ?>"
+                                                   placeholder="<?php echo esc_attr($term->name); ?>"
+                                                   style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                                   oninput="updateCBPreview()">
+                                        </td>
+                                        <td style="text-align: right; color: #c9a84c; font-weight: bold;">
+                                            <?php echo intval($term->count); ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="5" style="text-align: center; color: #888; padding: 20px;">
+                                            No se encontraron categorías de productos en WooCommerce.
+                                        </td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
                      LIVE PREVIEW 2.0 (Device Simulator)
                 ═══════════════════════════════════════════════════════════ -->
                 <div class="cb-admin-section">
@@ -2382,6 +2657,8 @@ class Koux_Catalogo_Beta {
             screen.style.setProperty('--cb-accent', accent);
             screen.style.setProperty('--cb-price', price);
             screen.style.setProperty('--cb-installment', inst);
+            screen.style.setProperty('--cb-initial-title-color', getFieldVal('catalogo_beta_initial_title_color') || '#FFD700');
+            screen.style.setProperty('--cb-final-title-color', getFieldVal('catalogo_beta_final_title_color') || '#FFFFFF');
             screen.style.setProperty('--cb-header-bg', headerBg);
             screen.style.setProperty('--cb-font', `'${font}', -apple-system, sans-serif`);
             screen.style.setProperty('--cb-fw-title', weight);

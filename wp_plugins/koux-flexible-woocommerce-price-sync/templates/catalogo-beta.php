@@ -400,6 +400,74 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
         right: 0;
     }
 
+    /* Off-Canvas Side Index (Izquierda — Portada sin Header) */
+    .cb-side-index {
+        position: fixed;
+        top: 0;
+        left: -100vw;
+        width: 100vw;
+        height: 100vh;
+        background: var(--cb-bg, #0a0a0a);
+        z-index: 99999;
+        box-shadow: 10px 0 40px rgba(0, 0, 0, 0.8);
+        transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        color: #e0e0e0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .cb-side-index.open {
+        left: 0;
+    }
+    #cb-index-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        z-index: 99998;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    #cb-index-overlay.open {
+        opacity: 1;
+        visibility: visible;
+    }
+    #cb-side-index-close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        z-index: 100000;
+        background: rgba(0, 0, 0, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #fff;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        transition: background 0.2s ease, transform 0.2s ease;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    #cb-side-index-close:hover {
+        background: var(--cb-accent, #c9a84c);
+        color: #000;
+        transform: scale(1.08);
+    }
+    #cb-side-index-inner {
+        width: 100%;
+        height: 100%;
+        flex: 1;
+        overflow: hidden;
+    }
+
     #cb-side-cart-inner {
         display: flex;
         flex-direction: column;
@@ -745,6 +813,11 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
         transform: translateY(-4px) scale(1.01);
         z-index: 5;
     }
+    .cb-hover-glow.cb-card:hover .cb-card__name,
+    .cb-hover-border_beam.cb-card:hover .cb-card__name {
+        color: var(--cb-initial-title-color, #FFD700);
+        text-shadow: 0 0 16px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
 
     /* Hover Effect: Border Beam & Glow (Línea de luz que recorre bordes) */
     .cb-hover-border_beam.cb-card {
@@ -918,11 +991,12 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
     .cb-card__name {
         font-size: var(--cb-fs-title);
         font-weight: var(--cb-fw-title);
-        color: var(--cb-text);
+        color: var(--cb-final-title-color, var(--cb-text));
         line-height: 1.25;
         margin-bottom: 5px;
         letter-spacing: -0.01em;
         text-transform: uppercase;
+        transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.3s ease;
     }
 
     /* ─── Price Block — animación "label merge" ──────────────────────────── */
@@ -1393,18 +1467,18 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
     .cb-anim-title_overlay .cb-card__name {
         position: relative;
         font-size: var(--cb-overlay-title-fs, calc(var(--cb-fs-title) + 6px));
-        font-weight: 900 !important;
+        font-weight: 900;
         letter-spacing: 0.02em;
         transform: translateY(-46px) scale(1.12);
-        background: transparent !important;
-        color: var(--cb-initial-title-color, #FFD700) !important;
-        text-shadow: 0 0 18px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85) !important;
-        border: none !important;
+        background: transparent;
+        color: var(--cb-initial-title-color, #FFD700);
+        text-shadow: 0 0 18px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85);
+        border: none;
         padding: 0;
         border-radius: 0;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-        box-shadow: none !important;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: none;
         z-index: 25;
         width: 100%;
         max-width: 100%;
@@ -1744,7 +1818,7 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
     <header id="cb-header">
         <div id="cb-logo" class="<?php echo $logo_merge ? 'has-merge' : ''; ?>">
-            <a href="<?php echo esc_url(home_url('/')); ?>">
+            <a href="#" id="cb-logo-link" title="Ver Página de Inicio (Portada)">
                 <span class="cb-logo-text"><?php bloginfo('name'); ?></span>
                 <?php if ($logo_merge): ?>
                 <img class="cb-logo-icon" src="https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png" alt="Koux Logo">
@@ -1752,18 +1826,23 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
             </a>
         </div>
 
-        <?php if ($show_cats && !empty($categories)): ?>
+        <?php if ($show_cats): ?>
+        <?php $all_cfg = Koux_Catalogo_Beta::get_all_category_config(); ?>
+        <?php if (!empty($categories) || $all_cfg['enabled']): ?>
         <div id="cb-logo-sep"></div>
         <nav id="cb-categories" aria-label="Filtrar por categoría">
+            <?php if ($all_cfg['enabled']): ?>
             <button class="cb-cat-pill active" data-slug="all">
-                Todos
+                <?php echo esc_html($all_cfg['label']); ?>
             </button>
+            <?php endif; ?>
             <?php foreach ($categories as $cat): ?>
-            <button class="cb-cat-pill" data-slug="<?php echo esc_attr($cat->slug); ?>">
-                <?php echo esc_html($cat->name); ?>
+            <button class="cb-cat-pill<?php echo (!$all_cfg['enabled'] && $cat === reset($categories)) ? ' active' : ''; ?>" data-slug="<?php echo esc_attr($cat->slug); ?>">
+                <?php echo esc_html($cat->custom_label ?? $cat->name); ?>
             </button>
             <?php endforeach; ?>
         </nav>
+        <?php endif; ?>
         <?php endif; ?>
 
         <?php
@@ -1869,6 +1948,7 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
     var LOGO_MERGE    = <?php echo $logo_merge ? 'true' : 'false'; ?>;
     var INTRO_MODE_DT = <?php echo json_encode($intro_mode_dt); ?>;
     var INTRO_MODE_MB = <?php echo json_encode($intro_mode_mb); ?>;
+    var HOME_URL      = <?php echo json_encode(home_url('/')); ?>;
 
     var edgeCollapseTimer = null;
 
@@ -1945,6 +2025,10 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
             var prevLbl = prevBtn.querySelector('.cb-edge-label');
             if (prevLbl) prevLbl.textContent = prevName;
             prevBtn.classList.remove('hidden');
+        } else if (activeIdx === 0) {
+            var prevLbl = prevBtn.querySelector('.cb-edge-label');
+            if (prevLbl) prevLbl.textContent = 'Índice 🏠';
+            prevBtn.classList.remove('hidden');
         } else {
             prevBtn.classList.add('hidden');
         }
@@ -1953,6 +2037,10 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
             var nextName = pills[activeIdx + 1].textContent.trim();
             var nextLbl = nextBtn.querySelector('.cb-edge-label');
             if (nextLbl) nextLbl.textContent = nextName;
+            nextBtn.classList.remove('hidden');
+        } else if (activeIdx === pills.length - 1) {
+            var nextLbl = nextBtn.querySelector('.cb-edge-label');
+            if (nextLbl) nextLbl.textContent = 'Ver Carrito 🛒';
             nextBtn.classList.remove('hidden');
         } else {
             nextBtn.classList.add('hidden');
@@ -2170,6 +2258,11 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
     var catPills = document.querySelectorAll('.cb-cat-pill');
     catPills.forEach(function(pill) {
         pill.addEventListener('click', function() {
+            var slug = this.dataset.slug;
+            if (slug === 'index') {
+                openSideIndex();
+                return;
+            }
             var activePill = document.querySelector('.cb-cat-pill.active');
             var pillsArr = Array.from(catPills);
             var currentIdx = pillsArr.indexOf(activePill);
@@ -2185,6 +2278,8 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
         var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
         if (activeIdx > 0) {
             switchCategory(pills[activeIdx - 1], 'prev');
+        } else if (activeIdx === 0) {
+            openSideIndex();
         }
     });
 
@@ -2193,6 +2288,8 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
         var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
         if (activeIdx < pills.length - 1) {
             switchCategory(pills[activeIdx + 1], 'next');
+        } else if (activeIdx === pills.length - 1) {
+            openSideCart();
         }
     });
 
@@ -2346,12 +2443,30 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
                 rows[target].scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            var sideCart = document.getElementById('cb-side-cart');
+            var sideIndex = document.getElementById('cb-side-index');
+            var isCartOpen = sideCart && sideCart.classList.contains('open');
+            var isIndexOpen = sideIndex && sideIndex.classList.contains('open');
+
+            if (isCartOpen) {
+                if (e.key === 'ArrowLeft') closeSideCart();
+                return;
+            }
+            if (isIndexOpen) {
+                if (e.key === 'ArrowRight' || e.key === 'Escape') closeSideIndex();
+                return;
+            }
+
             var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
             var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
             if (activeIdx !== -1) {
                 var targetIdx = e.key === 'ArrowRight' ? activeIdx + 1 : activeIdx - 1;
                 if (targetIdx >= 0 && targetIdx < pills.length) {
                     switchCategory(pills[targetIdx], e.key === 'ArrowRight' ? 'next' : 'prev');
+                } else if (e.key === 'ArrowRight' && targetIdx >= pills.length) {
+                    openSideCart();
+                } else if (e.key === 'ArrowLeft' && targetIdx < 0) {
+                    openSideIndex();
                 }
             }
         }
@@ -2454,7 +2569,7 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
                 var rawThreshold = 125;
                 var isReady = Math.abs(diffX) > rawThreshold;
 
-                if (activeEdge && targetIdx >= 0 && targetIdx < pills.length) {
+                if (activeEdge && ((targetIdx >= 0 && targetIdx < pills.length) || (isNext && targetIdx >= pills.length) || (!isNext && targetIdx < 0))) {
                     activeEdge.classList.add('cb-edge-drag-target');
                     activeEdge.classList.toggle('cb-edge-drag-ready', isReady);
                 }
@@ -2504,6 +2619,12 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
                     var targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
                     if (targetIdx >= 0 && targetIdx < pills.length) {
                         switchCategory(pills[targetIdx], isNext ? 'next' : 'prev');
+                    } else if (isNext && targetIdx >= pills.length) {
+                        openSideCart();
+                        if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                    } else if (!isNext && targetIdx < 0) {
+                        openSideIndex();
+                        if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
                     } else {
                         if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
                         resetEdgeArrowCollapseTimer(true);
@@ -2706,23 +2827,101 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
         triggerIntroAnimation();
         initControlsAutofade();
         initSideCartEvents();
+        initSideIndexEvents();
+    }
+
+    // ─── Side Index (Página de Inicio sin Header) ─────────────────────────────
+    window.openSideIndex = function() {
+        var sideIndex    = document.getElementById('cb-side-index');
+        var indexOverlay = document.getElementById('cb-index-overlay');
+        if (sideIndex) sideIndex.classList.add('open');
+        if (indexOverlay) indexOverlay.classList.add('open');
+    };
+
+    window.closeSideIndex = function() {
+        var sideIndex    = document.getElementById('cb-side-index');
+        var indexOverlay = document.getElementById('cb-index-overlay');
+        if (sideIndex) sideIndex.classList.remove('open');
+        if (indexOverlay) indexOverlay.classList.remove('open');
+    };
+
+    function initSideIndexEvents() {
+        var sideIndex    = document.getElementById('cb-side-index');
+        var indexOverlay = document.getElementById('cb-index-overlay');
+        var indexClose   = document.getElementById('cb-side-index-close');
+        var logoLink     = document.getElementById('cb-logo-link') || document.querySelector('#cb-logo a');
+
+        if (logoLink) {
+            logoLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                openSideIndex();
+            });
+        }
+
+        if (indexOverlay) indexOverlay.addEventListener('click', closeSideIndex);
+        if (indexClose) indexClose.addEventListener('click', closeSideIndex);
+
+        // Ocultar el encabezado dentro del iframe de la portada
+        var indexIframe = document.getElementById('cb-index-iframe');
+        if (indexIframe) {
+            indexIframe.addEventListener('load', function() {
+                try {
+                    var doc = indexIframe.contentDocument || indexIframe.contentWindow.document;
+                    if (doc) {
+                        var style = doc.createElement('style');
+                        style.innerHTML = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer { display: none !important; } body, html { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; }';
+                        doc.head.appendChild(style);
+                    }
+                } catch(err) {}
+            });
+        }
+
+        // Gesture Touch: Deslizar de izquierda a derecha (diffX > 45) sobre el panel de índice para cerrarlo y volver al catálogo
+        var indexTouchStartX = 0;
+        var indexTouchStartY = 0;
+        if (sideIndex) {
+            sideIndex.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    indexTouchStartX = e.touches[0].clientX;
+                    indexTouchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            sideIndex.addEventListener('touchend', function(e) {
+                if (e.changedTouches.length === 1) {
+                    var endX = e.changedTouches[0].clientX;
+                    var endY = e.changedTouches[0].clientY;
+                    var diffX = endX - indexTouchStartX;
+                    var diffY = endY - indexTouchStartY;
+
+                    // Deslizar a la derecha para cerrar (Swipe back al catálogo)
+                    if (diffX > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+                        closeSideIndex();
+                    }
+                }
+            }, { passive: true });
+        }
     }
 
     // ─── Side Cart Interactivity & AJAX ───────────────────────────────────────
+    window.openSideCart = function() {
+        var sideCart    = document.getElementById('cb-side-cart');
+        var cartOverlay = document.getElementById('cb-cart-overlay');
+        if (sideCart) sideCart.classList.add('open');
+        if (cartOverlay) cartOverlay.classList.add('open');
+    };
+
+    window.closeSideCart = function() {
+        var sideCart    = document.getElementById('cb-side-cart');
+        var cartOverlay = document.getElementById('cb-cart-overlay');
+        if (sideCart) sideCart.classList.remove('open');
+        if (cartOverlay) cartOverlay.classList.remove('open');
+    };
+
     function initSideCartEvents() {
         var sideCart    = document.getElementById('cb-side-cart');
         var cartOverlay = document.getElementById('cb-cart-overlay');
         var cartBtn     = document.getElementById('cb-cart');
-
-        function openSideCart() {
-            if (sideCart) sideCart.classList.add('open');
-            if (cartOverlay) cartOverlay.classList.add('open');
-        }
-
-        function closeSideCart() {
-            if (sideCart) sideCart.classList.remove('open');
-            if (cartOverlay) cartOverlay.classList.remove('open');
-        }
 
         if (cartBtn) {
             cartBtn.addEventListener('click', function(e) {
@@ -2733,6 +2932,32 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
 
         if (cartOverlay) {
             cartOverlay.addEventListener('click', closeSideCart);
+        }
+
+        // Gesture Touch: Deslizar de izquierda a derecha sobre el carrito para cerrarlo y volver al catálogo
+        var cartTouchStartX = 0;
+        var cartTouchStartY = 0;
+        if (sideCart) {
+            sideCart.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    cartTouchStartX = e.touches[0].clientX;
+                    cartTouchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            sideCart.addEventListener('touchend', function(e) {
+                if (e.changedTouches.length === 1) {
+                    var endX = e.changedTouches[0].clientX;
+                    var endY = e.changedTouches[0].clientY;
+                    var diffX = endX - cartTouchStartX;
+                    var diffY = endY - cartTouchStartY;
+
+                    // Deslizar a la derecha para cerrar (Swipe back)
+                    if (diffX > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+                        closeSideCart();
+                    }
+                }
+            }, { passive: true });
         }
 
         document.addEventListener('keydown', function(e) {
@@ -2826,6 +3051,20 @@ $gfont_query = $gfonts_map[$font] ?? 'Inter:wght@300;400;500;600;700;800';
 <aside id="cb-side-cart" class="cb-side-cart" aria-label="Carrito de compras">
     <div id="cb-side-cart-inner">
         <?php echo Koux_Catalogo_Beta::render_side_cart_html(); ?>
+    </div>
+</aside>
+
+<!-- ─── Off-Canvas Side Index HTML Structure (Página de Inicio sin Header) ─── -->
+<div id="cb-index-overlay" class="cb-overlay"></div>
+<aside id="cb-side-index" class="cb-side-index" role="dialog" aria-label="Página de Inicio" aria-modal="true">
+    <button id="cb-side-index-close" aria-label="Volver al catálogo" title="Volver al catálogo (Esc / Swipe →)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+    </button>
+    <div id="cb-side-index-inner">
+        <iframe id="cb-index-iframe" src="<?php echo esc_url(home_url('/')); ?>" title="Página de Inicio" style="width:100%; height:100%; border:none; background:#0a0a0a;"></iframe>
     </div>
 </aside>
 
