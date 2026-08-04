@@ -113,6 +113,12 @@ $hdr_btn_dt      = $cb_opts['catalogo_beta_header_button_style_dt'] ?? 'minimal'
 $hdr_align_dt    = $cb_opts['catalogo_beta_header_align_dt'] ?? 'left';
 $pills_autocollapse_dt = !empty($cb_opts['catalogo_beta_pills_autocollapse_desktop']);
 
+$logo_glow_enabled   = !empty($cb_opts['catalogo_beta_logo_glow_enabled']);
+$logo_glow_hover     = !empty($cb_opts['catalogo_beta_logo_glow_hover']);
+$logo_glow_active    = !empty($cb_opts['catalogo_beta_logo_glow_active']);
+$logo_glow_color     = $cb_opts['catalogo_beta_logo_glow_color'] ?? '#c9a84c';
+$logo_glow_intensity = $cb_opts['catalogo_beta_logo_glow_intensity'] ?? 'medium';
+
 $peek_map = [
     'none'   => '1.0',
     'subtle' => '0.94',
@@ -121,18 +127,28 @@ $peek_map = [
 ];
 $peek_factor = $peek_map[$sneak_peek] ?? '0.94';
 
+// ─── Detección de Producto Directo (SPA) ──────────────────────────────────
+$requested_product_id = 0;
+if (function_exists('is_product') && is_product()) {
+    global $post;
+    if ($post && $post->post_type === 'product') {
+        $requested_product_id = $post->ID;
+    }
+}
+
 // ─── Carga inicial de categorías y productos ─────────────────────────────
 $categories   = $show_cats ? Koux_Catalogo_Beta::get_categories() : [];
 $custom_pages = Koux_Catalogo_Beta::get_custom_pages();
 $all_cfg      = Koux_Catalogo_Beta::get_all_category_config();
 
 $nav_items = [];
+
 if ($all_cfg['enabled']) {
     $all_item = new stdClass();
     $all_item->is_page      = false;
     $all_item->slug         = 'all';
     $all_item->custom_label = $all_cfg['label'];
-    $all_item->custom_order = $all_cfg['order'];
+    $all_item->custom_order = intval($all_cfg['order'] ?? 0);
     $nav_items[] = $all_item;
 }
 
@@ -149,14 +165,27 @@ usort($nav_items, function($a, $b) {
     return $a->custom_order <=> $b->custom_order;
 });
 
-$initial_cat_slug = 'all';
-if (!empty($nav_items)) {
-    foreach ($nav_items as $item) {
-        if (empty($item->is_page)) {
-            $initial_cat_slug = $item->slug;
-            break;
+// Detección de Categoría Solicitada vía URL
+global $wp;
+$requested_cat_slug = '';
+$req_str = trim($wp->request ?? '', '/');
+$is_root_home = empty($req_str) || (function_exists('is_front_page') && is_front_page()) || (function_exists('is_home') && is_home());
+
+if (!$is_root_home) {
+    if (function_exists('is_product_category') && is_product_category()) {
+        $queried_obj = get_queried_object();
+        if ($queried_obj && !empty($queried_obj->slug)) {
+            $requested_cat_slug = $queried_obj->slug;
         }
+    } elseif (get_query_var('product_cat')) {
+        $requested_cat_slug = get_query_var('product_cat');
     }
+}
+
+if (!empty($requested_cat_slug)) {
+    $initial_cat_slug = $requested_cat_slug;
+} else {
+    $initial_cat_slug = 'all';
 }
 
 $result   = Koux_Catalogo_Beta::get_products($per_page, 1, $initial_cat_slug);
@@ -443,9 +472,40 @@ $gfont_query = implode('&family=', $gfont_queries);
         transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
                     max-width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
                     transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    filter 0.45s ease;
+                    filter 0.45s ease,
+                    color 0.35s ease,
+                    text-shadow 0.35s ease;
         transform-origin: center left;
     }
+
+    /* ─── Logo Glow & Iluminación (KOUX ARGENTINA) ───────────────────────── */
+    <?php if ($logo_glow_enabled): ?>
+    <?php
+        $glow_col = !empty($logo_glow_color) ? $logo_glow_color : 'var(--cb-accent, #c9a84c)';
+        $glow_map = [
+            'subtle'  => '0 0 3px ' . $glow_col,
+            'medium'  => '0 0 5px ' . $glow_col . ', 0 0 9px ' . $glow_col,
+            'intense' => '0 0 8px ' . $glow_col . ', 0 0 14px ' . $glow_col,
+        ];
+        $shadow_val = $glow_map[$logo_glow_intensity] ?? $glow_map['subtle'];
+    ?>
+    <?php if ($logo_glow_hover): ?>
+    #cb-logo a:hover .cb-logo-text,
+    #cb-logo a:hover {
+        color: <?php echo esc_attr($glow_col); ?> !important;
+        text-shadow: <?php echo $shadow_val; ?> !important;
+    }
+    <?php endif; ?>
+
+    <?php if ($logo_glow_active): ?>
+    #cb-logo.active a .cb-logo-text,
+    #cb-logo.active a,
+    #cb-logo a.active .cb-logo-text {
+        color: <?php echo esc_attr($glow_col); ?> !important;
+        text-shadow: <?php echo $shadow_val; ?> !important;
+    }
+    <?php endif; ?>
+    <?php endif; ?>
 
     #cb-logo .cb-logo-icon {
         height: var(--cb-logo-collapsed-size, 36px);
@@ -2826,7 +2886,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         top: calc(var(--cb-header-h) + 16px);
         left: 50%;
         transform: translateX(-50%) translateY(-10px);
-        z-index: 120;
+        z-index: 200000;
         background: rgba(10, 10, 10, 0.92);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
@@ -2847,6 +2907,15 @@ $gfont_query = implode('&family=', $gfont_queries);
     #cb-cat-hud.show {
         opacity: 1;
         transform: translateX(-50%) translateY(0);
+    }
+    @media (min-width: 641px) {
+        #cb-cat-hud {
+            top: calc(var(--cb-header-h) / 2);
+            transform: translate(-50%, -70%);
+        }
+        #cb-cat-hud.show {
+            transform: translate(-50%, -50%);
+        }
     }
 
     /* ─── Micro-interacción al snap ──────────────────────────────────────── */
@@ -3048,6 +3117,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     var INTRO_MODE_DT = <?php echo json_encode($intro_mode_dt); ?>;
     var INTRO_MODE_MB = <?php echo json_encode($intro_mode_mb); ?>;
     var HOME_URL      = <?php echo json_encode(home_url('/')); ?>;
+    var IS_ROOT_HOME  = <?php echo !empty($is_root_home) ? 'true' : 'false'; ?>;
 
     var edgeCollapseTimer = null;
     var logoMobileTimer   = null;
@@ -3135,6 +3205,14 @@ $gfont_query = implode('&family=', $gfont_queries);
         }, 1200);
     }
 
+    function getPillBaseText(pill) {
+        if (!pill) return '';
+        var clone = pill.cloneNode(true);
+        var crumb = clone.querySelector('.cb-pill-crumb');
+        if (crumb) crumb.remove();
+        return clone.textContent.trim();
+    }
+
     // ─── Actualizar Flechas Indicadoras Flotantes de Orilla ────────────────────
     function updateEdgeArrows(wasCollapsed) {
         if (!EDGE_ARROWS) return;
@@ -3142,30 +3220,57 @@ $gfont_query = implode('&family=', $gfont_queries);
         var nextBtn = document.getElementById('cb-edge-next');
         if (!prevBtn || !nextBtn) return;
 
+        var productDrawer = document.getElementById('cb-product-view');
+        var isProductOpen = productDrawer && productDrawer.classList.contains('open');
+
+        if (isProductOpen) {
+            var activePill = document.querySelector('.cb-cat-pill.active');
+            var parentCatName = activePill ? getPillBaseText(activePill) : 'Volver';
+            if (!parentCatName) parentCatName = 'Volver';
+
+            var prevLbl = prevBtn.querySelector('.cb-edge-label');
+            if (prevLbl) prevLbl.textContent = parentCatName;
+            prevBtn.classList.remove('hidden');
+
+            var nextLbl = nextBtn.querySelector('.cb-edge-label');
+            if (nextLbl) nextLbl.textContent = parentCatName;
+            nextBtn.classList.remove('hidden');
+
+            resetEdgeArrowCollapseTimer(wasCollapsed);
+            return;
+        }
+
         var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
         var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
 
+        if (activeIdx === -1 && pills.length > 0) {
+            activeIdx = 0;
+            pills[0].classList.add('active');
+        }
+
         if (activeIdx > 0) {
-            var prevName = pills[activeIdx - 1].textContent.trim();
+            var prevName = getPillBaseText(pills[activeIdx - 1]);
             var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = prevName;
+            if (prevLbl) prevLbl.textContent = prevName || 'Inicio';
             prevBtn.classList.remove('hidden');
         } else if (activeIdx === 0) {
             var prevLbl = prevBtn.querySelector('.cb-edge-label');
             if (prevLbl) prevLbl.textContent = 'Inicio';
             prevBtn.classList.remove('hidden');
         } else {
-            prevBtn.classList.add('hidden');
+            prevBtn.classList.remove('hidden');
+            var prevLbl = prevBtn.querySelector('.cb-edge-label');
+            if (prevLbl) prevLbl.textContent = 'Inicio';
         }
 
         if (activeIdx < pills.length - 1) {
-            var nextName = pills[activeIdx + 1].textContent.trim();
+            var nextName = getPillBaseText(pills[activeIdx + 1]);
             var nextLbl = nextBtn.querySelector('.cb-edge-label');
             if (nextLbl) nextLbl.textContent = nextName;
             nextBtn.classList.remove('hidden');
         } else if (activeIdx === pills.length - 1) {
             var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = 'Ver Carrito 🛒';
+            if (nextLbl) nextLbl.textContent = 'Ver Carrito';
             nextBtn.classList.remove('hidden');
         } else {
             nextBtn.classList.add('hidden');
@@ -3432,6 +3537,11 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     // ─── Click Event Listeners en Flechas Flotantes de Orilla ───────────────
     document.getElementById('cb-edge-prev')?.addEventListener('click', function() {
+        var productDrawer = document.getElementById('cb-product-view');
+        if (productDrawer && productDrawer.classList.contains('open')) {
+            closeProductView();
+            return;
+        }
         var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
         var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
         if (activeIdx > 0) {
@@ -3444,6 +3554,11 @@ $gfont_query = implode('&family=', $gfont_queries);
     });
 
     document.getElementById('cb-edge-next')?.addEventListener('click', function() {
+        var productDrawer = document.getElementById('cb-product-view');
+        if (productDrawer && productDrawer.classList.contains('open')) {
+            closeProductView();
+            return;
+        }
         var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
         var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
         if (activeIdx === -1) {
@@ -4006,6 +4121,17 @@ $gfont_query = implode('&family=', $gfont_queries);
         initSidePageEvents();
         initProductViewEvents();
         scheduleLogoMobileCollapse();
+
+        var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
+        if (pIdToOpen > 0) {
+            setTimeout(function() {
+                openProductView(pIdToOpen, window.location.pathname, 'Producto');
+            }, 50);
+        } else if (IS_ROOT_HOME) {
+            setTimeout(function() {
+                if (typeof openSideIndex === 'function') openSideIndex();
+            }, 50);
+        }
     }
 
     // ─── Single Product SPA View JS Logic ────────────────────────────────────
@@ -4084,6 +4210,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (skeleton) skeleton.style.display = 'flex';
         if (content) { content.style.display = 'none'; content.innerHTML = ''; }
 
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+
         var scrollArrow = document.getElementById('cb-scroll-indicator');
         if (scrollArrow) scrollArrow.classList.remove('hidden');
 
@@ -4122,6 +4250,8 @@ $gfont_query = implode('&family=', $gfont_queries);
             drawer.style.transition = '';
         }
         if (overlay) overlay.classList.remove('open');
+
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
 
         // Reset breadcrumb pill
         resetHeaderBreadcrumbPill();
@@ -4661,9 +4791,13 @@ $gfont_query = implode('&family=', $gfont_queries);
         var pageOverlay = document.getElementById('cb-page-overlay');
         var pageIframe  = document.getElementById('cb-page-iframe');
 
-        var urlToLoad = pageUrl || HOME_URL;
-        if (pageIframe && urlToLoad && pageIframe.src !== urlToLoad) {
-            pageIframe.src = urlToLoad;
+        var targetUrl = pageUrl || HOME_URL;
+        if (targetUrl) {
+            var sep = targetUrl.indexOf('?') !== -1 ? '&' : '?';
+            var urlToLoad = targetUrl + (targetUrl.indexOf('cb_raw_home') === -1 ? (sep + 'cb_raw_home=1') : '');
+            if (pageIframe && pageIframe.src !== urlToLoad) {
+                pageIframe.src = urlToLoad;
+            }
         }
 
         if (sidePage) sidePage.classList.add('open');
@@ -4675,10 +4809,14 @@ $gfont_query = implode('&family=', $gfont_queries);
         var pageOverlay = document.getElementById('cb-page-overlay');
         if (sidePage) sidePage.classList.remove('open');
         if (pageOverlay) pageOverlay.classList.remove('open');
+        var logoEl = document.getElementById('cb-logo');
+        if (logoEl) logoEl.classList.remove('active');
     };
 
     window.openSideIndex = function() {
         document.querySelectorAll('.cb-cat-pill').forEach(function(p) { p.classList.remove('active'); });
+        var logoEl = document.getElementById('cb-logo');
+        if (logoEl) logoEl.classList.add('active');
         openSidePage(HOME_URL);
     };
 

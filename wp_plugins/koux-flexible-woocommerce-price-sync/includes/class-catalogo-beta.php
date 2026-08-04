@@ -31,6 +31,7 @@ class Koux_Catalogo_Beta {
         add_action('parse_request', [__CLASS__, 'catalogo_redirect'], 4);
         add_filter('template_include', [__CLASS__, 'catalogo_template'], 102);
         add_filter('query_vars', [__CLASS__, 'catalogo_query_vars']);
+        add_filter('redirect_canonical', [__CLASS__, 'prevent_canonical_redirect'], 10, 2);
 
         // AJAX: load more products (infinite scroll + category filter)
         add_action('wp_ajax_koux_catalogo_load_more',        [__CLASS__, 'ajax_load_more']);
@@ -53,6 +54,19 @@ class Koux_Catalogo_Beta {
         add_filter('woocommerce_add_to_cart_fragments', [__CLASS__, 'add_to_cart_fragments']);
     }
 
+    /**
+     * Evita que WordPress ejecute un 301/302 canonical redirect desde la raíz hacia una categoría.
+     */
+    public static function prevent_canonical_redirect($redirect_url, $requested_url) {
+        $opts = self::get_options();
+        if (!empty($opts['catalogo_beta_enabled']) && ($opts['catalogo_beta_mode'] ?? 'test') === 'production') {
+            if (empty($_GET['cb_raw_home']) && empty($_GET['cb_legacy'])) {
+                return false;
+            }
+        }
+        return $redirect_url;
+    }
+
     // ═══════════════════════════════════════════════════════════
     //  ROUTING — virtual page hijack
     // ═══════════════════════════════════════════════════════════
@@ -66,6 +80,10 @@ class Koux_Catalogo_Beta {
      * Detecta las URLs de catálogo según el modo de activación (Pruebas o Producción) y activa el query var.
      */
     public static function catalogo_redirect($wp) {
+        if (!empty($_GET['cb_raw_home']) || !empty($_GET['cb_legacy'])) {
+            return;
+        }
+
         $opts = self::get_options();
         if (empty($opts['catalogo_beta_enabled'])) {
             return;
@@ -76,8 +94,10 @@ class Koux_Catalogo_Beta {
 
         if ($mode === 'production') {
             if (
+                $request === '' ||
                 $request === self::PATH || $request === self::PATH . '/' ||
                 strpos($request, 'categoria-producto') === 0 ||
+                strpos($request, 'producto/') === 0 ||
                 $request === 'tienda' || $request === 'shop' ||
                 (function_exists('is_shop') && is_shop()) ||
                 (function_exists('is_product_category') && is_product_category())
@@ -95,6 +115,10 @@ class Koux_Catalogo_Beta {
      * Cuando el query var está activo o estamos en modo producción en tienda/categoría, carga el template standalone.
      */
     public static function catalogo_template($template) {
+        if (!empty($_GET['cb_raw_home']) || !empty($_GET['cb_legacy'])) {
+            return $template;
+        }
+
         global $wp;
         $opts = self::get_options();
         $mode = $opts['catalogo_beta_mode'] ?? 'test';
@@ -105,7 +129,13 @@ class Koux_Catalogo_Beta {
                 return $tpl;
             }
         } elseif (!empty($opts['catalogo_beta_enabled']) && $mode === 'production') {
-            if ((function_exists('is_shop') && is_shop()) || (function_exists('is_product_category') && is_product_category())) {
+            if (
+                (function_exists('is_shop') && is_shop()) || 
+                (function_exists('is_product_category') && is_product_category()) ||
+                (function_exists('is_product') && is_product()) ||
+                (function_exists('is_front_page') && is_front_page()) ||
+                (function_exists('is_home') && is_home())
+            ) {
                 $tpl = __DIR__ . '/../templates/catalogo-beta.php';
                 if (file_exists($tpl)) {
                     return $tpl;
@@ -206,6 +236,11 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_logo_mobile_autocollapse' => true,
             'catalogo_beta_logo_mobile_collapse_delay' => 3000,
             'catalogo_beta_logo_mobile_permanent_collapse' => true,
+            'catalogo_beta_logo_glow_enabled'     => true,
+            'catalogo_beta_logo_glow_hover'       => true,
+            'catalogo_beta_logo_glow_active'      => true,
+            'catalogo_beta_logo_glow_color'       => '#c9a84c',
+            'catalogo_beta_logo_glow_intensity'   => 'medium',
             // Sneak Peek & Intro Animation
             'catalogo_beta_sneak_peek'            => 'subtle',
             'catalogo_beta_intro_bounce'          => false,
@@ -351,6 +386,11 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_logo_mobile_autocollapse']     = $bool_val('catalogo_beta_logo_mobile_autocollapse');
         $clean['catalogo_beta_logo_mobile_collapse_delay']    = max(500, min(15000, intval($opts['catalogo_beta_logo_mobile_collapse_delay'] ?? 3000)));
         $clean['catalogo_beta_logo_mobile_permanent_collapse'] = $bool_val('catalogo_beta_logo_mobile_permanent_collapse');
+        $clean['catalogo_beta_logo_glow_enabled']     = $bool_val('catalogo_beta_logo_glow_enabled');
+        $clean['catalogo_beta_logo_glow_hover']       = $bool_val('catalogo_beta_logo_glow_hover');
+        $clean['catalogo_beta_logo_glow_active']      = $bool_val('catalogo_beta_logo_glow_active');
+        $clean['catalogo_beta_logo_glow_color']       = sanitize_text_field($opts['catalogo_beta_logo_glow_color'] ?? '#c9a84c');
+        $clean['catalogo_beta_logo_glow_intensity']   = in_array($opts['catalogo_beta_logo_glow_intensity'] ?? '', ['subtle', 'medium', 'intense']) ? $opts['catalogo_beta_logo_glow_intensity'] : 'medium';
 
         // Auto-transparencia de controles
         $clean['catalogo_beta_controls_autofade']         = $bool_val('catalogo_beta_controls_autofade');
@@ -2365,6 +2405,49 @@ class Koux_Catalogo_Beta {
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Pliegue Permanente Mobile (no vuelve a desplegar al subir)</span>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sección Iluminación y Efecto Glow en Logo -->
+                    <h4 style="color:#c9a84c; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; margin:20px 0 10px; border-bottom:1px dashed #2a2a44; padding-bottom:6px;">
+                        💡 Efecto de Iluminación y Glow en Logo / Marca (KOUX ARGENTINA)
+                    </h4>
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:14px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_glow_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_logo_glow_enabled'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Activar Efecto de Iluminación en Logo</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_glow_hover]" value="1" <?php checked(!empty($d['catalogo_beta_logo_glow_hover'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Iluminar al pasar el cursor (:hover)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_glow_active]" value="1" <?php checked(!empty($d['catalogo_beta_logo_glow_active'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Iluminar estando en Portada / Índice (.active)</span>
+                        </div>
+                    </div>
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
+                        <div class="cb-admin-field">
+                            <label>Color de Iluminación / Resplandor (Glow)</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_logo_glow_color]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#c9a84c'); ?>" placeholder="#c9a84c">
+                        </div>
+                        <div class="cb-admin-field">
+                            <label>Intensidad de la Luz</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_logo_glow_intensity]">
+                                <option value="subtle" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? '') === 'subtle'); ?>>Sutil</option>
+                                <option value="medium" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? 'medium') === 'medium'); ?>>Media</option>
+                                <option value="intense" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? '') === 'intense'); ?>>Intensa</option>
+                            </select>
                         </div>
                     </div>
 

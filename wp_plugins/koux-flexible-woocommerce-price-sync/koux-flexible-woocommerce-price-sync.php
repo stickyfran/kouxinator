@@ -2278,15 +2278,9 @@ class KouxFlexible_WC_Integration {
                 <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard"
                    class="nav-tab <?php echo $active_tab === 'invoices' ? 'nav-tab-active' : ''; ?>">
                    📋 Facturas</a>
-                <a href="?page=koux-flexible-sync&tab=snippets"
-                   class="nav-tab <?php echo $active_tab === 'snippets' ? 'nav-tab-active' : ''; ?>">
-                   🧩 Fragmentos WooCommerce</a>
                 <a href="?page=koux-flexible-sync&tab=sizechart"
                    class="nav-tab <?php echo $active_tab === 'sizechart' ? 'nav-tab-active' : ''; ?>">
                    📐 Tabla de Talles</a>
-                <a href="?page=koux-flexible-sync&tab=swatches"
-                   class="nav-tab <?php echo $active_tab === 'swatches' ? 'nav-tab-active' : ''; ?>">
-                   🎨 Estilo Selector Talles</a>
                 <a href="?page=koux-flexible-sync&tab=whatsapp"
                    class="nav-tab <?php echo $active_tab === 'whatsapp' ? 'nav-tab-active' : ''; ?>">
                    💬 WhatsApp</a>
@@ -2296,6 +2290,9 @@ class KouxFlexible_WC_Integration {
                  <a href="?page=koux-flexible-sync&tab=catalogo"
                     class="nav-tab <?php echo $active_tab === 'catalogo' ? 'nav-tab-active' : ''; ?>">
                     🛍️ Catálogo Beta</a>
+                <a href="?page=koux-flexible-sync&tab=legacy"
+                   class="nav-tab <?php echo $active_tab === 'legacy' ? 'nav-tab-active' : ''; ?>" style="color: #d63638;">
+                   🗑️ Legacy (Mantis)</a>
             </nav>
 
            <?php if ($active_tab === 'sync'): ?>
@@ -2308,18 +2305,16 @@ class KouxFlexible_WC_Integration {
                <?php self::render_pricing_tab($opts); ?>
            <?php elseif ($active_tab === 'invoices'): ?>
                <?php Koux_Invoice_Admin::render_inline_page(); ?>
-           <?php elseif ($active_tab === 'snippets'): ?>
-               <?php self::render_snippets_tab($opts); ?>
            <?php elseif ($active_tab === 'sizechart'): ?>
                <?php self::render_size_chart_tab($opts); ?>
-           <?php elseif ($active_tab === 'swatches'): ?>
-               <?php self::render_swatches_tab($opts); ?>
            <?php elseif ($active_tab === 'whatsapp'): ?>
                <?php self::render_whatsapp_tab($opts); ?>
            <?php elseif ($active_tab === 'uruguay'): ?>
                <?php self::render_uruguay_tab(); ?>
            <?php elseif ($active_tab === 'catalogo'): ?>
                <?php Koux_Catalogo_Beta::render_settings_tab($opts); ?>
+           <?php elseif ($active_tab === 'legacy'): ?>
+               <?php self::render_legacy_tab($opts); ?>
            <?php else: ?>
                <?php self::render_tracking_tab($opts); ?>
            <?php endif; ?>
@@ -2327,8 +2322,20 @@ class KouxFlexible_WC_Integration {
        <?php
    }
 
-   /**
-    * Render Uruguay module admin tab.
+    /**
+     * Render Legacy (Mantis) tab.
+     */
+    private static function render_legacy_tab($opts) {
+        echo '<div class="notice notice-warning inline" style="margin-top: 20px;"><p><strong>Módulos Legacy:</strong> Estas configuraciones modificaban el comportamiento y diseño del antiguo tema (Mantis). Han sido agrupadas aquí por compatibilidad, pero ya no aplican al nuevo Catálogo Beta SPA.</p></div>';
+        echo '<div style="margin-bottom: 40px;">';
+        self::render_snippets_tab($opts);
+        echo '</div><hr/><div style="margin-top: 40px;">';
+        self::render_swatches_tab($opts);
+        echo '</div>';
+    }
+
+    /**
+     * Render Uruguay module admin tab.
     */
    private static function render_uruguay_tab() {
        $reset_url = admin_url('admin-post.php?action=koux_uruguay_reset&_wpnonce=' . wp_create_nonce('koux_uruguay_reset'));
