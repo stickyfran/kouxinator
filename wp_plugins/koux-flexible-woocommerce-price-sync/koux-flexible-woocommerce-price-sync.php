@@ -137,6 +137,7 @@ class KouxFlexible_WC_Integration {
         add_action('woocommerce_single_product_summary', [__CLASS__, 'render_size_chart_button'], 35);
         add_action('wp_footer', [__CLASS__, 'render_size_chart_modal']);
         add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_size_chart_styles']);
+        add_shortcode('koux_tabla_talles', [__CLASS__, 'shortcode_tabla_talles']);
 
         // ── Size Selector Swatches (Estilo Selector Talles) ──
         $swatches_opts = self::get_options();
@@ -4648,6 +4649,49 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         })();
         </script>
         <?php
+    }
+
+    /**
+     * Shortcode [koux_tabla_talles] para renderizar tablas de medidas interactivas.
+     */
+    public static function shortcode_tabla_talles($atts) {
+        $atts = shortcode_atts([
+            'titulo' => 'Tabla de Medidas',
+            'tipo'   => 'estandar',
+        ], $atts, 'koux_tabla_talles');
+
+        ob_start();
+        ?>
+        <div class="koux-size-guide-modal-content">
+            <div class="koux-size-guide-header" style="display:flex; justify-space-between; align-items:center; margin-bottom:14px;">
+                <h3 class="koux-sg-title" style="margin:0; font-size:18px; font-weight:800; color:#fff;"><?php echo esc_html($atts['titulo']); ?></h3>
+                <div class="koux-sg-unit-toggle" style="display:flex; gap:6px; background:rgba(255,255,255,0.08); padding:3px; border-radius:20px;">
+                    <button type="button" class="koux-sg-unit-btn active" data-unit="cm" style="background:#c9a84c; color:#000; font-weight:800; border:none; padding:4px 12px; border-radius:16px; cursor:pointer; font-size:12px;">CM</button>
+                    <button type="button" class="koux-sg-unit-btn" data-unit="in" style="background:transparent; color:#fff; font-weight:600; border:none; padding:4px 12px; border-radius:16px; cursor:pointer; font-size:12px;">IN</button>
+                </div>
+            </div>
+            <div class="koux-size-table-responsive" style="overflow-x:auto;">
+                <table class="koux-size-table" data-current-unit="cm" style="width:100%; border-collapse:collapse; text-align:center; font-size:14px; color:#e0e0e0;">
+                    <thead>
+                        <tr style="border-bottom:2px solid rgba(255,255,255,0.15); color:#fff; font-weight:700;">
+                            <th style="padding:10px;">Talle</th>
+                            <th style="padding:10px;">Ancho</th>
+                            <th style="padding:10px;">Alto</th>
+                            <th style="padding:10px;">Profundidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">S</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="14 cm" data-in="5.5 in">14 cm</td><td style="padding:10px;" data-cm="5 cm" data-in="2.0 in">5 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">M</td><td style="padding:10px;" data-cm="22 cm" data-in="8.6 in">22 cm</td><td style="padding:10px;" data-cm="16 cm" data-in="6.3 in">16 cm</td><td style="padding:10px;" data-cm="6 cm" data-in="2.3 in">6 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">L</td><td style="padding:10px;" data-cm="25 cm" data-in="9.8 in">25 cm</td><td style="padding:10px;" data-cm="18 cm" data-in="7.0 in">18 cm</td><td style="padding:10px;" data-cm="7 cm" data-in="2.7 in">7 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">XL</td><td style="padding:10px;" data-cm="28 cm" data-in="11.0 in">28 cm</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="8 cm" data-in="3.1 in">8 cm</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="koux-sg-tip" style="margin-top:12px; font-size:12px; opacity:0.6; text-align:center;">💡 Medidas tomadas sobre superficie plana sin estirar.</p>
+        </div>
+        <?php
+        return ob_get_clean();
     }
 
     // ═══════════════════════════════════════════════════════════
