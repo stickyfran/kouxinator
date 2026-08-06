@@ -61,6 +61,8 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 ═══════════════════════════════════════════════════ */
 #cb-checkout-view {
     --kc-accent: <?php echo $accent; ?>;
+    --kc-price-cash: #a8f0c6;
+    --kc-price-card: #FFD700;
     --kc-bg:     <?php echo $bg_main; ?>;
     --kc-sidebar: <?php echo $bg_sidebar; ?>;
     --kc-card:   <?php echo $bg_card; ?>;
@@ -232,7 +234,9 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     justify-content: space-between;
     align-items: center;
 }
-.kc-radio-price { font-size: 14px; font-weight: 700; color: var(--kc-accent); }
+.kc-radio-price { font-size: 14px; font-weight: 700; color: var(--kc-price-cash, #a8f0c6); }
+.kc-price-cash { color: var(--kc-price-cash, #a8f0c6) !important; font-weight: 700; }
+.kc-price-card { color: var(--kc-price-card, #FFD700) !important; font-weight: 700; }
 .kc-radio-desc { font-size: 12px; color: var(--kc-muted); margin-top: 3px; }
 .kc-radio-extra {
     margin-top: 12px;
@@ -287,13 +291,13 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 .kc-item-info { flex: 1; min-width: 0; }
 .kc-item-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kc-item-prices { text-align: right; flex-shrink: 0; }
-.kc-item-cash { font-size: 14px; font-weight: 700; color: var(--kc-accent); line-height: 1.2; }
-.kc-item-card { font-size: 11px; color: var(--kc-muted); line-height: 1.3; }
+.kc-item-cash { font-size: 14px; font-weight: 700; color: var(--kc-price-cash, #a8f0c6); line-height: 1.2; }
+.kc-item-card { font-size: 11px; font-weight: 600; color: var(--kc-price-card, #FFD700); line-height: 1.3; margin-top: 2px; }
 
 .kc-totals { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--kc-border); }
 .kc-total-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 13px; color: var(--kc-muted); }
 .kc-total-row.is-main { font-size: 16px; font-weight: 700; color: var(--kc-text); padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--kc-border); }
-.kc-total-row.is-main .kc-total-val { color: var(--kc-accent); }
+.kc-total-row.is-main .kc-total-val { color: var(--kc-price-cash, #a8f0c6); }
 .kc-total-installment { font-size: 11px; color: var(--kc-muted); text-align: right; margin-top: 2px; }
 
 .kc-trust { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
@@ -615,12 +619,12 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
                                         <?php echo $mp_label; ?>
                                     </span>
                                     <span style="text-align:right;">
-                                        <span style="font-size:12px; color:var(--kc-muted); font-weight:400;" id="kcMpInstText"><?php echo $installments; ?>x </span>
-                                        <span class="kc-radio-price" id="kcMpPrice"><?php echo $totals['inst_amount']; ?></span>
+                                        <span style="font-size:13px; color:var(--kc-price-card, #FFD700); font-weight:700;" id="kcMpInstText"><?php echo $installments; ?>x </span>
+                                        <span class="kc-radio-price kc-price-card" id="kcMpPrice"><?php echo $totals['inst_amount']; ?></span>
                                     </span>
                                 </div>
                                 <div class="kc-radio-desc">
-                                    <?php echo $mp_desc; ?> — Total: <span id="kcMpTotal"><?php echo $totals['card_total']; ?></span>
+                                    <?php echo $mp_desc; ?> — Total: <span id="kcMpTotal" style="color:var(--kc-price-card, #FFD700); font-weight:700;"><?php echo $totals['card_total']; ?></span>
                                 </div>
                                 <div class="kc-radio-extra">
                                     <div style="font-size:12px; color:var(--kc-muted); display:flex; flex-wrap:wrap; gap:8px;">
@@ -888,14 +892,18 @@ document.querySelectorAll('input[name^="shipping_method"]').forEach(function(rad
 function updatePriceDisplay(isCard) {
     var total   = isCard ? TOTALS.card : TOTALS.cash;
     var label   = isCard ? ('Tarjeta — ' + TOTALS.instNum + 'x ' + TOTALS.inst) : 'Total Transferencia';
-    var instTxt = isCard ? ('o pago único de ' + TOTALS.cash) : ('o ' + TOTALS.instNum + 'x ' + TOTALS.inst + ' c/ tarjeta');
+    var instColor = isCard ? 'var(--kc-price-cash, #a8f0c6)' : 'var(--kc-price-card, #FFD700)';
+    var instTxt = isCard ? ('o pago único de <span style="color:var(--kc-price-cash, #a8f0c6); font-weight:600;">' + TOTALS.cash + '</span>') : ('o <span style="color:var(--kc-price-card, #FFD700); font-weight:600;">' + TOTALS.instNum + 'x ' + TOTALS.inst + '</span> c/ tarjeta');
 
     var sideTotal = document.getElementById('kcSidebarTotal');
     var sideLbl   = document.getElementById('kcSidebarTotalLabel');
     var sideInst  = document.getElementById('kcSidebarInstText');
-    if (sideTotal) sideTotal.textContent = total;
+    if (sideTotal) {
+        sideTotal.textContent = total;
+        sideTotal.style.color = isCard ? 'var(--kc-price-card, #FFD700)' : 'var(--kc-price-cash, #a8f0c6)';
+    }
     if (sideLbl)   sideLbl.textContent   = label;
-    if (sideInst)  sideInst.textContent  = instTxt;
+    if (sideInst)  sideInst.innerHTML   = instTxt;
 
     var submitTotalEl = document.getElementById('kcSubmitTotal');
     if (submitTotalEl) submitTotalEl.textContent = total;
@@ -910,7 +918,10 @@ function updatePriceDisplay(isCard) {
 
     var mobileBar = document.getElementById('kcMobileBarTotal');
     var mobileLabel = document.getElementById('kcMobileBarLabel');
-    if (mobileBar)   mobileBar.textContent   = total;
+    if (mobileBar) {
+        mobileBar.textContent = total;
+        mobileBar.style.color = isCard ? 'var(--kc-price-card, #FFD700)' : 'var(--kc-price-cash, #a8f0c6)';
+    }
     if (mobileLabel) mobileLabel.textContent = isCard ? 'Tarjeta' : 'Transferencia';
 }
 
