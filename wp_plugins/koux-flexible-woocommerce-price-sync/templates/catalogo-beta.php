@@ -3328,6 +3328,41 @@ $gfont_query = implode('&family=', $gfont_queries);
         var nextBtn = document.getElementById('cb-edge-next');
         if (!prevBtn || !nextBtn) return;
 
+        var checkoutDrawer = document.getElementById('cb-checkout-view');
+        var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
+
+        if (isCheckoutOpen) {
+            var prevLbl = prevBtn.querySelector('.cb-edge-label');
+            if (prevLbl) prevLbl.textContent = 'Carrito';
+            prevBtn.classList.remove('hidden');
+
+            var nextLbl = nextBtn.querySelector('.cb-edge-label');
+            if (nextLbl) nextLbl.textContent = 'Carrito';
+            nextBtn.classList.remove('hidden');
+
+            resetEdgeArrowCollapseTimer(wasCollapsed);
+            return;
+        }
+
+        var sideCart = document.getElementById('cb-side-cart');
+        var isCartOpen = sideCart && sideCart.classList.contains('open');
+
+        if (isCartOpen) {
+            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+            var lastCatName = (pills.length > 0) ? getPillBaseText(pills[pills.length - 1]) : 'Catálogo';
+
+            var prevLbl = prevBtn.querySelector('.cb-edge-label');
+            if (prevLbl) prevLbl.textContent = lastCatName || 'Catálogo';
+            prevBtn.classList.remove('hidden');
+
+            var nextLbl = nextBtn.querySelector('.cb-edge-label');
+            if (nextLbl) nextLbl.textContent = 'Inicio';
+            nextBtn.classList.remove('hidden');
+
+            resetEdgeArrowCollapseTimer(wasCollapsed);
+            return;
+        }
+
         var productDrawer = document.getElementById('cb-product-view');
         var isProductOpen = productDrawer && productDrawer.classList.contains('open');
 
@@ -3616,6 +3651,13 @@ $gfont_query = implode('&family=', $gfont_queries);
             var isProductOpen = viewDrawer && viewDrawer.classList.contains('open');
             var wasActive = this.classList.contains('active');
 
+            var checkoutDrawer = document.getElementById('cb-checkout-view');
+            var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
+            var sideCart = document.getElementById('cb-side-cart');
+            var isCartOpen = sideCart && sideCart.classList.contains('open');
+
+            if (isCheckoutOpen) closeCheckoutView(true);
+            if (isCartOpen) closeSideCart();
             if (isProductOpen) {
                 closeProductView(true);
                 if (wasActive) {
@@ -3656,6 +3698,30 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     // ─── Click Event Listeners en Flechas Flotantes de Orilla ───────────────
     document.getElementById('cb-edge-prev')?.addEventListener('click', function() {
+        var checkoutDrawer = document.getElementById('cb-checkout-view');
+        var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
+        var sideCart = document.getElementById('cb-side-cart');
+        var isCartOpen = sideCart && sideCart.classList.contains('open');
+
+        if (isCheckoutOpen) {
+            closeCheckoutView(true);
+            openSideCart();
+            updateEdgeArrows();
+            return;
+        }
+
+        if (isCartOpen) {
+            closeSideCart();
+            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+            if (pills.length > 0) {
+                pills[pills.length - 1].click(); // Goes to last category (pos 4, e.g. Bolsos)
+            } else {
+                openSideIndex();
+            }
+            updateEdgeArrows();
+            return;
+        }
+
         var productDrawer = document.getElementById('cb-product-view');
         if (productDrawer && productDrawer.classList.contains('open')) {
             closeProductView();
@@ -3673,6 +3739,25 @@ $gfont_query = implode('&family=', $gfont_queries);
     });
 
     document.getElementById('cb-edge-next')?.addEventListener('click', function() {
+        var checkoutDrawer = document.getElementById('cb-checkout-view');
+        var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
+        var sideCart = document.getElementById('cb-side-cart');
+        var isCartOpen = sideCart && sideCart.classList.contains('open');
+
+        if (isCheckoutOpen) {
+            closeCheckoutView(true);
+            openSideCart();
+            updateEdgeArrows();
+            return;
+        }
+
+        if (isCartOpen) {
+            closeSideCart();
+            openSideIndex(); // Goes to Inicio (pos 1)
+            updateEdgeArrows();
+            return;
+        }
+
         var productDrawer = document.getElementById('cb-product-view');
         if (productDrawer && productDrawer.classList.contains('open')) {
             closeProductView();
@@ -4289,6 +4374,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (drawer) drawer.classList.add('open');
         if (overlay) overlay.classList.add('open');
 
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+
         if (!content.innerHTML.trim()) {
             content.innerHTML = '<div style="padding:80px 20px; text-align:center; color:var(--cb-text); opacity:0.6; font-size:14px;">Cargando pasarela de pagos...</div>';
             var formData = new FormData();
@@ -4365,6 +4452,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (!skipHistory && window.history && window.history.pushState) {
             window.history.pushState(null, '', HOME_URL);
         }
+
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
     // ─── Checkout Drawer Swipe Handler ─────────────────────────────────────
