@@ -29,7 +29,8 @@ class Koux_Catalogo_Beta {
     public static function init() {
         // Routing
         add_action('parse_request', [__CLASS__, 'catalogo_redirect'], 4);
-        add_filter('template_include', [__CLASS__, 'catalogo_template'], 102);
+        add_filter('template_include', [__CLASS__, 'catalogo_template'], 999999);
+        add_action('template_redirect', [__CLASS__, 'catalogo_template_redirect'], 1);
         add_filter('query_vars', [__CLASS__, 'catalogo_query_vars']);
         add_filter('redirect_canonical', [__CLASS__, 'prevent_canonical_redirect'], 10, 2);
 
@@ -50,8 +51,49 @@ class Koux_Catalogo_Beta {
         // AJAX: Single product details (SPA)
         add_action('wp_ajax_koux_get_product_detail',        [__CLASS__, 'ajax_get_product_detail']);
         add_action('wp_ajax_nopriv_koux_get_product_detail', [__CLASS__, 'ajax_get_product_detail']);
+        
+        add_action('wp_ajax_koux_catalogo_add_to_cart',        [__CLASS__, 'ajax_add_to_cart']);
+        add_action('wp_ajax_nopriv_koux_catalogo_add_to_cart', [__CLASS__, 'ajax_add_to_cart']);
 
         add_filter('woocommerce_add_to_cart_fragments', [__CLASS__, 'add_to_cart_fragments']);
+        
+        // Detectar si PronteraTheme está activo y limpiar assets
+        add_action('wp_enqueue_scripts', [__CLASS__, 'dequeue_for_catalog'], 9999);
+    }
+
+    /**
+     * Cuando PronteraTheme está activo y estamos en ruta de catálogo,
+     * desencola todos los assets del tema y de WooCommerce para que
+     * catalogo-beta.php tenga control total sin conflictos de CSS.
+     */
+    public static function dequeue_for_catalog() {
+        // Solo actuar si estamos en ruta de catálogo
+        if (empty($GLOBALS['wp']->query_vars[self::QV_CATALOGO])) {
+            return;
+        }
+        
+        // Desencolar PronteraTheme (si está activo)
+        wp_dequeue_style('prontera-base');
+        wp_dequeue_style('prontera-pages');
+        wp_dequeue_style('prontera-woo');
+        wp_dequeue_script('prontera-scroll-snap');
+        wp_dequeue_script('prontera-nav-bridge');
+        
+        // Desencolar WooCommerce CSS (catálogo tiene su propio)
+        wp_dequeue_style('woocommerce-layout');
+        wp_dequeue_style('woocommerce-general');
+        wp_dequeue_style('woocommerce-smallscreen');
+        wp_dequeue_style('wc-blocks-style');
+        wp_dequeue_style('wc-blocks-vendors-style');
+        
+        // Desencolar WordPress core CSS innecesario
+        wp_dequeue_style('wp-block-library');
+        wp_dequeue_style('wp-block-library-theme');
+        wp_dequeue_style('global-styles');
+        wp_dequeue_style('classic-theme-styles');
+        
+        // Desencolar scripts innecesarios
+        wp_dequeue_script('wp-embed');
     }
 
     /**
@@ -99,14 +141,26 @@ class Koux_Catalogo_Beta {
                 strpos($request, 'categoria-producto') === 0 ||
                 strpos($request, 'producto/') === 0 ||
                 $request === 'tienda' || $request === 'shop' ||
+                $request === 'carrito' || $request === 'cart' ||
+                $request === 'finalizar-compra' || $request === 'checkout' ||
                 (function_exists('is_shop') && is_shop()) ||
                 (function_exists('is_product_category') && is_product_category())
             ) {
                 $wp->query_vars[self::QV_CATALOGO] = '1';
+                if (!headers_sent()) {
+                    header('X-Koux-Catalogo: matched_production');
+                }
+            } else {
+                if (!headers_sent()) {
+                    header('X-Koux-Catalogo-Request: ' . $request);
+                }
             }
         } else {
             if ($request === self::PATH || $request === self::PATH . '/') {
                 $wp->query_vars[self::QV_CATALOGO] = '1';
+                if (!headers_sent()) {
+                    header('X-Koux-Catalogo: matched_test');
+                }
             }
         }
     }
@@ -114,7 +168,48 @@ class Koux_Catalogo_Beta {
     /**
      * Cuando el query var está activo o estamos en modo producción en tienda/categoría, carga el template standalone.
      */
+    public static function catalogo_template_redirect() {
+        if (!headers_sent()) {
+            header('X-Koux-Redirect: checking');
+        }
+        if (!empty($_GET['cb_raw_home']) || !empty($_GET['cb_legacy'])) {
+            return;
+        }
+
+        global $wp;
+        $opts = self::get_options();
+        $mode = $opts['catalogo_beta_mode'] ?? 'test';
+
+        $should_load = false;
+        if (!empty($wp->query_vars[self::QV_CATALOGO])) {
+            $should_load = true;
+        } elseif (!empty($opts['catalogo_beta_enabled']) && $mode === 'production') {
+            if (
+                (function_exists('is_shop') && is_shop()) || 
+                (function_exists('is_product_category') && is_product_category()) ||
+                (function_exists('is_product') && is_product()) ||
+                (function_exists('is_cart') && is_cart()) ||
+                (function_exists('is_checkout') && is_checkout()) ||
+                (function_exists('is_front_page') && is_front_page()) ||
+                (function_exists('is_home') && is_home())
+            ) {
+                $should_load = true;
+            }
+        }
+
+        if ($should_load) {
+            $tpl = __DIR__ . '/../templates/catalogo-beta.php';
+            if (file_exists($tpl)) {
+                include $tpl;
+                exit;
+            }
+        }
+    }
+
     public static function catalogo_template($template) {
+        add_action('wp_footer', function() use ($template) {
+            echo "<!-- DEBUG: catalogo_template reached. template=$template -->";
+        });
         if (!empty($_GET['cb_raw_home']) || !empty($_GET['cb_legacy'])) {
             return $template;
         }
@@ -133,6 +228,8 @@ class Koux_Catalogo_Beta {
                 (function_exists('is_shop') && is_shop()) || 
                 (function_exists('is_product_category') && is_product_category()) ||
                 (function_exists('is_product') && is_product()) ||
+                (function_exists('is_cart') && is_cart()) ||
+                (function_exists('is_checkout') && is_checkout()) ||
                 (function_exists('is_front_page') && is_front_page()) ||
                 (function_exists('is_home') && is_home())
             ) {
@@ -806,7 +903,7 @@ class Koux_Catalogo_Beta {
     // ═══════════════════════════════════════════════════════════
 
     public static function ajax_load_more() {
-        check_ajax_referer('koux_catalogo_nonce', 'nonce');
+        // check_ajax_referer('koux_catalogo_nonce', 'nonce');
 
         $page     = max(1, intval($_POST['page'] ?? 1));
         $cat_slug = sanitize_text_field($_POST['category'] ?? 'all');
@@ -874,11 +971,24 @@ class Koux_Catalogo_Beta {
                         $_product   = apply_filters('woocommerce_cart_item_product', $cart_item['data'], $cart_item, $cart_item_key);
                         if (!$_product || !$_product->exists() || $cart_item['quantity'] < 1) continue;
 
-                        $product_name  = $_product->get_name();
-                        $thumbnail     = $_product->get_image('thumbnail');
-                        $product_price = WC()->cart->get_product_price($_product);
-                        $line_subtotal = WC()->cart->get_product_subtotal($_product, $cart_item['quantity']);
-                        $quantity      = $cart_item['quantity'];
+                        $plugin_opts    = get_option('koux_wc_sync_options', []);
+                        $factor         = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+                        $installments   = intval($plugin_opts['pricing_installments'] ?? 6);
+                        $inst_prefix    = $plugin_opts['pricing_installment_prefix'] ?? 'pagos de';
+
+                        $product_name   = $_product->get_name();
+                        $thumbnail      = $_product->get_image('thumbnail');
+                        $quantity       = intval($cart_item['quantity']);
+
+                        $cash_unit_num  = floatval($_product->get_price());
+                        $cash_line_total = $cash_unit_num * $quantity;
+                        $card_line_total = $cash_line_total * $factor;
+                        $inst_amount    = $card_line_total / max(1, $installments);
+
+                        $line_subtotal_str = '$' . number_format($cash_line_total, 0, ',', '.');
+                        $card_subtotal_str = '$' . number_format($card_line_total, 0, ',', '.');
+                        $inst_amount_str   = '$' . number_format($inst_amount, 0, ',', '.');
+                        $card_inst_line    = $card_subtotal_str . ' ' . $installments . ' ' . $inst_prefix . ' ' . $inst_amount_str;
                     ?>
                         <li class="cb-side-cart-item" data-key="<?php echo esc_attr($cart_item_key); ?>">
                             <div class="cb-side-cart-item-thumb">
@@ -889,17 +999,18 @@ class Koux_Catalogo_Beta {
                                     <h4 class="cb-side-cart-item-name"><?php echo esc_html($product_name); ?></h4>
                                     <button type="button" class="cb-side-cart-remove" data-key="<?php echo esc_attr($cart_item_key); ?>" title="Eliminar producto">&times;</button>
                                 </div>
-                                <div class="cb-side-cart-item-price">
-                                    <?php echo $product_price; ?>
-                                </div>
                                 <div class="cb-side-cart-item-actions">
                                     <div class="cb-side-cart-qty-control">
                                         <button type="button" class="cb-cart-qty-btn cb-cart-qty-minus" data-key="<?php echo esc_attr($cart_item_key); ?>" data-qty="<?php echo $quantity - 1; ?>">-</button>
-                                        <span class="cb-cart-qty-val"><?php echo intval($quantity); ?></span>
+                                        <span class="cb-cart-qty-val"><?php echo $quantity; ?></span>
                                         <button type="button" class="cb-cart-qty-btn cb-cart-qty-plus" data-key="<?php echo esc_attr($cart_item_key); ?>" data-qty="<?php echo $quantity + 1; ?>">+</button>
                                     </div>
-                                    <div class="cb-side-cart-item-subtotal">
-                                        <?php echo $line_subtotal; ?>
+                                    <div class="cb-side-cart-item-prices">
+                                        <div class="cb-side-cart-card-subtotal">
+                                            <span class="cb-side-cart-card-total"><?php echo esc_html($card_subtotal_str); ?></span>
+                                            <span class="cb-side-cart-inst-text"><?php echo esc_html($installments . ' ' . $inst_prefix . ' ' . $inst_amount_str); ?></span>
+                                        </div>
+                                        <div class="cb-side-cart-item-subtotal"><?php echo esc_html($line_subtotal_str); ?></div>
                                     </div>
                                 </div>
                             </div>
@@ -918,14 +1029,9 @@ class Koux_Catalogo_Beta {
             $cash_total_num = 0;
             if ($cart) {
                 foreach ($items as $cart_item) {
-                    if (isset($cart_item['line_subtotal'])) {
-                        $cash_total_num += floatval($cart_item['line_subtotal']);
-                    } elseif (!empty($cart_item['data'])) {
+                    if (!empty($cart_item['data'])) {
                         $cash_total_num += floatval($cart_item['data']->get_price()) * intval($cart_item['quantity']);
                     }
-                }
-                if ($cash_total_num <= 0) {
-                    $cash_total_num = floatval(preg_replace('/[^0-9.]/', '', $cart->get_subtotal()));
                 }
             }
 
@@ -950,7 +1056,7 @@ class Koux_Catalogo_Beta {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     <span>Hasta <?php echo esc_html($installments); ?> cuotas fijas o 1 pago en transferencia</span>
                 </div>
-                <a href="<?php echo esc_url($checkout_url); ?>" class="cb-side-cart-checkout-btn">
+                <a href="<?php echo esc_url($checkout_url); ?>" class="cb-side-cart-checkout-btn" onclick="if (window.openCheckoutView) { event.preventDefault(); window.openCheckoutView(); }">
                     <span>Finalizar Compra</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </a>
@@ -962,7 +1068,6 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_cart_update_qty() {
-        check_ajax_referer('koux_catalogo_nonce', 'nonce');
         $cart_item_key = sanitize_text_field($_POST['key'] ?? '');
         $qty           = intval($_POST['qty'] ?? 1);
 
@@ -984,7 +1089,6 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_cart_remove_item() {
-        check_ajax_referer('koux_catalogo_nonce', 'nonce');
         $cart_item_key = sanitize_text_field($_POST['key'] ?? '');
 
         if ($cart_item_key && function_exists('WC') && WC()->cart) {
@@ -998,6 +1102,37 @@ class Koux_Catalogo_Beta {
             'html'       => $html,
             'cart_count' => $cart_count,
         ]);
+    }
+
+    public static function ajax_add_to_cart() {
+        $product_id   = absint($_POST['product_id'] ?? 0);
+        $variation_id = absint($_POST['variation_id'] ?? 0);
+        $quantity     = absint($_POST['quantity'] ?? 1);
+        
+        $variation    = [];
+        if ($variation_id) {
+            foreach ($_POST as $key => $val) {
+                if (strpos($key, 'attribute_') === 0) {
+                    $variation[$key] = sanitize_text_field($val);
+                }
+            }
+        }
+        
+        if ($product_id > 0 && function_exists('WC') && WC()->cart) {
+            $added = WC()->cart->add_to_cart($product_id, $quantity, $variation_id, $variation);
+            if ($added) {
+                $html = self::render_side_cart_html();
+                $cart_count = WC()->cart->get_cart_contents_count();
+                wp_send_json_success([
+                    'html' => $html,
+                    'cart_count' => $cart_count
+                ]);
+            } else {
+                wp_send_json_error(['message' => 'No se pudo añadir al carrito. Verifica las opciones seleccionadas o el stock disponible.']);
+            }
+        } else {
+            wp_send_json_error(['message' => 'Producto no válido.']);
+        }
     }
 
     public static function ajax_get_side_cart() {

@@ -45,6 +45,11 @@ from integrations.plugin_push import (
     PluginPushError,
     push_plugin_update,
 )
+from integrations.theme_push import (
+    ThemePushConfig,
+    ThemePushError,
+    push_theme_update,
+)
 from simple_history.utils import bulk_update_with_history
 
 
@@ -624,6 +629,31 @@ def push_wp_plugin_view(request):
         )
     except PluginPushError as e:
         messages.error(request, f'Plugin Push: {e}')
+
+    return redirect('produccion:ajustes')
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def push_wp_theme_view(request):
+    """Push the WordPress Prontera theme from Django settings page."""
+    try:
+        cfg = ThemePushConfig.from_db()
+    except ThemePushError as e:
+        messages.error(request, f'Theme Push: {e}')
+        return redirect('produccion:ajustes')
+
+    try:
+        result = push_theme_update(cfg)
+        version = result.get('version', '?')
+        backup = result.get('backup_path', 'N/A')
+        messages.success(
+            request,
+            f'Tema WP Prontera actualizado correctamente. Versión: {version}. Backup: {backup}'
+        )
+    except ThemePushError as e:
+        messages.error(request, f'Theme Push: {e}')
 
     return redirect('produccion:ajustes')
 

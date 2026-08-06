@@ -1,0 +1,996 @@
+<?php
+/**
+ * KouxCheckout — Componente interno para SPA Catálogo Beta.
+ */
+if (!defined('ABSPATH')) { exit; }
+if (!function_exists('WC') || !WC()->cart) { echo '<div style="padding:40px; text-align:center;">Carrito no disponible</div>'; exit; }
+if (WC()->cart->is_empty()) { echo '<div style="padding:40px; text-align:center;">Tu carrito está vacío</div>'; exit; }
+
+// ─── Datos globales ───────────────────────────────────────────
+$opts         = Koux_Checkout::get_options();
+$items        = Koux_Checkout::get_cart_items_with_pricing();
+$totals       = Koux_Checkout::get_cart_totals();
+$mp_methods   = array_map('trim', explode(',', $opts['pricing_mp_methods'] ?? ''));
+$installments = intval($opts['pricing_installments'] ?? 6);
+$accent       = esc_attr($opts['koux_checkout_accent_color'] ?? '#a8f0c6');
+$theme        = $opts['koux_checkout_theme'] ?? 'dark';
+
+// Labels configurables
+$transfer_label    = esc_html($opts['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria');
+$transfer_desc     = esc_html($opts['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo.');
+$transfer_cbu      = esc_html($opts['koux_checkout_transfer_cbu'] ?? '');
+$transfer_titular  = esc_html($opts['koux_checkout_transfer_titular'] ?? '');
+$mp_label          = esc_html($opts['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito');
+$mp_desc           = esc_html($opts['koux_checkout_mp_desc'] ?? 'Hasta ' . $installments . ' cuotas sin interés.');
+$pickup_address    = esc_html($opts['koux_checkout_pickup_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.');
+$show_trust        = !empty($opts['koux_checkout_trust_badges']) || !isset($opts['koux_checkout_trust_badges']);
+$show_notes        = !empty($opts['koux_checkout_notes']);
+$req_document      = !empty($opts['koux_checkout_require_document']) || !isset($opts['koux_checkout_require_document']);
+
+// Colores tema
+$bg_main    = $theme === 'dark' ? '#0d0d0d' : '#f8f8f5';
+$bg_sidebar = $theme === 'dark' ? '#141414' : '#ffffff';
+$bg_card    = $theme === 'dark' ? '#1a1a1a' : '#f2f2ef';
+$border_c   = $theme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+$text_main  = $theme === 'dark' ? '#ffffff' : '#0d0d0d';
+$text_muted = $theme === 'dark' ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)';
+$input_bg   = $theme === 'dark' ? '#111111' : '#ffffff';
+
+// WooCommerce: obtener métodos de pago disponibles
+$available_gateways = WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : [];
+$has_bacs = isset($available_gateways['bacs']);
+$has_mp   = false;
+$mp_gateway_id = '';
+foreach ($mp_methods as $mid) {
+    if (isset($available_gateways[$mid])) {
+        $has_mp = true;
+        $mp_gateway_id = $mid;
+        break;
+    }
+}
+$default_gateway = $has_bacs ? 'bacs' : ($mp_gateway_id ?: array_key_first($available_gateways));
+
+// Métodos de envío disponibles
+$shipping_packages = WC()->shipping()->get_packages();
+$shipping_methods  = $shipping_packages[0]['rates'] ?? [];
+?>
+
+<style>
+/* ═══════════════════════════════════════════════════
+   KOUX CHECKOUT — INNER SPA STYLES
+═══════════════════════════════════════════════════ */
+#cb-checkout-view {
+    --kc-accent: <?php echo $accent; ?>;
+    --kc-bg:     <?php echo $bg_main; ?>;
+    --kc-sidebar: <?php echo $bg_sidebar; ?>;
+    --kc-card:   <?php echo $bg_card; ?>;
+    --kc-border: <?php echo $border_c; ?>;
+    --kc-text:   <?php echo $text_main; ?>;
+    --kc-muted:  <?php echo $text_muted; ?>;
+    --kc-input:  <?php echo $input_bg; ?>;
+    --kc-radius: 12px;
+    background: var(--kc-bg);
+    color: var(--kc-text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    width: 100%;
+    min-height: 100vh;
+}
+
+/* ─── MAIN LAYOUT ─────────────────────────────────── */
+.kc-main {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    min-height: calc(100vh - 60px);
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.kc-form-col {
+    padding: 40px 48px 80px 40px;
+    border-right: 1px solid var(--kc-border);
+}
+.kc-sidebar {
+    position: sticky;
+    top: 60px;
+    height: calc(100vh - 60px);
+    overflow-y: auto;
+    padding: 32px 28px;
+    background: var(--kc-sidebar);
+}
+
+.kc-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--kc-muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.kc-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--kc-border);
+}
+
+.kc-section { margin-bottom: 36px; }
+.kc-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.kc-field-grid .kc-field-full { grid-column: 1 / -1; }
+
+.kc-field { position: relative; }
+.kc-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--kc-muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.kc-field input,
+.kc-field select {
+    width: 100%;
+    background: var(--kc-input);
+    border: 1px solid var(--kc-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 15px;
+    font-family: 'Inter', sans-serif;
+    color: var(--kc-text);
+    outline: none;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    appearance: none;
+    -webkit-appearance: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02) inset;
+}
+.kc-field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23888' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    padding-right: 40px;
+}
+.kc-field input:focus,
+.kc-field select:focus {
+    border-color: var(--kc-accent);
+    background: var(--kc-bg);
+    box-shadow: 0 0 0 4px <?php echo $theme === 'dark' ? 'rgba(168,240,198,0.1)' : 'rgba(168,240,198,0.15)'; ?>, 0 1px 2px rgba(0,0,0,0.02) inset;
+}
+.kc-field input::placeholder { color: var(--kc-muted); font-weight: 400; }
+.kc-field .kc-error-msg {
+    font-size: 11px;
+    color: #ff6b6b;
+    margin-top: 4px;
+    display: none;
+}
+.kc-field.has-error input,
+.kc-field.has-error select { border-color: #ff6b6b; }
+.kc-field.has-error .kc-error-msg { display: block; }
+.kc-field.is-valid input,
+.kc-field.is-valid select { border-color: var(--kc-accent); }
+
+.kc-radio-group { display: flex; flex-direction: column; gap: 10px; }
+.kc-radio-card {
+    border: 1.5px solid var(--kc-border);
+    border-radius: var(--kc-radius);
+    padding: 18px 20px;
+    cursor: pointer;
+    background: var(--kc-card);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+.kc-radio-card:hover {
+    border-color: <?php echo $theme === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)'; ?>;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.04);
+}
+.kc-radio-card.is-selected {
+    border-color: var(--kc-accent);
+    background: <?php echo $theme === 'dark' ? 'rgba(168,240,198,0.04)' : 'rgba(168,240,198,0.08)'; ?>;
+    box-shadow: 0 0 0 1px var(--kc-accent), 0 4px 12px <?php echo $theme === 'dark' ? 'rgba(168,240,198,0.08)' : 'rgba(168,240,198,0.12)'; ?>;
+}
+.kc-radio-card input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.kc-radio-inner { display: flex; align-items: flex-start; gap: 12px; }
+.kc-radio-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--kc-border);
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: border-color 0.2s, background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kc-radio-card.is-selected .kc-radio-dot {
+    border-color: var(--kc-accent);
+    background: var(--kc-accent);
+}
+.kc-radio-dot::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0d0d0d;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.kc-radio-card.is-selected .kc-radio-dot::after { opacity: 1; }
+.kc-radio-body { flex: 1; }
+.kc-radio-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--kc-text);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.kc-radio-price { font-size: 14px; font-weight: 700; color: var(--kc-accent); }
+.kc-radio-desc { font-size: 12px; color: var(--kc-muted); margin-top: 3px; }
+.kc-radio-extra {
+    margin-top: 12px;
+    padding: 12px;
+    background: <?php echo $theme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'; ?>;
+    border-radius: 8px;
+    display: none;
+}
+.kc-radio-card.is-selected .kc-radio-extra { display: block; }
+
+/* ─── SIDEBAR: ITEMS & TOTALS ─────────────────────── */
+.kc-sidebar-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--kc-text);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.kc-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--kc-border);
+}
+.kc-item:last-child { border-bottom: none; }
+.kc-item-thumb { position: relative; flex-shrink: 0; }
+.kc-item-thumb img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: var(--kc-card);
+}
+.kc-item-qty {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: var(--kc-muted);
+    color: var(--kc-bg);
+    font-size: 11px;
+    font-weight: 700;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kc-item-info { flex: 1; min-width: 0; }
+.kc-item-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-item-prices { text-align: right; flex-shrink: 0; }
+.kc-item-cash { font-size: 14px; font-weight: 700; color: var(--kc-accent); line-height: 1.2; }
+.kc-item-card { font-size: 11px; color: var(--kc-muted); line-height: 1.3; }
+
+.kc-totals { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--kc-border); }
+.kc-total-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 13px; color: var(--kc-muted); }
+.kc-total-row.is-main { font-size: 16px; font-weight: 700; color: var(--kc-text); padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--kc-border); }
+.kc-total-row.is-main .kc-total-val { color: var(--kc-accent); }
+.kc-total-installment { font-size: 11px; color: var(--kc-muted); text-align: right; margin-top: 2px; }
+
+.kc-trust { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+.kc-trust-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--kc-muted); }
+.kc-trust-item svg { color: var(--kc-accent); flex-shrink: 0; }
+
+.kc-submit-wrap { margin-top: 32px; }
+.kc-submit-btn {
+    width: 100%;
+    background: var(--kc-accent);
+    color: #0d0d0d;
+    border: none;
+    border-radius: var(--kc-radius);
+    padding: 16px 24px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.kc-submit-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+.kc-submit-btn:active { transform: translateY(0); }
+.kc-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.kc-submit-btn .kc-spinner {
+    width: 18px; height: 18px; border: 2px solid rgba(0,0,0,0.2); border-top-color: #0d0d0d; border-radius: 50%; animation: spin 0.8s linear infinite; display: none;
+}
+.kc-submit-btn.is-loading .kc-spinner { display: block; }
+.kc-submit-btn.is-loading .kc-btn-text { display: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.kc-wc-errors { background: rgba(255, 100, 100, 0.1); border: 1px solid rgba(255, 100, 100, 0.3); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: none; }
+.kc-wc-errors.is-visible { display: block; }
+.kc-wc-errors li { color: #ff8080; font-size: 13px; margin: 2px 0; list-style: none; padding-left: 20px; position: relative; }
+.kc-wc-errors li::before { content: '⚠'; position: absolute; left: 0; }
+
+.kc-stepper { display: none; }
+.kc-mobile-bottom-bar { display: none; }
+
+@media (max-width: 900px) {
+    .kc-main { grid-template-columns: 1fr; max-width: 100%; }
+    .kc-form-col { padding: 0 20px 40px; border-right: none; order: 1; }
+    .kc-sidebar { position: static; height: auto; padding: 40px 20px 140px; order: 2; border-top: 1px solid var(--kc-border); }
+
+    .kc-stepper {
+        display: flex; align-items: center; justify-content: center; gap: 0; padding: 16px 20px; background: var(--kc-bg); border-bottom: 1px solid var(--kc-border); position: sticky; top: 0; z-index: 100;
+    }
+    .kc-step { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--kc-muted); cursor: pointer; }
+    .kc-step.is-active { color: var(--kc-text); }
+    .kc-step.is-done { color: var(--kc-accent); }
+    .kc-step-num { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--kc-border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; transition: all 0.2s; }
+    .kc-step.is-active .kc-step-num { border-color: var(--kc-text); background: var(--kc-text); color: var(--kc-bg); }
+    .kc-step.is-done .kc-step-num { border-color: var(--kc-accent); background: var(--kc-accent); color: #0d0d0d; }
+    .kc-step-sep { width: 32px; height: 1px; background: var(--kc-border); margin: 0 4px; }
+
+    .kc-section[data-step] { display: none; }
+    .kc-section[data-step].is-active-step { display: block; }
+
+    .kc-step-nav { display: flex; gap: 10px; margin-top: 24px; }
+    .kc-step-btn { flex: 1; padding: 13px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.2s; }
+    .kc-step-btn-back { background: var(--kc-card); color: var(--kc-text); border: 1px solid var(--kc-border); }
+    .kc-step-btn-next { background: var(--kc-accent); color: #0d0d0d; }
+
+    .kc-mobile-bottom-bar {
+        display: flex; align-items: center; justify-content: space-between; position: fixed; bottom: 0; left: 0; right: 0; z-index: 500; padding: 12px 20px; background: var(--kc-bg); border-top: 1px solid var(--kc-border); backdrop-filter: blur(12px);
+    }
+    .kc-mobile-total { display: flex; flex-direction: column; }
+    .kc-mobile-total-label { font-size: 10px; color: var(--kc-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kc-mobile-total-val { font-size: 18px; font-weight: 700; color: var(--kc-accent); line-height: 1.2; }
+    .kc-mobile-submit-btn { background: var(--kc-accent); color: #0d0d0d; border: none; border-radius: 10px; padding: 12px 24px; font-size: 15px; font-weight: 700; font-family: 'Inter', sans-serif; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .kc-submit-wrap { display: none; }
+}
+
+@media (min-width: 901px) {
+    .kc-step-nav { display: none; }
+    [data-step] { display: block !important; }
+}
+</style>
+
+<!-- ─── MOBILE STEPPER ─────────────────────────────────────── -->
+<div class="kc-stepper">
+    <div class="kc-step is-active is-done" data-target-step="1" id="stepTab1">
+        <div class="kc-step-num">✓</div>
+        <span>Datos</span>
+    </div>
+    <div class="kc-step-sep"></div>
+    <div class="kc-step" data-target-step="2" id="stepTab2">
+        <div class="kc-step-num">2</div>
+        <span>Envío</span>
+    </div>
+    <div class="kc-step-sep"></div>
+    <div class="kc-step" data-target-step="3" id="stepTab3">
+        <div class="kc-step-num">3</div>
+        <span>Pago</span>
+    </div>
+</div>
+
+<!-- ─── MAIN GRID ──────────────────────────────────────────── -->
+<div class="kc-main">
+
+    <!-- ─── COLUMNA FORMULARIO ──────────────────────────────── -->
+    <div class="kc-form-col">
+        <ul class="kc-wc-errors" id="kcErrors"></ul>
+
+        <form id="kcCheckoutForm" method="post">
+            <?php wp_nonce_field('woocommerce-process_checkout', 'woocommerce-process-checkout-nonce'); ?>
+            <input type="hidden" name="payment_method" id="kcPaymentMethod" value="<?php echo esc_attr($has_bacs ? 'bacs' : $mp_gateway_id); ?>">
+            <input type="hidden" name="ship_to_different_address" value="0">
+            <input type="hidden" name="_wc_order" value="">
+
+            <!-- ══ PASO 1: DATOS DE CONTACTO ══════════════════ -->
+            <div class="kc-section" data-step="1" id="kcStep1">
+                <div class="kc-section-title">📧 Contacto</div>
+                <div class="kc-field-grid">
+                    <div class="kc-field kc-field-full">
+                        <label for="billing_email">Email *</label>
+                        <input type="email" id="billing_email" name="billing_email"
+                               placeholder="tu@email.com" required autocomplete="email"
+                               value="<?php echo esc_attr(wp_get_current_user()->user_email ?? ''); ?>">
+                        <span class="kc-error-msg">Ingresá un email válido.</span>
+                    </div>
+                    <div class="kc-field">
+                        <label for="billing_first_name">Nombre *</label>
+                        <input type="text" id="billing_first_name" name="billing_first_name"
+                               placeholder="Nombre" required autocomplete="given-name"
+                               value="<?php echo esc_attr(wp_get_current_user()->user_firstname ?? ''); ?>">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <div class="kc-field">
+                        <label for="billing_last_name">Apellido *</label>
+                        <input type="text" id="billing_last_name" name="billing_last_name"
+                               placeholder="Apellido" required autocomplete="family-name"
+                               value="<?php echo esc_attr(wp_get_current_user()->user_lastname ?? ''); ?>">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <div class="kc-field">
+                        <label for="billing_phone">Teléfono *</label>
+                        <input type="tel" id="billing_phone" name="billing_phone"
+                               placeholder="+54 11 1234-5678" required autocomplete="tel" inputmode="tel">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <?php if ($req_document): ?>
+                    <div class="kc-field">
+                        <label for="billing_documento">Documento / Pasaporte *</label>
+                        <input type="text" id="billing_documento" name="billing_documento"
+                               placeholder="DNI, CI, Pasaporte..." required inputmode="text">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="kc-step-nav">
+                    <button type="button" class="kc-step-btn kc-step-btn-next" data-goto="2">Continuar → Envío</button>
+                </div>
+            </div>
+
+            <!-- ══ PASO 2: DIRECCIÓN Y ENVÍO ════════════════ -->
+            <div class="kc-section" data-step="2" id="kcStep2">
+                <div class="kc-section-title">📍 Dirección de Envío</div>
+                <div class="kc-field-grid">
+                    <div class="kc-field kc-field-full">
+                        <label for="billing_address_1">Calle y número *</label>
+                        <input type="text" id="billing_address_1" name="billing_address_1"
+                               placeholder="Av. Corrientes 1234" required autocomplete="address-line1">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <div class="kc-field kc-field-full">
+                        <label for="billing_address_2">Piso / Depto (opcional)</label>
+                        <input type="text" id="billing_address_2" name="billing_address_2"
+                               placeholder="Piso 3, Dpto B" autocomplete="address-line2">
+                    </div>
+                    <div class="kc-field">
+                        <label for="billing_postcode">Código Postal *</label>
+                        <input type="text" id="billing_postcode" name="billing_postcode"
+                               placeholder="C1414" required inputmode="text" autocomplete="postal-code" maxlength="8">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <div class="kc-field">
+                        <label for="billing_city">Ciudad *</label>
+                        <input type="text" id="billing_city" name="billing_city"
+                               placeholder="Buenos Aires" required autocomplete="address-level2">
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <div class="kc-field kc-field-full">
+                        <label for="billing_state">Provincia *</label>
+                        <?php
+                        $states = WC()->countries->get_states('AR');
+                        if ($states):
+                        ?>
+                        <select id="billing_state" name="billing_state" required>
+                            <option value="">— Seleccioná tu provincia —</option>
+                            <?php foreach ($states as $code => $name): ?>
+                            <option value="<?php echo esc_attr($code); ?>"><?php echo esc_html($name); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php else: ?>
+                        <input type="text" id="billing_state" name="billing_state" placeholder="Provincia" required>
+                        <?php endif; ?>
+                        <span class="kc-error-msg">Requerido.</span>
+                    </div>
+                    <input type="hidden" name="billing_country" value="AR">
+                    <input type="hidden" name="shipping_country" value="AR">
+                </div>
+
+                <div class="kc-section-title" style="margin-top:28px;">🚚 Método de Envío</div>
+                <div class="kc-radio-group" id="kcShippingMethods">
+                    <?php if (!empty($shipping_methods)): ?>
+                        <?php $first = true; foreach ($shipping_methods as $rate_id => $rate): ?>
+                        <label class="kc-radio-card <?php echo $first ? 'is-selected' : ''; ?>">
+                            <input type="radio" name="shipping_method[0]" value="<?php echo esc_attr($rate_id); ?>"
+                                   <?php checked($first); ?> data-shipping-id="<?php echo esc_attr($rate_id); ?>">
+                            <div class="kc-radio-inner">
+                                <div class="kc-radio-dot"></div>
+                                <div class="kc-radio-body">
+                                    <div class="kc-radio-title">
+                                        <?php echo esc_html($rate->get_label()); ?>
+                                        <span class="kc-radio-price">
+                                            <?php
+                                            $cost = floatval($rate->get_cost());
+                                            echo $cost > 0 ? '$' . number_format($cost, 0, ',', '.') : '<span style="color:var(--kc-accent)">Gratis</span>';
+                                            ?>
+                                        </span>
+                                    </div>
+                                    <?php if (strpos(strtolower($rate->get_label()), 'retiro') !== false || strpos(strtolower($rate->get_label()), 'local') !== false): ?>
+                                    <div class="kc-radio-desc"><?php echo $pickup_address; ?></div>
+                                    <?php else: ?>
+                                    <div class="kc-radio-desc">Entrega a domicilio en Argentina</div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </label>
+                        <?php $first = false; endforeach; ?>
+                    <?php else: ?>
+                        <label class="kc-radio-card is-selected">
+                            <input type="radio" name="shipping_method[0]" value="free_shipping:1" checked>
+                            <div class="kc-radio-inner">
+                                <div class="kc-radio-dot"></div>
+                                <div class="kc-radio-body">
+                                    <div class="kc-radio-title">
+                                        Envío Gratuito
+                                        <span class="kc-radio-price" style="color:var(--kc-accent)">Gratis</span>
+                                    </div>
+                                    <div class="kc-radio-desc">Entrega a domicilio en Argentina</div>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="kc-radio-card">
+                            <input type="radio" name="shipping_method[0]" value="local_pickup:1">
+                            <div class="kc-radio-inner">
+                                <div class="kc-radio-dot"></div>
+                                <div class="kc-radio-body">
+                                    <div class="kc-radio-title">
+                                        Retiro en Local
+                                        <span class="kc-radio-price" style="color:var(--kc-accent)">Gratis</span>
+                                    </div>
+                                    <div class="kc-radio-desc"><?php echo $pickup_address; ?></div>
+                                </div>
+                            </div>
+                        </label>
+                    <?php endif; ?>
+                </div>
+
+                <div class="kc-step-nav">
+                    <button type="button" class="kc-step-btn kc-step-btn-back" data-goto="1">← Datos</button>
+                    <button type="button" class="kc-step-btn kc-step-btn-next" data-goto="3">Continuar → Pago</button>
+                </div>
+            </div>
+
+            <!-- ══ PASO 3: MÉTODO DE PAGO ════════════════════ -->
+            <div class="kc-section" data-step="3" id="kcStep3">
+                <div class="kc-section-title">💳 Método de Pago</div>
+                <div class="kc-radio-group">
+                    <?php if ($has_bacs || !$has_mp): ?>
+                    <label class="kc-radio-card is-selected" id="kcCardBacs" data-method="bacs">
+                        <input type="radio" name="koux_payment_choice" value="bacs" checked>
+                        <div class="kc-radio-inner">
+                            <div class="kc-radio-dot"></div>
+                            <div class="kc-radio-body">
+                                <div class="kc-radio-title">
+                                    <span>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:6px;"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                        <?php echo $transfer_label; ?>
+                                    </span>
+                                    <span class="kc-radio-price" id="kcBacsPrice"><?php echo $totals['cash_total']; ?></span>
+                                </div>
+                                <div class="kc-radio-desc"><?php echo $transfer_desc; ?></div>
+                                <div class="kc-radio-extra">
+                                    <div style="background:<?php echo $theme === 'dark' ? 'rgba(168,240,198,0.08)' : 'rgba(168,240,198,0.15)'; ?>; border-radius:8px; padding:12px; border:1px solid rgba(168,240,198,0.2);">
+                                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--kc-muted); margin-bottom:8px;">Datos de Transferencia</div>
+                                        <?php if ($transfer_cbu): ?>
+                                        <div style="font-size:13px; font-weight:600; color:var(--kc-accent); margin-bottom:4px;">CBU / Alias: <?php echo $transfer_cbu; ?></div>
+                                        <?php endif; ?>
+                                        <?php if ($transfer_titular): ?>
+                                        <div style="font-size:12px; color:var(--kc-muted);">Titular: <?php echo $transfer_titular; ?></div>
+                                        <?php endif; ?>
+                                        <?php if (!$transfer_cbu && !$transfer_titular): ?>
+                                        <div style="font-size:12px; color:var(--kc-muted);">Te enviaremos los datos de pago por email al confirmar el pedido.</div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </label>
+                    <?php endif; ?>
+
+                    <?php if ($has_mp): ?>
+                    <label class="kc-radio-card <?php echo !$has_bacs ? 'is-selected' : ''; ?>" id="kcCardMp" data-method="<?php echo esc_attr($mp_gateway_id); ?>">
+                        <input type="radio" name="koux_payment_choice" value="<?php echo esc_attr($mp_gateway_id); ?>" <?php checked(!$has_bacs); ?>>
+                        <div class="kc-radio-inner">
+                            <div class="kc-radio-dot"></div>
+                            <div class="kc-radio-body">
+                                <div class="kc-radio-title">
+                                    <span>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:6px;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                                        <?php echo $mp_label; ?>
+                                    </span>
+                                    <span style="text-align:right;">
+                                        <span style="font-size:12px; color:var(--kc-muted); font-weight:400;" id="kcMpInstText"><?php echo $installments; ?>x </span>
+                                        <span class="kc-radio-price" id="kcMpPrice"><?php echo $totals['inst_amount']; ?></span>
+                                    </span>
+                                </div>
+                                <div class="kc-radio-desc">
+                                    <?php echo $mp_desc; ?> — Total: <span id="kcMpTotal"><?php echo $totals['card_total']; ?></span>
+                                </div>
+                                <div class="kc-radio-extra">
+                                    <div style="font-size:12px; color:var(--kc-muted); display:flex; flex-wrap:wrap; gap:8px;">
+                                        <span>💳 VISA</span><span>💳 Mastercard</span><span>💳 Amex</span>
+                                        <span>🏦 Débito</span><span>🎫 Ahora 12</span>
+                                    </div>
+                                    <div style="margin-top:8px; font-size:12px; color:var(--kc-muted);">
+                                        Serás redirigido a MercadoPago para completar el pago de forma segura.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </label>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($show_notes): ?>
+                <div style="margin-top:24px;">
+                    <div class="kc-section-title">📝 Notas del Pedido</div>
+                    <div class="kc-field">
+                        <label for="order_comments">Notas adicionales (opcional)</label>
+                        <textarea id="order_comments" name="order_comments" rows="3"
+                                  style="width:100%; background:var(--kc-input); border:1.5px solid var(--kc-border); border-radius:8px; padding:11px 14px; font-family:'Inter',sans-serif; font-size:14px; color:var(--kc-text); resize:vertical; outline:none;"
+                                  placeholder="Instrucciones especiales para tu pedido..."></textarea>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <div class="kc-step-nav">
+                    <button type="button" class="kc-step-btn kc-step-btn-back" data-goto="2">← Envío</button>
+                </div>
+
+                <div class="kc-submit-wrap">
+                    <button type="submit" class="kc-submit-btn" id="kcSubmitBtn">
+                        <div class="kc-spinner"></div>
+                        <span class="kc-btn-text">
+                            🔒 Confirmar Pedido — <span id="kcSubmitTotal"><?php echo $totals['cash_total']; ?></span>
+                        </span>
+                    </button>
+                    <div style="text-align:center; font-size:11px; color:var(--kc-muted); margin-top:10px;">
+                        Al confirmar aceptás los <a href="/terminos-y-condiciones/" style="color:var(--kc-muted);">términos y condiciones</a>.
+                    </div>
+                </div>
+            </div>
+
+        </form>
+    </div>
+
+    <!-- ─── SIDEBAR (DESKTOP) ───────────────────────────────── -->
+    <div class="kc-sidebar">
+        <div class="kc-sidebar-title">
+            <span>Tu Pedido</span>
+            <span style="font-size:12px; color:var(--kc-muted); font-weight:400;"><?php echo count($items); ?> artículo<?php echo count($items) !== 1 ? 's' : ''; ?></span>
+        </div>
+
+        <?php foreach ($items as $item): ?>
+        <div class="kc-item">
+            <div class="kc-item-thumb">
+                <img src="<?php echo esc_url($item['thumb']); ?>" alt="<?php echo esc_attr($item['name']); ?>" loading="lazy">
+                <span class="kc-item-qty"><?php echo $item['qty']; ?></span>
+            </div>
+            <div class="kc-item-info">
+                <div class="kc-item-name"><?php echo esc_html($item['name']); ?></div>
+            </div>
+            <div class="kc-item-prices">
+                <div class="kc-item-cash"><?php echo esc_html($item['cash_subtotal']); ?></div>
+                <div class="kc-item-card"><?php echo esc_html($item['installments'] . 'x ' . $item['inst_unit']); ?></div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+
+        <div class="kc-totals">
+            <div class="kc-total-row">
+                <span>Subtotal</span>
+                <span id="kcSidebarCashSub" style="color:var(--kc-accent); font-weight:600;"><?php echo $totals['cash_total']; ?></span>
+            </div>
+            <div class="kc-total-row">
+                <span>Envío</span>
+                <span style="color:var(--kc-accent);">Gratis</span>
+            </div>
+            <div class="kc-total-row is-main">
+                <span id="kcSidebarTotalLabel">Total Transferencia</span>
+                <div>
+                    <div class="kc-total-val" id="kcSidebarTotal"><?php echo $totals['cash_total']; ?></div>
+                    <div class="kc-total-installment" id="kcSidebarInstText">o <?php echo $installments; ?>x <?php echo $totals['inst_amount']; ?> c/ tarjeta</div>
+                </div>
+            </div>
+        </div>
+
+        <?php if ($show_trust): ?>
+        <div class="kc-trust">
+            <div class="kc-trust-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Compra 100% segura y protegida
+            </div>
+            <div class="kc-trust-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h5l2 5v2h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                Envío y cambio gratis en todo el país
+            </div>
+            <div class="kc-trust-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                Garantía Koux — Cuero legítimo argentino
+            </div>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- ─── MOBILE STICKY BAR ────────────────────────────────────── -->
+<div class="kc-mobile-bottom-bar">
+    <div class="kc-mobile-total">
+        <span class="kc-mobile-total-label" id="kcMobileBarLabel">Transferencia</span>
+        <span class="kc-mobile-total-val" id="kcMobileBarTotal"><?php echo $totals['cash_total']; ?></span>
+    </div>
+    <button type="button" class="kc-mobile-submit-btn" id="kcMobileSubmit">
+        🔒 Confirmar
+    </button>
+</div>
+
+<script>
+(function() {
+'use strict';
+
+var MP_METHODS = <?php echo json_encode($mp_methods); ?>;
+var TOTALS = {
+    cash:    '<?php echo $totals['cash_total']; ?>',
+    card:    '<?php echo $totals['card_total']; ?>',
+    inst:    '<?php echo $totals['inst_amount']; ?>',
+    instNum: <?php echo $totals['installments']; ?>,
+};
+
+var currentStep = 1;
+var totalSteps  = 3;
+
+function showStep(n) {
+    document.querySelectorAll('[data-step]').forEach(function(el) { el.classList.remove('is-active-step'); });
+    var target = document.getElementById('kcStep' + n);
+    if (target) target.classList.add('is-active-step');
+
+    for (var i = 1; i <= totalSteps; i++) {
+        var tab = document.getElementById('stepTab' + i);
+        if (!tab) continue;
+        tab.classList.remove('is-active', 'is-done');
+        if (i === n) {
+            tab.classList.add('is-active');
+            tab.querySelector('.kc-step-num').textContent = i;
+        } else if (i < n) {
+            tab.classList.add('is-done');
+            tab.querySelector('.kc-step-num').textContent = '✓';
+        } else {
+            tab.querySelector('.kc-step-num').textContent = i;
+        }
+    }
+
+    currentStep = n;
+    var container = document.getElementById('cb-checkout-view');
+    if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+if (window.innerWidth <= 900) { showStep(1); }
+
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-goto]');
+    if (!btn) return;
+    var target = parseInt(btn.dataset.goto, 10);
+    if (target > currentStep && !validateStep(currentStep)) return;
+    showStep(target);
+});
+
+document.addEventListener('click', function(e) {
+    var tab = e.target.closest('[data-target-step]');
+    if (!tab) return;
+    var target = parseInt(tab.dataset.targetStep, 10);
+    if (target > currentStep && !validateStep(currentStep)) return;
+    showStep(target);
+});
+
+function validateStep(step) {
+    var section = document.getElementById('kcStep' + step);
+    if (!section) return true;
+    var required = section.querySelectorAll('[required]');
+    var valid = true;
+    required.forEach(function(field) {
+        var wrapper = field.closest('.kc-field');
+        if (!field.value.trim()) {
+            if (wrapper) wrapper.classList.add('has-error');
+            valid = false;
+        } else {
+            if (wrapper) {
+                wrapper.classList.remove('has-error');
+                wrapper.classList.add('is-valid');
+            }
+        }
+    });
+    return valid;
+}
+
+function validateAll() {
+    var valid = true;
+    for (var i = 1; i <= totalSteps; i++) {
+        if (!validateStep(i)) valid = false;
+    }
+    return valid;
+}
+
+document.querySelectorAll('.kc-field input, .kc-field select').forEach(function(field) {
+    field.addEventListener('blur', function() {
+        var wrapper = this.closest('.kc-field');
+        if (!wrapper) return;
+        if (this.required && !this.value.trim()) {
+            wrapper.classList.add('has-error');
+            wrapper.classList.remove('is-valid');
+        } else {
+            wrapper.classList.remove('has-error');
+            if (this.value.trim()) wrapper.classList.add('is-valid');
+        }
+    });
+    field.addEventListener('input', function() {
+        var wrapper = this.closest('.kc-field');
+        if (wrapper && wrapper.classList.contains('has-error') && this.value.trim()) {
+            wrapper.classList.remove('has-error');
+            wrapper.classList.add('is-valid');
+        }
+    });
+});
+
+function selectPaymentMethod(method) {
+    document.querySelectorAll('.kc-radio-card[data-method]').forEach(function(card) {
+        card.classList.remove('is-selected');
+    });
+    var selected = document.querySelector('.kc-radio-card[data-method="' + method + '"]');
+    if (selected) selected.classList.add('is-selected');
+
+    var methodField = document.getElementById('kcPaymentMethod');
+    if (methodField) methodField.value = method;
+
+    var isCard = MP_METHODS.indexOf(method) !== -1;
+    updatePriceDisplay(isCard);
+}
+
+document.querySelectorAll('input[name="koux_payment_choice"]').forEach(function(radio) {
+    radio.addEventListener('change', function() { selectPaymentMethod(this.value); });
+    var card = radio.closest('.kc-radio-card');
+    if (card) {
+        card.addEventListener('click', function() {
+            radio.checked = true;
+            selectPaymentMethod(radio.value);
+        });
+    }
+});
+
+document.querySelectorAll('input[name^="shipping_method"]').forEach(function(radio) {
+    var card = radio.closest('.kc-radio-card');
+    if (card) {
+        card.addEventListener('click', function() {
+            document.querySelectorAll('.kc-radio-card').forEach(function(c) {
+                if (c.querySelector('input[name^="shipping_method"]')) c.classList.remove('is-selected');
+            });
+            card.classList.add('is-selected');
+            radio.checked = true;
+        });
+    }
+});
+
+function updatePriceDisplay(isCard) {
+    var total   = isCard ? TOTALS.card : TOTALS.cash;
+    var label   = isCard ? ('Tarjeta — ' + TOTALS.instNum + 'x ' + TOTALS.inst) : 'Total Transferencia';
+    var instTxt = isCard ? ('o pago único de ' + TOTALS.cash) : ('o ' + TOTALS.instNum + 'x ' + TOTALS.inst + ' c/ tarjeta');
+
+    var sideTotal = document.getElementById('kcSidebarTotal');
+    var sideLbl   = document.getElementById('kcSidebarTotalLabel');
+    var sideInst  = document.getElementById('kcSidebarInstText');
+    if (sideTotal) sideTotal.textContent = total;
+    if (sideLbl)   sideLbl.textContent   = label;
+    if (sideInst)  sideInst.textContent  = instTxt;
+
+    var submitTotalEl = document.getElementById('kcSubmitTotal');
+    if (submitTotalEl) submitTotalEl.textContent = total;
+
+    var mpPrice = document.getElementById('kcMpPrice');
+    var mpTotal = document.getElementById('kcMpTotal');
+    if (mpPrice) mpPrice.textContent = TOTALS.inst;
+    if (mpTotal) mpTotal.textContent = TOTALS.card;
+
+    var bacsPrice = document.getElementById('kcBacsPrice');
+    if (bacsPrice) bacsPrice.textContent = TOTALS.cash;
+
+    var mobileBar = document.getElementById('kcMobileBarTotal');
+    var mobileLabel = document.getElementById('kcMobileBarLabel');
+    if (mobileBar)   mobileBar.textContent   = total;
+    if (mobileLabel) mobileLabel.textContent = isCard ? 'Tarjeta' : 'Transferencia';
+}
+
+function submitCheckout() {
+    if (!validateAll()) {
+        if (window.innerWidth <= 900) {
+            for (var i = 1; i <= totalSteps; i++) {
+                if (!validateStep(i)) { showStep(i); break; }
+            }
+        }
+        return;
+    }
+
+    var submitBtn   = document.getElementById('kcSubmitBtn');
+    var mobileSubmit = document.getElementById('kcMobileSubmit');
+    if (submitBtn) submitBtn.classList.add('is-loading');
+    if (submitBtn) submitBtn.disabled = true;
+    if (mobileSubmit) mobileSubmit.disabled = true;
+
+    var form = document.getElementById('kcCheckoutForm');
+    var formData = new FormData(form);
+
+    fetch('/?wc-ajax=checkout', {
+        method: 'POST',
+        body: formData,
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.result === 'success') {
+            window.location.href = data.redirect;
+        } else {
+            var errContainer = document.getElementById('kcErrors');
+            if (errContainer) {
+                errContainer.innerHTML = '';
+                if (data.messages) {
+                    var parser = new DOMParser();
+                    var doc = parser.parseFromString(data.messages, 'text/html');
+                    var errors = doc.querySelectorAll('li');
+                    errors.forEach(function(err) {
+                        var li = document.createElement('li');
+                        li.textContent = err.textContent;
+                        errContainer.appendChild(li);
+                    });
+                }
+                errContainer.classList.add('is-visible');
+                errContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (submitBtn) submitBtn.classList.remove('is-loading');
+            if (submitBtn) submitBtn.disabled = false;
+            if (mobileSubmit) mobileSubmit.disabled = false;
+        }
+    })
+    .catch(function(err) {
+        console.error('Checkout error:', err);
+        if (submitBtn) submitBtn.classList.remove('is-loading');
+        if (submitBtn) submitBtn.disabled = false;
+        if (mobileSubmit) mobileSubmit.disabled = false;
+    });
+}
+
+var form = document.getElementById('kcCheckoutForm');
+if (form) {
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        submitCheckout();
+    });
+}
+
+var mobileSubmitBtn = document.getElementById('kcMobileSubmit');
+if (mobileSubmitBtn) {
+    mobileSubmitBtn.addEventListener('click', function() {
+        submitCheckout();
+    });
+}
+
+var defaultCard = document.querySelector('.kc-radio-card[data-method]');
+if (defaultCard) {
+    var defaultMethod = defaultCard.dataset.method;
+    selectPaymentMethod(defaultMethod);
+}
+
+})();
+</script>

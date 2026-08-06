@@ -33,6 +33,7 @@ require_once __DIR__ . '/includes/class-invoice-admin.php';
 require_once __DIR__ . '/includes/class-prompt-generator.php';
 require_once __DIR__ . '/includes/class-uruguay.php';
 require_once __DIR__ . '/includes/class-catalogo-beta.php';
+require_once __DIR__ . '/includes/class-koux-checkout.php';
 
 class KouxFlexible_WC_Integration {
     const OPT_GROUP = 'koux_wc_sync';
@@ -104,6 +105,9 @@ class KouxFlexible_WC_Integration {
             add_filter('wp_nav_menu_objects', [__CLASS__, 'wholesale_nav_menu_objects'], 999, 2);
             add_action('wp_enqueue_scripts', [__CLASS__, 'wholesale_enqueue_styles']);
         }
+
+        // ── KouxCheckout ──
+        Koux_Checkout::init();
 
         // ── Pricing / Discount Illusion hooks ──
         $pricing_opts = self::get_options();
@@ -393,6 +397,22 @@ class KouxFlexible_WC_Integration {
             'swatches_border_radius'       => '30px',
             'swatches_font_size'           => '14px',
             'swatches_padding'             => '8px 18px',
+            // KouxCheckout
+            'koux_checkout_enabled'          => false,
+            'koux_checkout_thankyou'         => true,
+            'koux_checkout_mode'             => 'production',
+            'koux_checkout_theme'            => 'dark',
+            'koux_checkout_accent_color'     => '#a8f0c6',
+            'koux_checkout_trust_badges'     => true,
+            'koux_checkout_transfer_label'   => 'Transferencia Bancaria',
+            'koux_checkout_transfer_desc'    => 'Precio especial por pago directo. Acreditación en 24hs.',
+            'koux_checkout_transfer_cbu'     => '',
+            'koux_checkout_transfer_titular' => '',
+            'koux_checkout_mp_label'         => 'Tarjeta de Crédito / Débito',
+            'koux_checkout_mp_desc'          => 'Todas las tarjetas. Hasta 6 cuotas sin interés.',
+            'koux_checkout_pickup_address'   => 'Malabia 15, Villa Crespo, C.A.B.A.',
+            'koux_checkout_require_document' => true,
+            'koux_checkout_notes'            => false,
             // WhatsApp Floating Button
             'whatsapp_enabled'             => false,
             'whatsapp_phone'               => '5491123977082',
@@ -544,6 +564,9 @@ class KouxFlexible_WC_Integration {
 
         // ── Catálogo Beta ──
         Koux_Catalogo_Beta::sanitize_into($clean, $opts);
+
+        // ── KouxCheckout ──
+        Koux_Checkout::sanitize_into($clean, $opts);
 
         return $clean;
     }
@@ -809,6 +832,13 @@ class KouxFlexible_WC_Integration {
         register_rest_route(self::REST_NS, '/plugin-update', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_plugin_update'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // Theme self-update (Django → WP push)
+        register_rest_route(self::REST_NS, '/theme-update', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_theme_update'],
             'permission_callback' => '__return_true',
         ]);
 
@@ -2290,6 +2320,10 @@ class KouxFlexible_WC_Integration {
                  <a href="?page=koux-flexible-sync&tab=catalogo"
                     class="nav-tab <?php echo $active_tab === 'catalogo' ? 'nav-tab-active' : ''; ?>">
                     🛍️ Catálogo Beta</a>
+                 <a href="?page=koux-flexible-sync&tab=checkout"
+                    class="nav-tab <?php echo $active_tab === 'checkout' ? 'nav-tab-active' : ''; ?>"
+                    style="color: <?php echo $active_tab === 'checkout' ? '' : '#2271b1'; ?>">
+                    🛒 Checkout</a>
                 <a href="?page=koux-flexible-sync&tab=legacy"
                    class="nav-tab <?php echo $active_tab === 'legacy' ? 'nav-tab-active' : ''; ?>" style="color: #d63638;">
                    🗑️ Legacy (Mantis)</a>
@@ -2311,6 +2345,8 @@ class KouxFlexible_WC_Integration {
                <?php self::render_whatsapp_tab($opts); ?>
            <?php elseif ($active_tab === 'uruguay'): ?>
                <?php self::render_uruguay_tab(); ?>
+           <?php elseif ($active_tab === 'checkout'): ?>
+               <?php Koux_Checkout::render_settings_tab($opts); ?>
            <?php elseif ($active_tab === 'catalogo'): ?>
                <?php Koux_Catalogo_Beta::render_settings_tab($opts); ?>
            <?php elseif ($active_tab === 'legacy'): ?>
@@ -4851,6 +4887,151 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             'version'        => $new_version,
             'backup_path'    => $backup_dir,
             'message'        => 'Plugin actualizado correctamente desde Koux Flexible.',
+        ];
+    }
+
+    /**
+     * Theme self-update endpoint.
+     *
+     * Called by Django management command `push_wp_theme`.
+     *
+     * POST /wp-json/koux-sync/v1/theme-update
+     *
+     * Body (JSON):
+     * {
+     *   "theme_zip_b64": "<base64 of theme ZIP>",
+     *   "version": "1.0.0"          // optional, for logging
+     * }
+     *
+     * Auth: HMAC-SHA256 (same as price sync).
+     */
+    public static function rest_theme_update($request) {
+        $raw = $request->get_body();
+        $auth = self::auth_ok($request, $raw);
+        if (is_wp_error($auth)) {
+            return $auth;
+        }
+
+        $data = json_decode($raw, true);
+        if (!is_array($data) || empty($data['theme_zip_b64'])) {
+            return new WP_Error(
+                'koux_theme_update',
+                'Falta theme_zip_b64 (base64 del ZIP del tema) en el body.',
+                ['status' => 400]
+            );
+        }
+
+        $version = sanitize_text_field($data['version'] ?? 'unknown');
+
+        // Decode ZIP
+        $zip_binary = base64_decode($data['theme_zip_b64'], true);
+        if ($zip_binary === false) {
+            return new WP_Error('koux_theme_update', 'Base64 inválido.', ['status' => 400]);
+        }
+
+        // Write to temp file
+        $tmp_zip = tempnam(sys_get_temp_dir(), 'koux-theme-update-');
+        if ($tmp_zip === false) {
+            return new WP_Error('koux_theme_update', 'No se pudo crear archivo temporal.', ['status' => 500]);
+        }
+        file_put_contents($tmp_zip, $zip_binary);
+
+        // Validate ZIP
+        $zip = new ZipArchive();
+        $res = $zip->open($tmp_zip);
+        if ($res !== true) {
+            @unlink($tmp_zip);
+            return new WP_Error('koux_theme_update', 'No se pudo abrir el ZIP: código ' . $res, ['status' => 400]);
+        }
+
+        // Verify the ZIP contains style.css
+        $theme_dir_name = 'prontera-theme';
+        $main_file_found = $zip->locateName($theme_dir_name . '/style.css') !== false;
+        if (!$main_file_found) {
+            $main_file_found = $zip->locateName('style.css') !== false;
+        }
+        if (!$main_file_found) {
+            $zip->close();
+            @unlink($tmp_zip);
+            return new WP_Error(
+                'koux_theme_update',
+                'El ZIP no contiene style.css de prontera-theme.',
+                ['status' => 400]
+            );
+        }
+
+        // ── Backup current theme ──
+        $theme_dir = get_theme_root() . '/' . $theme_dir_name;
+        $backup_base = WP_CONTENT_DIR . '/koux-theme-backups';
+        $backup_dir = $backup_base . '/' . $theme_dir_name . '-' . date('Ymd-His');
+
+        if (!is_dir($backup_base)) {
+            wp_mkdir_p($backup_base);
+        }
+
+        // Copy current theme to backup directory if it exists
+        if (is_dir($theme_dir)) {
+            self::copy_dir_recursive($theme_dir, $backup_dir);
+            self::remove_dir_contents($theme_dir);
+        }
+
+        $extract_ok = false;
+        $extract_error = '';
+
+        // Determine extract path: if ZIP has folder prefix, extract to WP_CONTENT_DIR/themes
+        $has_folder = $zip->locateName($theme_dir_name . '/style.css') !== false;
+        $themes_dir = get_theme_root();
+
+        if ($has_folder) {
+            $extract_ok = $zip->extractTo($themes_dir);
+            if (!$extract_ok) {
+                $extract_error = 'Error extrayendo el ZIP a ' . $themes_dir;
+            }
+        } else {
+            if (!is_dir($theme_dir)) {
+                wp_mkdir_p($theme_dir);
+            }
+            $extract_ok = $zip->extractTo($theme_dir);
+            if (!$extract_ok) {
+                $extract_error = 'Error extrayendo el ZIP a ' . $theme_dir;
+            }
+        }
+
+        $zip->close();
+        @unlink($tmp_zip);
+
+        if (!$extract_ok) {
+            if (is_dir($backup_dir)) {
+                self::copy_dir_recursive($backup_dir, $theme_dir);
+            }
+            return new WP_Error(
+                'koux_theme_update',
+                'Error al extraer. Se restauró el backup si existía. ' . $extract_error,
+                ['status' => 500]
+            );
+        }
+
+        // Clean up outdated backups (keep last 5)
+        self::cleanup_old_backups($backup_base, 5);
+
+        // Force WordPress to re-scan themes
+        wp_clean_themes_cache();
+
+        // Try to get new version from style.css
+        $new_version = $version;
+        $style_file = $theme_dir . '/style.css';
+        if (file_exists($style_file) && function_exists('wp_get_theme')) {
+            $theme_obj = wp_get_theme($theme_dir_name);
+            if ($theme_obj->exists() && $theme_obj->get('Version')) {
+                $new_version = $theme_obj->get('Version');
+            }
+        }
+
+        return [
+            'ok'             => true,
+            'version'        => $new_version,
+            'backup_path'    => $backup_dir,
+            'message'        => 'Tema WP Prontera actualizado correctamente desde Koux Flexible.',
         ];
     }
 

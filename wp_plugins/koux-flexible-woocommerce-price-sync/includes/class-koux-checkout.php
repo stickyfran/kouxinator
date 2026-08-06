@@ -1,0 +1,474 @@
+<?php
+/**
+ * Koux Checkout — Reemplazo completo de WooCommerce Checkout.
+ *
+ * Arquitectura:
+ *   - Desktop: Split-screen (formulario izq. | resumen derecho sticky)
+ *   - Mobile:  Stepper de 3 pasos (Datos → Envío → Pago)
+ *   - Intercepta template_include en is_checkout() y is_order_received_page()
+ *   - Se integra con el esquema de precios Koux (inflación + descuento)
+ */
+
+if (!defined('ABSPATH')) { exit; }
+
+class Koux_Checkout {
+
+    const OPT_KEY = 'koux_wc_sync_options';
+
+    // ═══════════════════════════════════════════════════════════
+    //  INIT & HOOKS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function init() {
+        $opts = get_option(self::OPT_KEY, []);
+
+        if (empty($opts['koux_checkout_enabled'])) {
+            return;
+        }
+
+        // Interceptar templates
+        add_filter('template_include', [__CLASS__, 'checkout_template'], 103);
+
+        // Eliminar assets nativos WC en checkout
+        add_action('wp_enqueue_scripts', [__CLASS__, 'dequeue_checkout_assets'], 9999);
+
+        // Campos personalizados en WooCommerce
+        add_filter('woocommerce_checkout_fields', [__CLASS__, 'add_custom_fields']);
+        add_action('woocommerce_checkout_update_order_meta', [__CLASS__, 'save_custom_fields']);
+        add_action('woocommerce_admin_order_data_after_billing_address', [__CLASS__, 'display_custom_field_in_admin'], 10, 1);
+
+        // AJAX endpoints propios
+        add_action('wp_ajax_koux_checkout_get_totals', [__CLASS__, 'ajax_get_totals']);
+        add_action('wp_ajax_nopriv_koux_checkout_get_totals', [__CLASS__, 'ajax_get_totals']);
+        add_action('wp_ajax_koux_checkout_get_html', [__CLASS__, 'ajax_get_checkout_html']);
+        add_action('wp_ajax_nopriv_koux_checkout_get_html', [__CLASS__, 'ajax_get_checkout_html']);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  TEMPLATE INTERCEPT
+    // ═══════════════════════════════════════════════════════════
+
+    public static function checkout_template($template) {
+        $opts = get_option(self::OPT_KEY, []);
+
+        // Si está en modo test, solo mostrar a administradores
+        if (($opts['koux_checkout_mode'] ?? 'production') === 'test' && !current_user_can('manage_options')) {
+            return $template;
+        }
+
+        if (is_checkout() && !is_order_received_page() && !is_wc_endpoint_url('order-pay')) {
+            $cat_tpl = __DIR__ . '/../templates/catalogo-beta.php';
+            if (file_exists($cat_tpl)) {
+                return $cat_tpl;
+            }
+            $tpl = __DIR__ . '/../templates/checkout-koux.php';
+            if (file_exists($tpl)) return $tpl;
+        }
+
+        if (is_order_received_page()) {
+            if (!empty($opts['koux_checkout_thankyou'])) {
+                $tpl = __DIR__ . '/../templates/thankyou-koux.php';
+                if (file_exists($tpl)) return $tpl;
+            }
+        }
+
+        return $template;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  SANITIZATION
+    // ═══════════════════════════════════════════════════════════
+
+    public static function sanitize_into(&$clean, $opts) {
+        $raw_post = isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : [];
+        $is_tab_submit = !empty($raw_post['_checkout_form_submitted']) || isset($raw_post['koux_checkout_enabled']) || isset($raw_post['koux_checkout_theme']) || isset($raw_post['koux_checkout_transfer_label']);
+
+        $bool_val = function($key) use ($is_tab_submit, $raw_post, $opts) {
+            if ($is_tab_submit) {
+                return !empty($raw_post[$key]);
+            }
+            return !empty($opts[$key]);
+        };
+
+        $clean['koux_checkout_enabled']          = $bool_val('koux_checkout_enabled');
+        $clean['koux_checkout_thankyou']         = $bool_val('koux_checkout_thankyou');
+        $mode = $opts['koux_checkout_mode'] ?? 'production';
+        $clean['koux_checkout_mode']             = in_array($mode, ['production', 'test'], true) ? $mode : 'production';
+        $theme = $opts['koux_checkout_theme'] ?? 'dark';
+        $clean['koux_checkout_theme']            = in_array($theme, ['dark', 'light'], true) ? $theme : 'dark';
+        $clean['koux_checkout_accent_color']     = sanitize_hex_color($opts['koux_checkout_accent_color'] ?? '#a8f0c6') ?: '#a8f0c6';
+        $clean['koux_checkout_trust_badges']     = $bool_val('koux_checkout_trust_badges');
+        $clean['koux_checkout_transfer_label']   = sanitize_text_field($opts['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria');
+        $clean['koux_checkout_transfer_desc']    = sanitize_text_field($opts['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo. Acreditación en 24hs.');
+        $clean['koux_checkout_transfer_cbu']     = sanitize_text_field($opts['koux_checkout_transfer_cbu'] ?? '');
+        $clean['koux_checkout_transfer_titular'] = sanitize_text_field($opts['koux_checkout_transfer_titular'] ?? '');
+        $clean['koux_checkout_mp_label']         = sanitize_text_field($opts['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito');
+        $clean['koux_checkout_mp_desc']          = sanitize_text_field($opts['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.');
+        $clean['koux_checkout_pickup_address']   = sanitize_text_field($opts['koux_checkout_pickup_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.');
+        $clean['koux_checkout_require_document'] = $bool_val('koux_checkout_require_document');
+        $clean['koux_checkout_notes']            = $bool_val('koux_checkout_notes');
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ASSET MANAGEMENT
+    // ═══════════════════════════════════════════════════════════
+
+    public static function dequeue_checkout_assets() {
+        if (!is_checkout() && !is_order_received_page()) return;
+
+        // Eliminar checkout-wc si existe
+        wp_dequeue_style('checkout-wc');
+        wp_dequeue_script('checkout-wc');
+
+        // Mantener WooCommerce core scripts para procesamiento
+        // Solo eliminamos estilos visuales de WC que compiten con el diseño
+        wp_dequeue_style('woocommerce-layout');
+        wp_dequeue_style('woocommerce-smallscreen');
+        wp_dequeue_style('woocommerce-general');
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  CAMPOS PERSONALIZADOS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function add_custom_fields($fields) {
+        $opts = get_option(self::OPT_KEY, []);
+
+        // Campo Documento/Pasaporte
+        if (!empty($opts['koux_checkout_require_document'])) {
+            $fields['billing']['billing_documento'] = [
+                'label'       => __('Documento / Pasaporte', 'koux'),
+                'placeholder' => 'DNI, CI, Pasaporte...',
+                'required'    => true,
+                'class'       => ['form-row-wide'],
+                'priority'    => 31,
+            ];
+        }
+
+        return $fields;
+    }
+
+    public static function save_custom_fields($order_id) {
+        if (!empty($_POST['billing_documento'])) {
+            update_post_meta($order_id, '_billing_documento', sanitize_text_field($_POST['billing_documento']));
+        }
+    }
+
+    public static function display_custom_field_in_admin($order) {
+        $doc = get_post_meta($order->get_id(), '_billing_documento', true);
+        if ($doc) {
+            echo '<p><strong>Documento / Pasaporte:</strong> ' . esc_html($doc) . '</p>';
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  AJAX: Calcular totales dinámicos por método de pago
+    // ═══════════════════════════════════════════════════════════
+
+    public static function ajax_get_totals() {
+        $opts         = get_option(self::OPT_KEY, []);
+        $factor       = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($opts['pricing_installments'] ?? 6);
+        $mp_methods   = array_map('trim', explode(',', $opts['pricing_mp_methods'] ?? ''));
+        $payment      = sanitize_text_field($_POST['payment_method'] ?? '');
+
+        if (!WC()->cart) {
+            wp_send_json_error(['message' => 'No hay carrito activo']);
+        }
+
+        // Calcular totales base (sin inflación) desde los precios almacenados
+        $cash_total = 0;
+        foreach (WC()->cart->get_cart() as $item) {
+            $cash_total += floatval($item['data']->get_price()) * intval($item['quantity']);
+        }
+
+        $card_total      = $cash_total * $factor;
+        $installment_amt = $card_total / max(1, $installments);
+
+        $is_card = in_array($payment, $mp_methods, true);
+
+        wp_send_json_success([
+            'is_card'          => $is_card,
+            'cash_total'       => '$' . number_format($cash_total, 0, ',', '.'),
+            'card_total'       => '$' . number_format($card_total, 0, ',', '.'),
+            'installments'     => $installments,
+            'installment_amt'  => '$' . number_format($installment_amt, 0, ',', '.'),
+            'display_total'    => $is_card
+                ? number_format($card_total, 0, ',', '.')
+                : number_format($cash_total, 0, ',', '.'),
+            'display_currency' => '$',
+        ]);
+    }
+
+    public static function ajax_get_checkout_html() {
+        ob_start();
+        include __DIR__ . '/../templates/checkout-koux-inner.php';
+        $html = ob_get_clean();
+        wp_send_json_success(['html' => $html]);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  HELPERS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function get_options() {
+        return get_option(self::OPT_KEY, []);
+    }
+
+    public static function get_cart_items_with_pricing() {
+        $opts         = get_option(self::OPT_KEY, []);
+        $factor       = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($opts['pricing_installments'] ?? 6);
+
+        $items = [];
+        if (!WC()->cart) return $items;
+
+        foreach (WC()->cart->get_cart() as $key => $cart_item) {
+            $_product = $cart_item['data'];
+            if (!$_product || !$_product->exists()) continue;
+
+            $qty       = intval($cart_item['quantity']);
+            $cash_unit = floatval($_product->get_price());
+            $card_unit = $cash_unit * $factor;
+            $inst_unit = ($card_unit * $qty) / max(1, $installments);
+
+            $thumb_id = $_product->get_image_id();
+            $thumb_url = $thumb_id
+                ? wp_get_attachment_image_url($thumb_id, [120, 120])
+                : wc_placeholder_img_src('thumbnail');
+
+            $items[] = [
+                'key'           => $key,
+                'name'          => $_product->get_name(),
+                'qty'           => $qty,
+                'thumb'         => $thumb_url,
+                'cash_unit'     => '$' . number_format($cash_unit, 0, ',', '.'),
+                'card_unit'     => '$' . number_format($card_unit, 0, ',', '.'),
+                'cash_subtotal' => '$' . number_format($cash_unit * $qty, 0, ',', '.'),
+                'card_subtotal' => '$' . number_format($card_unit * $qty, 0, ',', '.'),
+                'inst_unit'     => '$' . number_format($inst_unit, 0, ',', '.'),
+                'installments'  => $installments,
+                'raw_cash'      => $cash_unit * $qty,
+                'raw_card'      => $card_unit * $qty,
+            ];
+        }
+
+        return $items;
+    }
+
+    public static function get_cart_totals() {
+        $opts         = get_option(self::OPT_KEY, []);
+        $factor       = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($opts['pricing_installments'] ?? 6);
+
+        $cash_total = 0;
+        if (WC()->cart) {
+            foreach (WC()->cart->get_cart() as $item) {
+                $cash_total += floatval($item['data']->get_price()) * intval($item['quantity']);
+            }
+        }
+
+        $card_total  = $cash_total * $factor;
+        $inst_amount = $card_total / max(1, $installments);
+
+        return [
+            'cash_total'      => '$' . number_format($cash_total, 0, ',', '.'),
+            'card_total'      => '$' . number_format($card_total, 0, ',', '.'),
+            'installments'    => $installments,
+            'inst_amount'     => '$' . number_format($inst_amount, 0, ',', '.'),
+            'raw_cash'        => $cash_total,
+            'raw_card'        => $card_total,
+        ];
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PANEL DE ADMINISTRACIÓN
+    // ═══════════════════════════════════════════════════════════
+
+    public static function render_settings_tab($opts) {
+        $d = $opts;
+        ?>
+        <div style="max-width:900px; padding: 20px 0;">
+
+            <div class="notice notice-info inline" style="margin-bottom:24px;">
+                <p>
+                    <strong>KouxCheckout</strong> reemplaza la página <code>/finalizar-compra/</code>
+                    con un checkout premium distraction-free integrado al esquema de precios Koux.
+                </p>
+            </div>
+
+            <form method="post" action="options.php">
+                <?php settings_fields('koux_wc_sync'); ?>
+                <input type="hidden" name="koux_wc_sync_options[_checkout_form_submitted]" value="1">
+
+                <!-- ─── General ─── -->
+                <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">⚙️ General</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Habilitar KouxCheckout</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_enabled]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_enabled'])); ?>>
+                                Reemplazar <code>/finalizar-compra/</code> con el checkout Koux
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>También reemplazar Thank You page</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_thankyou]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_thankyou'])); ?>>
+                                Reemplazar la página de <em>Pedido recibido</em>
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Modo</th>
+                        <td>
+                            <select name="koux_wc_sync_options[koux_checkout_mode]">
+                                <option value="production" <?php selected($d['koux_checkout_mode'] ?? 'production', 'production'); ?>>Producción</option>
+                                <option value="test" <?php selected($d['koux_checkout_mode'] ?? 'production', 'test'); ?>>Test (solo admins)</option>
+                            </select>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ─── Diseño ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">🎨 Diseño</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Tema</th>
+                        <td>
+                            <label style="margin-right:16px;">
+                                <input type="radio" name="koux_wc_sync_options[koux_checkout_theme]" value="dark"
+                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'dark'); ?>>
+                                🌑 Oscuro (igual al catálogo)
+                            </label>
+                            <label>
+                                <input type="radio" name="koux_wc_sync_options[koux_checkout_theme]" value="light"
+                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'light'); ?>>
+                                ☀️ Claro
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Color de Acento</th>
+                        <td>
+                            <input type="color" name="koux_wc_sync_options[koux_checkout_accent_color]"
+                                   value="<?php echo esc_attr($d['koux_checkout_accent_color'] ?? '#a8f0c6'); ?>">
+                            <span style="color:#666; font-size:12px;">Color verde del precio en transferencia y CTAs</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Mostrar Trust Badges</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_trust_badges]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_trust_badges']) || !isset($d['koux_checkout_trust_badges'])); ?>>
+                                Mostrar íconos de Envío, Garantía y Seguridad
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ─── Pagos ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">💳 Métodos de Pago</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Transferencia — Label</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_label]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria'); ?>"
+                                   class="regular-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Transferencia — Descripción</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_desc]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo. Acreditación en 24hs.'); ?>"
+                                   class="large-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Transferencia — CBU / Alias</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_cbu]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_cbu'] ?? ''); ?>"
+                                   class="regular-text" placeholder="CBU o Alias">
+                            <p class="description">Se muestra en el pedido tras elegir transferencia.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Transferencia — Titular</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_titular]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_titular'] ?? ''); ?>"
+                                   class="regular-text" placeholder="Nombre del titular de la cuenta">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Label</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_label]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito'); ?>"
+                                   class="regular-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Descripción</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_desc]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.'); ?>"
+                                   class="large-text">
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ─── Envío ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">📦 Envío</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Icono Retiro en Local</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_pickup_address]"
+                                   value="<?php echo esc_attr($d['koux_checkout_pickup_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.'); ?>"
+                                   class="large-text" placeholder="Dirección del local">
+                            <p class="description">Se muestra cuando el cliente elige <em>Retiro en Local</em>.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ─── Campos ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">📝 Campos del Formulario</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Campo Documento / Pasaporte</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_require_document]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_require_document']) || !isset($d['koux_checkout_require_document'])); ?>>
+                                Solicitar DNI / Pasaporte (obligatorio)
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Campo Notas del Pedido</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_notes]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_notes'])); ?>>
+                                Mostrar campo de notas opcionales
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button('💾 Guardar Configuración de Checkout'); ?>
+            </form>
+        </div>
+        <?php
+    }
+}
