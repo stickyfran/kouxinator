@@ -3224,7 +3224,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     var LOGO_MB_PERM_COLLAPSE = <?php echo $logo_mb_perm_collapse ? 'true' : 'false'; ?>;
     var INTRO_MODE_DT = <?php echo json_encode($intro_mode_dt); ?>;
     var INTRO_MODE_MB = <?php echo json_encode($intro_mode_mb); ?>;
-    var HOME_URL      = <?php echo json_encode(home_url('/')); ?>;
+    var HOME_URL      = <?php echo json_encode(wp_make_link_relative(home_url('/'))); ?>;
     var IS_ROOT_HOME  = <?php echo !empty($is_root_home) ? 'true' : 'false'; ?>;
 
     var edgeCollapseTimer = null;
@@ -3574,7 +3574,13 @@ $gfont_query = implode('&family=', $gfont_queries);
     // ─── Cambiar Categoría (con slide, centrado e indicadores) ───────────────
     function switchCategory(pillEl, direction) {
         var slug = pillEl.dataset.slug;
-        if (slug === state.currentCategory) return;
+        var sidePage = document.getElementById('cb-side-page');
+        var isIndexOpen = sidePage && sidePage.classList.contains('open');
+        
+        if (slug === state.currentCategory) {
+            if (isIndexOpen) closeSidePage();
+            return;
+        }
 
         var catPills = document.querySelectorAll('.cb-cat-pill');
         catPills.forEach(function(p) { p.classList.remove('active'); });
@@ -3959,7 +3965,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                 var rawThreshold = 125;
                 var isReady = Math.abs(diffX) > rawThreshold;
 
-                if (activeEdge && ((targetIdx >= 0 && targetIdx < pills.length) || (isNext && targetIdx >= pills.length) || (!isNext && targetIdx < 0))) {
+                if (activeEdge && ((targetIdx >= 0 && targetIdx < pills.length) || (isNext && targetIdx >= pills.length) || (!isNext && targetIdx < -1))) {
                     activeEdge.classList.add('cb-edge-drag-target');
                     activeEdge.classList.toggle('cb-edge-drag-ready', isReady);
                 }
@@ -5160,6 +5166,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         var logoEl = document.getElementById('cb-logo');
         if (logoEl) logoEl.classList.add('active');
         openSidePage(HOME_URL);
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
     window.closeSideIndex = function() {
@@ -5187,7 +5194,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (pageOverlay) pageOverlay.addEventListener('click', closeSidePage);
         if (pageClose) pageClose.addEventListener('click', closeSidePage);
 
-        // Ocultar encabezados dentro del iframe de las páginas de WP / Índice
+        // Ocultar encabezados dentro del iframe de las páginas de WP / Índice, y agregar soporte de swype
         var pageIframe = document.getElementById('cb-page-iframe');
         if (pageIframe) {
             pageIframe.addEventListener('load', function() {
@@ -5195,8 +5202,35 @@ $gfont_query = implode('&family=', $gfont_queries);
                     var doc = pageIframe.contentDocument || pageIframe.contentWindow.document;
                     if (doc) {
                         var style = doc.createElement('style');
-                        style.innerHTML = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer { display: none !important; } body, html { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; }';
+                        style.innerHTML = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer { display: none !important; } body, html { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; overflow: auto !important; -webkit-overflow-scrolling: touch !important; }';
                         doc.head.appendChild(style);
+
+                        var pageTouchStartX = 0;
+                        var pageTouchStartY = 0;
+                        doc.addEventListener('touchstart', function(e) {
+                            if (e.touches.length === 1) {
+                                pageTouchStartX = e.touches[0].clientX;
+                                pageTouchStartY = e.touches[0].clientY;
+                            }
+                        }, { passive: true });
+                        doc.addEventListener('touchend', function(e) {
+                            if (e.changedTouches.length === 1) {
+                                var endX = e.changedTouches[0].clientX;
+                                var endY = e.changedTouches[0].clientY;
+                                var diffX = endX - pageTouchStartX;
+                                var diffY = endY - pageTouchStartY;
+                                
+                                if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
+                                    if (diffX < 0) {
+                                        var nextBtn = document.getElementById('cb-edge-next');
+                                        if (nextBtn) nextBtn.click();
+                                    } else {
+                                        var prevBtn = document.getElementById('cb-edge-prev');
+                                        if (prevBtn) prevBtn.click();
+                                    }
+                                }
+                            }
+                        }, { passive: true });
                     }
                 } catch(err) {}
             });
@@ -5417,8 +5451,8 @@ $gfont_query = implode('&family=', $gfont_queries);
             <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
     </button>
-    <div id="cb-side-page-inner" style="width:100%; height:100%; flex:1; overflow:hidden;">
-        <iframe id="cb-page-iframe" src="about:blank" title="Página de Contenido" style="width:100%; height:100%; border:none; background:#0a0a0a;"></iframe>
+    <div id="cb-side-page-inner" style="width:100%; height:100%; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;">
+        <iframe id="cb-page-iframe" src="about:blank" title="Página de Contenido" style="width:100%; height:100%; border:none; background:#0a0a0a; display:block;"></iframe>
     </div>
 </aside>
 
