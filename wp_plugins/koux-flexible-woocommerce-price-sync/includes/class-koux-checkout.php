@@ -228,7 +228,7 @@ class Koux_Checkout {
             if (!$_product || !$_product->exists()) continue;
 
             $qty       = intval($cart_item['quantity']);
-            $cash_unit = floatval($_product->get_price());
+            $cash_unit = class_exists('Koux_Catalogo_Beta') ? Koux_Catalogo_Beta::get_base_cash_price($_product) : floatval($_product->get_price());
             $card_unit = $cash_unit * $factor;
             $inst_unit = ($card_unit * $qty) / max(1, $installments);
 
@@ -264,7 +264,10 @@ class Koux_Checkout {
         $cash_total = 0;
         if (WC()->cart) {
             foreach (WC()->cart->get_cart() as $item) {
-                $cash_total += floatval($item['data']->get_price()) * intval($item['quantity']);
+                if (!empty($item['data'])) {
+                    $c_unit = class_exists('Koux_Catalogo_Beta') ? Koux_Catalogo_Beta::get_base_cash_price($item['data']) : floatval($item['data']->get_price());
+                    $cash_total += $c_unit * intval($item['quantity']);
+                }
             }
         }
 

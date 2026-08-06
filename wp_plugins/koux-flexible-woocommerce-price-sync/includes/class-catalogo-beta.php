@@ -929,6 +929,43 @@ class Koux_Catalogo_Beta {
     }
 
     /**
+     * Obtiene el precio base en efectivo de un producto o variación sin la inflación del carrito.
+     */
+    public static function get_base_cash_price($_product) {
+        if (!$_product) return 0.0;
+
+        $price = 0.0;
+        $sale = $_product->get_sale_price();
+        $reg  = $_product->get_regular_price();
+
+        if ($sale !== '' && $sale !== null && floatval($sale) > 0) {
+            $price = floatval($sale);
+        } elseif ($reg !== '' && $reg !== null && floatval($reg) > 0) {
+            $price = floatval($reg);
+        } else {
+            $meta = get_post_meta($_product->get_id(), '_price', true);
+            if ($meta !== '' && $meta !== null && floatval($meta) > 0) {
+                $price = floatval($meta);
+            }
+        }
+
+        if ($price <= 0.0) {
+            $price = floatval($_product->get_price());
+        }
+
+        $plugin_opts = get_option('koux_wc_sync_options', []);
+        $factor      = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+        if ($factor > 1.0 && $price > 0.0) {
+            $meta_price = floatval(get_post_meta($_product->get_id(), '_price', true));
+            if ($meta_price > 0.0 && abs($price - round($meta_price * $factor, 2)) < 1.0) {
+                $price = $meta_price;
+            }
+        }
+
+        return $price;
+    }
+
+    /**
      * Renderiza la estructura interna del Carrito Desplegable (Side Cart)
      */
     public static function render_side_cart_html() {
@@ -973,6 +1010,7 @@ class Koux_Catalogo_Beta {
 
                         $plugin_opts    = get_option('koux_wc_sync_options', []);
                         $factor         = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+                        if ($factor <= 0) $factor = 1.42857;
                         $installments   = intval($plugin_opts['pricing_installments'] ?? 6);
                         $inst_prefix    = $plugin_opts['pricing_installment_prefix'] ?? 'pagos de';
 
@@ -980,7 +1018,7 @@ class Koux_Catalogo_Beta {
                         $thumbnail      = $_product->get_image('thumbnail');
                         $quantity       = intval($cart_item['quantity']);
 
-                        $cash_unit_num   = floatval($_product->get_price());
+                        $cash_unit_num   = self::get_base_cash_price($_product);
                         $cash_line_total = $cash_unit_num * $quantity;
                         $card_line_total = $cash_line_total * $factor;
                         $inst_amount     = $card_line_total / max(1, $installments);
@@ -1024,13 +1062,14 @@ class Koux_Catalogo_Beta {
             <?php
             $plugin_opts  = get_option('koux_wc_sync_options', []);
             $factor       = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+            if ($factor <= 0) $factor = 1.42857;
             $installments = intval($plugin_opts['pricing_installments'] ?? 6);
 
             $cash_total_num = 0;
             if ($cart) {
                 foreach ($items as $cart_item) {
                     if (!empty($cart_item['data'])) {
-                        $cash_total_num += floatval($cart_item['data']->get_price()) * intval($cart_item['quantity']);
+                        $cash_total_num += self::get_base_cash_price($cart_item['data']) * intval($cart_item['quantity']);
                     }
                 }
             }
