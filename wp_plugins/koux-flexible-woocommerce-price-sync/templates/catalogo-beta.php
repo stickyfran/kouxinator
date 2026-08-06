@@ -4578,14 +4578,14 @@ $gfont_query = implode('&family=', $gfont_queries);
                 attributesHtml += '</div>';
                 attributesHtml += '<div class="cb-pv-size-pills">';
 
-                attr.options.forEach(function(opt) {
+                attr.options.forEach(function(opt, optIdx) {
                     var attrKey = attr.taxonomy;
                     var isOut = false;
                     var isSelected = false;
                     
                     if (firstInStockVar && firstInStockVar.attributes) {
                         var varVal = String(firstInStockVar.attributes[attrKey] || firstInStockVar.attributes['attribute_' + attrKey] || '').toLowerCase();
-                        isSelected = (varVal === String(opt.slug).toLowerCase() || varVal === '');
+                        isSelected = (varVal === String(opt.slug).toLowerCase() || (varVal === '' && optIdx === 0));
                     }
                     
                     // Check if ANY variation with this option is out of stock
@@ -4827,76 +4827,86 @@ $gfont_query = implode('&family=', $gfont_queries);
                 if (this.classList.contains('out-of-stock') || this.classList.contains('disabled')) return;
                 var slug = this.dataset.slug;
                 
-                // Toggle active ONLY within the same attribute group
                 var parentGroup = this.closest('.cb-pv-size-pills');
-                if (parentGroup) {
-                    parentGroup.querySelectorAll('.cb-pv-size-pill').forEach(function(p) {
-                        p.classList.remove('active');
-                    });
-                }
-                this.classList.add('active');
+                var clickedSlug = this.dataset.slug.toLowerCase();
                 
-                // Now gather selected attributes by taxonomy key
-                var selectedAttrs = {};
-                content.querySelectorAll('.cb-pv-size-pills').forEach(function(group, idx) {
-                    var activePill = group.querySelector('.cb-pv-size-pill.active');
-                    if (activePill && data.attributes[idx]) {
-                        selectedAttrs[data.attributes[idx].taxonomy] = activePill.dataset.slug.toLowerCase();
+                var allGroups = Array.from(content.querySelectorAll('.cb-pv-size-pills'));
+                var clickedGroupIdx = allGroups.indexOf(parentGroup);
+                var numAttributes = (data.attributes && data.attributes.length) ? data.attributes.length : 1;
+                var attrIdx = clickedGroupIdx >= 0 ? (clickedGroupIdx % numAttributes) : 0;
+
+                // Sync active state across duplicate groups (Mobile & Desktop)
+                allGroups.forEach(function(group, gIdx) {
+                    if ((gIdx % numAttributes) === attrIdx) {
+                        group.querySelectorAll('.cb-pv-size-pill').forEach(function(p) {
+                            p.classList.remove('active');
+                            if (p.dataset.slug.toLowerCase() === clickedSlug) {
+                                p.classList.add('active');
+                            }
+                        });
                     }
                 });
-
-                if (data.variations) {
-                    // Find variation that matches ALL selected attributes
-                    var found = data.variations.find(function(v) {
-                        if (!v.attributes) return false;
-                        return Object.keys(selectedAttrs).every(function(attrKey) {
-                            var varVal = String(v.attributes[attrKey] || v.attributes['attribute_' + attrKey] || '').toLowerCase();
-                            // Empty string = "Any" value in WooCommerce = wildcard match
-                            return varVal === selectedAttrs[attrKey] || varVal === '';
+                
+                // Now gather selected attributes accurately per attribute index
+                var selectedAttrs = {};
+                if (data.attributes && data.attributes.length) {
+                    data.attributes.forEach(function(attr, aIdx) {
+                        allGroups.forEach(function(group, gIdx) {
+                            if ((gIdx % numAttributes) === aIdx) {
+                                var activePill = group.querySelector('.cb-pv-size-pill.active');
+                                if (activePill) {
+                                    selectedAttrs[attr.taxonomy] = activePill.dataset.slug.toLowerCase();
+                                }
+                            }
                         });
                     });
+                }
 
-                    // Fallback: If strict combination doesn't exist, try to find ANY variation that has the newly clicked pill
-                    if (!found) {
-                        // Find the taxonomy key of the clicked pill
-                        var clickedTaxonomy = null;
-                        var clickedGroup = pill.closest('.cb-pv-size-pills');
-                        content.querySelectorAll('.cb-pv-size-pills').forEach(function(group, idx) {
-                            if (group === clickedGroup && data.attributes[idx]) {
-                                clickedTaxonomy = data.attributes[idx].taxonomy;
+                function getVarAttrVal(v, taxonomy) {
+                    if (!v || !v.attributes) return '';
+                    var tax = String(taxonomy || '').toLowerCase().replace(/^attribute_/, '');
+                    for (var k in v.attributes) {
+                        var cleanK = String(k || '').toLowerCase().replace(/^attribute_/, '');
+                        if (cleanK === tax) {
+                            return String(v.attributes[k] || '').toLowerCase();
+                        }
+                    }
+                    return '';
+                }
+
+                if (data.variations) {
+                    var bestVar = null;
+                    var bestScore = -1;
+
+                    data.variations.forEach(function(v) {
+                        if (!v.attributes) return;
+                        var score = 0;
+                        var valid = true;
+
+                        Object.keys(selectedAttrs).forEach(function(attrKey) {
+                            if (!valid) return;
+                            var targetVal = selectedAttrs[attrKey];
+                            var varVal = getVarAttrVal(v, attrKey);
+
+                            if (varVal === targetVal) {
+                                score += 2; // Exact match
+                            } else if (varVal === '') {
+                                score += 1; // Wildcard match
+                            } else {
+                                valid = false; // Mismatched attribute value
                             }
                         });
 
-                        if (clickedTaxonomy) {
-                            var fallback = data.variations.find(function(v) {
-                                if (!v.attributes) return false;
-                                var varVal = String(v.attributes[clickedTaxonomy] || v.attributes['attribute_' + clickedTaxonomy] || '').toLowerCase();
-                                return varVal === slug.toLowerCase() || varVal === '';
-                            });
-                            
-                            if (fallback) {
-                                found = fallback;
-                                // Update UI to match the valid combination
-                                content.querySelectorAll('.cb-pv-size-pills').forEach(function(group, idx) {
-                                    if (group !== clickedGroup && data.attributes[idx]) {
-                                        var taxonomy = data.attributes[idx].taxonomy;
-                                        var fallbackVal = String(fallback.attributes[taxonomy] || fallback.attributes['attribute_' + taxonomy] || '').toLowerCase();
-                                        group.querySelectorAll('.cb-pv-size-pill').forEach(function(p) {
-                                            p.classList.remove('active');
-                                            if (fallbackVal === '' || p.dataset.slug.toLowerCase() === fallbackVal) {
-                                                p.classList.add('active');
-                                            }
-                                        });
-                                    }
-                                });
-                            }
+                        if (valid && score > bestScore) {
+                            bestScore = score;
+                            bestVar = v;
                         }
-                    }
+                    });
 
-                    if (found) {
-                        currentActiveVariationId = found.variation_id;
+                    if (bestVar) {
+                        currentActiveVariationId = bestVar.variation_id;
                     } else {
-                        currentActiveVariationId = null; // Reset if invalid combination
+                        currentActiveVariationId = null;
                     }
                 }
             });
@@ -4929,11 +4939,34 @@ $gfont_query = implode('&family=', $gfont_queries);
                     formData.append('product_id', data.id);
                     formData.append('variation_id', currentActiveVariationId);
                     
+                    var selectedAttrs = {};
+                    if (data.attributes && data.attributes.length) {
+                        var allGroups = Array.from(content.querySelectorAll('.cb-pv-size-pills'));
+                        var numAttributes = data.attributes.length;
+                        data.attributes.forEach(function(attr, aIdx) {
+                            allGroups.forEach(function(group, gIdx) {
+                                if ((gIdx % numAttributes) === aIdx) {
+                                    var activePill = group.querySelector('.cb-pv-size-pill.active');
+                                    if (activePill) {
+                                        selectedAttrs[attr.taxonomy] = activePill.dataset.slug.toLowerCase();
+                                    }
+                                }
+                            });
+                        });
+                    }
+
                     if (data.variations) {
                         var foundVar = data.variations.find(function(v) { return v.variation_id === currentActiveVariationId; });
                         if (foundVar && foundVar.attributes) {
                             for (var key in foundVar.attributes) {
-                                formData.append(key, foundVar.attributes[key]);
+                                var val = foundVar.attributes[key];
+                                if (!val) {
+                                    var cleanKey = key.replace(/^attribute_/, '');
+                                    if (selectedAttrs[cleanKey]) {
+                                        val = selectedAttrs[cleanKey];
+                                    }
+                                }
+                                formData.append(key, val);
                             }
                         }
                     }

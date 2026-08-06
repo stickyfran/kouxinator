@@ -980,10 +980,10 @@ class Koux_Catalogo_Beta {
                         $thumbnail      = $_product->get_image('thumbnail');
                         $quantity       = intval($cart_item['quantity']);
 
-                        $cash_unit_num  = floatval($_product->get_price());
+                        $cash_unit_num   = floatval($_product->get_price());
                         $cash_line_total = $cash_unit_num * $quantity;
                         $card_line_total = $cash_line_total * $factor;
-                        $inst_amount    = $card_line_total / max(1, $installments);
+                        $inst_amount     = $card_line_total / max(1, $installments);
 
                         $line_subtotal_str = '$' . number_format($cash_line_total, 0, ',', '.');
                         $card_subtotal_str = '$' . number_format($card_line_total, 0, ',', '.');
