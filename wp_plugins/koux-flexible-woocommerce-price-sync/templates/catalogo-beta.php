@@ -749,7 +749,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         left: 0; right: 0; bottom: 0;
         z-index: 99980;
         background: var(--cb-bg, #0a0a0a);
-        overflow-y: auto;
+        overflow: hidden;
         transform: translateY(100%);
         transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
         opacity: 0;
@@ -760,6 +760,12 @@ $gfont_query = implode('&family=', $gfont_queries);
         transform: translateY(0);
         opacity: 1;
         pointer-events: auto;
+    }
+    #cb-checkout-content {
+        width: 100%;
+        height: 100%;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     /* ─── Carrito WooCommerce ────────────────────────────────────────────── */
@@ -817,8 +823,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         top: 0;
         right: -100%;
         bottom: 0;
-        width: 380px;
-        max-width: 90vw;
+        width: 400px;
+        max-width: 100vw;
         background: rgba(10, 10, 10, 0.65);
         backdrop-filter: blur(30px);
         -webkit-backdrop-filter: blur(30px);
@@ -833,6 +839,12 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
     .cb-side-cart.open {
         right: 0;
+    }
+    @media (max-width: 600px) {
+        .cb-side-cart {
+            width: 100vw;
+            border-left: none;
+        }
     }
 
     /* Off-Canvas Side Page (Izquierda/Derecha — Páginas WP sin Header propio) */
@@ -1603,11 +1615,11 @@ $gfont_query = implode('&family=', $gfont_queries);
         background: none;
         border: none;
         color: rgba(255, 255, 255, 0.6);
-        font-size: 24px;
+        font-size: 28px;
         cursor: pointer;
         line-height: 1;
-        padding: 4px 8px;
-        border-radius: 6px;
+        padding: 8px 12px;
+        border-radius: 8px;
         transition: color 0.2s, background 0.2s;
     }
     .cb-side-cart-close:hover {
@@ -1778,9 +1790,9 @@ $gfont_query = implode('&family=', $gfont_queries);
         background: none;
         border: none;
         color: #fff;
-        width: 26px;
-        height: 24px;
-        font-size: 13px;
+        width: 34px;
+        height: 32px;
+        font-size: 16px;
         font-weight: 700;
         cursor: pointer;
         transition: background 0.15s;
@@ -1789,8 +1801,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         background: rgba(255, 255, 255, 0.15);
     }
     .cb-cart-qty-val {
-        padding: 0 8px;
-        font-size: 12px;
+        padding: 0 10px;
+        font-size: 13px;
         font-weight: 700;
         color: #fff;
     }
@@ -1802,7 +1814,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     .cb-side-cart-footer {
-        padding: 18px 20px;
+        padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px));
         border-top: 1px solid rgba(255, 255, 255, 0.08);
         background: rgba(10, 10, 10, 0.4);
         backdrop-filter: blur(12px);
@@ -4430,6 +4442,9 @@ $gfont_query = implode('&family=', $gfont_queries);
         var drawer  = document.getElementById('cb-checkout-view');
         var overlay = document.getElementById('cb-checkout-overlay');
 
+        var bar = document.getElementById('kcMobileBottomBar');
+        if (bar) bar.remove();
+
         if (drawer) drawer.classList.remove('open');
         if (overlay) overlay.classList.remove('open');
 
@@ -4456,30 +4471,9 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
-    // ─── Checkout Drawer Swipe Handler ─────────────────────────────────────
+    // ─── Checkout Drawer Swipe Handler (disabled to prevent accidental closing on form interactions) ───
     function initCheckoutSwipe() {
-        var checkoutDrawer = document.getElementById('cb-checkout-view');
-        if (!checkoutDrawer) return;
-        var ckTouchStartX = 0;
-        var ckTouchStartY = 0;
-        checkoutDrawer.addEventListener('touchstart', function(e) {
-            if (e.touches.length === 1) {
-                ckTouchStartX = e.touches[0].clientX;
-                ckTouchStartY = e.touches[0].clientY;
-            }
-        }, { passive: true });
-        checkoutDrawer.addEventListener('touchend', function(e) {
-            if (e.changedTouches.length === 1) {
-                var endX = e.changedTouches[0].clientX;
-                var endY = e.changedTouches[0].clientY;
-                var diffX = endX - ckTouchStartX;
-                var diffY = endY - ckTouchStartY;
-                // Swipe right to close checkout and go back
-                if (diffX > 45 && Math.abs(diffX) > Math.abs(diffY)) {
-                    closeCheckoutView();
-                }
-            }
-        }, { passive: true });
+        // Disabled intentionally so micro-touch movements during form filling do not close the checkout.
     }
 
     var currentActiveVariationId = null;

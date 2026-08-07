@@ -189,7 +189,7 @@ class Koux_Catalogo_Beta {
                 (function_exists('is_product_category') && is_product_category()) ||
                 (function_exists('is_product') && is_product()) ||
                 (function_exists('is_cart') && is_cart()) ||
-                (function_exists('is_checkout') && is_checkout()) ||
+                (function_exists('is_checkout') && is_checkout() && (!function_exists('is_order_received_page') || !is_order_received_page())) ||
                 (function_exists('is_front_page') && is_front_page()) ||
                 (function_exists('is_home') && is_home())
             ) {

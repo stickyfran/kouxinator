@@ -104,6 +104,8 @@ class Koux_Checkout {
         $clean['koux_checkout_transfer_titular'] = sanitize_text_field($opts['koux_checkout_transfer_titular'] ?? '');
         $clean['koux_checkout_mp_label']         = sanitize_text_field($opts['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito');
         $clean['koux_checkout_mp_desc']          = sanitize_text_field($opts['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.');
+        $clean['koux_checkout_mp_badges']        = wp_kses_post($opts['koux_checkout_mp_badges'] ?? '<span>💳 VISA</span><span>💳 Mastercard</span><span>💳 Amex</span><span>🏦 Débito</span><span>🎫 Ahora 12</span>');
+        $clean['koux_checkout_mp_disclaimer']    = sanitize_text_field($opts['koux_checkout_mp_disclaimer'] ?? 'Serás redirigido a MercadoPago para completar el pago de forma segura.');
         $clean['koux_checkout_pickup_address']   = sanitize_text_field($opts['koux_checkout_pickup_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.');
         $clean['koux_checkout_require_document'] = $bool_val('koux_checkout_require_document');
         $clean['koux_checkout_notes']            = $bool_val('koux_checkout_notes');
@@ -426,6 +428,24 @@ class Koux_Checkout {
                             <input type="text" name="koux_wc_sync_options[koux_checkout_mp_desc]"
                                    value="<?php echo esc_attr($d['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.'); ?>"
                                    class="large-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Tarjetas Aceptadas (Badges)</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_badges]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_badges'] ?? '<span>💳 VISA</span><span>💳 Mastercard</span><span>💳 Amex</span><span>🏦 Débito</span><span>🎫 Ahora 12</span>'); ?>"
+                                   class="large-text">
+                            <p class="description">Iconos y marcas de tarjetas mostradas (permite HTML como &lt;span&gt;💳 VISA&lt;/span&gt;).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Aviso de Redirección / Pago</th>
+                        <td>
+                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_disclaimer]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_disclaimer'] ?? 'Serás redirigido a MercadoPago para completar el pago de forma segura.'); ?>"
+                                   class="large-text">
+                            <p class="description">Texto de aclaración mostrado al seleccionar MercadoPago.</p>
                         </td>
                     </tr>
                 </table>

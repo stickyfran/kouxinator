@@ -1476,7 +1476,11 @@ function submitCheckout() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         if (data.result === 'success') {
-            window.location.href = data.redirect;
+            if (window.top && window.top !== window) {
+                window.top.location.href = data.redirect;
+            } else {
+                window.location.href = data.redirect;
+            }
         } else {
             // Show errors
             var errContainer = document.getElementById('kcErrors');
