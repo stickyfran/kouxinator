@@ -134,6 +134,11 @@ $wa_phone              = $cb_opts['catalogo_beta_whatsapp_phone']        ?? ($pl
 $wa_default_msg        = $cb_opts['catalogo_beta_whatsapp_default_msg']  ?? ($plugin_opts['whatsapp_message'] ?? '¡Hola KOUX! Quisiera hacer una consulta...');
 $contact_scroll_trig   = !isset($cb_opts['catalogo_beta_contact_scroll_trigger']) || !empty($cb_opts['catalogo_beta_contact_scroll_trigger']);
 $contact_btn_pos       = $cb_opts['catalogo_beta_contact_btn_position']  ?? 'right';
+$contact_float_text    = $cb_opts['catalogo_beta_contact_float_text']     ?? 'WhatsApp & Local';
+$contact_fold_delay   = floatval($cb_opts['catalogo_beta_contact_fold_delay'] ?? 3.5);
+$contact_fold_opacity = floatval(($cb_opts['catalogo_beta_contact_fold_opacity'] ?? 35) / 100);
+$contact_float_bottom_mb = intval($cb_opts['catalogo_beta_contact_float_bottom_mb'] ?? 86);
+$home_dots_display     = $cb_opts['catalogo_beta_home_dots_display']     ?? 'all';
 
 $peek_map = [
     'none'   => '1.0',
@@ -1351,17 +1356,64 @@ $gfont_query = implode('&family=', $gfont_queries);
         color: #ffffff;
         font-size: 12px;
         font-weight: 700;
-        transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         animation: cb-float-pulse 3s infinite;
+        opacity: 1;
+        overflow: hidden;
     }
     .cb-contact-float-btn.pos-left {
         right: auto;
         left: 24px;
     }
-    .cb-contact-float-btn:hover {
-        transform: translateY(-3px) scale(1.03);
+
+    .cb-contact-float-text {
+        transition: max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, margin 0.35s ease;
+        max-width: 160px;
+        opacity: 1;
+        white-space: nowrap;
+        display: inline-block;
+    }
+    .cb-contact-float-btn.cb-collapsed {
+        padding: 6px;
+        border-radius: 50%;
+        gap: 0;
+    }
+    .cb-contact-float-btn.cb-collapsed .cb-contact-float-text {
+        max-width: 0;
+        opacity: 0;
+        margin: 0;
+    }
+    .cb-contact-float-btn.cb-faded {
+        opacity: <?php echo $contact_fold_opacity; ?>;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    }
+    .cb-contact-float-btn:hover,
+    .cb-contact-float-btn:active,
+    .cb-contact-float-btn:focus {
+        opacity: 1 !important;
+        transform: translateY(-3px) scale(1.04);
         border-color: #25D366;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 25px rgba(37, 211, 102, 0.45);
+    }
+
+    @media (max-width: 767px) {
+        .cb-contact-float-btn {
+            bottom: max(<?php echo $contact_float_bottom_mb; ?>px, calc(env(safe-area-inset-bottom, 20px) + <?php echo max(0, $contact_float_bottom_mb - 10); ?>px));
+            right: 16px;
+            padding: 6px 14px 6px 8px;
+            font-size: 11px;
+        }
+        .cb-contact-float-btn.pos-left {
+            left: 16px;
+            right: auto;
+        }
+        .cb-contact-float-icon-wrapper {
+            width: 32px;
+            height: 32px;
+        }
+        .cb-contact-float-btn.cb-collapsed {
+            padding: 5px;
+        }
     }
     .cb-contact-float-icon-wrapper {
         width: 36px;
@@ -2469,6 +2521,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     #cb-catalog {
         flex: 1;
         overflow-y: scroll;
+        overflow-x: hidden !important;
         scroll-snap-type: y mandatory;
         scroll-behavior: smooth;
         -webkit-overflow-scrolling: touch;
@@ -3694,6 +3747,20 @@ $gfont_query = implode('&family=', $gfont_queries);
         flex-direction: column;
         gap: 12px;
     }
+    .cb-home-dots.hidden {
+        display: none !important;
+    }
+    .cb-dots-hide-desktop {
+        display: none !important;
+    }
+    @media (max-width: 767px) {
+        .cb-dots-hide-mobile {
+            display: none !important;
+        }
+        .cb-dots-hide-desktop {
+            display: flex !important;
+        }
+    }
 
     .cb-home-dot {
         width: 8px;
@@ -3708,6 +3775,31 @@ $gfont_query = implode('&family=', $gfont_queries);
         background: var(--cb-accent, #c9a84c);
         transform: scale(1.4);
         box-shadow: 0 0 12px var(--cb-accent, #c9a84c);
+    }
+
+    @media (max-width: 767px) {
+        .cb-home-slide {
+            padding: calc(var(--cb-header-h) + 16px) 16px max(110px, calc(env(safe-area-inset-bottom, 20px) + 95px)) 16px;
+        }
+        .cb-slide-content {
+            gap: 10px;
+        }
+        .cb-slide-title {
+            font-size: clamp(1.6rem, 7.5vw, 2.5rem);
+        }
+        .cb-slide-desc {
+            font-size: clamp(0.82rem, 3.6vw, 1rem);
+            line-height: 1.35;
+        }
+        .cb-slide-btn {
+            padding: 12px 22px;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        .cb-home-dots {
+            right: 10px;
+            gap: 10px;
+        }
     }
 
     @keyframes cbSlideFadeUp {
@@ -3789,8 +3881,18 @@ $gfont_query = implode('&family=', $gfont_queries);
     <?php if (($home_mode ?? 'native') === 'native'): ?>
     <!-- ─── Inicio SPA Nativa (Snap Scroll Diapositivas 100vh) ───────────── -->
     <div id="cb-home-canvas" class="cb-home-canvas<?php if (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home)) echo ' hidden'; ?>">
+        <?php
+        $dots_display_class = '';
+        if (($home_dots_display ?? 'all') === 'desktop') {
+            $dots_display_class = ' cb-dots-hide-mobile';
+        } else if (($home_dots_display ?? 'all') === 'mobile') {
+            $dots_display_class = ' cb-dots-hide-desktop';
+        } else if (($home_dots_display ?? 'all') === 'none') {
+            $dots_display_class = ' hidden';
+        }
+        ?>
         <!-- Indicador de Navegación Vertical (Puntos / Dots) -->
-        <div id="cb-home-dots" class="cb-home-dots">
+        <div id="cb-home-dots" class="cb-home-dots<?php echo $dots_display_class; ?>">
             <?php 
             $slide_count = 0;
             if (!empty($home_slides) && is_array($home_slides)):
@@ -3838,7 +3940,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                 <?php endif; ?>
 
                 <?php if (!empty($slide['button_text'])): ?>
-                    <button type="button" class="cb-slide-btn" onclick="if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
+                    <button type="button" class="cb-slide-btn" onclick="event.stopPropagation(); if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
                         <?php echo esc_html($slide['button_text']); ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </button>
@@ -4419,7 +4521,10 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         if (typeof pillEl === 'string') {
             var targetSlug = pillEl;
-            var pillFound = document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]');
+            var pillFound = (targetSlug !== 'all') ? document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]') : null;
+            if (!pillFound) {
+                pillFound = document.querySelector('.cb-cat-pill:not(.cb-page-pill)') || document.querySelector('.cb-cat-pill');
+            }
             if (pillFound) {
                 pillEl = pillFound;
             } else {
@@ -6143,8 +6248,18 @@ $gfont_query = implode('&family=', $gfont_queries);
         var homeCanvas  = document.getElementById('cb-home-canvas');
         var mainCatalog = document.getElementById('cb-catalog');
 
-        if (homeCanvas) homeCanvas.classList.remove('hidden');
-        if (mainCatalog) mainCatalog.style.display = 'none';
+        if (homeCanvas) {
+            homeCanvas.classList.remove('hidden');
+            homeCanvas.querySelectorAll('.cb-home-slide').forEach(function(s) {
+                s.style.transform = 'translateX(0)';
+            });
+        }
+        if (mainCatalog) {
+            mainCatalog.style.display = 'none';
+            mainCatalog.querySelectorAll('.cb-row').forEach(function(r) {
+                r.style.transform = 'translateX(0)';
+            });
+        }
 
         document.querySelectorAll('.cb-cat-pill').forEach(function(p) { p.classList.remove('active'); });
         var logoEl = document.getElementById('cb-logo');
@@ -6161,7 +6276,12 @@ $gfont_query = implode('&family=', $gfont_queries);
         var mainCatalog = document.getElementById('cb-catalog');
 
         if (homeCanvas) homeCanvas.classList.add('hidden');
-        if (mainCatalog) mainCatalog.style.display = 'block';
+        if (mainCatalog) {
+            mainCatalog.style.display = 'block';
+            mainCatalog.querySelectorAll('.cb-row').forEach(function(r) {
+                r.style.transform = 'translateX(0)';
+            });
+        }
 
         var logoEl = document.getElementById('cb-logo');
         if (logoEl) logoEl.classList.remove('active');
@@ -6507,12 +6627,45 @@ $gfont_query = implode('&family=', $gfont_queries);
         var chips    = document.querySelectorAll('.cb-wa-chip');
 
         var floatBtn = document.getElementById('cb-contact-float-btn');
+        var floatBtnTimer = null;
+
+        var FOLD_DELAY_MS = <?php echo intval($contact_fold_delay * 1000); ?>;
+
+        function foldFloatBtn() {
+            if (floatBtn) {
+                floatBtn.classList.add('cb-collapsed', 'cb-faded');
+            }
+        }
+
+        function expandFloatBtn() {
+            if (floatBtn) {
+                floatBtn.classList.remove('cb-collapsed', 'cb-faded');
+            }
+            clearTimeout(floatBtnTimer);
+            floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
+        }
+
         if (floatBtn) {
             floatBtn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
                 openContactDrawer();
             });
+
+            floatBtn.addEventListener('mouseenter', expandFloatBtn);
+            floatBtn.addEventListener('touchstart', expandFloatBtn, { passive: true });
+
+            // Iniciar temporizador de plegado en icono compacto y semi-transparente
+            floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
+
+            // Re-expandir temporalmente ante scroll o actividad táctil
+            ['scroll', 'touchmove', 'mousemove'].forEach(function(evt) {
+                window.addEventListener(evt, expandFloatBtn, { passive: true });
+            });
+            var catalogEl = document.getElementById('cb-catalog');
+            var homeCanvas = document.getElementById('cb-home-canvas');
+            if (catalogEl) catalogEl.addEventListener('scroll', expandFloatBtn, { passive: true });
+            if (homeCanvas) homeCanvas.addEventListener('scroll', expandFloatBtn, { passive: true });
         }
 
         if (closeBtn) closeBtn.addEventListener('click', closeContactDrawer);
@@ -6818,8 +6971,9 @@ $gfont_query = implode('&family=', $gfont_queries);
                 <div class="cb-wa-preset-chips">
                     <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar disponibilidad de un producto.">🛍️ Consultar Stock</span>
                     <span class="cb-wa-chip" data-msg="¡Hola! Necesito ayuda para elegir mi talle/medidas.">📐 Ayuda de Talle</span>
-                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera información sobre horarios y visitas al showroom.">🏬 Visitar Showroom</span>
                     <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar por compras o ventas mayoristas.">💼 Ventas Mayoristas</span>
+                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera información sobre envíos y compras desde Uruguay.">🇺🇾 Ventas Uruguay</span>
+                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar por envíos y compras internacionales.">✈️ Ventas Internacionales</span>
                 </div>
 
                 <div class="cb-wa-input-wrapper">
@@ -6836,14 +6990,8 @@ $gfont_query = implode('&family=', $gfont_queries);
                 <?php if (!empty($store_photo)): ?>
                 <div class="cb-store-photo-frame">
                     <img src="<?php echo esc_url($store_photo); ?>" alt="<?php echo esc_attr($store_name); ?>" loading="lazy">
-                    <span class="cb-store-photo-badge">✨ Showroom Exclusivo</span>
                 </div>
                 <?php endif; ?>
-
-                <h4 class="cb-contact-card-title">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    Ubicación y Horarios
-                </h4>
 
                 <div class="cb-store-info-list">
                     <div class="cb-store-info-item">
@@ -6915,7 +7063,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         </svg>
         <span class="cb-contact-float-badge"></span>
     </div>
-    <span>WhatsApp & Local</span>
+    <span class="cb-contact-float-text"><?php echo esc_html($contact_float_text); ?></span>
 </button>
 <?php endif; ?>
 

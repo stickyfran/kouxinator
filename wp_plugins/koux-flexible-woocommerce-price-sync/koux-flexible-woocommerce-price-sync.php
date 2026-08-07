@@ -2284,50 +2284,54 @@ class KouxFlexible_WC_Integration {
         <div class="wrap">
             <h1>Koux Flexible → WooCommerce</h1>
 
-            <nav class="nav-tab-wrapper">
-                <a href="?page=koux-flexible-sync&tab=sync"
-                   class="nav-tab <?php echo $active_tab === 'sync' ? 'nav-tab-active' : ''; ?>">
-                   🔄 Sincronización de Precios
-                </a>
-                <a href="?page=koux-flexible-sync&tab=tracking"
-                   class="nav-tab <?php echo $active_tab === 'tracking' ? 'nav-tab-active' : ''; ?>">
-                   📦 Seguimiento de Pedidos
-                </a>
-                <a href="?page=koux-flexible-sync&tab=wholesale"
-                   class="nav-tab <?php echo $active_tab === 'wholesale' ? 'nav-tab-active' : ''; ?>">
-                   🏬 Mayorista
-                </a>
-                <a href="?page=koux-flexible-sync&tab=mercadolibre"
-                   class="nav-tab <?php echo $active_tab === 'mercadolibre' ? 'nav-tab-active' : ''; ?>">
-                   🔌 Mercado Libre
-                </a>
-                <a href="?page=koux-flexible-sync&tab=pricing"
-                   class="nav-tab <?php echo $active_tab === 'pricing' ? 'nav-tab-active' : ''; ?>">
-                   💰 Precios y Descuentos
-                </a>
-                <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard"
-                   class="nav-tab <?php echo $active_tab === 'invoices' ? 'nav-tab-active' : ''; ?>">
-                   📋 Facturas</a>
-                <a href="?page=koux-flexible-sync&tab=sizechart"
-                   class="nav-tab <?php echo $active_tab === 'sizechart' ? 'nav-tab-active' : ''; ?>">
-                   📐 Tabla de Talles</a>
-                <a href="?page=koux-flexible-sync&tab=whatsapp"
-                   class="nav-tab <?php echo $active_tab === 'whatsapp' ? 'nav-tab-active' : ''; ?>">
-                   💬 WhatsApp</a>
-                <a href="?page=koux-flexible-sync&tab=uruguay"
-                   class="nav-tab <?php echo $active_tab === 'uruguay' ? 'nav-tab-active' : ''; ?>">
-                    🧥 Uruguay</a>
-                 <a href="?page=koux-flexible-sync&tab=catalogo"
-                    class="nav-tab <?php echo $active_tab === 'catalogo' ? 'nav-tab-active' : ''; ?>">
-                    🛍️ Catálogo Beta</a>
-                 <a href="?page=koux-flexible-sync&tab=checkout"
-                    class="nav-tab <?php echo $active_tab === 'checkout' ? 'nav-tab-active' : ''; ?>"
-                    style="color: <?php echo $active_tab === 'checkout' ? '' : '#2271b1'; ?>">
-                    🛒 Checkout</a>
-                <a href="?page=koux-flexible-sync&tab=legacy"
-                   class="nav-tab <?php echo $active_tab === 'legacy' ? 'nav-tab-active' : ''; ?>" style="color: #d63638;">
-                   🗑️ Legacy (Mantis)</a>
-            </nav>
+            <style>
+            .koux-admin-nav-container { margin: 15px 0 25px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+            .koux-admin-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; background: #141424; border: 1px solid #282844; border-radius: 12px; }
+            .koux-admin-nav-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 6px; background: rgba(201, 168, 76, 0.15); color: #c9a84c; border: 1px solid rgba(201, 168, 76, 0.3); margin-right: 6px; white-space: nowrap; }
+            .koux-admin-nav-tag--sales { background: rgba(0, 212, 170, 0.15); color: #00d4aa; border-color: rgba(0, 212, 170, 0.3); }
+            .koux-admin-nav-tag--sync { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
+            .koux-admin-nav-tag--legacy { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+            .koux-nav-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; background: #1c1c30; border: 1px solid #2d2d4a; color: #b0b0d0; text-decoration: none; font-size: 12px; font-weight: 600; transition: all 0.2s ease; }
+            .koux-nav-pill:hover { background: #262642; color: #ffffff; border-color: #444466; transform: translateY(-1px); }
+            .koux-nav-pill.active { background: #c9a84c; color: #000000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3); }
+            .koux-nav-pill.active.sales { background: #00d4aa; border-color: #00d4aa; color: #000000; box-shadow: 0 4px 12px rgba(0, 212, 170, 0.3); }
+            .koux-nav-pill.active.sync { background: #3b82f6; border-color: #3b82f6; color: #ffffff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+            .koux-nav-pill.active.legacy { background: #ef4444; border-color: #ef4444; color: #ffffff; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
+            </style>
+
+            <div class="koux-admin-nav-container">
+                <!-- Grupo 1: Front-End & Experiencia SPA -->
+                <div class="koux-admin-nav-group">
+                    <span class="koux-admin-nav-tag">🛍️ Experiencia & Catálogo</span>
+                    <a href="?page=koux-flexible-sync&tab=catalogo" class="koux-nav-pill <?php echo $active_tab === 'catalogo' ? 'active' : ''; ?>">🛍️ Catálogo Beta (SPA)</a>
+                    <a href="?page=koux-flexible-sync&tab=checkout" class="koux-nav-pill <?php echo $active_tab === 'checkout' ? 'active' : ''; ?>">🛒 Checkout Koux</a>
+                    <a href="?page=koux-flexible-sync&tab=whatsapp" class="koux-nav-pill <?php echo $active_tab === 'whatsapp' ? 'active' : ''; ?>">💬 Botón WhatsApp</a>
+                    <a href="?page=koux-flexible-sync&tab=sizechart" class="koux-nav-pill <?php echo $active_tab === 'sizechart' ? 'active' : ''; ?>">📐 Tabla de Talles</a>
+                    <a href="?page=koux-flexible-sync&tab=uruguay" class="koux-nav-pill <?php echo $active_tab === 'uruguay' ? 'active' : ''; ?>">🧥 Uruguay</a>
+                </div>
+
+                <!-- Grupo 2: Precios & Comercial -->
+                <div class="koux-admin-nav-group">
+                    <span class="koux-admin-nav-tag koux-admin-nav-tag--sales">💰 Precios & Comercial</span>
+                    <a href="?page=koux-flexible-sync&tab=pricing" class="koux-nav-pill sales <?php echo $active_tab === 'pricing' ? 'active' : ''; ?>">💰 Precios & Descuentos</a>
+                    <a href="?page=koux-flexible-sync&tab=wholesale" class="koux-nav-pill sales <?php echo $active_tab === 'wholesale' ? 'active' : ''; ?>">🏬 Mayorista B2B</a>
+                    <a href="?page=koux-flexible-sync&tab=tracking" class="koux-nav-pill sales <?php echo $active_tab === 'tracking' ? 'active' : ''; ?>">📦 Seguimiento Pedidos</a>
+                </div>
+
+                <!-- Grupo 3: Integraciones & Sync -->
+                <div class="koux-admin-nav-group">
+                    <span class="koux-admin-nav-tag koux-admin-nav-tag--sync">🔌 Integraciones & Sync</span>
+                    <a href="?page=koux-flexible-sync&tab=sync" class="koux-nav-pill sync <?php echo $active_tab === 'sync' ? 'active' : ''; ?>">🔄 Sincronización Precios</a>
+                    <a href="?page=koux-flexible-sync&tab=mercadolibre" class="koux-nav-pill sync <?php echo $active_tab === 'mercadolibre' ? 'active' : ''; ?>">🔌 Mercado Libre</a>
+                    <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard" class="koux-nav-pill sync <?php echo $active_tab === 'invoices' ? 'active' : ''; ?>">📋 Facturación (AFIP)</a>
+                </div>
+
+                <!-- Grupo 4: Módulos Legacy -->
+                <div class="koux-admin-nav-group" style="margin-bottom:0;">
+                    <span class="koux-admin-nav-tag koux-admin-nav-tag--legacy">⚙️ Legacy</span>
+                    <a href="?page=koux-flexible-sync&tab=legacy" class="koux-nav-pill legacy <?php echo $active_tab === 'legacy' ? 'active' : ''; ?>">🗑️ Módulos Legacy (Mantis)</a>
+                </div>
+            </div>
 
            <?php if ($active_tab === 'sync'): ?>
                <?php self::render_sync_tab($opts); ?>

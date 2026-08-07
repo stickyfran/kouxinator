@@ -373,6 +373,7 @@ class Koux_Catalogo_Beta {
 
             // Inicio SPA Nativa
             'catalogo_beta_home_mode'             => 'native',
+            'catalogo_beta_home_dots_display'     => 'all',
             'catalogo_beta_home_slides'           => [
                 [
                     'id'              => 1,
@@ -428,6 +429,10 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_whatsapp_default_msg'  => '¡Hola KOUX! Quisiera hacer una consulta...',
             'catalogo_beta_contact_scroll_trigger'=> true,
             'catalogo_beta_contact_btn_position'  => 'right',
+            'catalogo_beta_contact_float_text'      => 'WhatsApp & Local',
+            'catalogo_beta_contact_fold_delay'     => 3.5,
+            'catalogo_beta_contact_fold_opacity'   => 35,
+            'catalogo_beta_contact_float_bottom_mb'=> 86,
         ];
     }
 
@@ -616,6 +621,8 @@ class Koux_Catalogo_Beta {
 
         // Inicio SPA Nativa & Slides
         $clean['catalogo_beta_home_mode'] = ($opts['catalogo_beta_home_mode'] ?? 'native') === 'offcanvas' ? 'offcanvas' : 'native';
+        $dots_disp = strtolower($opts['catalogo_beta_home_dots_display'] ?? 'all');
+        $clean['catalogo_beta_home_dots_display'] = in_array($dots_disp, ['all', 'desktop', 'mobile', 'none'], true) ? $dots_disp : 'all';
 
         if (isset($opts['catalogo_beta_home_slides']) && is_array($opts['catalogo_beta_home_slides'])) {
             $slides = [];
@@ -654,6 +661,10 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_contact_scroll_trigger'] = $bool_val('catalogo_beta_contact_scroll_trigger');
         $pos = strtolower($opts['catalogo_beta_contact_btn_position'] ?? 'right');
         $clean['catalogo_beta_contact_btn_position']   = in_array($pos, ['left', 'right'], true) ? $pos : 'right';
+        $clean['catalogo_beta_contact_float_text']       = sanitize_text_field($opts['catalogo_beta_contact_float_text'] ?? 'WhatsApp & Local');
+        $clean['catalogo_beta_contact_fold_delay']      = max(0.5, min(30, floatval($opts['catalogo_beta_contact_fold_delay'] ?? 3.5)));
+        $clean['catalogo_beta_contact_fold_opacity']    = max(5, min(100, intval($opts['catalogo_beta_contact_fold_opacity'] ?? 35)));
+        $clean['catalogo_beta_contact_float_bottom_mb'] = max(0, min(300, intval($opts['catalogo_beta_contact_float_bottom_mb'] ?? 86)));
     }
 
     /**
@@ -1448,6 +1459,46 @@ class Koux_Catalogo_Beta {
         ];
         ?>
         <style>
+        /* Modo Oscuro Global en WP Admin para la pestaña Catálogo */
+        body.wp-admin,
+        #wpbody,
+        #wpbody-content,
+        #wpcontent,
+        #wpwrap {
+            background-color: #0b0b14 !important;
+            color: #e0e0e0 !important;
+        }
+
+        #wpbody-content .wrap > h1 {
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.02em;
+        }
+
+        .nav-tab-wrapper {
+            border-bottom: 1px solid #2a2a44 !important;
+            margin-bottom: 20px !important;
+        }
+        .nav-tab {
+            background: #161626 !important;
+            border-color: #2a2a44 !important;
+            color: #8888aa !important;
+            border-top-left-radius: 8px !important;
+            border-top-right-radius: 8px !important;
+            transition: all 0.2s ease !important;
+        }
+        .nav-tab:hover {
+            background: #1f1f38 !important;
+            color: #ffffff !important;
+        }
+        .nav-tab-active,
+        .nav-tab-active:hover {
+            background: #0b0b14 !important;
+            border-color: #2a2a44 #2a2a44 #0b0b14 !important;
+            color: #c9a84c !important;
+            font-weight: 700 !important;
+        }
+
         .cb-admin-wrap { max-width: 1040px; margin-top: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #e0e0e0; }
         .cb-admin-section { background: #161626; border: 1px solid #2a2a44; border-radius: 14px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
         .cb-admin-section h3 { color: #c9a84c; margin: 0 0 18px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(201, 168, 76, 0.15); padding-bottom: 10px; }
@@ -3450,13 +3501,23 @@ class Koux_Catalogo_Beta {
                         Configurá la experiencia nativa de la Página de Inicio con diapositivas verticales de pantalla completa, botones de llamado a la acción (CTA) y banners dinámicos.
                     </p>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:20px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:center; margin-bottom:20px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
                                 <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_mode]" value="native" <?php checked(($d['catalogo_beta_home_mode'] ?? 'native') === 'native'); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Activar Inicio SPA Nativa (Desactivar iframe / WordPress estático)</span>
+                        </div>
+
+                        <div class="cb-admin-field" style="min-width:280px; margin:0;">
+                            <label style="font-size:12px; margin-bottom:4px; display:block;">Indicadores de Swipe Vertical (Pelotitas / Dots)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_home_dots_display]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:6px 10px; font-size:13px;">
+                                <option value="all" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'all'); ?>>Visibles en Desktop y Móvil</option>
+                                <option value="desktop" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'desktop'); ?>>Solo Visibles en Desktop (Ocultar en Móvil)</option>
+                                <option value="mobile" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'mobile'); ?>>Solo Visibles en Móvil (Ocultar en Desktop)</option>
+                                <option value="none" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'none'); ?>>Ocultar en Todos los Dispositivos (Desactivado)</option>
+                            </select>
                         </div>
                     </div>
 
@@ -3609,11 +3670,35 @@ class Koux_Catalogo_Beta {
                         </div>
 
                         <div class="cb-admin-field">
+                            <label>Texto del Botón Flotante</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_contact_float_text]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_contact_float_text'] ?? 'WhatsApp & Local'); ?>" placeholder="WhatsApp & Local">
+                        </div>
+
+                        <div class="cb-admin-field">
                             <label>Posición del Botón Flotante</label>
                             <select name="koux_wc_sync_options[catalogo_beta_contact_btn_position]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
                                 <option value="right" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'right'); ?>>Esquina Inferior Derecha</option>
                                 <option value="left" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'left'); ?>>Esquina Inferior Izquierda</option>
                             </select>
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Tiempo Inactividad para Plegado (segundos)</label>
+                            <input type="number" step="0.5" min="0.5" max="30" name="koux_wc_sync_options[catalogo_beta_contact_fold_delay]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_contact_fold_delay'] ?? 3.5); ?>">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Opacidad al Plegar en Icono (%)</label>
+                            <input type="number" min="5" max="100" name="koux_wc_sync_options[catalogo_beta_contact_fold_opacity]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_contact_fold_opacity'] ?? 35); ?>">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Elevación Vertical en Móvil (bottom px)</label>
+                            <input type="number" min="0" max="300" name="koux_wc_sync_options[catalogo_beta_contact_float_bottom_mb]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_contact_float_bottom_mb'] ?? 86); ?>">
                         </div>
                     </div>
                 </div>
