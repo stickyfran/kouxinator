@@ -119,6 +119,9 @@ $logo_glow_active    = !empty($cb_opts['catalogo_beta_logo_glow_active']);
 $logo_glow_color     = $cb_opts['catalogo_beta_logo_glow_color'] ?? '#c9a84c';
 $logo_glow_intensity = $cb_opts['catalogo_beta_logo_glow_intensity'] ?? 'medium';
 
+$home_mode   = $cb_opts['catalogo_beta_home_mode'] ?? 'native';
+$home_slides = $cb_opts['catalogo_beta_home_slides'] ?? Koux_Catalogo_Beta::default_options()['catalogo_beta_home_slides'];
+
 $peek_map = [
     'none'   => '1.0',
     'subtle' => '0.94',
@@ -3078,6 +3081,175 @@ $gfont_query = implode('&family=', $gfont_queries);
         transform: scale(1);
         transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
+
+    /* ─── Inicio SPA Nativa (cb-home-canvas) ───────────────────────────── */
+    .cb-home-canvas {
+        position: fixed;
+        inset: 0;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100dvh;
+        height: 100vh;
+        z-index: 50;
+        background: var(--cb-bg);
+        overflow-y: scroll;
+        scroll-snap-type: y mandatory;
+        -webkit-overflow-scrolling: touch;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .cb-home-canvas.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .cb-home-slide {
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+        position: relative;
+        width: 100%;
+        height: 100dvh;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-start;
+        padding: calc(var(--cb-header-h) + 24px) max(20px, 4vw) max(32px, 6vh) max(20px, 4vw);
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .cb-slide-media {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+    }
+
+    .cb-slide-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        transition: transform 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    .cb-home-slide:hover .cb-slide-img {
+        transform: scale(1.03);
+    }
+
+    .cb-slide-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    .cb-slide-content {
+        position: relative;
+        z-index: 2;
+        max-width: 680px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+        animation: cbSlideFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .cb-slide-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 20px;
+        background: rgba(201, 168, 76, 0.18);
+        border: 1px solid rgba(201, 168, 76, 0.4);
+        color: var(--cb-accent, #c9a84c);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        backdrop-filter: blur(8px);
+    }
+
+    .cb-slide-title {
+        font-size: clamp(2rem, 5.5vw, 4.2rem);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: #ffffff;
+        margin: 0;
+        text-shadow: 0 4px 20px rgba(0,0,0,0.7);
+    }
+
+    .cb-slide-desc {
+        font-size: clamp(0.88rem, 1.8vw, 1.15rem);
+        color: rgba(255,255,255,0.85);
+        line-height: 1.45;
+        margin: 0;
+        max-width: 520px;
+        text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    }
+
+    .cb-slide-btn {
+        margin-top: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 28px;
+        border-radius: 30px;
+        background: #ffffff;
+        color: #000000;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .cb-slide-btn:hover {
+        background: var(--cb-accent, #c9a84c);
+        color: #000000;
+        transform: translateY(-2px);
+        box-shadow: 0 12px 30px rgba(201, 168, 76, 0.4);
+    }
+
+    .cb-home-dots {
+        position: fixed;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 60;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .cb-home-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.35);
+        border: 1px solid rgba(0, 0, 0, 0.4);
+        transition: transform 0.3s ease, background 0.3s ease;
+    }
+
+    .cb-home-dot.active {
+        background: var(--cb-accent, #c9a84c);
+        transform: scale(1.4);
+        box-shadow: 0 0 12px var(--cb-accent, #c9a84c);
+    }
+
+    @keyframes cbSlideFadeUp {
+        from { opacity: 0; transform: translateY(24px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
     </style>
 </head>
 <body class="cb-design-<?php echo esc_attr($design); ?>" style="background: <?php echo esc_attr($bg); ?>;">
@@ -3149,6 +3321,72 @@ $gfont_query = implode('&family=', $gfont_queries);
             <?php endif; ?>
         </a>
     </header>
+
+    <?php if (($home_mode ?? 'native') === 'native'): ?>
+    <!-- ─── Inicio SPA Nativa (Snap Scroll Diapositivas 100vh) ───────────── -->
+    <div id="cb-home-canvas" class="cb-home-canvas<?php if (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home)) echo ' hidden'; ?>">
+        <!-- Indicador de Navegación Vertical (Puntos / Dots) -->
+        <div id="cb-home-dots" class="cb-home-dots">
+            <?php 
+            $slide_count = 0;
+            if (!empty($home_slides) && is_array($home_slides)):
+                foreach ($home_slides as $s_item) {
+                    if (empty($s_item['active'])) continue;
+                    $slide_count++;
+                    $act_dot = ($slide_count === 1) ? ' active' : '';
+                    echo '<button type="button" class="cb-home-dot' . $act_dot . '" data-slide-index="' . ($slide_count - 1) . '" aria-label="Ir a diapositiva ' . $slide_count . '"></button>';
+                }
+            endif;
+            ?>
+        </div>
+
+        <?php 
+        $s_idx = 0;
+        if (!empty($home_slides) && is_array($home_slides)):
+            foreach ($home_slides as $slide): 
+                if (empty($slide['active'])) continue;
+                $s_idx++;
+                $darkness = intval($slide['overlay_darkness'] ?? 50) / 100;
+                $img_dt = !empty($slide['image_desktop']) ? $slide['image_desktop'] : 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
+                $img_mb = !empty($slide['image_mobile']) ? $slide['image_mobile'] : $img_dt;
+                $btn_cat = !empty($slide['button_category']) ? $slide['button_category'] : 'all';
+        ?>
+        <section class="cb-home-slide" data-slide-index="<?php echo $s_idx - 1; ?>">
+            <div class="cb-slide-media">
+                <picture>
+                    <source media="(max-width: 768px)" srcset="<?php echo esc_url($img_mb); ?>">
+                    <img src="<?php echo esc_url($img_dt); ?>" alt="<?php echo esc_attr($slide['title'] ?? 'KOUX'); ?>" class="cb-slide-img" loading="eager" />
+                </picture>
+                <div class="cb-slide-overlay" style="background: linear-gradient(180deg, rgba(10,10,10,0.3) 0%, rgba(10,10,10,<?php echo $darkness; ?>) 65%, rgba(10,10,10,0.95) 100%);"></div>
+            </div>
+
+            <div class="cb-slide-content">
+                <?php if (!empty($slide['badge'])): ?>
+                    <span class="cb-slide-badge"><?php echo esc_html($slide['badge']); ?></span>
+                <?php endif; ?>
+
+                <?php if (!empty($slide['title'])): ?>
+                    <h2 class="cb-slide-title"><?php echo esc_html($slide['title']); ?></h2>
+                <?php endif; ?>
+
+                <?php if (!empty($slide['description'])): ?>
+                    <p class="cb-slide-desc"><?php echo esc_html($slide['description']); ?></p>
+                <?php endif; ?>
+
+                <?php if (!empty($slide['button_text'])): ?>
+                    <button type="button" class="cb-slide-btn" onclick="if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
+                        <?php echo esc_html($slide['button_text']); ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                <?php endif; ?>
+            </div>
+        </section>
+        <?php 
+            endforeach;
+        endif;
+        ?>
+    </div>
+    <?php endif; ?>
 
     <!-- ─── Catálogo snap-scroll ─────────────────────────────────────────── -->
     <main id="cb-catalog" class="cb-catalog-init" role="main" aria-label="Catálogo de productos">
@@ -3701,12 +3939,34 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     // ─── Cambiar Categoría (con slide, centrado e indicadores) ───────────────
     function switchCategory(pillEl, direction) {
+        if (typeof closeNativeHome === 'function') closeNativeHome();
+
+        if (typeof pillEl === 'string') {
+            var targetSlug = pillEl;
+            var pillFound = document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]');
+            if (pillFound) {
+                pillEl = pillFound;
+            } else {
+                if (typeof closeSidePage === 'function') closeSidePage();
+                var catPills = document.querySelectorAll('.cb-cat-pill');
+                catPills.forEach(function(p) { p.classList.remove('active'); });
+                state.currentCategory = targetSlug;
+                state.page = 1;
+                state.hasMore = true;
+                lastMergedRow = -1;
+                showCategoryHUD(targetSlug.toUpperCase());
+                updateEdgeArrows();
+                loadProducts(true, direction);
+                return;
+            }
+        }
+
         var slug = pillEl.dataset.slug;
         var sidePage = document.getElementById('cb-side-page');
         var isIndexOpen = sidePage && sidePage.classList.contains('open');
         
         if (slug === state.currentCategory) {
-            if (isIndexOpen) closeSidePage();
+            if (isIndexOpen && typeof closeSidePage === 'function') closeSidePage();
             return;
         }
 
@@ -4420,6 +4680,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         initSideCartEvents();
         initCheckoutSwipe();
         initSidePageEvents();
+        initHomeDotsObserver();
         initProductViewEvents();
         scheduleLogoMobileCollapse();
 
@@ -5372,17 +5633,92 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (logoEl) logoEl.classList.remove('active');
     };
 
-    window.openSideIndex = function() {
+    var HOME_MODE = <?php echo json_encode($home_mode ?? 'native'); ?>;
+
+    window.openNativeHome = function() {
+        var homeCanvas  = document.getElementById('cb-home-canvas');
+        var mainCatalog = document.getElementById('cb-catalog');
+
+        if (homeCanvas) homeCanvas.classList.remove('hidden');
+        if (mainCatalog) mainCatalog.style.display = 'none';
+
         document.querySelectorAll('.cb-cat-pill').forEach(function(p) { p.classList.remove('active'); });
         var logoEl = document.getElementById('cb-logo');
         if (logoEl) logoEl.classList.add('active');
-        openSidePage(HOME_URL);
+
+        if (window.history && window.history.pushState && HOME_URL) {
+            window.history.pushState(null, '', HOME_URL);
+        }
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
-    window.closeSideIndex = function() {
-        closeSidePage();
+    window.closeNativeHome = function() {
+        var homeCanvas  = document.getElementById('cb-home-canvas');
+        var mainCatalog = document.getElementById('cb-catalog');
+
+        if (homeCanvas) homeCanvas.classList.add('hidden');
+        if (mainCatalog) mainCatalog.style.display = 'block';
+
+        var logoEl = document.getElementById('cb-logo');
+        if (logoEl) logoEl.classList.remove('active');
     };
+
+    window.openSideIndex = function() {
+        if (typeof closeSidePage === 'function') closeSidePage();
+        if (typeof closeSideCart === 'function') closeSideCart();
+        if (typeof closeProductView === 'function') closeProductView(true);
+        if (typeof closeCheckoutView === 'function') closeCheckoutView(true);
+
+        if (HOME_MODE === 'native') {
+            openNativeHome();
+        } else {
+            document.querySelectorAll('.cb-cat-pill').forEach(function(p) { p.classList.remove('active'); });
+            var logoEl = document.getElementById('cb-logo');
+            if (logoEl) logoEl.classList.add('active');
+            openSidePage(HOME_URL);
+            if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+        }
+    };
+
+    window.closeSideIndex = function() {
+        if (HOME_MODE === 'native') {
+            closeNativeHome();
+        } else {
+            closeSidePage();
+        }
+    };
+
+    function initHomeDotsObserver() {
+        var canvas = document.getElementById('cb-home-canvas');
+        if (!canvas) return;
+        var slides = canvas.querySelectorAll('.cb-home-slide');
+        var dots = canvas.querySelectorAll('.cb-home-dot');
+        if (!slides.length || !dots.length) return;
+
+        dots.forEach(function(dot) {
+            dot.addEventListener('click', function() {
+                var idx = parseInt(this.getAttribute('data-slide-index') || '0', 10);
+                if (slides[idx]) {
+                    slides[idx].scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+
+        if ('IntersectionObserver' in window) {
+            var observer = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        var idx = parseInt(entry.target.getAttribute('data-slide-index') || '0', 10);
+                        dots.forEach(function(d, dIdx) {
+                            d.classList.toggle('active', dIdx === idx);
+                        });
+                    }
+                });
+            }, { root: canvas, threshold: 0.5 });
+
+            slides.forEach(function(s) { observer.observe(s); });
+        }
+    }
 
     function initSidePageEvents() {
         var sidePage    = document.getElementById('cb-side-page');

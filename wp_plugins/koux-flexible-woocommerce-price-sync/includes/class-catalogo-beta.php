@@ -370,6 +370,50 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_footer_copyright'      => '© ' . date('Y') . ' KOUX. Todos los derechos reservados.',
             'catalogo_beta_footer_show_payments'  => true,
             'catalogo_beta_footer_show_shipping'  => true,
+
+            // Inicio SPA Nativa
+            'catalogo_beta_home_mode'             => 'native',
+            'catalogo_beta_home_slides'           => [
+                [
+                    'id'              => 1,
+                    'active'          => true,
+                    'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'badge'           => '✨ NUEVA TEMPORADA 2026',
+                    'title'           => 'DISEÑO ATEMPORAL & ELEGANCIA',
+                    'description'     => 'Confección artesanal en cuero legítimo argentino. Envíos a todo el país.',
+                    'button_text'     => 'EXPLORAR COLECCIÓN',
+                    'button_category' => 'all',
+                    'text_align'      => 'left',
+                    'overlay_darkness'=> 50,
+                ],
+                [
+                    'id'              => 2,
+                    'active'          => true,
+                    'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'badge'           => 'EDICIÓN EXCLUSIVA',
+                    'title'           => 'CAMPERAS & CHAQUETAS',
+                    'description'     => 'Cortes impecables, máxima durabilidad y 6 cuotas sin interés.',
+                    'button_text'     => 'VER CAMPERAS',
+                    'button_category' => 'masculino',
+                    'text_align'      => 'left',
+                    'overlay_darkness'=> 45,
+                ],
+                [
+                    'id'              => 3,
+                    'active'          => true,
+                    'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+                    'badge'           => 'ACCESORIOS PREMIUM',
+                    'title'           => 'BOLSOS & CARTERAS',
+                    'description'     => 'El complemento perfecto para acompañar tu estilo todos los días.',
+                    'button_text'     => 'VER BOLSOS',
+                    'button_category' => 'bolsos-y-carteras',
+                    'text_align'      => 'left',
+                    'overlay_darkness'=> 50,
+                ],
+            ],
         ];
     }
 
@@ -555,6 +599,32 @@ class Koux_Catalogo_Beta {
             }
         }
         $clean['catalogo_beta_category_config'] = $cat_config;
+
+        // Inicio SPA Nativa & Slides
+        $clean['catalogo_beta_home_mode'] = ($opts['catalogo_beta_home_mode'] ?? 'native') === 'offcanvas' ? 'offcanvas' : 'native';
+
+        if (isset($opts['catalogo_beta_home_slides']) && is_array($opts['catalogo_beta_home_slides'])) {
+            $slides = [];
+            foreach ($opts['catalogo_beta_home_slides'] as $index => $slide) {
+                if (!is_array($slide)) continue;
+                $slides[] = [
+                    'id'              => intval($slide['id'] ?? ($index + 1)),
+                    'active'          => !empty($slide['active']),
+                    'image_desktop'   => esc_url_raw($slide['image_desktop'] ?? ''),
+                    'image_mobile'    => esc_url_raw($slide['image_mobile'] ?? ''),
+                    'badge'           => sanitize_text_field($slide['badge'] ?? ''),
+                    'title'           => sanitize_text_field($slide['title'] ?? ''),
+                    'description'     => sanitize_textarea_field($slide['description'] ?? ''),
+                    'button_text'     => sanitize_text_field($slide['button_text'] ?? ''),
+                    'button_category' => sanitize_title($slide['button_category'] ?? 'all'),
+                    'text_align'      => in_array($slide['text_align'] ?? 'left', ['left', 'center', 'right'], true) ? $slide['text_align'] : 'left',
+                    'overlay_darkness'=> max(0, min(100, intval($slide['overlay_darkness'] ?? 50))),
+                ];
+            }
+            $clean['catalogo_beta_home_slides'] = $slides;
+        } else if ($is_tab_submit && !isset($opts['catalogo_beta_home_slides'])) {
+            $clean['catalogo_beta_home_slides'] = self::default_options()['catalogo_beta_home_slides'];
+        }
     }
 
     /**
@@ -3339,6 +3409,93 @@ class Koux_Catalogo_Beta {
                             <input type="text" name="koux_wc_sync_options[catalogo_beta_footer_copyright]"
                                    value="<?php echo esc_attr($d['catalogo_beta_footer_copyright'] ?? ''); ?>">
                         </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 9: Inicio SPA Nativa & Diapositivas Snap
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>🏠 9. Inicio SPA Nativa & Diapositivas Snap (100vh)</h3>
+                    <p style="color:#aaa; font-size:12px; margin-bottom:16px;">
+                        Configurá la experiencia nativa de la Página de Inicio con diapositivas verticales de pantalla completa, botones de llamado a la acción (CTA) y banners dinámicos.
+                    </p>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:20px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_mode]" value="native" <?php checked(($d['catalogo_beta_home_mode'] ?? 'native') === 'native'); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Activar Inicio SPA Nativa (Desactivar iframe / WordPress estático)</span>
+                        </div>
+                    </div>
+
+                    <?php
+                    $slides = $d['catalogo_beta_home_slides'] ?? [];
+                    $all_cats = self::get_categories();
+                    ?>
+                    <div id="cb-slides-editor" style="display:flex; flex-direction:column; gap:16px;">
+                        <?php foreach ($slides as $idx => $slide): ?>
+                        <div class="cb-slide-item-card" style="background:#0b0b16; border:1px solid #282844; border-radius:10px; padding:16px; position:relative;">
+                            <div style="display:flex; justify-block:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
+                                <strong style="color:#c9a84c; font-size:13px;">Diapositiva #<?php echo $idx + 1; ?></strong>
+                                <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#ccc; cursor:pointer;">
+                                    <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!empty($slide['active'])); ?>> Activa
+                                </label>
+                            </div>
+                            <input type="hidden" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][id]" value="<?php echo esc_attr($slide['id'] ?? ($idx + 1)); ?>">
+
+                            <div class="cb-admin-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">
+                                <div class="cb-admin-field">
+                                    <label>Badge / Etiqueta Top</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($slide['badge'] ?? ''); ?>" placeholder="ej: ✨ NUEVA TEMPORADA">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Título Principal</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($slide['title'] ?? ''); ?>" placeholder="ej: CAMPERAS DE CUERO">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Texto del Botón CTA</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? ''); ?>" placeholder="ej: VER COLECCIÓN">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Destino al hacer Click</label>
+                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_category]">
+                                        <option value="all" <?php selected(($slide['button_category'] ?? 'all') === 'all'); ?>>Todas las Categorías</option>
+                                        <?php foreach ($all_cats as $cat_item): ?>
+                                            <option value="<?php echo esc_attr($cat_item->slug); ?>" <?php selected(($slide['button_category'] ?? '') === $cat_item->slug); ?>>
+                                                Categoría: <?php echo esc_html($cat_item->name); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="cb-admin-field" style="grid-column: span 2;">
+                                    <label>URL Imagen Desktop</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_desktop]" value="<?php echo esc_attr($slide['image_desktop'] ?? ''); ?>" placeholder="https://...">
+                                </div>
+
+                                <div class="cb-admin-field" style="grid-column: span 2;">
+                                    <label>URL Imagen Móvil</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_mobile]" value="<?php echo esc_attr($slide['image_mobile'] ?? ''); ?>" placeholder="https://...">
+                                </div>
+
+                                <div class="cb-admin-field" style="grid-column: span 2;">
+                                    <label>Descripción / Bajada</label>
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][description]" value="<?php echo esc_attr($slide['description'] ?? ''); ?>" placeholder="Descripción corta del banner...">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Oscuridad Gradiente (%)</label>
+                                    <input type="number" min="0" max="100" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][overlay_darkness]" value="<?php echo esc_attr($slide['overlay_darkness'] ?? 50); ?>">
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
 
