@@ -602,6 +602,77 @@ $gfont_query = implode('&family=', $gfont_queries);
         box-shadow: inset 0 0 12px rgba(201, 168, 76, 0.25);
     }
 
+    /* ─── Responsive Scaling for Mobile Header Category Pills & Catalog Prices ─── */
+    @media (max-width: 900px) {
+        #cb-header {
+            padding: 0 10px !important;
+            gap: 6px !important;
+        }
+        #cb-categories {
+            gap: 4px !important;
+            padding: 2px 42px 2px 0 !important;
+        }
+        .cb-cat-pill {
+            font-size: 11px !important;
+            padding: 4px 10px !important;
+            letter-spacing: 0.01em !important;
+            border-radius: 16px !important;
+            gap: 4px !important;
+            flex-shrink: 0 !important;
+        }
+        .cb-price-amount {
+            font-size: clamp(14px, 4vw, 18px) !important;
+        }
+        .cb-price-label {
+            font-size: 0.75em !important;
+            margin-left: 3px !important;
+        }
+        .cb-inst-text {
+            font-size: 10.5px !important;
+        }
+        .cb-inst-total {
+            font-size: 10px !important;
+            margin-left: 2px !important;
+        }
+        .cb-edge-arrow {
+            top: calc(50% - 48px) !important;
+            transform: translateY(-50%) !important;
+        }
+        .cb-edge-arrow.hidden {
+            transform: translateY(-50%) scale(0.85) !important;
+        }
+    }
+
+    @media (max-width: 480px) {
+        #cb-header {
+            padding: 0 6px !important;
+            gap: 4px !important;
+        }
+        #cb-categories {
+            gap: 3px !important;
+            padding: 2px 38px 2px 0 !important;
+        }
+        .cb-cat-pill {
+            font-size: 10px !important;
+            padding: 3px 8px !important;
+            border-radius: 14px !important;
+        }
+        .cb-price-amount {
+            font-size: clamp(12.5px, 3.8vw, 15.5px) !important;
+        }
+        .cb-price-label {
+            font-size: 0.72em !important;
+            margin-left: 2px !important;
+        }
+        .cb-inst-text {
+            font-size: 9.5px !important;
+        }
+        .cb-inst-total {
+            font-size: 9px !important;
+            margin-left: 1px !important;
+        }
+    }
+
     @media (min-width: 641px) {
         /* modern_uppercase (Montserrat) */
         .cb-btn-style-modern_uppercase .cb-cat-pill {
@@ -775,7 +846,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         border-radius: 8px;
         color: rgba(255,255,255,0.75);
         font-size: 12px;
-        transition: color 0.2s, background 0.2s;
+        opacity: 0.45;
+        transition: opacity 0.25s ease, color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -783,8 +855,17 @@ $gfont_query = implode('&family=', $gfont_queries);
         text-decoration: none;
     }
     #cb-cart:hover {
-        color: var(--cb-accent);
+        opacity: 0.85;
+        color: #ffffff;
         background: rgba(255,255,255,0.06);
+    }
+    #cb-cart.active,
+    #cb-cart.is-active,
+    .cb-cat-pill.has-product-crumb#cb-cart {
+        opacity: 1 !important;
+        color: #ffffff !important;
+        background: rgba(255,255,255,0.12) !important;
+        box-shadow: 0 0 12px rgba(255,255,255,0.15) !important;
     }
     .cb-cart-badge {
         background: var(--cb-accent);
@@ -5417,15 +5498,19 @@ $gfont_query = implode('&family=', $gfont_queries);
     window.openSideCart = function() {
         var sideCart    = document.getElementById('cb-side-cart');
         var cartOverlay = document.getElementById('cb-cart-overlay');
+        var cartBtn     = document.getElementById('cb-cart');
         if (sideCart) sideCart.classList.add('open');
         if (cartOverlay) cartOverlay.classList.add('open');
+        if (cartBtn) cartBtn.classList.add('active');
     };
 
     window.closeSideCart = function() {
         var sideCart    = document.getElementById('cb-side-cart');
         var cartOverlay = document.getElementById('cb-cart-overlay');
+        var cartBtn     = document.getElementById('cb-cart');
         if (sideCart) sideCart.classList.remove('open');
         if (cartOverlay) cartOverlay.classList.remove('open');
+        if (cartBtn) cartBtn.classList.remove('active');
     };
 
     function initSideCartEvents() {
