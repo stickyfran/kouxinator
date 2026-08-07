@@ -122,6 +122,19 @@ $logo_glow_intensity = $cb_opts['catalogo_beta_logo_glow_intensity'] ?? 'medium'
 $home_mode   = $cb_opts['catalogo_beta_home_mode'] ?? 'native';
 $home_slides = $cb_opts['catalogo_beta_home_slides'] ?? Koux_Catalogo_Beta::default_options()['catalogo_beta_home_slides'];
 
+$contact_drawer_enabled = !isset($cb_opts['catalogo_beta_contact_drawer_enabled']) || !empty($cb_opts['catalogo_beta_contact_drawer_enabled']);
+$store_name            = $cb_opts['catalogo_beta_store_name']            ?? 'Showroom Oficial KOUX';
+$store_address         = $cb_opts['catalogo_beta_store_address']         ?? 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA';
+$store_hours           = $cb_opts['catalogo_beta_store_hours']           ?? 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs';
+$store_phone           = $cb_opts['catalogo_beta_store_phone']           ?? '(+54) 9 11 4857-2351';
+$store_email           = $cb_opts['catalogo_beta_store_email']           ?? 'cueros@koux.com.ar';
+$store_photo           = $cb_opts['catalogo_beta_store_photo']           ?? 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
+$store_maps_query      = $cb_opts['catalogo_beta_store_maps_query']      ?? 'Malabia 15, Villa Crespo, Buenos Aires';
+$wa_phone              = $cb_opts['catalogo_beta_whatsapp_phone']        ?? ($plugin_opts['whatsapp_phone'] ?? '5491123977082');
+$wa_default_msg        = $cb_opts['catalogo_beta_whatsapp_default_msg']  ?? ($plugin_opts['whatsapp_message'] ?? '¡Hola KOUX! Quisiera hacer una consulta...');
+$contact_scroll_trig   = !isset($cb_opts['catalogo_beta_contact_scroll_trigger']) || !empty($cb_opts['catalogo_beta_contact_scroll_trigger']);
+$contact_btn_pos       = $cb_opts['catalogo_beta_contact_btn_position']  ?? 'right';
+
 $peek_map = [
     'none'   => '1.0',
     'subtle' => '0.94',
@@ -928,6 +941,457 @@ $gfont_query = implode('&family=', $gfont_queries);
         .cb-side-cart {
             width: 100vw;
             border-left: none;
+        }
+    }
+
+    /* Supresión del botón flotante antiguo de WhatsApp en el entorno SPA */
+    .koux-whatsapp-btn {
+        display: none !important;
+    }
+
+    /* ─── Contact & Location Bottom Sheet Drawer ─────────────────────────── */
+    .cb-contact-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        z-index: 100010;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cb-contact-overlay.open {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .cb-contact-drawer {
+        position: fixed;
+        left: 50%;
+        bottom: 0;
+        transform: translate(-50%, 100%);
+        width: 100%;
+        max-width: 840px;
+        max-height: 88vh;
+        max-height: 88dvh;
+        background: rgba(14, 14, 17, 0.95);
+        backdrop-filter: blur(35px);
+        -webkit-backdrop-filter: blur(35px);
+        border-top: 1px solid rgba(255, 255, 255, 0.15);
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 24px 24px 0 0;
+        box-shadow: 0 -15px 50px rgba(0, 0, 0, 0.9);
+        z-index: 100011;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+        color: #e0e0e0;
+        overflow: hidden;
+    }
+    .cb-contact-drawer.open {
+        transform: translate(-50%, 0);
+    }
+
+    .cb-contact-drag-handle {
+        width: 44px;
+        height: 5px;
+        background: rgba(255, 255, 255, 0.25);
+        border-radius: 3px;
+        margin: 10px auto 4px;
+        cursor: grab;
+        flex-shrink: 0;
+    }
+
+    .cb-contact-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        flex-shrink: 0;
+    }
+    .cb-contact-title-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .cb-contact-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #ffffff;
+        letter-spacing: 0.5px;
+        margin: 0;
+    }
+    .cb-contact-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 12px;
+        background: rgba(37, 211, 102, 0.15);
+        color: #25D366;
+        border: 1px solid rgba(37, 211, 102, 0.3);
+    }
+    .cb-contact-status-badge.closed {
+        background: rgba(255, 75, 75, 0.15);
+        color: #ff4b4b;
+        border-color: rgba(255, 75, 75, 0.3);
+    }
+    .cb-contact-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 8px currentColor;
+    }
+    .cb-contact-close {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #ccc;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .cb-contact-close:hover {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        transform: scale(1.05);
+    }
+
+    .cb-contact-body {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 20px 24px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .cb-contact-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+    @media (max-width: 720px) {
+        .cb-contact-grid {
+            grid-template-columns: 1fr;
+        }
+        .cb-contact-drawer {
+            max-height: 92vh;
+            max-height: 92dvh;
+            border-radius: 20px 20px 0 0;
+        }
+        .cb-contact-body {
+            padding: 16px 16px 28px;
+        }
+    }
+
+    .cb-contact-card {
+        background: rgba(24, 24, 28, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 16px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .cb-contact-card-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+    }
+    .cb-contact-card-title svg {
+        color: var(--cb-accent, #c9a84c);
+    }
+
+    .cb-wa-card {
+        background: linear-gradient(135deg, rgba(37, 211, 102, 0.09) 0%, rgba(20, 20, 25, 0.85) 100%);
+        border-color: rgba(37, 211, 102, 0.28);
+    }
+    .cb-wa-preset-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .cb-wa-chip {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #ddd;
+        font-size: 11px;
+        padding: 6px 12px;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    .cb-wa-chip:hover, .cb-wa-chip.active {
+        background: rgba(37, 211, 102, 0.2);
+        border-color: #25D366;
+        color: #fff;
+    }
+    .cb-wa-input-wrapper {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .cb-wa-textarea {
+        width: 100%;
+        background: rgba(10, 10, 15, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        color: #fff;
+        padding: 10px 12px;
+        font-size: 12px;
+        font-family: inherit;
+        resize: none;
+        outline: none;
+        transition: border-color 0.2s ease;
+        box-sizing: border-box;
+    }
+    .cb-wa-textarea:focus {
+        border-color: #25D366;
+    }
+    .cb-wa-send-btn {
+        background: linear-gradient(135deg, #25D366 0%, #1da851 100%);
+        color: #fff;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 18px;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        text-decoration: none;
+        box-shadow: 0 4px 16px rgba(37, 211, 102, 0.35);
+        transition: all 0.25s ease;
+    }
+    .cb-wa-send-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 22px rgba(37, 211, 102, 0.5);
+    }
+
+    .cb-store-photo-frame {
+        width: 100%;
+        height: 140px;
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
+    }
+    .cb-store-photo-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.4s ease;
+    }
+    .cb-store-photo-frame:hover img {
+        transform: scale(1.05);
+    }
+    .cb-store-photo-badge {
+        position: absolute;
+        bottom: 8px;
+        left: 8px;
+        background: rgba(10, 10, 10, 0.85);
+        backdrop-filter: blur(8px);
+        color: #c9a84c;
+        font-size: 10px;
+        font-weight: 700;
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(201, 168, 76, 0.3);
+    }
+    .cb-store-info-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.85);
+    }
+    .cb-store-info-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        line-height: 1.4;
+    }
+    .cb-store-info-item svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: #c9a84c;
+    }
+    .cb-store-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+    }
+    .cb-store-btn {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #eee;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .cb-store-btn:hover {
+        background: rgba(201, 168, 76, 0.2);
+        border-color: #c9a84c;
+        color: #fff;
+    }
+
+    .cb-maps-container {
+        width: 100%;
+        height: 180px;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        position: relative;
+    }
+    .cb-maps-iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+        filter: brightness(0.92) contrast(1.05);
+    }
+
+    .cb-contact-direct-actions {
+        display: flex;
+        gap: 12px;
+    }
+    @media (max-width: 500px) {
+        .cb-contact-direct-actions {
+            flex-direction: column;
+        }
+    }
+    .cb-direct-btn {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ddd;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .cb-direct-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+    .cb-direct-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(201, 168, 76, 0.15);
+        color: #c9a84c;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .cb-direct-text-title {
+        font-size: 11px;
+        color: #888;
+        display: block;
+    }
+    .cb-direct-text-val {
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        display: block;
+    }
+
+    /* ─── Botón Flotante Animado ─────────────────────────────────────────── */
+    .cb-contact-float-btn {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 99999;
+        background: linear-gradient(135deg, rgba(18, 18, 22, 0.94) 0%, rgba(28, 28, 36, 0.96) 100%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(37, 211, 102, 0.4);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 15px rgba(37, 211, 102, 0.25);
+        border-radius: 30px;
+        padding: 8px 16px 8px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        text-decoration: none;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: cb-float-pulse 3s infinite;
+    }
+    .cb-contact-float-btn.pos-left {
+        right: auto;
+        left: 24px;
+    }
+    .cb-contact-float-btn:hover {
+        transform: translateY(-3px) scale(1.03);
+        border-color: #25D366;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 25px rgba(37, 211, 102, 0.45);
+    }
+    .cb-contact-float-icon-wrapper {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        box-shadow: 0 0 10px rgba(37, 211, 102, 0.5);
+        position: relative;
+    }
+    .cb-contact-float-badge {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #c9a84c;
+        border: 2px solid #000;
+    }
+
+    @keyframes cb-float-pulse {
+        0%, 100% {
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 15px rgba(37, 211, 102, 0.25);
+        }
+        50% {
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), 0 0 24px rgba(37, 211, 102, 0.5);
         }
     }
 
@@ -3495,6 +3959,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     </footer>
     <?php endif; ?>
 
+    <!-- Sentinel para gatillar el Drawer Inferior al scrollear al fondo -->
+    <div id="cb-bottom-sentinel" style="height: 10px; width: 100%; visibility: hidden;"></div>
+
 </div>
 
 <!-- ─── Indicador de posición ──────────────────────────────────────────────── -->
@@ -3939,7 +4406,16 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     // ─── Cambiar Categoría (con slide, centrado e indicadores) ───────────────
     function switchCategory(pillEl, direction) {
+        var logoEl = document.getElementById('cb-logo');
+        var homeCanvas = document.getElementById('cb-home-canvas');
+        var sidePage = document.getElementById('cb-side-page');
+        
+        var wasHomeActive = (logoEl && logoEl.classList.contains('active')) ||
+                            (homeCanvas && !homeCanvas.classList.contains('hidden')) ||
+                            (sidePage && sidePage.classList.contains('open'));
+
         if (typeof closeNativeHome === 'function') closeNativeHome();
+        if (typeof closeSidePage === 'function') closeSidePage();
 
         if (typeof pillEl === 'string') {
             var targetSlug = pillEl;
@@ -3947,7 +4423,6 @@ $gfont_query = implode('&family=', $gfont_queries);
             if (pillFound) {
                 pillEl = pillFound;
             } else {
-                if (typeof closeSidePage === 'function') closeSidePage();
                 var catPills = document.querySelectorAll('.cb-cat-pill');
                 catPills.forEach(function(p) { p.classList.remove('active'); });
                 state.currentCategory = targetSlug;
@@ -3962,11 +4437,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         }
 
         var slug = pillEl.dataset.slug;
-        var sidePage = document.getElementById('cb-side-page');
-        var isIndexOpen = sidePage && sidePage.classList.contains('open');
-        
-        if (slug === state.currentCategory) {
-            if (isIndexOpen && typeof closeSidePage === 'function') closeSidePage();
+
+        if (slug === state.currentCategory && !wasHomeActive) {
             return;
         }
 
@@ -4346,132 +4818,163 @@ $gfont_query = implode('&family=', $gfont_queries);
         var thresholdFired = false;
         var activeRowEl = null;
 
-        catalog.addEventListener('touchstart', function(e) {
-            if (e.touches.length === 1) {
-                touchStartX = e.touches[0].clientX;
-                touchStartY = e.touches[0].clientY;
-                touchDiffX = 0;
-                isHorizontalDrag = false;
-                isVerticalLocked = false;
-                thresholdFired = false;
-                activeRowEl = catalog.querySelector('.cb-row--active') || catalog.querySelector('.cb-row');
-            }
-        }, { passive: true });
+        function bindHorizontalSwipe(containerEl) {
+            if (!containerEl) return;
+            var touchStartX = 0;
+            var touchStartY = 0;
+            var touchDiffX = 0;
+            var isHorizontalDrag = false;
+            var isVerticalLocked = false;
+            var thresholdFired = false;
+            var activeRowEl = null;
 
-        catalog.addEventListener('touchmove', function(e) {
-            if (e.touches.length !== 1 || isVerticalLocked) return;
-            var currentX = e.touches[0].clientX;
-            var currentY = e.touches[0].clientY;
-            var diffX = currentX - touchStartX;
-            var diffY = currentY - touchStartY;
-
-            // Bloqueo estricto de ángulo: |diffX| > |diffY| * 3.0
-            if (!isHorizontalDrag && !isVerticalLocked) {
-                if (Math.abs(diffY) > 10 && Math.abs(diffY) > Math.abs(diffX)) {
-                    isVerticalLocked = true;
-                    return;
+            containerEl.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    touchDiffX = 0;
+                    isHorizontalDrag = false;
+                    isVerticalLocked = false;
+                    thresholdFired = false;
+                    activeRowEl = containerEl.querySelector('.cb-row--active') || containerEl.querySelector('.cb-row') || containerEl.querySelector('.cb-home-slide');
                 }
-                if (Math.abs(diffX) > 15 && Math.abs(diffX) > Math.abs(diffY) * 3.0) {
-                    isHorizontalDrag = true;
+            }, { passive: true });
+
+            containerEl.addEventListener('touchmove', function(e) {
+                if (e.touches.length !== 1 || isVerticalLocked) return;
+                var currentX = e.touches[0].clientX;
+                var currentY = e.touches[0].clientY;
+                var diffX = currentX - touchStartX;
+                var diffY = currentY - touchStartY;
+
+                // Bloqueo estricto de ángulo: |diffX| > |diffY| * 3.0
+                if (!isHorizontalDrag && !isVerticalLocked) {
+                    if (Math.abs(diffY) > 10 && Math.abs(diffY) > Math.abs(diffX)) {
+                        isVerticalLocked = true;
+                        return;
+                    }
+                    if (Math.abs(diffX) > 15 && Math.abs(diffX) > Math.abs(diffY) * 3.0) {
+                        isHorizontalDrag = true;
+                    }
                 }
-            }
 
-            if (isHorizontalDrag) {
-                // Desplegar flecha si estaba contraída
-                resetEdgeArrowCollapseTimer();
+                if (isHorizontalDrag) {
+                    // Desplegar flecha si estaba contraída
+                    resetEdgeArrowCollapseTimer();
 
-                // Fórmula de amortiguación magnética
-                touchDiffX = diffX * (0.35 / (1 + Math.abs(diffX) / 300));
-                if (activeRowEl) {
-                    activeRowEl.style.transition = 'none';
-                    activeRowEl.style.transform = 'translateX(' + touchDiffX + 'px)';
+                    // Fórmula de amortiguación magnética
+                    touchDiffX = diffX * (0.35 / (1 + Math.abs(diffX) / 300));
+                    if (activeRowEl) {
+                        activeRowEl.style.transition = 'none';
+                        activeRowEl.style.transform = 'translateX(' + touchDiffX + 'px)';
+                    }
+
+                    // Feedback visual en flechas de orilla y píldoras del header
+                    var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+                    var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
+                    var logoEl = document.getElementById('cb-logo');
+                    var isHomeActive = logoEl && logoEl.classList.contains('active');
+
+                    var isNext = diffX < 0;
+                    var targetIdx;
+                    if (isHomeActive || activeIdx === -1) {
+                        targetIdx = isNext ? 0 : -1;
+                    } else {
+                        targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
+                    }
+
+                    var prevEdge = document.getElementById('cb-edge-prev');
+                    var nextEdge = document.getElementById('cb-edge-next');
+                    var activeEdge = isNext ? nextEdge : prevEdge;
+                    var inactiveEdge = isNext ? prevEdge : nextEdge;
+
+                    if (inactiveEdge) inactiveEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready');
+
+                    var rawThreshold = 125;
+                    var isReady = Math.abs(diffX) > rawThreshold;
+
+                    if (activeEdge) {
+                        activeEdge.classList.add('cb-edge-drag-target');
+                        activeEdge.classList.toggle('cb-edge-drag-ready', isReady);
+                    }
+
+                    pills.forEach(function(p, i) {
+                        if (i === targetIdx && targetIdx >= 0 && targetIdx < pills.length) {
+                            p.classList.add('cb-pill-drag-target');
+                            p.classList.toggle('cb-pill-drag-ready', isReady);
+                        } else if (!p.classList.contains('active')) {
+                            p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
+                        }
+                    });
+
+                    if (Math.abs(diffX) > 60 && !thresholdFired) {
+                        if (navigator.vibrate) { try { navigator.vibrate(8); } catch(err){} }
+                    }
+                    if (isReady && !thresholdFired) {
+                        thresholdFired = true;
+                        if (navigator.vibrate) { try { navigator.vibrate(22); } catch(err){} }
+                    }
                 }
+            }, { passive: true });
 
-                // Feedback visual en flechas de orilla y píldoras del header
-                var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-                var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-                var isNext = diffX < 0;
-                var targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
+            containerEl.addEventListener('touchend', function(e) {
+                if (!isHorizontalDrag) return;
 
+                // Limpiar clases de drag feedback en flechas y píldoras
                 var prevEdge = document.getElementById('cb-edge-prev');
                 var nextEdge = document.getElementById('cb-edge-next');
-                var activeEdge = isNext ? nextEdge : prevEdge;
-                var inactiveEdge = isNext ? prevEdge : nextEdge;
+                if (prevEdge) prevEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready', 'cb-edge-stretching');
+                if (nextEdge) nextEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready', 'cb-edge-stretching');
 
-                if (inactiveEdge) inactiveEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready');
-
-                var rawThreshold = 125;
-                var isReady = Math.abs(diffX) > rawThreshold;
-
-                if (activeEdge && ((targetIdx >= 0 && targetIdx < pills.length) || (isNext && targetIdx >= pills.length) || (!isNext && targetIdx < -1))) {
-                    activeEdge.classList.add('cb-edge-drag-target');
-                    activeEdge.classList.toggle('cb-edge-drag-ready', isReady);
-                }
-
-                pills.forEach(function(p, i) {
-                    if (i === targetIdx && targetIdx >= 0 && targetIdx < pills.length) {
-                        p.classList.add('cb-pill-drag-target');
-                        p.classList.toggle('cb-pill-drag-ready', isReady);
-                    } else if (!p.classList.contains('active')) {
-                        p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
-                    }
+                document.querySelectorAll('.cb-cat-pill').forEach(function(p) {
+                    p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
                 });
 
-                if (Math.abs(diffX) > 60 && !thresholdFired) {
-                    if (navigator.vibrate) { try { navigator.vibrate(8); } catch(err){} }
+                if (activeRowEl) {
+                    activeRowEl.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.35s ease';
                 }
-                if (isReady && !thresholdFired) {
-                    thresholdFired = true;
-                    if (navigator.vibrate) { try { navigator.vibrate(22); } catch(err){} }
-                }
-            }
-        }, { passive: true });
 
-        catalog.addEventListener('touchend', function(e) {
-            if (!isHorizontalDrag) return;
-
-            // Limpiar clases de drag feedback en flechas y píldoras
-            var prevEdge = document.getElementById('cb-edge-prev');
-            var nextEdge = document.getElementById('cb-edge-next');
-            if (prevEdge) prevEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready', 'cb-edge-stretching');
-            if (nextEdge) nextEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready', 'cb-edge-stretching');
-
-            document.querySelectorAll('.cb-cat-pill').forEach(function(p) {
-                p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
-            });
-
-            if (activeRowEl) {
-                activeRowEl.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.35s ease';
-            }
-
-            if (thresholdFired) {
-                if (navigator.vibrate) { try { navigator.vibrate([15, 30, 25]); } catch(err){} }
-                var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-                var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-                if (activeIdx !== -1) {
+                if (thresholdFired) {
+                    if (navigator.vibrate) { try { navigator.vibrate([15, 30, 25]); } catch(err){} }
+                    var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+                    var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
+                    var logoEl = document.getElementById('cb-logo');
+                    var isHomeActive = logoEl && logoEl.classList.contains('active');
                     var isNext = touchDiffX < 0;
-                    var targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
-                    if (targetIdx >= 0 && targetIdx < pills.length) {
-                        switchCategory(pills[targetIdx], isNext ? 'next' : 'prev');
-                    } else if (isNext && targetIdx >= pills.length) {
-                        openSideCart();
-                        if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                    } else if (!isNext && targetIdx < 0) {
-                        openSideIndex();
-                        if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                    } else {
-                        if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                        resetEdgeArrowCollapseTimer(true);
-                    }
-                }
-            } else {
-                if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                resetEdgeArrowCollapseTimer(true);
-            }
 
-            isHorizontalDrag = false;
-            touchDiffX = 0;
-        }, { passive: true });
+                    if (isHomeActive || activeIdx === -1) {
+                        if (isNext && pills.length > 0) {
+                            switchCategory(pills[0], 'next');
+                        } else {
+                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                        }
+                    } else {
+                        var targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
+                        if (targetIdx >= 0 && targetIdx < pills.length) {
+                            switchCategory(pills[targetIdx], isNext ? 'next' : 'prev');
+                        } else if (isNext && targetIdx >= pills.length) {
+                            openSideCart();
+                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                        } else if (!isNext && targetIdx < 0) {
+                            openSideIndex();
+                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                        } else {
+                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                            resetEdgeArrowCollapseTimer(true);
+                        }
+                    }
+                } else {
+                    if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
+                    resetEdgeArrowCollapseTimer(true);
+                }
+
+                isHorizontalDrag = false;
+                touchDiffX = 0;
+            }, { passive: true });
+        }
+
+        bindHorizontalSwipe(catalog);
+        bindHorizontalSwipe(document.getElementById('cb-home-canvas'));
     }
 
     // ─── Auto-Galería ─────────────────────────────────────────────────────────
@@ -4682,6 +5185,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         initSidePageEvents();
         initHomeDotsObserver();
         initProductViewEvents();
+        initContactDrawerEvents();
         scheduleLogoMobileCollapse();
 
         var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
@@ -5913,6 +6417,239 @@ $gfont_query = implode('&family=', $gfont_queries);
                 removeCartItem(key);
             }
         });
+    }
+
+    // ─── Contact Drawer & Location Interactivity ──────────────────────────────
+    var CONTACT_ENABLED = <?php echo json_encode($contact_drawer_enabled); ?>;
+    var CONTACT_SCROLL_TRIG = <?php echo json_encode($contact_scroll_trig); ?>;
+    var WA_PHONE = <?php echo json_encode($wa_phone); ?>;
+
+    window.openContactDrawer = function() {
+        var drawer  = document.getElementById('cb-contact-drawer');
+        var overlay = document.getElementById('cb-contact-overlay');
+        if (drawer) drawer.classList.add('open');
+        if (overlay) overlay.classList.add('open');
+        updateStoreStatus();
+    };
+
+    window.closeContactDrawer = function() {
+        var drawer  = document.getElementById('cb-contact-drawer');
+        var overlay = document.getElementById('cb-contact-overlay');
+        if (drawer) drawer.classList.remove('open');
+        if (overlay) overlay.classList.remove('open');
+        try { sessionStorage.setItem('cb_contact_dismissed', '1'); } catch(e){}
+    };
+
+    window.copyStoreAddress = function(text) {
+        if (!text) return;
+        var copyBtnText = document.getElementById('cb-copy-text');
+        var orig = copyBtnText ? copyBtnText.textContent : 'Copiar Dirección';
+
+        function showSuccess() {
+            if (copyBtnText) {
+                copyBtnText.textContent = '¡Copiado!';
+                setTimeout(function() { copyBtnText.textContent = orig; }, 2000);
+            }
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(showSuccess).catch(function() { fallbackCopy(text); });
+        } else {
+            fallbackCopy(text);
+        }
+
+        function fallbackCopy(str) {
+            var textarea = document.createElement('textarea');
+            textarea.value = str;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try { document.execCommand('copy'); showSuccess(); } catch(e){}
+            document.body.removeChild(textarea);
+        }
+    };
+
+    function updateStoreStatus() {
+        var badgeText = document.getElementById('cb-contact-status-text');
+        var badgeEl   = document.getElementById('cb-contact-status');
+        if (!badgeText || !badgeEl) return;
+
+        var now = new Date();
+        var utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+        var bsAsTime = new Date(utc + (3600000 * -3));
+
+        var day  = bsAsTime.getDay();
+        var hour = bsAsTime.getHours();
+
+        var isOpen = false;
+        if (day >= 1 && day <= 5) {
+            if (hour >= 10 && hour < 19) isOpen = true;
+        } else if (day === 6) {
+            if (hour >= 10 && hour < 14) isOpen = true;
+        }
+
+        if (isOpen) {
+            badgeEl.className = 'cb-contact-status-badge';
+            badgeText.textContent = '🟢 Abierto ahora';
+        } else {
+            badgeEl.className = 'cb-contact-status-badge closed';
+            badgeText.textContent = '🔴 Cerrado ahora';
+        }
+    }
+
+    function initContactDrawerEvents() {
+        if (!CONTACT_ENABLED) return;
+
+        var drawer   = document.getElementById('cb-contact-drawer');
+        var overlay  = document.getElementById('cb-contact-overlay');
+        var closeBtn = document.getElementById('cb-contact-close');
+        var textInput= document.getElementById('cb-wa-custom-msg');
+        var waBtn    = document.getElementById('cb-wa-trigger-link');
+        var chips    = document.querySelectorAll('.cb-wa-chip');
+
+        var floatBtn = document.getElementById('cb-contact-float-btn');
+        if (floatBtn) {
+            floatBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                openContactDrawer();
+            });
+        }
+
+        if (closeBtn) closeBtn.addEventListener('click', closeContactDrawer);
+        if (overlay) overlay.addEventListener('click', closeContactDrawer);
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeContactDrawer();
+        });
+
+        chips.forEach(function(chip) {
+            chip.addEventListener('click', function() {
+                chips.forEach(function(c) { c.classList.remove('active'); });
+                chip.classList.add('active');
+                var msg = chip.getAttribute('data-msg');
+                if (textInput && msg) {
+                    textInput.value = msg;
+                    updateWaLink();
+                }
+            });
+        });
+
+        function updateWaLink() {
+            if (!waBtn) return;
+            var text = textInput ? textInput.value : '';
+            var url = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(WA_PHONE);
+            if (text.trim() !== '') {
+                url += '&text=' + encodeURIComponent(text.trim());
+            }
+            waBtn.href = url;
+        }
+
+        if (textInput) {
+            textInput.addEventListener('input', updateWaLink);
+            updateWaLink();
+        }
+
+        var touchStartY = 0;
+        var touchStartX = 0;
+        if (drawer) {
+            drawer.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    touchStartY = e.touches[0].clientY;
+                    touchStartX = e.touches[0].clientX;
+                }
+            }, { passive: true });
+
+            drawer.addEventListener('touchend', function(e) {
+                if (e.changedTouches.length === 1) {
+                    var endY = e.changedTouches[0].clientY;
+                    var endX = e.changedTouches[0].clientX;
+                    var diffY = endY - touchStartY;
+                    var diffX = Math.abs(endX - touchStartX);
+
+                    var bodyEl = drawer.querySelector('.cb-contact-body');
+                    var isAtTop = bodyEl ? bodyEl.scrollTop <= 5 : true;
+
+                    if (diffY > 50 && diffY > diffX && isAtTop) {
+                        closeContactDrawer();
+                    }
+                }
+            }, { passive: true });
+        }
+
+        if (CONTACT_SCROLL_TRIG) {
+            function checkScrollBottomTrigger() {
+                var sideCart = document.getElementById('cb-side-cart');
+                var checkoutView = document.getElementById('cb-checkout-view');
+                var productView = document.getElementById('cb-product-view');
+                var contactDrawer = document.getElementById('cb-contact-drawer');
+
+                var isCartOpen = sideCart && sideCart.classList.contains('open');
+                var isCheckoutOpen = checkoutView && checkoutView.classList.contains('open');
+                var isProductOpen = productView && productView.classList.contains('open');
+                var isContactOpen = contactDrawer && contactDrawer.classList.contains('open');
+
+                if (isCartOpen || isCheckoutOpen || isProductOpen || isContactOpen) return;
+
+                var isDismissed = false;
+                try { isDismissed = sessionStorage.getItem('cb_contact_dismissed') === '1'; } catch(e){}
+                if (isDismissed) return;
+
+                // Detección de fondo en el Catálogo #cb-catalog
+                var catalogEl = document.getElementById('cb-catalog');
+                if (catalogEl && catalogEl.style.display !== 'none') {
+                    if (catalogEl.scrollTop > 50 && catalogEl.scrollHeight > catalogEl.clientHeight + 100) {
+                        var scrollBottom = catalogEl.scrollTop + catalogEl.clientHeight;
+                        if (scrollBottom >= catalogEl.scrollHeight - 60) {
+                            openContactDrawer();
+                            return;
+                        }
+                    }
+                }
+
+                // Detección de fondo en la Portada #cb-home-canvas
+                var homeCanvas = document.getElementById('cb-home-canvas');
+                if (homeCanvas && !homeCanvas.classList.contains('hidden')) {
+                    if (homeCanvas.scrollTop > 50 && homeCanvas.scrollHeight > homeCanvas.clientHeight + 100) {
+                        var homeScrollBottom = homeCanvas.scrollTop + homeCanvas.clientHeight;
+                        if (homeScrollBottom >= homeCanvas.scrollHeight - 60) {
+                            openContactDrawer();
+                            return;
+                        }
+                    }
+                }
+
+                // Detección de fondo en window/document
+                var docElement = document.documentElement;
+                if (window.scrollY > 50 && docElement.scrollHeight > window.innerHeight + 100) {
+                    if (window.innerHeight + window.scrollY >= docElement.scrollHeight - 60) {
+                        openContactDrawer();
+                    }
+                }
+            }
+
+            var catalogEl = document.getElementById('cb-catalog');
+            var homeCanvas = document.getElementById('cb-home-canvas');
+            if (catalogEl) catalogEl.addEventListener('scroll', checkScrollBottomTrigger, { passive: true });
+            if (homeCanvas) homeCanvas.addEventListener('scroll', checkScrollBottomTrigger, { passive: true });
+            window.addEventListener('scroll', checkScrollBottomTrigger, { passive: true });
+
+            var sentinel = document.getElementById('cb-bottom-sentinel');
+            if (sentinel && window.IntersectionObserver) {
+                var obsOptions = catalogEl ? { root: catalogEl, threshold: 0.1 } : { threshold: 0.1 };
+                var observer = new IntersectionObserver(function(entries) {
+                    entries.forEach(function(entry) {
+                        if (entry.isIntersecting) {
+                            var currentScroll = (catalogEl && catalogEl.style.display !== 'none') ? catalogEl.scrollTop : (homeCanvas && !homeCanvas.classList.contains('hidden')) ? homeCanvas.scrollTop : window.scrollY;
+                            if (currentScroll > 50) {
+                                checkScrollBottomTrigger();
+                            }
+                        }
+                    });
+                }, obsOptions);
+                observer.observe(sentinel);
+            }
+        }
+    }
 
         function updateCartQty(key, qty) {
             var formData = new FormData();
@@ -5984,7 +6721,6 @@ $gfont_query = implode('&family=', $gfont_queries);
                 }
             });
         }
-    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initApp);
@@ -6044,6 +6780,144 @@ $gfont_query = implode('&family=', $gfont_queries);
 <aside id="cb-checkout-view" class="cb-checkout-view-drawer" role="dialog" aria-label="Pasarela de Pagos" aria-modal="true">
     <div id="cb-checkout-content" style="width:100%; min-height:100%;"></div>
 </aside>
+
+<?php if ($contact_drawer_enabled): ?>
+<!-- ─── Bottom Sheet Contact & Location Drawer HTML Structure ──────────────── -->
+<div id="cb-contact-overlay" class="cb-contact-overlay"></div>
+<aside id="cb-contact-drawer" class="cb-contact-drawer" role="dialog" aria-label="Ubicación y Contacto" aria-modal="true">
+    <div class="cb-contact-drag-handle"></div>
+    <div class="cb-contact-header">
+        <div class="cb-contact-title-group">
+            <h3 class="cb-contact-title"><?php echo esc_html($store_name); ?></h3>
+            <span id="cb-contact-status" class="cb-contact-status-badge">
+                <span class="cb-contact-status-dot"></span>
+                <span id="cb-contact-status-text">Verificando...</span>
+            </span>
+        </div>
+        <button id="cb-contact-close" class="cb-contact-close" aria-label="Cerrar ventana de contacto" title="Cerrar (Esc)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+    
+    <div class="cb-contact-body">
+        <!-- Main 2-Column Grid -->
+        <div class="cb-contact-grid">
+            
+            <!-- Columna 1: Chat de WhatsApp Rápido -->
+            <div class="cb-contact-card cb-wa-card">
+                <h4 class="cb-contact-card-title">
+                    <svg width="18" height="18" viewBox="0 0 512 512" fill="currentColor">
+                        <path d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>
+                    </svg>
+                    Chateá con nosotros por WhatsApp
+                </h4>
+
+                <div class="cb-wa-preset-chips">
+                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar disponibilidad de un producto.">🛍️ Consultar Stock</span>
+                    <span class="cb-wa-chip" data-msg="¡Hola! Necesito ayuda para elegir mi talle/medidas.">📐 Ayuda de Talle</span>
+                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera información sobre horarios y visitas al showroom.">🏬 Visitar Showroom</span>
+                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar por compras o ventas mayoristas.">💼 Ventas Mayoristas</span>
+                </div>
+
+                <div class="cb-wa-input-wrapper">
+                    <textarea id="cb-wa-custom-msg" class="cb-wa-textarea" rows="3" placeholder="Escribí tu consulta aquí..."><?php echo esc_textarea($wa_default_msg); ?></textarea>
+                    <a id="cb-wa-trigger-link" href="#" target="_blank" rel="noopener noreferrer" class="cb-wa-send-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                        Abrir Chat de WhatsApp
+                    </a>
+                </div>
+            </div>
+
+            <!-- Columna 2: Showroom, Foto y Horarios -->
+            <div class="cb-contact-card">
+                <?php if (!empty($store_photo)): ?>
+                <div class="cb-store-photo-frame">
+                    <img src="<?php echo esc_url($store_photo); ?>" alt="<?php echo esc_attr($store_name); ?>" loading="lazy">
+                    <span class="cb-store-photo-badge">✨ Showroom Exclusivo</span>
+                </div>
+                <?php endif; ?>
+
+                <h4 class="cb-contact-card-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    Ubicación y Horarios
+                </h4>
+
+                <div class="cb-store-info-list">
+                    <div class="cb-store-info-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span><strong>Dirección:</strong> <?php echo esc_html($store_address); ?></span>
+                    </div>
+                    <div class="cb-store-info-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <span><strong>Horarios:</strong> <?php echo esc_html($store_hours); ?></span>
+                    </div>
+                </div>
+
+                <div class="cb-store-actions">
+                    <button type="button" class="cb-store-btn" onclick="copyStoreAddress('<?php echo esc_js($store_address); ?>')">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        <span id="cb-copy-text">Copiar Dirección</span>
+                    </button>
+                    <a href="https://www.google.com/maps/search/?api=1&query=<?php echo urlencode($store_maps_query); ?>" target="_blank" rel="noopener noreferrer" class="cb-store-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                        Abrir GPS
+                    </a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Google Maps Embed Row -->
+        <div class="cb-contact-card" style="padding: 12px;">
+            <div class="cb-maps-container">
+                <iframe class="cb-maps-iframe" src="https://maps.google.com/maps?q=<?php echo urlencode($store_maps_query); ?>&t=&z=16&ie=UTF8&iwloc=&output=embed" loading="lazy" title="Mapa de Ubicación <?php echo esc_attr($store_name); ?>"></iframe>
+            </div>
+        </div>
+
+        <!-- Direct Actions Row (Teléfono y Email) -->
+        <div class="cb-contact-direct-actions">
+            <?php if (!empty($store_phone)): ?>
+            <a href="tel:<?php echo esc_attr(preg_replace('/[^0-9+]/', '', $store_phone)); ?>" class="cb-direct-btn">
+                <div class="cb-direct-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
+                </div>
+                <div>
+                    <span class="cb-direct-text-title">Llamada Telefónica</span>
+                    <span class="cb-direct-text-val"><?php echo esc_html($store_phone); ?></span>
+                </div>
+            </a>
+            <?php endif; ?>
+
+            <?php if (!empty($store_email)): ?>
+            <a href="mailto:<?php echo esc_attr($store_email); ?>" class="cb-direct-btn">
+                <div class="cb-direct-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                </div>
+                <div>
+                    <span class="cb-direct-text-title">Correo Electrónico</span>
+                    <span class="cb-direct-text-val"><?php echo esc_html($store_email); ?></span>
+                </div>
+            </a>
+            <?php endif; ?>
+        </div>
+
+    </div>
+</aside>
+
+<!-- Botón Flotante Animado de Contacto & Local -->
+<button type="button" id="cb-contact-float-btn" class="cb-contact-float-btn <?php echo $contact_btn_pos === 'left' ? 'pos-left' : ''; ?>" aria-label="Contacto y Ubicación del Local">
+    <div class="cb-contact-float-icon-wrapper">
+        <svg width="18" height="18" viewBox="0 0 512 512" fill="currentColor">
+            <path d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>
+        </svg>
+        <span class="cb-contact-float-badge"></span>
+    </div>
+    <span>WhatsApp & Local</span>
+</button>
+<?php endif; ?>
 
 </body>
 </html>

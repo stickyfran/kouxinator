@@ -414,6 +414,20 @@ class Koux_Catalogo_Beta {
                     'overlay_darkness'=> 50,
                 ],
             ],
+
+            // Contacto, WhatsApp & Ubicación (Bottom Sheet Drawer)
+            'catalogo_beta_contact_drawer_enabled' => true,
+            'catalogo_beta_store_name'            => 'Showroom Oficial KOUX',
+            'catalogo_beta_store_address'         => 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA',
+            'catalogo_beta_store_hours'           => 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs',
+            'catalogo_beta_store_phone'           => '(+54) 9 11 4857-2351',
+            'catalogo_beta_store_email'           => 'cueros@koux.com.ar',
+            'catalogo_beta_store_photo'           => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
+            'catalogo_beta_store_maps_query'      => 'Malabia 15, Villa Crespo, Buenos Aires',
+            'catalogo_beta_whatsapp_phone'        => '5491123977082',
+            'catalogo_beta_whatsapp_default_msg'  => '¡Hola KOUX! Quisiera hacer una consulta...',
+            'catalogo_beta_contact_scroll_trigger'=> true,
+            'catalogo_beta_contact_btn_position'  => 'right',
         ];
     }
 
@@ -625,6 +639,21 @@ class Koux_Catalogo_Beta {
         } else if ($is_tab_submit && !isset($opts['catalogo_beta_home_slides'])) {
             $clean['catalogo_beta_home_slides'] = self::default_options()['catalogo_beta_home_slides'];
         }
+
+        // Contacto, WhatsApp & Ubicación (Bottom Sheet Drawer)
+        $clean['catalogo_beta_contact_drawer_enabled']  = $bool_val('catalogo_beta_contact_drawer_enabled');
+        $clean['catalogo_beta_store_name']             = sanitize_text_field($opts['catalogo_beta_store_name'] ?? 'Showroom Oficial KOUX');
+        $clean['catalogo_beta_store_address']          = sanitize_text_field($opts['catalogo_beta_store_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA');
+        $clean['catalogo_beta_store_hours']            = sanitize_text_field($opts['catalogo_beta_store_hours'] ?? 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs');
+        $clean['catalogo_beta_store_phone']            = sanitize_text_field($opts['catalogo_beta_store_phone'] ?? '(+54) 9 11 4857-2351');
+        $clean['catalogo_beta_store_email']            = sanitize_email($opts['catalogo_beta_store_email'] ?? 'cueros@koux.com.ar');
+        $clean['catalogo_beta_store_photo']            = esc_url_raw($opts['catalogo_beta_store_photo'] ?? '');
+        $clean['catalogo_beta_store_maps_query']       = sanitize_text_field($opts['catalogo_beta_store_maps_query'] ?? 'Malabia 15, Villa Crespo, Buenos Aires');
+        $clean['catalogo_beta_whatsapp_phone']         = preg_replace('/[^0-9]/', '', $opts['catalogo_beta_whatsapp_phone'] ?? '5491123977082');
+        $clean['catalogo_beta_whatsapp_default_msg']   = sanitize_textarea_field($opts['catalogo_beta_whatsapp_default_msg'] ?? '');
+        $clean['catalogo_beta_contact_scroll_trigger'] = $bool_val('catalogo_beta_contact_scroll_trigger');
+        $pos = strtolower($opts['catalogo_beta_contact_btn_position'] ?? 'right');
+        $clean['catalogo_beta_contact_btn_position']   = in_array($pos, ['left', 'right'], true) ? $pos : 'right';
     }
 
     /**
@@ -3496,6 +3525,96 @@ class Koux_Catalogo_Beta {
                             </div>
                         </div>
                         <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 10: Contacto, WhatsApp & Ubicación del Local (Bottom Drawer)
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section">
+                    <h3>📍 10. Contacto, WhatsApp & Ubicación del Local (Bottom Sheet Drawer)</h3>
+                    <p style="color:#aaa; font-size:12px; margin-bottom:16px;">
+                        Configurá la ventana desplegable inferior (Bottom Sheet Modal) que integra el botón flotante con WhatsApp, información del Showroom, mapa embebido de Google Maps y horarios de atención en vivo.
+                    </p>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:20px;">
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_contact_drawer_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_contact_drawer_enabled'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Activar Drawer Inferior de Contacto & Local</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_contact_scroll_trigger]" value="1" <?php checked(!empty($d['catalogo_beta_contact_scroll_trigger'])); ?>>
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Desplegar automáticamente al scrollear al fondo de la página</span>
+                        </div>
+                    </div>
+
+                    <div class="cb-admin-grid">
+                        <div class="cb-admin-field">
+                            <label>Nombre del Local / Showroom</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_name]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_name'] ?? 'Showroom Oficial KOUX'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Número de WhatsApp (con código de país)</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_phone]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_whatsapp_phone'] ?? '5491123977082'); ?>" placeholder="5491123977082">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2;">
+                            <label>Dirección Física del Local</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_address]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2;">
+                            <label>Horarios de Atención</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_hours]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_hours'] ?? 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Teléfono de Contacto Directo</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_phone]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_phone'] ?? '(+54) 9 11 4857-2351'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Correo Electrónico</label>
+                            <input type="email" name="koux_wc_sync_options[catalogo_beta_store_email]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_email'] ?? 'cueros@koux.com.ar'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2;">
+                            <label>Búsqueda para Google Maps (Dirección o Coordenadas)</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_maps_query]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_maps_query'] ?? 'Malabia 15, Villa Crespo, Buenos Aires'); ?>">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2;">
+                            <label>URL Foto del Showroom / Local</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_photo]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_store_photo'] ?? ''); ?>" placeholder="https://koux.com.ar/wp-content/uploads/...">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2;">
+                            <label>Mensaje Predeterminado de WhatsApp</label>
+                            <textarea name="koux_wc_sync_options[catalogo_beta_whatsapp_default_msg]" rows="2" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;"><?php echo esc_textarea($d['catalogo_beta_whatsapp_default_msg'] ?? '¡Hola KOUX! Quisiera hacer una consulta...'); ?></textarea>
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Posición del Botón Flotante</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_contact_btn_position]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                                <option value="right" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'right'); ?>>Esquina Inferior Derecha</option>
+                                <option value="left" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'left'); ?>>Esquina Inferior Izquierda</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
