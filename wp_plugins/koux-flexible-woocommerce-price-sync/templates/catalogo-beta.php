@@ -138,6 +138,18 @@ $contact_float_text    = $cb_opts['catalogo_beta_contact_float_text']     ?? 'Wh
 $contact_fold_delay   = floatval($cb_opts['catalogo_beta_contact_fold_delay'] ?? 3.5);
 $contact_fold_opacity = floatval(($cb_opts['catalogo_beta_contact_fold_opacity'] ?? 35) / 100);
 $contact_float_bottom_mb = intval($cb_opts['catalogo_beta_contact_float_bottom_mb'] ?? 86);
+$status_badge_style     = $cb_opts['catalogo_beta_status_badge_style']     ?? 'pill';
+$status_open_text       = $cb_opts['catalogo_beta_status_open_text']        ?? '🟢 Abierto ahora';
+$status_closed_text     = $cb_opts['catalogo_beta_status_closed_text']      ?? '🔴 Cerrado ahora';
+$contact_float_style    = $cb_opts['catalogo_beta_contact_float_style']     ?? 'pill';
+$contact_btn_anim       = $cb_opts['catalogo_beta_contact_btn_animation']  ?? 'pulse';
+$wa_chips               = $cb_opts['catalogo_beta_whatsapp_chips']          ?? [
+    ['label' => '🛍️ Consultar Stock', 'msg' => '¡Hola! Quisiera consultar disponibilidad de un producto.'],
+    ['label' => '📐 Ayuda de Talle', 'msg' => '¡Hola! Necesito ayuda para elegir mi talle/medidas.'],
+    ['label' => '💼 Ventas Mayoristas', 'msg' => '¡Hola! Quisiera consultar por compras o ventas mayoristas.'],
+    ['label' => '🇺🇾 Ventas Uruguay', 'msg' => '¡Hola! Quisiera información sobre envíos y compras desde Uruguay.'],
+    ['label' => '✈️ Ventas Internacionales', 'msg' => '¡Hola! Quisiera consultar por envíos y compras internacionales.'],
+];
 $home_dots_display     = $cb_opts['catalogo_beta_home_dots_display']     ?? 'all';
 
 $peek_map = [
@@ -1035,16 +1047,60 @@ $gfont_query = implode('&family=', $gfont_queries);
         gap: 6px;
         font-size: 11px;
         font-weight: 600;
-        padding: 3px 9px;
+        padding: 4px 10px;
+        color: #25D366;
+        transition: all 0.3s ease;
+    }
+    .cb-status-badge--pill {
         border-radius: 12px;
         background: rgba(37, 211, 102, 0.15);
-        color: #25D366;
         border: 1px solid rgba(37, 211, 102, 0.3);
     }
-    .cb-contact-status-badge.closed {
+    .cb-status-badge--square {
+        border-radius: 4px;
+        background: rgba(37, 211, 102, 0.15);
+        border: 1px solid rgba(37, 211, 102, 0.4);
+    }
+    .cb-status-badge--glass {
+        border-radius: 12px;
+        background: rgba(37, 211, 102, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+    }
+    .cb-status-badge--minimal {
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        padding: 0;
+    }
+    .cb-status-badge--glowing {
+        border-radius: 12px;
+        background: rgba(37, 211, 102, 0.25);
+        border: 1px solid rgba(37, 211, 102, 0.6);
+        box-shadow: 0 0 12px rgba(37, 211, 102, 0.5);
+    }
+
+    .cb-contact-status-badge.closed.cb-status-badge--pill,
+    .cb-contact-status-badge.closed.cb-status-badge--square {
         background: rgba(255, 75, 75, 0.15);
         color: #ff4b4b;
         border-color: rgba(255, 75, 75, 0.3);
+    }
+    .cb-contact-status-badge.closed.cb-status-badge--glass {
+        background: rgba(255, 75, 75, 0.12);
+        color: #ff4b4b;
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+    .cb-contact-status-badge.closed.cb-status-badge--minimal {
+        background: transparent;
+        color: #ff4b4b;
+        border: none;
+    }
+    .cb-contact-status-badge.closed.cb-status-badge--glowing {
+        background: rgba(255, 75, 75, 0.25);
+        color: #ff4b4b;
+        border-color: rgba(255, 75, 75, 0.6);
+        box-shadow: 0 0 12px rgba(255, 75, 75, 0.5);
     }
     .cb-contact-status-dot {
         width: 7px;
@@ -1357,10 +1413,48 @@ $gfont_query = implode('&family=', $gfont_queries);
         font-size: 12px;
         font-weight: 700;
         transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        animation: cb-float-pulse 3s infinite;
         opacity: 1;
         overflow: hidden;
     }
+
+    /* Variantes de Estilo del Botón Flotante */
+    .cb-float-btn--pill { border-radius: 30px; }
+    .cb-float-btn--square { border-radius: 8px; }
+    .cb-float-btn--circle {
+        border-radius: 50% !important;
+        padding: 12px !important;
+        gap: 0 !important;
+    }
+    .cb-float-btn--circle .cb-contact-float-text { display: none !important; }
+    .cb-float-btn--glass {
+        background: rgba(255, 255, 255, 0.1) !important;
+        border-color: rgba(255, 255, 255, 0.25) !important;
+        backdrop-filter: blur(20px) !important;
+        color: #ffffff !important;
+    }
+    .cb-float-btn--gradient {
+        background: linear-gradient(135deg, #25D366 0%, #128C7E 100%) !important;
+        border: none !important;
+        color: #ffffff !important;
+        box-shadow: 0 8px 25px rgba(37, 211, 102, 0.4) !important;
+    }
+
+    /* Animaciones del Botón Flotante */
+    .cb-float-anim--pulse { animation: cb-float-pulse 3s infinite; }
+    .cb-float-anim--bounce { animation: cb-float-bounce 2.5s infinite; }
+    .cb-float-anim--glow { animation: cb-float-glow 2s infinite; }
+    .cb-float-anim--none { animation: none !important; }
+
+    @keyframes cb-float-bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-8px); }
+        60% { transform: translateY(-4px); }
+    }
+    @keyframes cb-float-glow {
+        0%, 100% { box-shadow: 0 0 15px rgba(37, 211, 102, 0.3); }
+        50% { box-shadow: 0 0 30px rgba(37, 211, 102, 0.85); }
+    }
+
     .cb-contact-float-btn.pos-left {
         right: auto;
         left: 24px;
@@ -1394,6 +1488,14 @@ $gfont_query = implode('&family=', $gfont_queries);
         transform: translateY(-3px) scale(1.04);
         border-color: #25D366;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 25px rgba(37, 211, 102, 0.45);
+        padding: 8px 16px 8px 10px !important;
+        border-radius: 30px !important;
+        gap: 10px !important;
+    }
+    .cb-contact-float-btn:hover .cb-contact-float-text,
+    .cb-contact-float-btn:focus .cb-contact-float-text {
+        max-width: 200px !important;
+        opacity: 1 !important;
     }
 
     @media (max-width: 767px) {
@@ -2919,6 +3021,27 @@ $gfont_query = implode('&family=', $gfont_queries);
         pointer-events: none;
     }
 
+    /* Hover en computadora: fuerza despliegue visual al pasar el cursor */
+    @media (hover: hover) {
+        .cb-price-block:hover .cb-price-label,
+        .cb-price-block:hover .cb-inst-total {
+            opacity: 1 !important;
+            max-width: 220px !important;
+            transform: translateX(0) scale(1) !important;
+            pointer-events: auto !important;
+        }
+        .cb-price-block:hover .cb-price-amount {
+            letter-spacing: normal !important;
+        }
+    }
+
+    /* Punteros de precisión (mouse PC): permite saltar filas en scroll libre/rápido */
+    @media (pointer: fine) {
+        .cb-row {
+            scroll-snap-stop: normal;
+        }
+    }
+
     /* Compat: antiguas clases por si quedara algo en el DOM */
     .cb-card__price--noprice { opacity: 0.4; }
 
@@ -3681,16 +3804,51 @@ $gfont_query = implode('&family=', $gfont_queries);
     .cb-slide-badge {
         display: inline-flex;
         align-items: center;
-        padding: 5px 12px;
-        border-radius: 20px;
-        background: rgba(201, 168, 76, 0.18);
-        border: 1px solid rgba(201, 168, 76, 0.4);
+        padding: 5px 14px;
         color: var(--cb-accent, #c9a84c);
         font-size: 11px;
         font-weight: 700;
         letter-spacing: 0.1em;
         text-transform: uppercase;
         backdrop-filter: blur(8px);
+        transition: all 0.3s ease;
+    }
+    .cb-slide-badge--pill {
+        border-radius: 20px;
+        background: rgba(201, 168, 76, 0.18);
+        border: 1px solid rgba(201, 168, 76, 0.4);
+    }
+    .cb-slide-badge--square {
+        border-radius: 6px;
+        background: rgba(201, 168, 76, 0.15);
+        border: 1px solid rgba(201, 168, 76, 0.5);
+    }
+    .cb-slide-badge--sharp {
+        border-radius: 0px;
+        background: rgba(0, 0, 0, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-left: 3px solid var(--cb-accent, #c9a84c);
+        padding: 4px 10px;
+    }
+    .cb-slide-badge--glowing {
+        border-radius: 20px;
+        background: rgba(201, 168, 76, 0.25);
+        border: 1px solid rgba(201, 168, 76, 0.8);
+        box-shadow: 0 0 15px rgba(201, 168, 76, 0.4);
+    }
+    .cb-slide-badge--minimal {
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        padding: 0;
+        letter-spacing: 0.15em;
+    }
+    .cb-slide-badge--tag {
+        border-radius: 4px 0 0 4px;
+        background: rgba(201, 168, 76, 0.2);
+        border: 1px solid rgba(201, 168, 76, 0.5);
+        clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
+        padding-right: 18px;
     }
 
     .cb-slide-title {
@@ -3727,7 +3885,33 @@ $gfont_query = implode('&family=', $gfont_queries);
         letter-spacing: 0.08em;
         text-transform: uppercase;
         box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-        transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+        transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .cb-slide-btn--pill { border-radius: 30px; }
+    .cb-slide-btn--square { border-radius: 6px; }
+    .cb-slide-btn--glass {
+        background: rgba(255, 255, 255, 0.12) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        backdrop-filter: blur(12px) !important;
+    }
+    .cb-slide-btn--glass:hover {
+        background: rgba(201, 168, 76, 0.3) !important;
+        border-color: #c9a84c !important;
+    }
+    .cb-slide-btn--outline {
+        background: transparent !important;
+        color: #ffffff !important;
+        border: 2px solid #ffffff !important;
+    }
+    .cb-slide-btn--outline:hover {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+    .cb-slide-btn--accent {
+        background: var(--cb-accent, #c9a84c) !important;
+        color: #000000 !important;
     }
 
     .cb-slide-btn:hover {
@@ -3915,7 +4099,9 @@ $gfont_query = implode('&family=', $gfont_queries);
                 $darkness = intval($slide['overlay_darkness'] ?? 50) / 100;
                 $img_dt = !empty($slide['image_desktop']) ? $slide['image_desktop'] : 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
                 $img_mb = !empty($slide['image_mobile']) ? $slide['image_mobile'] : $img_dt;
-                $btn_cat = !empty($slide['button_category']) ? $slide['button_category'] : 'all';
+                $b_style   = !empty($slide['badge_style']) ? $slide['badge_style'] : 'pill';
+                $btn_style = !empty($slide['button_style']) ? $slide['button_style'] : 'pill';
+                $btn_cat   = !empty($slide['button_category']) ? $slide['button_category'] : 'all';
         ?>
         <section class="cb-home-slide" data-slide-index="<?php echo $s_idx - 1; ?>">
             <div class="cb-slide-media">
@@ -3928,7 +4114,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 
             <div class="cb-slide-content">
                 <?php if (!empty($slide['badge'])): ?>
-                    <span class="cb-slide-badge"><?php echo esc_html($slide['badge']); ?></span>
+                    <span class="cb-slide-badge cb-slide-badge--<?php echo esc_attr($b_style); ?>"><?php echo esc_html($slide['badge']); ?></span>
                 <?php endif; ?>
 
                 <?php if (!empty($slide['title'])): ?>
@@ -3940,7 +4126,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                 <?php endif; ?>
 
                 <?php if (!empty($slide['button_text'])): ?>
-                    <button type="button" class="cb-slide-btn" onclick="event.stopPropagation(); if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
+                    <button type="button" class="cb-slide-btn cb-slide-btn--<?php echo esc_attr($btn_style); ?>" onclick="event.stopPropagation(); if(typeof window.switchCategory==='function'){window.switchCategory('<?php echo esc_js($btn_cat); ?>');}else if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
                         <?php echo esc_html($slide['button_text']); ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </button>
@@ -4362,44 +4548,50 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     function triggerPriceMerge(row, rowIdx) {
+        if (!row) return;
+
+        var isNewRow = (rowIdx !== lastMergedRow);
+        var hasMergedBlock = !!row.querySelector('.cb-price-merged');
+        var hasUnmergedBlock = !!row.querySelector('.cb-price-block:not(.cb-price-merged)');
+
         if (PRICE_FOLD_DIR === 'merged_to_unmerged') {
             // Modo Inverso: Comienza PLEGADO (merged) -> se DESPLIEGA (unmerged) tras delay
-            if (rowIdx !== lastMergedRow) {
+            catalog.querySelectorAll('.cb-row').forEach(function(r) {
+                if (r !== row) mergePricesInRow(r);
+            });
+
+            if (isNewRow || hasMergedBlock) {
                 clearTimeout(priceMergeTimer);
-                catalog.querySelectorAll('.cb-row').forEach(function(r) {
-                    if (r !== row) mergePricesInRow(r);
-                });
                 lastMergedRow = rowIdx;
 
                 setTimeout(function() {
                     unmergePricesInRow(row);
                 }, PRICE_MERGE_DELAY);
-            }
 
-            clearTimeout(priceMergeTimer);
-            priceMergeTimer = setTimeout(function() {
-                mergePricesInRow(row);
-                lastMergedRow = -1;
-            }, PRICE_UNMERGE_TIMEOUT);
+                priceMergeTimer = setTimeout(function() {
+                    mergePricesInRow(row);
+                    lastMergedRow = -1;
+                }, PRICE_UNMERGE_TIMEOUT);
+            }
         } else {
             // Modo Normal: Comienza DESPLEGADO (unmerged) -> se PLEGA (merged) tras delay
-            if (rowIdx !== lastMergedRow) {
+            catalog.querySelectorAll('.cb-row').forEach(function(r) {
+                if (r !== row) unmergePricesInRow(r);
+            });
+
+            if (isNewRow || hasUnmergedBlock) {
                 clearTimeout(priceMergeTimer);
-                catalog.querySelectorAll('.cb-row').forEach(function(r) {
-                    if (r !== row) unmergePricesInRow(r);
-                });
                 lastMergedRow = rowIdx;
 
                 setTimeout(function() {
                     mergePricesInRow(row);
                 }, PRICE_MERGE_DELAY);
-            }
 
-            clearTimeout(priceMergeTimer);
-            priceMergeTimer = setTimeout(function() {
-                unmergePricesInRow(row);
-                lastMergedRow = -1;
-            }, PRICE_UNMERGE_TIMEOUT);
+                priceMergeTimer = setTimeout(function() {
+                    unmergePricesInRow(row);
+                    lastMergedRow = -1;
+                }, PRICE_UNMERGE_TIMEOUT);
+            }
         }
     }
 
@@ -4419,7 +4611,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                     });
                     entry.target.classList.add('snapped', 'cb-row--active');
 
-                    // Animar merge de precios al enfocar fila
+                    // Animar merge/despliegue de precios al enfocar fila
                     triggerPriceMerge(entry.target, rowIdx);
 
                     // Lógica de Logo Merge en Header
@@ -4464,6 +4656,12 @@ $gfont_query = implode('&family=', $gfont_queries);
             });
             snapObserver.observe(row);
         });
+
+        // Garantizar despliegue inicial en la fila activa/primera fila al cargar o re-inicializar
+        var initialRow = catalog.querySelector('.cb-row[data-row="' + state.currentRow + '"]') || catalog.querySelector('.cb-row');
+        if (initialRow) {
+            triggerPriceMerge(initialRow, state.currentRow || 0);
+        }
     }
 
     // Scroll listener en catálogo para efecto estirado de flecha y logo merge fluido
@@ -4512,28 +4710,47 @@ $gfont_query = implode('&family=', $gfont_queries);
         var homeCanvas = document.getElementById('cb-home-canvas');
         var sidePage = document.getElementById('cb-side-page');
         
-        var wasHomeActive = (logoEl && logoEl.classList.contains('active')) ||
-                            (homeCanvas && !homeCanvas.classList.contains('hidden')) ||
-                            (sidePage && sidePage.classList.contains('open'));
+        var isHomeOpen = (homeCanvas && !homeCanvas.classList.contains('hidden'));
+        var isLogoActive = (logoEl && logoEl.classList.contains('active'));
+        var isSidePageOpen = (sidePage && sidePage.classList.contains('open'));
 
         if (typeof closeNativeHome === 'function') closeNativeHome();
+        else if (typeof window.closeNativeHome === 'function') window.closeNativeHome();
+
         if (typeof closeSidePage === 'function') closeSidePage();
+        else if (typeof window.closeSidePage === 'function') window.closeSidePage();
 
         if (typeof pillEl === 'string') {
-            var targetSlug = pillEl;
-            var pillFound = (targetSlug !== 'all') ? document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]') : null;
-            if (!pillFound) {
-                pillFound = document.querySelector('.cb-cat-pill:not(.cb-page-pill)') || document.querySelector('.cb-cat-pill');
+            var targetSlug = pillEl.toLowerCase().trim();
+            var pillFound = null;
+
+            if (targetSlug === 'all') {
+                pillFound = document.querySelector('.cb-cat-pill[data-slug="all"]');
+            } else {
+                pillFound = document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]');
+                if (!pillFound) {
+                    var pills = document.querySelectorAll('.cb-cat-pill');
+                    pills.forEach(function(p) {
+                        var pSlug = (p.dataset.slug || '').toLowerCase().trim();
+                        var pText = (p.textContent || '').toLowerCase().trim();
+                        if (pSlug && (pSlug === targetSlug || pSlug.includes(targetSlug) || targetSlug.includes(pSlug) || pText.includes(targetSlug))) {
+                            if (!pillFound) pillFound = p;
+                        }
+                    });
+                }
             }
+
             if (pillFound) {
                 pillEl = pillFound;
             } else {
                 var catPills = document.querySelectorAll('.cb-cat-pill');
                 catPills.forEach(function(p) { p.classList.remove('active'); });
+
                 state.currentCategory = targetSlug;
                 state.page = 1;
                 state.hasMore = true;
                 lastMergedRow = -1;
+
                 showCategoryHUD(targetSlug.toUpperCase());
                 updateEdgeArrows();
                 loadProducts(true, direction);
@@ -4543,7 +4760,10 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         var slug = pillEl.dataset.slug;
 
-        if (slug === state.currentCategory && !wasHomeActive) {
+        // Si la categoría ya es la activa y no venimos de Home/SidePage, scroll al inicio del catálogo
+        if (slug === state.currentCategory && !isHomeOpen && !isLogoActive && !isSidePageOpen) {
+            var mainCatalog = document.getElementById('cb-catalog');
+            if (mainCatalog) mainCatalog.scrollTop = 0;
             return;
         }
 
@@ -4572,6 +4792,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         loadProducts(true, direction);
     }
+    window.switchCategory = switchCategory;
 
     // ─── Event Listeners de Filtro de Categorías ──────────────────────────────
     var catPills = document.querySelectorAll('.cb-cat-pill');
@@ -4912,6 +5133,98 @@ $gfont_query = implode('&family=', $gfont_queries);
             }
         }
     }, { passive: true });
+
+    // ─── Despliegue Manual de Precio al hacer Clic/Tap ───────────────────────
+    if (catalog) {
+        catalog.addEventListener('click', function(e) {
+            var priceBlock = e.target.closest('.cb-price-block');
+            if (priceBlock) {
+                var row = priceBlock.closest('.cb-row');
+                if (row) {
+                    unmergePricesInRow(row);
+                    clearTimeout(priceMergeTimer);
+                    priceMergeTimer = setTimeout(function() {
+                        if (PRICE_FOLD_DIR === 'merged_to_unmerged') mergePricesInRow(row);
+                        else unmergePricesInRow(row);
+                    }, PRICE_UNMERGE_TIMEOUT);
+                }
+            }
+        });
+    }
+
+    // ─── Control de Scroll Agresivo en Computadora (Mouse Wheel / Trackpad) ───
+    var wheelAccumulator = 0;
+    var wheelLockTimer = null;
+    var lastWheelTime = 0;
+    var isWheelAnimating = false;
+
+    if (catalog) {
+        catalog.addEventListener('wheel', function(e) {
+            var viewDrawer = document.getElementById('cb-product-view');
+            var sideCart   = document.getElementById('cb-side-cart');
+            var sidePage   = document.getElementById('cb-side-page');
+            var homeCanvas = document.getElementById('cb-home-canvas');
+
+            if ((viewDrawer && viewDrawer.classList.contains('open')) ||
+                (sideCart   && sideCart.classList.contains('open')) ||
+                (sidePage   && sidePage.classList.contains('open')) ||
+                (homeCanvas && !homeCanvas.classList.contains('hidden'))) {
+                return;
+            }
+
+            var now = Date.now();
+            var dt = now - lastWheelTime;
+            lastWheelTime = now;
+
+            if (dt > 160) {
+                wheelAccumulator = 0;
+            }
+
+            var dy = e.deltaY;
+            if (e.deltaMode === 1) dy *= 35;
+            else if (e.deltaMode === 2) dy *= 600;
+
+            wheelAccumulator += dy;
+            var absAccum = Math.abs(wheelAccumulator);
+            var absDy = Math.abs(dy);
+
+            // Si el scroll de rueda/trackpad es agresivo (impulso rápido o acumulado alto)
+            if (absDy >= 110 || absAccum >= 200) {
+                var rows = catalog.querySelectorAll('.cb-row');
+                if (!rows.length) return;
+
+                var direction = wheelAccumulator > 0 ? 1 : -1;
+                var rowsToAdvance = 1;
+
+                if (absDy >= 380 || absAccum >= 650) {
+                    rowsToAdvance = 4;
+                } else if (absDy >= 240 || absAccum >= 420) {
+                    rowsToAdvance = 3;
+                } else if (absDy >= 110 || absAccum >= 200) {
+                    rowsToAdvance = 2;
+                }
+
+                var currentIdx = state.currentRow || 0;
+                var targetIdx = currentIdx + (direction * rowsToAdvance);
+                targetIdx = Math.max(0, Math.min(rows.length - 1, targetIdx));
+
+                if (targetIdx !== currentIdx && rows[targetIdx]) {
+                    e.preventDefault();
+
+                    if (isWheelAnimating) return;
+                    isWheelAnimating = true;
+                    wheelAccumulator = 0;
+
+                    rows[targetIdx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                    clearTimeout(wheelLockTimer);
+                    wheelLockTimer = setTimeout(function() {
+                        isWheelAnimating = false;
+                    }, 380);
+                }
+            }
+        }, { passive: false });
+    }
 
     // ─── Touch: Swipe Gestual de Alta Retención y Bloqueo de Ángulo Estricto ─
     if (HORIZ_SWIPE) {
@@ -6543,6 +6856,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     var CONTACT_ENABLED = <?php echo json_encode($contact_drawer_enabled); ?>;
     var CONTACT_SCROLL_TRIG = <?php echo json_encode($contact_scroll_trig); ?>;
     var WA_PHONE = <?php echo json_encode($wa_phone); ?>;
+    var STATUS_BADGE_STYLE = <?php echo json_encode($status_badge_style); ?>;
+    var STATUS_OPEN_TXT    = <?php echo json_encode($status_open_text); ?>;
+    var STATUS_CLOSED_TXT  = <?php echo json_encode($status_closed_text); ?>;
 
     window.openContactDrawer = function() {
         var drawer  = document.getElementById('cb-contact-drawer');
@@ -6607,32 +6923,36 @@ $gfont_query = implode('&family=', $gfont_queries);
             if (hour >= 10 && hour < 14) isOpen = true;
         }
 
+        var bClass = 'cb-contact-status-badge cb-status-badge--' + (STATUS_BADGE_STYLE || 'pill');
+
         if (isOpen) {
-            badgeEl.className = 'cb-contact-status-badge';
-            badgeText.textContent = '🟢 Abierto ahora';
+            badgeEl.className = bClass;
+            badgeText.textContent = STATUS_OPEN_TXT || '🟢 Abierto ahora';
         } else {
-            badgeEl.className = 'cb-contact-status-badge closed';
-            badgeText.textContent = '🔴 Cerrado ahora';
+            badgeEl.className = bClass + ' closed';
+            badgeText.textContent = STATUS_CLOSED_TXT || '🔴 Cerrado ahora';
         }
     }
 
     function initContactDrawerEvents() {
         if (!CONTACT_ENABLED) return;
+        updateStoreStatus();
 
         var drawer   = document.getElementById('cb-contact-drawer');
         var overlay  = document.getElementById('cb-contact-overlay');
         var closeBtn = document.getElementById('cb-contact-close');
-        var textInput= document.getElementById('cb-wa-custom-msg');
         var waBtn    = document.getElementById('cb-wa-trigger-link');
         var chips    = document.querySelectorAll('.cb-wa-chip');
+        var selectedWaMsg = <?php echo json_encode($wa_default_msg); ?> || '';
 
         var floatBtn = document.getElementById('cb-contact-float-btn');
         var floatBtnTimer = null;
+        var isFloatHovered = false;
 
         var FOLD_DELAY_MS = <?php echo intval($contact_fold_delay * 1000); ?>;
 
         function foldFloatBtn() {
-            if (floatBtn) {
+            if (floatBtn && !isFloatHovered) {
                 floatBtn.classList.add('cb-collapsed', 'cb-faded');
             }
         }
@@ -6642,7 +6962,9 @@ $gfont_query = implode('&family=', $gfont_queries);
                 floatBtn.classList.remove('cb-collapsed', 'cb-faded');
             }
             clearTimeout(floatBtnTimer);
-            floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
+            if (!isFloatHovered) {
+                floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
+            }
         }
 
         if (floatBtn) {
@@ -6652,14 +6974,27 @@ $gfont_query = implode('&family=', $gfont_queries);
                 openContactDrawer();
             });
 
-            floatBtn.addEventListener('mouseenter', expandFloatBtn);
+            floatBtn.addEventListener('mouseenter', function() {
+                isFloatHovered = true;
+                clearTimeout(floatBtnTimer);
+                if (floatBtn) {
+                    floatBtn.classList.remove('cb-collapsed', 'cb-faded');
+                }
+            });
+
+            floatBtn.addEventListener('mouseleave', function() {
+                isFloatHovered = false;
+                clearTimeout(floatBtnTimer);
+                floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
+            });
+
             floatBtn.addEventListener('touchstart', expandFloatBtn, { passive: true });
 
             // Iniciar temporizador de plegado en icono compacto y semi-transparente
             floatBtnTimer = setTimeout(foldFloatBtn, FOLD_DELAY_MS);
 
             // Re-expandir temporalmente ante scroll o actividad táctil
-            ['scroll', 'touchmove', 'mousemove'].forEach(function(evt) {
+            ['scroll', 'touchmove'].forEach(function(evt) {
                 window.addEventListener(evt, expandFloatBtn, { passive: true });
             });
             var catalogEl = document.getElementById('cb-catalog');
@@ -6675,32 +7010,42 @@ $gfont_query = implode('&family=', $gfont_queries);
             if (e.key === 'Escape') closeContactDrawer();
         });
 
-        chips.forEach(function(chip) {
-            chip.addEventListener('click', function() {
-                chips.forEach(function(c) { c.classList.remove('active'); });
-                chip.classList.add('active');
-                var msg = chip.getAttribute('data-msg');
-                if (textInput && msg) {
-                    textInput.value = msg;
-                    updateWaLink();
-                }
-            });
-        });
+        var expBox   = document.getElementById('cb-badge-explanation');
+        var expContent = expBox ? expBox.querySelector('.cb-badge-explanation-content') : null;
 
-        function updateWaLink() {
+        function updateWaLink(msg) {
             if (!waBtn) return;
-            var text = textInput ? textInput.value : '';
+            var text = (typeof msg !== 'undefined') ? msg : selectedWaMsg;
             var url = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(WA_PHONE);
-            if (text.trim() !== '') {
+            if (text && text.trim() !== '') {
                 url += '&text=' + encodeURIComponent(text.trim());
             }
             waBtn.href = url;
         }
 
-        if (textInput) {
-            textInput.addEventListener('input', updateWaLink);
-            updateWaLink();
-        }
+        chips.forEach(function(chip) {
+            chip.addEventListener('click', function() {
+                var wasActive = chip.classList.contains('active');
+                chips.forEach(function(c) { c.classList.remove('active'); });
+                if (!wasActive) {
+                    chip.classList.add('active');
+                    var msg = chip.getAttribute('data-msg') || '';
+                    selectedWaMsg = msg;
+                    if (expBox && expContent) {
+                        expContent.textContent = msg;
+                        expBox.style.display = msg.trim() !== '' ? 'block' : 'none';
+                    }
+                } else {
+                    selectedWaMsg = <?php echo json_encode($wa_default_msg); ?> || '';
+                    if (expBox) {
+                        expBox.style.display = 'none';
+                    }
+                }
+                updateWaLink(selectedWaMsg);
+            });
+        });
+
+        updateWaLink(selectedWaMsg);
 
         var touchStartY = 0;
         var touchStartX = 0;
@@ -6942,9 +7287,23 @@ $gfont_query = implode('&family=', $gfont_queries);
     <div class="cb-contact-header">
         <div class="cb-contact-title-group">
             <h3 class="cb-contact-title"><?php echo esc_html($store_name); ?></h3>
-            <span id="cb-contact-status" class="cb-contact-status-badge">
+            <?php
+            $bs_as_tz = new DateTimeZone('America/Argentina/Buenos_Aires');
+            $now_bs_as = new DateTime('now', $bs_as_tz);
+            $day_num = intval($now_bs_as->format('N'));
+            $hour_num = intval($now_bs_as->format('G'));
+            $is_store_open = false;
+            if ($day_num >= 1 && $day_num <= 5) {
+                if ($hour_num >= 10 && $hour_num < 19) $is_store_open = true;
+            } else if ($day_num === 6) {
+                if ($hour_num >= 10 && $hour_num < 14) $is_store_open = true;
+            }
+            $init_status_cls = 'cb-contact-status-badge cb-status-badge--' . esc_attr($status_badge_style) . ($is_store_open ? '' : ' closed');
+            $init_status_txt = $is_store_open ? $status_open_text : $status_closed_text;
+            ?>
+            <span id="cb-contact-status" class="<?php echo $init_status_cls; ?>">
                 <span class="cb-contact-status-dot"></span>
-                <span id="cb-contact-status-text">Verificando...</span>
+                <span id="cb-contact-status-text"><?php echo esc_html($init_status_txt); ?></span>
             </span>
         </div>
         <button id="cb-contact-close" class="cb-contact-close" aria-label="Cerrar ventana de contacto" title="Cerrar (Esc)">
@@ -6959,25 +7318,31 @@ $gfont_query = implode('&family=', $gfont_queries);
         <!-- Main 2-Column Grid -->
         <div class="cb-contact-grid">
             
-            <!-- Columna 1: Chat de WhatsApp Rápido -->
+            <!-- Columna 1: Consultas Frecuentes -->
             <div class="cb-contact-card cb-wa-card">
                 <h4 class="cb-contact-card-title">
-                    <svg width="18" height="18" viewBox="0 0 512 512" fill="currentColor">
-                        <path d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
-                    Chateá con nosotros por WhatsApp
+                    Consultas frecuentes
                 </h4>
 
                 <div class="cb-wa-preset-chips">
-                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar disponibilidad de un producto.">🛍️ Consultar Stock</span>
-                    <span class="cb-wa-chip" data-msg="¡Hola! Necesito ayuda para elegir mi talle/medidas.">📐 Ayuda de Talle</span>
-                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar por compras o ventas mayoristas.">💼 Ventas Mayoristas</span>
-                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera información sobre envíos y compras desde Uruguay.">🇺🇾 Ventas Uruguay</span>
-                    <span class="cb-wa-chip" data-msg="¡Hola! Quisiera consultar por envíos y compras internacionales.">✈️ Ventas Internacionales</span>
+                    <?php 
+                    if (is_array($wa_chips)) {
+                        foreach ($wa_chips as $chip) {
+                            if (empty($chip['label'])) continue;
+                            echo '<span class="cb-wa-chip" data-msg="' . esc_attr($chip['msg'] ?? '') . '">' . esc_html($chip['label']) . '</span>';
+                        }
+                    }
+                    ?>
                 </div>
 
-                <div class="cb-wa-input-wrapper">
-                    <textarea id="cb-wa-custom-msg" class="cb-wa-textarea" rows="3" placeholder="Escribí tu consulta aquí..."><?php echo esc_textarea($wa_default_msg); ?></textarea>
+                <div id="cb-badge-explanation" class="cb-badge-explanation" style="display:none; margin-top: 12px; padding: 12px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-left: 3px solid #25D366; border-radius: 10px; font-size: 13px; color: #eee; line-height: 1.5;">
+                    <div class="cb-badge-explanation-content"></div>
+                </div>
+
+                <div class="cb-wa-input-wrapper" style="margin-top: 14px;">
                     <a id="cb-wa-trigger-link" href="#" target="_blank" rel="noopener noreferrer" class="cb-wa-send-btn">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                         Abrir Chat de WhatsApp
@@ -7056,7 +7421,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 </aside>
 
 <!-- Botón Flotante Animado de Contacto & Local -->
-<button type="button" id="cb-contact-float-btn" class="cb-contact-float-btn <?php echo $contact_btn_pos === 'left' ? 'pos-left' : ''; ?>" aria-label="Contacto y Ubicación del Local">
+<button type="button" id="cb-contact-float-btn" class="cb-contact-float-btn cb-float-btn--<?php echo esc_attr($contact_float_style); ?> cb-float-anim--<?php echo esc_attr($contact_btn_anim); ?> <?php echo $contact_btn_pos === 'left' ? 'pos-left' : ''; ?>" aria-label="Contacto y Ubicación del Local">
     <div class="cb-contact-float-icon-wrapper">
         <svg width="18" height="18" viewBox="0 0 512 512" fill="currentColor">
             <path d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/>

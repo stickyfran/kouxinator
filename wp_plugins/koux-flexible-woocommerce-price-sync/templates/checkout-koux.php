@@ -645,8 +645,36 @@ html, body {
 .kc-stepper { display: none; }
 
 /* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
-.kc-mobile-summary { display: none; }
-.kc-mobile-bottom-bar { display: none; }
+.kc-mobile-summary {
+    display: none;
+    background: var(--kc-sidebar);
+    border-bottom: 1px solid var(--kc-border);
+}
+.kc-mobile-summary-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--kc-text);
+    cursor: pointer;
+    user-select: none;
+}
+.kc-summary-chevron {
+    font-size: 10px;
+    margin-left: 4px;
+    transition: transform 0.25s ease;
+    color: var(--kc-muted);
+}
+.kc-mobile-summary-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    background: var(--kc-card);
+}
+.kc-mobile-summary-content.is-open {
+    max-height: 600px;
+}
 
 /* ─── RESPONSIVE ──────────────────────────────────── */
 @media (max-width: 900px) {
@@ -655,16 +683,19 @@ html, body {
         max-width: 100%;
     }
     .kc-form-col {
-        padding: 0 20px 40px;
+        padding: 16px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
         border-right: none;
         order: 1;
     }
     .kc-sidebar {
         position: static;
         height: auto;
-        padding: 40px 20px 140px;
+        padding: 24px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
         order: 2;
         border-top: 1px solid var(--kc-border);
+    }
+    .kc-mobile-summary {
+        display: block;
     }
 
     /* Mobile stepper */
@@ -673,7 +704,7 @@ html, body {
         align-items: center;
         justify-content: center;
         gap: 0;
-        padding: 16px 20px;
+        padding: 12px 12px;
         background: var(--kc-bg);
         border-bottom: 1px solid var(--kc-border);
         position: sticky;
@@ -714,7 +745,7 @@ html, body {
         color: #0d0d0d;
     }
     .kc-step-sep {
-        width: 32px;
+        width: 24px;
         height: 1px;
         background: var(--kc-border);
         margin: 0 4px;
@@ -760,7 +791,7 @@ html, body {
         left: 0;
         right: 0;
         z-index: 500;
-        padding: 12px 20px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
         background: var(--kc-bg);
         border-top: 1px solid var(--kc-border);
         backdrop-filter: blur(12px);
@@ -786,8 +817,8 @@ html, body {
         color: #0d0d0d;
         border: none;
         border-radius: 10px;
-        padding: 12px 24px;
-        font-size: 15px;
+        padding: 12px 22px;
+        font-size: 14px;
         font-weight: 700;
         font-family: 'Inter', sans-serif;
         cursor: pointer;
@@ -797,6 +828,51 @@ html, body {
     }
 
     .kc-submit-wrap { display: none; }
+}
+
+@media (max-width: 600px) {
+    #cb-header {
+        padding: 0 12px !important;
+        gap: 8px !important;
+    }
+    .kc-header-secure {
+        display: none !important;
+    }
+}
+
+@media (max-width: 540px) {
+    .kc-field-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+    .kc-field input,
+    .kc-field select {
+        font-size: 16px !important; /* Previene auto-zoom de iOS Safari */
+        min-height: 48px !important;
+        padding: 12px 14px !important;
+    }
+    .kc-radio-card {
+        padding: 14px 14px !important;
+    }
+}
+
+@media (max-width: 420px) {
+    .kc-stepper {
+        padding: 10px 6px !important;
+    }
+    .kc-step {
+        font-size: 11px !important;
+        gap: 4px !important;
+    }
+    .kc-step-num {
+        width: 22px !important;
+        height: 22px !important;
+        font-size: 10px !important;
+    }
+    .kc-step-sep {
+        width: 14px !important;
+        margin: 0 2px !important;
+    }
 }
 
 @media (min-width: 901px) {
@@ -847,21 +923,54 @@ html, body {
     </div>
 </header>
 
+<!-- ─── MOBILE ORDER SUMMARY ACCORDION ───────────────────────── -->
+<div class="kc-mobile-summary" id="kcMobileSummaryContainer">
+    <div class="kc-mobile-summary-header" id="kcMobileSummaryToggle">
+        <div style="display:flex; align-items:center; gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <span style="font-weight:600;">Resumen del pedido (<?php echo count($items); ?>)</span>
+            <span class="kc-summary-chevron" id="kcSummaryChevron">▼</span>
+        </div>
+        <div class="kc-mobile-summary-price" id="kcMobileSummaryPriceDisplay" style="font-weight:700; color:var(--kc-accent);">
+            <?php echo $totals['cash_total']; ?>
+        </div>
+    </div>
+    <div class="kc-mobile-summary-content" id="kcMobileSummaryContent">
+        <div style="padding: 14px 18px; border-bottom: 1px solid var(--kc-border);">
+            <?php foreach ($items as $item): ?>
+            <div class="kc-item" style="padding: 10px 0;">
+                <div class="kc-item-thumb">
+                    <img src="<?php echo esc_url($item['thumb']); ?>" alt="<?php echo esc_attr($item['name']); ?>" loading="lazy">
+                    <span class="kc-item-qty"><?php echo $item['qty']; ?></span>
+                </div>
+                <div class="kc-item-info">
+                    <div class="kc-item-name"><?php echo esc_html($item['name']); ?></div>
+                </div>
+                <div class="kc-item-prices">
+                    <div class="kc-item-cash"><?php echo esc_html($item['cash_subtotal']); ?></div>
+                    <div class="kc-item-card"><?php echo esc_html($item['installments'] . 'x ' . $item['inst_unit']); ?></div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
 <!-- ─── MOBILE STEPPER ─────────────────────────────────────── -->
 <div class="kc-stepper">
     <div class="kc-step is-active is-done" data-target-step="1" id="stepTab1">
         <div class="kc-step-num">✓</div>
-        <span>Datos</span>
+        <span>1. Datos</span>
     </div>
     <div class="kc-step-sep"></div>
     <div class="kc-step" data-target-step="2" id="stepTab2">
         <div class="kc-step-num">2</div>
-        <span>Envío</span>
+        <span>2. Envío</span>
     </div>
     <div class="kc-step-sep"></div>
     <div class="kc-step" data-target-step="3" id="stepTab3">
         <div class="kc-step-num">3</div>
-        <span>Pago</span>
+        <span>3. Pago</span>
     </div>
 </div>
 
@@ -1268,6 +1377,19 @@ function showStep(n) {
     }
 
     currentStep = n;
+
+    // Update mobile bottom bar button text
+    var mobileBtn = document.getElementById('kcMobileSubmit');
+    if (mobileBtn) {
+        if (n === 1) {
+            mobileBtn.innerHTML = 'Continuar → Envío';
+        } else if (n === 2) {
+            mobileBtn.innerHTML = 'Continuar → Pago';
+        } else {
+            mobileBtn.innerHTML = '🔒 Confirmar Pedido';
+        }
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1427,9 +1549,14 @@ function updatePriceDisplay(isCard) {
     var mobileBar = document.getElementById('kcMobileBarTotal');
     var mobileLabel = document.getElementById('kcMobileBarLabel');
     var mobileTopTotal = document.getElementById('kcMobileTotalDisplay');
+    var mobileSummaryPrice = document.getElementById('kcMobileSummaryPriceDisplay');
     if (mobileBar) {
         mobileBar.textContent = total;
         mobileBar.style.color = isCard ? 'var(--kc-price-card, #FFD700)' : 'var(--kc-price-cash, #a8f0c6)';
+    }
+    if (mobileSummaryPrice) {
+        mobileSummaryPrice.textContent = total;
+        mobileSummaryPrice.style.color = isCard ? 'var(--kc-price-card, #FFD700)' : 'var(--kc-price-cash, #a8f0c6)';
     }
     if (mobileLabel) mobileLabel.textContent = isCard ? 'Tarjeta' : 'Transferencia';
     if (mobileTopTotal) mobileTopTotal.innerHTML = '<span style="font-size:11px; color:var(--kc-muted); font-weight:400;">' + (isCard ? 'Tarjeta ' : 'Transferencia ') + '</span><span style="color:' + (isCard ? 'var(--kc-price-card, #FFD700)' : 'var(--kc-price-cash, #a8f0c6)') + '; font-weight:700;">' + total + '</span>';
@@ -1437,12 +1564,12 @@ function updatePriceDisplay(isCard) {
 
 // ─── MOBILE SUMMARY TOGGLE ──────────────────────────────────
 var summaryToggle = document.getElementById('kcMobileSummaryToggle');
-var summaryDetail = document.getElementById('kcMobileSummaryDetail');
-var chevron       = document.getElementById('kcSummaryChevron');
+var summaryContent = document.getElementById('kcMobileSummaryContent');
+var chevron        = document.getElementById('kcSummaryChevron');
 if (summaryToggle) {
     summaryToggle.addEventListener('click', function() {
-        var isOpen = summaryDetail && summaryDetail.classList.contains('is-open');
-        if (summaryDetail) summaryDetail.classList.toggle('is-open', !isOpen);
+        var isOpen = summaryContent && summaryContent.classList.contains('is-open');
+        if (summaryContent) summaryContent.classList.toggle('is-open', !isOpen);
         if (chevron) chevron.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
     });
 }
@@ -1523,7 +1650,13 @@ if (form) {
 var mobileSubmitBtn = document.getElementById('kcMobileSubmit');
 if (mobileSubmitBtn) {
     mobileSubmitBtn.addEventListener('click', function() {
-        submitCheckout();
+        if (currentStep < totalSteps) {
+            if (validateStep(currentStep)) {
+                showStep(currentStep + 1);
+            }
+        } else {
+            submitCheckout();
+        }
     });
 }
 

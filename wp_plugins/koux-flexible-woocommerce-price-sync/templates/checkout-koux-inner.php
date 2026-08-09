@@ -642,28 +642,109 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
     .kc-mobile-method-tag {
         font-size: 9px !important;
+.kc-stepper { display: none; }
+
+/* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
+.kc-mobile-summary {
+    display: none;
+    background: var(--kc-sidebar);
+    border-bottom: 1px solid var(--kc-border);
+}
+.kc-mobile-summary-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--kc-text);
+    cursor: pointer;
+    user-select: none;
+}
+.kc-summary-chevron {
+    font-size: 10px;
+    margin-left: 4px;
+    transition: transform 0.25s ease;
+    color: var(--kc-muted);
+}
+.kc-mobile-summary-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    background: var(--kc-card);
+}
+.kc-mobile-summary-content.is-open {
+    max-height: 600px;
+}
+
+@media (max-width: 900px) {
+    .kc-main {
+        grid-template-columns: 1fr;
+        max-width: 100%;
     }
-    .kc-mobile-total-val {
-        font-size: 15px !important;
+    .kc-form-col {
+        padding: 16px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
+        border-right: none;
+        order: 1;
     }
-    .kc-mobile-subtext {
-        font-size: 9px !important;
+    .kc-sidebar {
+        position: static;
+        height: auto;
+        padding: 24px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
+        order: 2;
+        border-top: 1px solid var(--kc-border);
     }
-    .kc-mobile-submit-btn {
-        background: linear-gradient(135deg, #00F5A0 0%, #00D9F5 100%) !important;
-        color: #042014 !important;
-        font-weight: 800 !important;
-        font-size: 13px !important;
-        letter-spacing: 0.03em !important;
-        border: none !important;
-        border-radius: 9px !important;
-        padding: 10px 16px !important;
-        box-shadow: 0 4px 16px rgba(0, 245, 160, 0.45) !important;
-        transition: all 0.2s ease !important;
+    .kc-mobile-summary {
+        display: block;
     }
-    .kc-mobile-submit-btn:hover {
-        background: linear-gradient(135deg, #20f7ac 0%, #20e0f7 100%) !important;
-        box-shadow: 0 6px 22px rgba(0, 245, 160, 0.6) !important;
+
+    .kc-mobile-bottom-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 500;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
+        background: var(--kc-bg);
+        border-top: 1px solid var(--kc-border);
+        backdrop-filter: blur(12px);
+    }
+}
+
+@media (max-width: 540px) {
+    .kc-field-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+    .kc-field input,
+    .kc-field select {
+        font-size: 16px !important;
+        min-height: 48px !important;
+        padding: 12px 14px !important;
+    }
+    .kc-radio-card {
+        padding: 14px 14px !important;
+    }
+}
+
+@media (max-width: 420px) {
+    .kc-stepper {
+        padding: 10px 6px !important;
+    }
+    .kc-step {
+        font-size: 11px !important;
+        gap: 4px !important;
+    }
+    .kc-step-num {
+        width: 22px !important;
+        height: 22px !important;
+        font-size: 10px !important;
+    }
+    .kc-step-sep {
+        width: 14px !important;
+        margin: 0 2px !important;
     }
 }
 
@@ -673,6 +754,39 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     .kc-mobile-bottom-bar { display: none !important; }
 }
 </style>
+
+<!-- ─── MOBILE ORDER SUMMARY ACCORDION ───────────────────────── -->
+<div class="kc-mobile-summary" id="kcMobileSummaryContainer">
+    <div class="kc-mobile-summary-header" id="kcMobileSummaryToggle">
+        <div style="display:flex; align-items:center; gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <span style="font-weight:600;">Resumen del pedido (<?php echo count($items); ?>)</span>
+            <span class="kc-summary-chevron" id="kcSummaryChevron">▼</span>
+        </div>
+        <div class="kc-mobile-summary-price" id="kcMobileSummaryPriceDisplay" style="font-weight:700; color:var(--kc-accent);">
+            <?php echo $totals['cash_total']; ?>
+        </div>
+    </div>
+    <div class="kc-mobile-summary-content" id="kcMobileSummaryContent">
+        <div style="padding: 14px 18px; border-bottom: 1px solid var(--kc-border);">
+            <?php foreach ($items as $item): ?>
+            <div class="kc-item" style="padding: 10px 0;">
+                <div class="kc-item-thumb">
+                    <img src="<?php echo esc_url($item['thumb']); ?>" alt="<?php echo esc_attr($item['name']); ?>" loading="lazy">
+                    <span class="kc-item-qty"><?php echo $item['qty']; ?></span>
+                </div>
+                <div class="kc-item-info">
+                    <div class="kc-item-name"><?php echo esc_html($item['name']); ?></div>
+                </div>
+                <div class="kc-item-prices">
+                    <div class="kc-item-cash"><?php echo esc_html($item['cash_subtotal']); ?></div>
+                    <div class="kc-item-card"><?php echo esc_html($item['installments'] . 'x ' . $item['inst_unit']); ?></div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
 
 <!-- ─── MOBILE STEPPER (2 PASOS) ─────────────────────────────── -->
 <div class="kc-stepper">

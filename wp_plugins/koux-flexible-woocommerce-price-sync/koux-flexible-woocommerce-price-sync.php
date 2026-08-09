@@ -2285,18 +2285,124 @@ class KouxFlexible_WC_Integration {
             <h1>Koux Flexible → WooCommerce</h1>
 
             <style>
+            /* Modo Oscuro Global en WP Admin para todas las pestañas del plugin Koux */
+            body.wp-admin,
+            #wpbody,
+            #wpbody-content,
+            #wpcontent,
+            #wpwrap {
+                background-color: #0b0b14 !important;
+                color: #e0e0e0 !important;
+            }
+
+            #wpbody-content .wrap > h1 {
+                color: #ffffff !important;
+                font-weight: 700 !important;
+                letter-spacing: -0.02em;
+            }
+
+            .wrap {
+                color: #e0e0e0 !important;
+            }
+
+            .wrap h2, .wrap h3, .wrap h4, .wrap h5, .wrap label, .wrap th {
+                color: #ffffff !important;
+            }
+
+            .wrap p, .wrap description, .wrap .description {
+                color: #a0a0c0 !important;
+            }
+
+            .wrap table.form-table,
+            .wrap table.wp-list-table,
+            .wrap table.widefat,
+            .wrap .postbox,
+            .wrap .card,
+            .wrap div.updated,
+            .wrap div.error,
+            .wrap div.notice {
+                background-color: #141424 !important;
+                color: #e0e0e0 !important;
+                border-color: #282844 !important;
+                box-shadow: 0 4px 20px rgba(0,0,0,0.2) !important;
+            }
+
+            .wrap table.wp-list-table td,
+            .wrap table.wp-list-table th,
+            .wrap table.widefat td,
+            .wrap table.widefat th,
+            .wrap table.form-table td,
+            .wrap table.form-table th {
+                color: #e0e0e0 !important;
+                border-bottom-color: #282844 !important;
+            }
+
+            .wrap input[type="text"],
+            .wrap input[type="number"],
+            .wrap input[type="password"],
+            .wrap input[type="email"],
+            .wrap input[type="url"],
+            .wrap select,
+            .wrap textarea {
+                background: #0b0b14 !important;
+                border: 1px solid #2d2d48 !important;
+                border-radius: 8px !important;
+                color: #ffffff !important;
+                padding: 8px 12px !important;
+            }
+
+            .wrap input[type="text"]:focus,
+            .wrap input[type="number"]:focus,
+            .wrap select:focus,
+            .wrap textarea:focus {
+                border-color: #c9a84c !important;
+                outline: none !important;
+                box-shadow: 0 0 8px rgba(201,168,76,0.25) !important;
+            }
+
+            .wrap .button-primary,
+            .wrap input[type="submit"].button-primary {
+                background: #c9a84c !important;
+                color: #000000 !important;
+                border: none !important;
+                font-weight: 700 !important;
+                text-shadow: none !important;
+                border-radius: 8px !important;
+                padding: 6px 16px !important;
+                box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3) !important;
+            }
+
+            .wrap .button-primary:hover {
+                background: #dfbb59 !important;
+                color: #000000 !important;
+            }
+
+            .wrap .button,
+            .wrap .button-secondary {
+                background: #1c1c30 !important;
+                color: #b0b0d0 !important;
+                border: 1px solid #2d2d4a !important;
+                border-radius: 8px !important;
+                text-shadow: none !important;
+            }
+
+            .wrap .button:hover,
+            .wrap .button-secondary:hover {
+                background: #262642 !important;
+                color: #ffffff !important;
+                border-color: #444466 !important;
+            }
+
             .koux-admin-nav-container { margin: 15px 0 25px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
             .koux-admin-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; background: #141424; border: 1px solid #282844; border-radius: 12px; }
             .koux-admin-nav-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 6px; background: rgba(201, 168, 76, 0.15); color: #c9a84c; border: 1px solid rgba(201, 168, 76, 0.3); margin-right: 6px; white-space: nowrap; }
             .koux-admin-nav-tag--sales { background: rgba(0, 212, 170, 0.15); color: #00d4aa; border-color: rgba(0, 212, 170, 0.3); }
             .koux-admin-nav-tag--sync { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
-            .koux-admin-nav-tag--legacy { background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
             .koux-nav-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; background: #1c1c30; border: 1px solid #2d2d4a; color: #b0b0d0; text-decoration: none; font-size: 12px; font-weight: 600; transition: all 0.2s ease; }
             .koux-nav-pill:hover { background: #262642; color: #ffffff; border-color: #444466; transform: translateY(-1px); }
             .koux-nav-pill.active { background: #c9a84c; color: #000000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3); }
             .koux-nav-pill.active.sales { background: #00d4aa; border-color: #00d4aa; color: #000000; box-shadow: 0 4px 12px rgba(0, 212, 170, 0.3); }
             .koux-nav-pill.active.sync { background: #3b82f6; border-color: #3b82f6; color: #ffffff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
-            .koux-nav-pill.active.legacy { background: #ef4444; border-color: #ef4444; color: #ffffff; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
             </style>
 
             <div class="koux-admin-nav-container">
@@ -2305,7 +2411,6 @@ class KouxFlexible_WC_Integration {
                     <span class="koux-admin-nav-tag">🛍️ Experiencia & Catálogo</span>
                     <a href="?page=koux-flexible-sync&tab=catalogo" class="koux-nav-pill <?php echo $active_tab === 'catalogo' ? 'active' : ''; ?>">🛍️ Catálogo Beta (SPA)</a>
                     <a href="?page=koux-flexible-sync&tab=checkout" class="koux-nav-pill <?php echo $active_tab === 'checkout' ? 'active' : ''; ?>">🛒 Checkout Koux</a>
-                    <a href="?page=koux-flexible-sync&tab=whatsapp" class="koux-nav-pill <?php echo $active_tab === 'whatsapp' ? 'active' : ''; ?>">💬 Botón WhatsApp</a>
                     <a href="?page=koux-flexible-sync&tab=sizechart" class="koux-nav-pill <?php echo $active_tab === 'sizechart' ? 'active' : ''; ?>">📐 Tabla de Talles</a>
                     <a href="?page=koux-flexible-sync&tab=uruguay" class="koux-nav-pill <?php echo $active_tab === 'uruguay' ? 'active' : ''; ?>">🧥 Uruguay</a>
                 </div>
@@ -2319,17 +2424,11 @@ class KouxFlexible_WC_Integration {
                 </div>
 
                 <!-- Grupo 3: Integraciones & Sync -->
-                <div class="koux-admin-nav-group">
+                <div class="koux-admin-nav-group" style="margin-bottom:0;">
                     <span class="koux-admin-nav-tag koux-admin-nav-tag--sync">🔌 Integraciones & Sync</span>
                     <a href="?page=koux-flexible-sync&tab=sync" class="koux-nav-pill sync <?php echo $active_tab === 'sync' ? 'active' : ''; ?>">🔄 Sincronización Precios</a>
                     <a href="?page=koux-flexible-sync&tab=mercadolibre" class="koux-nav-pill sync <?php echo $active_tab === 'mercadolibre' ? 'active' : ''; ?>">🔌 Mercado Libre</a>
                     <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard" class="koux-nav-pill sync <?php echo $active_tab === 'invoices' ? 'active' : ''; ?>">📋 Facturación (AFIP)</a>
-                </div>
-
-                <!-- Grupo 4: Módulos Legacy -->
-                <div class="koux-admin-nav-group" style="margin-bottom:0;">
-                    <span class="koux-admin-nav-tag koux-admin-nav-tag--legacy">⚙️ Legacy</span>
-                    <a href="?page=koux-flexible-sync&tab=legacy" class="koux-nav-pill legacy <?php echo $active_tab === 'legacy' ? 'active' : ''; ?>">🗑️ Módulos Legacy (Mantis)</a>
                 </div>
             </div>
 
@@ -2345,16 +2444,12 @@ class KouxFlexible_WC_Integration {
                <?php Koux_Invoice_Admin::render_inline_page(); ?>
            <?php elseif ($active_tab === 'sizechart'): ?>
                <?php self::render_size_chart_tab($opts); ?>
-           <?php elseif ($active_tab === 'whatsapp'): ?>
-               <?php self::render_whatsapp_tab($opts); ?>
            <?php elseif ($active_tab === 'uruguay'): ?>
                <?php self::render_uruguay_tab(); ?>
            <?php elseif ($active_tab === 'checkout'): ?>
                <?php Koux_Checkout::render_settings_tab($opts); ?>
            <?php elseif ($active_tab === 'catalogo'): ?>
                <?php Koux_Catalogo_Beta::render_settings_tab($opts); ?>
-           <?php elseif ($active_tab === 'legacy'): ?>
-               <?php self::render_legacy_tab($opts); ?>
            <?php else: ?>
                <?php self::render_tracking_tab($opts); ?>
            <?php endif; ?>
@@ -2362,17 +2457,6 @@ class KouxFlexible_WC_Integration {
        <?php
    }
 
-    /**
-     * Render Legacy (Mantis) tab.
-     */
-    private static function render_legacy_tab($opts) {
-        echo '<div class="notice notice-warning inline" style="margin-top: 20px;"><p><strong>Módulos Legacy:</strong> Estas configuraciones modificaban el comportamiento y diseño del antiguo tema (Mantis). Han sido agrupadas aquí por compatibilidad, pero ya no aplican al nuevo Catálogo Beta SPA.</p></div>';
-        echo '<div style="margin-bottom: 40px;">';
-        self::render_snippets_tab($opts);
-        echo '</div><hr/><div style="margin-top: 40px;">';
-        self::render_swatches_tab($opts);
-        echo '</div>';
-    }
 
     /**
      * Render Uruguay module admin tab.

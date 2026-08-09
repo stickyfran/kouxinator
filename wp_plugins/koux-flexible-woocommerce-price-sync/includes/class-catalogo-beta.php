@@ -256,6 +256,7 @@ class Koux_Catalogo_Beta {
         return [
             // General
             'catalogo_beta_enabled'             => true,
+            'catalogo_beta_product_order'       => [],
             'catalogo_beta_design'              => 'minimal',
             'catalogo_beta_single_design'       => 'drawer',
             'catalogo_beta_columns_desktop'     => 3,
@@ -381,9 +382,11 @@ class Koux_Catalogo_Beta {
                     'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'badge'           => '✨ NUEVA TEMPORADA 2026',
+                    'badge_style'     => 'pill',
                     'title'           => 'DISEÑO ATEMPORAL & ELEGANCIA',
                     'description'     => 'Confección artesanal en cuero legítimo argentino. Envíos a todo el país.',
                     'button_text'     => 'EXPLORAR COLECCIÓN',
+                    'button_style'    => 'pill',
                     'button_category' => 'all',
                     'text_align'      => 'left',
                     'overlay_darkness'=> 50,
@@ -394,9 +397,11 @@ class Koux_Catalogo_Beta {
                     'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'badge'           => 'EDICIÓN EXCLUSIVA',
+                    'badge_style'     => 'pill',
                     'title'           => 'CAMPERAS & CHAQUETAS',
                     'description'     => 'Cortes impecables, máxima durabilidad y 6 cuotas sin interés.',
                     'button_text'     => 'VER CAMPERAS',
+                    'button_style'    => 'pill',
                     'button_category' => 'masculino',
                     'text_align'      => 'left',
                     'overlay_darkness'=> 45,
@@ -407,9 +412,11 @@ class Koux_Catalogo_Beta {
                     'image_desktop'   => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'image_mobile'    => 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg',
                     'badge'           => 'ACCESORIOS PREMIUM',
+                    'badge_style'     => 'pill',
                     'title'           => 'BOLSOS & CARTERAS',
                     'description'     => 'El complemento perfecto para acompañar tu estilo todos los días.',
                     'button_text'     => 'VER BOLSOS',
+                    'button_style'    => 'pill',
                     'button_category' => 'bolsos-y-carteras',
                     'text_align'      => 'left',
                     'overlay_darkness'=> 50,
@@ -433,6 +440,18 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_contact_fold_delay'     => 3.5,
             'catalogo_beta_contact_fold_opacity'   => 35,
             'catalogo_beta_contact_float_bottom_mb'=> 86,
+            'catalogo_beta_status_badge_style'     => 'pill',
+            'catalogo_beta_status_open_text'        => '🟢 Abierto ahora',
+            'catalogo_beta_status_closed_text'      => '🔴 Cerrado ahora',
+            'catalogo_beta_contact_float_style'     => 'pill',
+            'catalogo_beta_contact_btn_animation'  => 'pulse',
+            'catalogo_beta_whatsapp_chips'         => [
+                ['label' => '🛍️ Consultar Stock', 'msg' => '¡Hola! Quisiera consultar disponibilidad de un producto.'],
+                ['label' => '📐 Ayuda de Talle', 'msg' => '¡Hola! Necesito ayuda para elegir mi talle/medidas.'],
+                ['label' => '💼 Ventas Mayoristas', 'msg' => '¡Hola! Quisiera consultar por compras o ventas mayoristas.'],
+                ['label' => '🇺🇾 Ventas Uruguay', 'msg' => '¡Hola! Quisiera información sobre envíos y compras desde Uruguay.'],
+                ['label' => '✈️ Ventas Internacionales', 'msg' => '¡Hola! Quisiera consultar por envíos y compras internacionales.'],
+            ],
         ];
     }
 
@@ -445,66 +464,82 @@ class Koux_Catalogo_Beta {
         $raw_post = isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : [];
         $is_tab_submit = !empty($raw_post['_catalogo_form_submitted']) || isset($raw_post['catalogo_beta_font_family']) || isset($raw_post['catalogo_beta_design']) || isset($raw_post['catalogo_beta_single_design']) || isset($raw_post['catalogo_beta_products_per_page']);
 
-        $bool_val = function($key) use ($is_tab_submit, $raw_post, $opts) {
-            if ($is_tab_submit) {
+        $existing = get_option('koux_wc_sync_options', []);
+        $defaults = self::default_options();
+
+        $get_val = function($key, $fallback = null) use ($is_tab_submit, $raw_post, $existing, $defaults) {
+            if ($fallback === null && isset($defaults[$key])) {
+                $fallback = $defaults[$key];
+            }
+            if ($is_tab_submit && array_key_exists($key, $raw_post)) {
+                return $raw_post[$key];
+            }
+            return $existing[$key] ?? $fallback;
+        };
+
+        $bool_val = function($key) use ($is_tab_submit, $raw_post, $existing, $defaults) {
+            if ($is_tab_submit && array_key_exists($key, $raw_post)) {
                 return !empty($raw_post[$key]);
             }
-            return !empty($opts[$key]);
+            if (array_key_exists($key, $existing)) {
+                return !empty($existing[$key]);
+            }
+            return !empty($defaults[$key] ?? false);
         };
 
         $clean['catalogo_beta_enabled']              = $bool_val('catalogo_beta_enabled');
-        $design = $opts['catalogo_beta_design'] ?? 'minimal';
+        $design = $get_val('catalogo_beta_design', 'minimal');
         $clean['catalogo_beta_design']               = in_array($design, ['minimal', 'editorial', 'brutalist'], true) ? $design : 'minimal';
-        $single_design = $opts['catalogo_beta_single_design'] ?? 'drawer';
+        $single_design = $get_val('catalogo_beta_single_design', 'drawer');
         $clean['catalogo_beta_single_design']        = in_array($single_design, ['drawer', 'immersive', 'editorial'], true) ? $single_design : 'drawer';
-        $clean['catalogo_beta_columns_desktop']      = max(2, min(4, intval($opts['catalogo_beta_columns_desktop'] ?? 3)));
-        $clean['catalogo_beta_columns_mobile']       = max(1, min(2, intval($opts['catalogo_beta_columns_mobile'] ?? 2)));
-        $clean['catalogo_beta_rows_desktop']         = max(1, min(4, intval($opts['catalogo_beta_rows_desktop'] ?? 1)));
-        $clean['catalogo_beta_rows_mobile']          = max(1, min(4, intval($opts['catalogo_beta_rows_mobile'] ?? 1)));
-        $clean['catalogo_beta_products_per_page']    = max(4, min(96, intval($opts['catalogo_beta_products_per_page'] ?? 24)));
+        $clean['catalogo_beta_columns_desktop']      = max(2, min(4, intval($get_val('catalogo_beta_columns_desktop', 3))));
+        $clean['catalogo_beta_columns_mobile']       = max(1, min(2, intval($get_val('catalogo_beta_columns_mobile', 2))));
+        $clean['catalogo_beta_rows_desktop']         = max(1, min(4, intval($get_val('catalogo_beta_rows_desktop', 1))));
+        $clean['catalogo_beta_rows_mobile']          = max(1, min(4, intval($get_val('catalogo_beta_rows_mobile', 1))));
+        $clean['catalogo_beta_products_per_page']    = max(4, min(96, intval($get_val('catalogo_beta_products_per_page', 24))));
         $clean['catalogo_beta_show_all_categories']  = $bool_val('catalogo_beta_show_all_categories');
-        $clean['catalogo_beta_header_height_desktop']= max(40, min(300, intval($opts['catalogo_beta_header_height_desktop'] ?? 140)));
+        $clean['catalogo_beta_header_height_desktop']= max(40, min(300, intval($get_val('catalogo_beta_header_height_desktop', 140))));
         // Colores
-        $clean['catalogo_beta_bg_color']             = sanitize_hex_color($opts['catalogo_beta_bg_color'] ?? '#0a0a0a') ?: '#0a0a0a';
-        $clean['catalogo_beta_card_bg']              = sanitize_hex_color($opts['catalogo_beta_card_bg'] ?? '#141414') ?: '#141414';
-        $clean['catalogo_beta_text_color']           = sanitize_hex_color($opts['catalogo_beta_text_color'] ?? '#ffffff') ?: '#ffffff';
-        $clean['catalogo_beta_accent_color']         = sanitize_hex_color($opts['catalogo_beta_accent_color'] ?? '#c9a84c') ?: '#c9a84c';
-        $clean['catalogo_beta_price_color']          = sanitize_hex_color($opts['catalogo_beta_price_color'] ?? '#a8f0c6') ?: '#a8f0c6';
-        $clean['catalogo_beta_installment_color']    = sanitize_hex_color($opts['catalogo_beta_installment_color'] ?? '#FFD700') ?: '#FFD700';
-        $clean['catalogo_beta_header_bg']            = sanitize_hex_color($opts['catalogo_beta_header_bg'] ?? '#0a0a0a') ?: '#0a0a0a';
+        $clean['catalogo_beta_bg_color']             = sanitize_hex_color($get_val('catalogo_beta_bg_color', '#0a0a0a')) ?: '#0a0a0a';
+        $clean['catalogo_beta_card_bg']              = sanitize_hex_color($get_val('catalogo_beta_card_bg', '#141414')) ?: '#141414';
+        $clean['catalogo_beta_text_color']           = sanitize_hex_color($get_val('catalogo_beta_text_color', '#ffffff')) ?: '#ffffff';
+        $clean['catalogo_beta_accent_color']         = sanitize_hex_color($get_val('catalogo_beta_accent_color', '#c9a84c')) ?: '#c9a84c';
+        $clean['catalogo_beta_price_color']          = sanitize_hex_color($get_val('catalogo_beta_price_color', '#a8f0c6')) ?: '#a8f0c6';
+        $clean['catalogo_beta_installment_color']    = sanitize_hex_color($get_val('catalogo_beta_installment_color', '#FFD700')) ?: '#FFD700';
+        $clean['catalogo_beta_header_bg']            = sanitize_hex_color($get_val('catalogo_beta_header_bg', '#0a0a0a')) ?: '#0a0a0a';
         // Tipografía
         $allowed_fonts = ['Inter', 'Outfit', 'Space Grotesk', 'Roboto', 'DM Sans', 'Plus Jakarta Sans', 'Montserrat'];
-        $font = $opts['catalogo_beta_font_family'] ?? 'Inter';
+        $font = $get_val('catalogo_beta_font_family', 'Inter');
         $clean['catalogo_beta_font_family']          = in_array($font, $allowed_fonts, true) ? $font : 'Inter';
         $allowed_weights = ['300', '400', '500', '600', '700', '800'];
-        $weight = $opts['catalogo_beta_font_weight_title'] ?? '600';
+        $weight = $get_val('catalogo_beta_font_weight_title', '600');
         $clean['catalogo_beta_font_weight_title']    = in_array($weight, $allowed_weights, true) ? $weight : '600';
-        $clean['catalogo_beta_font_size_title']      = max(10, min(24, intval($opts['catalogo_beta_font_size_title'] ?? 13)));
-        $clean['catalogo_beta_font_size_price']      = max(12, min(32, intval($opts['catalogo_beta_font_size_price'] ?? 17)));
-        $clean['catalogo_beta_scale_title_desktop']  = max(0, min(200, intval($opts['catalogo_beta_scale_title_desktop'] ?? 40)));
-        $clean['catalogo_beta_scale_price_desktop']  = max(0, min(200, intval($opts['catalogo_beta_scale_price_desktop'] ?? 40)));
-        $clean['catalogo_beta_scale_aux_desktop']    = max(0, min(200, intval($opts['catalogo_beta_scale_aux_desktop'] ?? 40)));
+        $clean['catalogo_beta_font_size_title']      = max(10, min(24, intval($get_val('catalogo_beta_font_size_title', 13))));
+        $clean['catalogo_beta_font_size_price']      = max(12, min(32, intval($get_val('catalogo_beta_font_size_price', 17))));
+        $clean['catalogo_beta_scale_title_desktop']  = max(0, min(200, intval($get_val('catalogo_beta_scale_title_desktop', 40))));
+        $clean['catalogo_beta_scale_price_desktop']  = max(0, min(200, intval($get_val('catalogo_beta_scale_price_desktop', 40))));
+        $clean['catalogo_beta_scale_aux_desktop']    = max(0, min(200, intval($get_val('catalogo_beta_scale_aux_desktop', 40))));
         $clean['catalogo_beta_desktop_font_scale']  = $clean['catalogo_beta_scale_title_desktop'];
         // Layout
-        $clean['catalogo_beta_border_radius']        = max(0, min(32, intval($opts['catalogo_beta_border_radius'] ?? 10)));
+        $clean['catalogo_beta_border_radius']        = max(0, min(32, intval($get_val('catalogo_beta_border_radius', 10))));
         $clean['catalogo_beta_show_category_filter'] = $bool_val('catalogo_beta_show_category_filter');
         $clean['catalogo_beta_show_installments']    = $bool_val('catalogo_beta_show_installments');
-        $clean['catalogo_beta_logo_collapsed_size'] = max(14, min(120, intval($opts['catalogo_beta_logo_collapsed_size'] ?? 36)));
+        $clean['catalogo_beta_logo_collapsed_size'] = max(14, min(120, intval($get_val('catalogo_beta_logo_collapsed_size', 36))));
         // Imágenes
         $ratios = ['1/1', '4/5', '3/4', '16/9', 'auto'];
-        $clean['catalogo_beta_image_ratio']          = in_array($opts['catalogo_beta_image_ratio'] ?? '', $ratios, true) ? $opts['catalogo_beta_image_ratio'] : '4/5';
-        $clean['catalogo_beta_image_fit']            = ($opts['catalogo_beta_image_fit'] ?? 'cover') === 'contain' ? 'contain' : 'cover';
-        $clean['catalogo_beta_image_bg']             = sanitize_hex_color($opts['catalogo_beta_image_bg'] ?? '#1a1a2e') ?: '#1a1a2e';
+        $clean['catalogo_beta_image_ratio']          = in_array($get_val('catalogo_beta_image_ratio', '4/5'), $ratios, true) ? $get_val('catalogo_beta_image_ratio', '4/5') : '4/5';
+        $clean['catalogo_beta_image_fit']            = ($get_val('catalogo_beta_image_fit', 'cover')) === 'contain' ? 'contain' : 'cover';
+        $clean['catalogo_beta_image_bg']             = sanitize_hex_color($get_val('catalogo_beta_image_bg', '#1a1a2e')) ?: '#1a1a2e';
 
         // Alineación y Espaciado
         $aligns = ['left', 'center', 'right'];
-        $clean['catalogo_beta_text_align']           = in_array($opts['catalogo_beta_text_align'] ?? '', $aligns, true) ? $opts['catalogo_beta_text_align'] : 'left';
+        $clean['catalogo_beta_text_align']           = in_array($get_val('catalogo_beta_text_align', 'left'), $aligns, true) ? $get_val('catalogo_beta_text_align', 'left') : 'left';
         $clean['catalogo_beta_compact_spacing']      = $bool_val('catalogo_beta_compact_spacing');
 
         // Indicador Scroll
         $clean['catalogo_beta_show_scroll_arrow']    = $bool_val('catalogo_beta_show_scroll_arrow');
         $arrow_styles = ['minimal', 'pill', 'chevron'];
-        $clean['catalogo_beta_scroll_arrow_style']   = in_array($opts['catalogo_beta_scroll_arrow_style'] ?? '', $arrow_styles, true) ? $opts['catalogo_beta_scroll_arrow_style'] : 'minimal';
+        $clean['catalogo_beta_scroll_arrow_style']   = in_array($get_val('catalogo_beta_scroll_arrow_style', 'minimal'), $arrow_styles, true) ? $get_val('catalogo_beta_scroll_arrow_style', 'minimal') : 'minimal';
         $clean['catalogo_beta_scroll_arrow_autohide']= $bool_val('catalogo_beta_scroll_arrow_autohide');
 
         // Gestos y Affordance Horizontal
@@ -512,19 +547,19 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_show_edge_arrows']        = $bool_val('catalogo_beta_show_edge_arrows');
         $clean['catalogo_beta_edge_arrows_autocollapse']= $bool_val('catalogo_beta_edge_arrows_autocollapse');
         $clean['catalogo_beta_intro_wiggle']            = $bool_val('catalogo_beta_intro_wiggle');
-        $swipe_font = $opts['catalogo_beta_swipe_font_family'] ?? 'Montserrat';
+        $swipe_font = $get_val('catalogo_beta_swipe_font_family', 'Montserrat');
         $clean['catalogo_beta_swipe_font_family']       = in_array($swipe_font, $allowed_fonts, true) ? $swipe_font : 'Montserrat';
         $allowed_swipe_weights = ['100', '200', '300', '400', '500', '600', '700', '800'];
-        $swipe_weight = $opts['catalogo_beta_swipe_font_weight'] ?? '400';
+        $swipe_weight = $get_val('catalogo_beta_swipe_font_weight', '400');
         $clean['catalogo_beta_swipe_font_weight']       = in_array($swipe_weight, $allowed_swipe_weights, true) ? $swipe_weight : '400';
 
         // Animaciones y Segunda Foto
         $anim_styles = ['none', 'slide_fade', 'blur_in', 'mask_reveal', 'title_overlay'];
-        $clean['catalogo_beta_text_animation']       = in_array($opts['catalogo_beta_text_animation'] ?? '', $anim_styles, true) ? $opts['catalogo_beta_text_animation'] : 'slide_fade';
+        $clean['catalogo_beta_text_animation']       = in_array($get_val('catalogo_beta_text_animation', 'slide_fade'), $anim_styles, true) ? $get_val('catalogo_beta_text_animation', 'slide_fade') : 'slide_fade';
         $hover_styles = ['none', 'lift_shadow', 'scale_image', 'glow', 'border_beam'];
-        $clean['catalogo_beta_hover_effect']         = in_array($opts['catalogo_beta_hover_effect'] ?? '', $hover_styles, true) ? $opts['catalogo_beta_hover_effect'] : 'none';
+        $clean['catalogo_beta_hover_effect']         = in_array($get_val('catalogo_beta_hover_effect', 'none'), $hover_styles, true) ? $get_val('catalogo_beta_hover_effect', 'none') : 'none';
         $gal_styles = ['crossfade', 'slide', 'zoom'];
-        $clean['catalogo_beta_gallery_transition']   = in_array($opts['catalogo_beta_gallery_transition'] ?? '', $gal_styles, true) ? $opts['catalogo_beta_gallery_transition'] : 'crossfade';
+        $clean['catalogo_beta_gallery_transition']   = in_array($get_val('catalogo_beta_gallery_transition', 'crossfade'), $gal_styles, true) ? $get_val('catalogo_beta_gallery_transition', 'crossfade') : 'crossfade';
         $clean['catalogo_beta_enable_secondary_img'] = $bool_val('catalogo_beta_enable_secondary_img');
         $clean['catalogo_beta_show_gallery_dots']   = $bool_val('catalogo_beta_show_gallery_dots');
         $clean['catalogo_beta_auto_gallery']         = $bool_val('catalogo_beta_auto_gallery');
@@ -634,9 +669,11 @@ class Koux_Catalogo_Beta {
                     'image_desktop'   => esc_url_raw($slide['image_desktop'] ?? ''),
                     'image_mobile'    => esc_url_raw($slide['image_mobile'] ?? ''),
                     'badge'           => sanitize_text_field($slide['badge'] ?? ''),
+                    'badge_style'     => in_array($slide['badge_style'] ?? 'pill', ['pill', 'square', 'sharp', 'glowing', 'minimal', 'tag'], true) ? $slide['badge_style'] : 'pill',
                     'title'           => sanitize_text_field($slide['title'] ?? ''),
                     'description'     => sanitize_textarea_field($slide['description'] ?? ''),
                     'button_text'     => sanitize_text_field($slide['button_text'] ?? ''),
+                    'button_style'    => in_array($slide['button_style'] ?? 'pill', ['pill', 'square', 'glass', 'outline', 'accent'], true) ? $slide['button_style'] : 'pill',
                     'button_category' => sanitize_title($slide['button_category'] ?? 'all'),
                     'text_align'      => in_array($slide['text_align'] ?? 'left', ['left', 'center', 'right'], true) ? $slide['text_align'] : 'left',
                     'overlay_darkness'=> max(0, min(100, intval($slide['overlay_darkness'] ?? 50))),
@@ -665,6 +702,52 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_contact_fold_delay']      = max(0.5, min(30, floatval($opts['catalogo_beta_contact_fold_delay'] ?? 3.5)));
         $clean['catalogo_beta_contact_fold_opacity']    = max(5, min(100, intval($opts['catalogo_beta_contact_fold_opacity'] ?? 35)));
         $clean['catalogo_beta_contact_float_bottom_mb'] = max(0, min(300, intval($opts['catalogo_beta_contact_float_bottom_mb'] ?? 86)));
+        $clean['catalogo_beta_status_badge_style']     = in_array($opts['catalogo_beta_status_badge_style'] ?? 'pill', ['pill', 'square', 'glass', 'minimal', 'glowing'], true) ? $opts['catalogo_beta_status_badge_style'] : 'pill';
+        $clean['catalogo_beta_status_open_text']        = sanitize_text_field($opts['catalogo_beta_status_open_text'] ?? '🟢 Abierto ahora');
+        $clean['catalogo_beta_status_closed_text']      = sanitize_text_field($opts['catalogo_beta_status_closed_text'] ?? '🔴 Cerrado ahora');
+        $clean['catalogo_beta_contact_float_style']     = in_array($opts['catalogo_beta_contact_float_style'] ?? 'pill', ['pill', 'square', 'circle', 'glass', 'gradient'], true) ? $opts['catalogo_beta_contact_float_style'] : 'pill';
+        $clean['catalogo_beta_contact_btn_animation']  = in_array($opts['catalogo_beta_contact_btn_animation'] ?? 'pulse', ['pulse', 'bounce', 'glow', 'none'], true) ? $opts['catalogo_beta_contact_btn_animation'] : 'pulse';
+
+        if ($is_tab_submit && isset($raw_post['catalogo_beta_whatsapp_chips']) && is_array($raw_post['catalogo_beta_whatsapp_chips'])) {
+            $chips = [];
+            foreach ($raw_post['catalogo_beta_whatsapp_chips'] as $chip) {
+                if (!is_array($chip)) continue;
+                $lbl = sanitize_text_field($chip['label'] ?? '');
+                $msg = sanitize_text_field($chip['msg'] ?? '');
+                if ($lbl !== '') {
+                    $chips[] = [
+                        'label' => $lbl,
+                        'msg'   => $msg,
+                    ];
+                }
+            }
+            $clean['catalogo_beta_whatsapp_chips'] = $chips;
+        } else {
+            $clean['catalogo_beta_whatsapp_chips'] = $existing['catalogo_beta_whatsapp_chips'] ?? $defaults['catalogo_beta_whatsapp_chips'];
+        }
+
+        if ($is_tab_submit && isset($raw_post['catalogo_beta_product_order']) && is_array($raw_post['catalogo_beta_product_order'])) {
+            $orders = $existing['catalogo_beta_product_order'] ?? [];
+            if (!is_array($orders)) $orders = [];
+            foreach ($raw_post['catalogo_beta_product_order'] as $c_slug => $id_list) {
+                $c_slug = sanitize_title($c_slug);
+                if (is_array($id_list)) {
+                    $ids = array_values(array_unique(array_filter(array_map('intval', $id_list))));
+                    $orders[$c_slug] = $ids;
+                    foreach ($ids as $menu_idx => $p_id) {
+                        if ($p_id > 0) {
+                            wp_update_post([
+                                'ID'         => $p_id,
+                                'menu_order' => $menu_idx + 1,
+                            ]);
+                        }
+                    }
+                }
+            }
+            $clean['catalogo_beta_product_order'] = $orders;
+        } else {
+            $clean['catalogo_beta_product_order'] = $existing['catalogo_beta_product_order'] ?? [];
+        }
     }
 
     /**
@@ -688,12 +771,16 @@ class Koux_Catalogo_Beta {
      * @return array { products: WC_Product[], has_more: bool, total: int }
      */
     public static function get_products($per_page = 24, $page = 1, $cat_slug = 'all') {
+        $opts = self::get_options();
+        $saved_orders = $opts['catalogo_beta_product_order'] ?? [];
+        $cat_key = ($cat_slug && $cat_slug !== 'all') ? $cat_slug : 'all';
+        $order_ids = $saved_orders[$cat_key] ?? $saved_orders['all'] ?? [];
+
         $args = [
             'status'   => 'publish',
-            'limit'    => $per_page,
-            'page'     => $page,
-            'orderby'  => 'date',
-            'order'    => 'DESC',
+            'limit'    => -1,
+            'orderby'  => 'menu_order title',
+            'order'    => 'ASC',
             'return'   => 'objects',
         ];
 
@@ -701,22 +788,25 @@ class Koux_Catalogo_Beta {
             $args['category'] = [$cat_slug];
         }
 
-        $products = wc_get_products($args);
+        $all_products = wc_get_products($args);
+        $total = count($all_products);
 
-        // Count total for has_more
-        $count_args = [
-            'status'   => 'publish',
-            'limit'    => -1,
-            'return'   => 'ids',
-        ];
-        if ($cat_slug && $cat_slug !== 'all') {
-            $count_args['category'] = [$cat_slug];
+        if (!empty($order_ids) && is_array($order_ids)) {
+            $order_map = array_flip(array_map('intval', $order_ids));
+            usort($all_products, function($a, $b) use ($order_map) {
+                $pos_a = $order_map[$a->get_id()] ?? 999999;
+                $pos_b = $order_map[$b->get_id()] ?? 999999;
+                if ($pos_a === $pos_b) {
+                    return $a->get_menu_order() - $b->get_menu_order();
+                }
+                return $pos_a - $pos_b;
+            });
         }
-        $all_ids = wc_get_products($count_args);
-        $total   = count($all_ids);
+
+        $paged_products = array_slice($all_products, ($page - 1) * $per_page, $per_page);
 
         return [
-            'products' => $products,
+            'products' => $paged_products,
             'has_more' => ($page * $per_page) < $total,
             'total'    => $total,
         ];
@@ -1448,6 +1538,43 @@ class Koux_Catalogo_Beta {
         $d = wp_parse_args($opts, self::default_options());
         $form_url = admin_url('options.php');
 
+        $categories_for_order = get_terms([
+            'taxonomy'   => 'product_cat',
+            'hide_empty' => false,
+            'orderby'    => 'name',
+            'order'      => 'ASC',
+            'exclude'    => [get_option('default_product_cat')],
+        ]);
+        if (is_wp_error($categories_for_order) || empty($categories_for_order)) {
+            $categories_for_order = [];
+        }
+
+        $raw_all_products = wc_get_products([
+            'status'   => 'publish',
+            'limit'    => -1,
+            'orderby'  => 'menu_order title',
+            'order'    => 'ASC',
+            'return'   => 'objects',
+        ]);
+
+        $products_js_data = [];
+        foreach ($raw_all_products as $p) {
+            $img_id  = $p->get_image_id();
+            $img_src = $img_id ? wp_get_attachment_image_url($img_id, 'thumbnail') : '';
+            $cats    = wp_get_post_terms($p->get_id(), 'product_cat', ['fields' => 'slugs']);
+            if (is_wp_error($cats)) $cats = [];
+
+            $products_js_data[] = [
+                'id'              => $p->get_id(),
+                'title'           => $p->get_name(),
+                'image'           => $img_src,
+                'price_formatted' => wp_strip_all_tags($p->get_price_html()),
+                'categories'      => $cats,
+                'menu_order'      => $p->get_menu_order(),
+            ];
+        }
+        $custom_product_orders = $d['catalogo_beta_product_order'] ?? [];
+
         $fonts = [
             'Inter'             => 'Inter',
             'Outfit'            => 'Outfit',
@@ -1525,6 +1652,27 @@ class Koux_Catalogo_Beta {
         .cb-toggle input:checked + .cb-toggle-slider::before { transform: translateX(20px); }
         .cb-toggle-label { color: #ddd; font-size: 13px; font-weight: 500; cursor: pointer; }
         
+        .cb-save-btn { background: #c9a84c; color: #000; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 0.2s, background 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .cb-save-btn:hover { background: #dfbb59; transform: translateY(-1px); }
+        .cb-admin-url { color: #c9a84c; text-decoration: none; font-weight: 600; }
+        .cb-admin-url:hover { text-decoration: underline; }
+
+        /* Barra Sticky Superior de Control & Buscador */
+        .cb-sticky-toolbar { position: sticky; top: 32px; z-index: 100; background: #121222; border: 1px solid #2c2c48; border-radius: 12px; padding: 12px 18px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; backdrop-filter: blur(8px); }
+        .cb-search-wrapper { position: relative; flex: 1; min-width: 240px; max-width: 420px; }
+        .cb-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #8888aa; font-size: 14px; pointer-events: none; }
+        .cb-search-input { background: #0a0a14 !important; border: 1px solid #2d2d48 !important; border-radius: 20px !important; color: #fff !important; padding: 7px 14px 7px 34px !important; font-size: 12px !important; width: 100% !important; transition: border-color 0.2s, box-shadow 0.2s !important; }
+        .cb-search-input:focus { border-color: #c9a84c !important; box-shadow: 0 0 10px rgba(201, 168, 76, 0.2) !important; outline: none !important; }
+        .cb-search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; font-size: 14px; display: none; }
+        
+        .cb-subnav-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+        .cb-subnav-pill { background: #141424; border: 1px solid #282844; color: #a0a0c0; border-radius: 20px; padding: 6px 14px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; user-select: none; }
+        .cb-subnav-pill:hover { background: #1f1f36; color: #ffffff; border-color: #444468; }
+        .cb-subnav-pill.active { background: #c9a84c; color: #000000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 2px 10px rgba(201, 168, 76, 0.3); }
+
+        .cb-admin-section.hidden-by-filter { display: none !important; }
+        .cb-search-counter { font-size: 11px; color: #c9a84c; font-weight: 600; display: none; }
+        
         /* Visual Cards Grid & Styles */
         .cb-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 8px; }
         .cb-vgrid--2col { grid-template-columns: repeat(2, 1fr); }
@@ -1552,16 +1700,103 @@ class Koux_Catalogo_Beta {
         .cb-save-btn:hover { background: #dfbb59; transform: translateY(-2px); }
         .cb-admin-url { color: #c9a84c; text-decoration: none; font-weight: 600; }
         .cb-admin-url:hover { text-decoration: underline; }
+
+        /* Estilos del Menú Interactivo de Ordenamiento de Productos */
+        .cb-order-cat-btn { background: #0c0c18; border: 1px solid #282840; color: #a0a0c0; padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; user-select: none; }
+        .cb-order-cat-btn:hover { background: #1c1c32; color: #fff; border-color: #3b3b5c; }
+        .cb-order-cat-btn.active { background: #c9a84c; color: #000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 2px 8px rgba(201, 168, 76, 0.3); }
+
+        .cb-product-order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; background: #0c0c18; border: 1px solid #282840; border-radius: 12px; padding: 16px; min-height: 220px; }
+
+        .cb-order-card { background: #141424; border: 1px solid #282844; border-radius: 10px; padding: 10px; position: relative; cursor: grab; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; display: flex; flex-direction: column; gap: 8px; user-select: none; }
+        .cb-order-card:active { cursor: grabbing; }
+        .cb-order-card.dragging { opacity: 0.4; border-color: #c9a84c; transform: scale(0.96); }
+        .cb-order-card.drag-over { border-color: #25D366; box-shadow: 0 0 14px rgba(37, 211, 102, 0.4); transform: translateY(-2px); }
+
+        .cb-order-card-badge { position: absolute; top: 6px; left: 6px; background: #c9a84c; color: #000; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 12px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+        .cb-order-card-drag-handle { position: absolute; top: 6px; right: 6px; color: #777799; font-size: 14px; z-index: 2; cursor: grab; }
+
+        .cb-order-card-img-frame { width: 100%; height: 130px; border-radius: 6px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+        .cb-order-card-img-frame img { width: 100%; height: 100%; object-fit: cover; }
+
+        .cb-order-card-title { font-size: 12px; font-weight: 700; color: #ffffff; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cb-order-card-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+        .cb-order-card-price { font-weight: 700; color: #a8f0c6; }
+
+        .cb-order-card-controls { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #0c0c18; padding: 4px; border-radius: 6px; border: 1px solid #202034; margin-top: auto; }
+        .cb-order-btn { background: #1c1c30; border: 1px solid #2d2d4a; color: #ccc; font-size: 10px; font-weight: 700; padding: 4px 6px; border-radius: 4px; cursor: pointer; transition: all 0.15s ease; flex: 1; text-align: center; }
+        .cb-order-btn:hover { background: #c9a84c; color: #000; border-color: #c9a84c; }
         </style>
 
         <div class="cb-admin-wrap">
             <form method="post" action="<?php echo esc_url($form_url); ?>" id="cb-admin-form">
                 <?php settings_fields('koux_wc_sync'); ?>
                 <input type="hidden" name="koux_wc_sync_options[_catalogo_form_submitted]" value="1">
+
+                <!-- ─── Sticky Toolbar: Buscador Live & Botón Guardar ────────────────── -->
+                <div class="cb-sticky-toolbar">
+                    <div class="cb-search-wrapper">
+                        <span class="cb-search-icon">🔍</span>
+                        <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="Buscar ajuste (ej: WhatsApp, Cuotas, Logo, Slider, Dots, Fuente...)" oninput="filterCBAdminSearch(this.value)">
+                        <button type="button" id="cb-search-clear" class="cb-search-clear" onclick="clearCBAdminSearch()" title="Limpiar búsqueda">&times;</button>
+                    </div>
+                    <span id="cb-search-counter" class="cb-search-counter"></span>
+                    <button type="submit" class="cb-save-btn">
+                        <span>💾</span> Guardar Cambios
+                    </button>
+                </div>
+
+                <!-- ─── Sub-Pestañas por Categoría ──────────────────────────────────── -->
+                <div class="cb-subnav-pills" id="cb-subnav-pills">
+                    <button type="button" class="cb-subnav-pill active" data-subtab="all" onclick="setCBSubTab('all')">🌟 Todas las Secciones</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="order" onclick="setCBSubTab('order')">👕 Orden de Productos (Drag & Drop)</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="home" onclick="setCBSubTab('home')">🏠 Portada & Diapositivas</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="layout" onclick="setCBSubTab('layout')">📐 Layout & Grid</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="header" onclick="setCBSubTab('header')">🏷️ Header & Menú</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="cards" onclick="setCBSubTab('cards')">🎴 Tarjetas & Efectos</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="product" onclick="setCBSubTab('product')">🛍️ Ficha Producto (SPA)</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="pricing" onclick="setCBSubTab('pricing')">💳 Precios & Cuotas</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="design" onclick="setCBSubTab('design')">🎨 Colores & Fuentes</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="contact" onclick="setCBSubTab('contact')">📍 Contacto & Local</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="footer" onclick="setCBSubTab('footer')">🦶 Footer & Extras</button>
+                    <button type="button" class="cb-subnav-pill" data-subtab="motion" onclick="setCBSubTab('motion')">🚀 Animaciones</button>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     SECCIÓN 0: Orden Personalizado de Productos (Drag & Drop)
+                ═══════════════════════════════════════════════════════════ -->
+                <div class="cb-admin-section" data-subtab="order">
+                    <h3>👕 Orden Personalizado de Productos por Categoría (Drag & Drop)</h3>
+                    <p style="color:#a0a0c0; font-size:12px; margin-bottom:16px; line-height:1.5;">
+                        Organizá la secuencia exacta en que deseas mostrar las prendas en el catálogo.
+                        Podés cambiar de categoría, <strong>arrastrar y soltar</strong> las tarjetas de producto en cualquier dirección (arriba, abajo, izquierda, derecha) o usar los <strong>botones de flechas</strong> para desplazar cada prenda.
+                    </p>
+
+                    <!-- Selector de Categoría para Reordenar -->
+                    <div style="background: #141424; border: 1px solid #282844; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <span style="font-size: 11px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 0.05em;">Categoría a ordenar:</span>
+                            <div id="cb-order-cat-pills" style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                <button type="button" class="cb-order-cat-btn active" data-cat="all" onclick="selectOrderCategory('all', this)">🌟 Todas las Prendas (Índice)</button>
+                                <?php foreach ($categories_for_order as $cat_term): ?>
+                                <button type="button" class="cb-order-cat-btn" data-cat="<?php echo esc_attr($cat_term->slug); ?>" onclick="selectOrderCategory('<?php echo esc_attr($cat_term->slug); ?>', this)"><?php echo esc_html($cat_term->name); ?></button>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button type="button" onclick="resetCurrentCategoryOrder()" style="background: #202034; border: 1px solid #343454; color: #aaa; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s;" title="Restablecer al orden por defecto">🔄 Restablecer Orden</button>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor del Grid Reordenable (Replica del Catálogo) -->
+                    <div id="cb-product-order-grid" class="cb-product-order-grid">
+                        <!-- Renderizado dinámico vía JS -->
+                    </div>
+                </div>
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 1: Layout & Estructura del Grid
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="layout">
                     <h3>📐 1. Layout & Estructura del Grid</h3>
 
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
@@ -1751,7 +1986,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 2: Variante de Diseño de Tarjeta
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="cards">
                     <h3>🎭 2. Variante de Diseño de Tarjeta</h3>
                     <p style="color:#888; font-size:12px; margin-top:-10px; margin-bottom:14px;">Elegí el estilo estético general de las tarjetas de producto:</p>
 
@@ -1809,7 +2044,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 2.5: Variante de Diseño de Ficha de Producto (Single-Page SPA)
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="product">
                     <h3>🛍️ 2.5. Variante de Diseño de Ficha de Producto (Single-Page SPA)</h3>
                     <p style="color:#888; font-size:12px; margin-top:-10px; margin-bottom:14px;">Elegí el estilo estético cuando el usuario abre un producto desde el catálogo (sin recargar la página):</p>
 
@@ -1849,7 +2084,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 3: Carga Inicial & Gestos de Scroll
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="motion">
                     <h3>🚀 3. Carga Inicial & Animaciones de Scroll</h3>
 
                     <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
@@ -2147,7 +2382,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 4: Interacción de Tarjetas (Hover & Galería)
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="cards">
                     <h3>✨ 4. Interacción de Tarjetas (Hover & Galería)</h3>
 
                     <label style="color:#aaa; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">
@@ -2300,7 +2535,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 5: Animaciones de Texto & Plegado de Precios
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="pricing">
                     <h3>💳 5. Animaciones de Texto & Plegado de Precios</h3>
 
                     <!-- TOGGLE CRÍTICO DE MOSTRAR CUOTAS -->
@@ -2403,7 +2638,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 6: Tipografía & Escalas con Recuadro Aislado (Snippets)
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="design">
                     <h3>🔤 6. Tipografía & Aumentos % Desktop</h3>
 
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
@@ -2514,7 +2749,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 7: Paleta de Colores
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="design">
                     <h3>🎨 7. Paleta de Colores</h3>
                     <div class="cb-admin-grid">
                         <?php
@@ -2576,7 +2811,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 7.5: Personalización y Ajustes del Header (Desktop & Mobile)
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="header">
                     <h3>🖥️📱 Personalización y Ajustes del Header (Desktop & Mobile)</h3>
                     <p style="color:#aaa; font-size:12px; margin-bottom:18px;">
                         Controlá de forma completamente granular la altura, márgenes, fondos, transparencia, desenfoque glassmorphism y comportamiento del header en Desktop y Mobile.
@@ -2823,7 +3058,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 8: Editor de Categorías del Header
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="header">
                     <h3>🏷️ 8. Editor de Categorías del Header</h3>
                     <p style="color:#aaa; font-size:12px; margin-bottom:18px;">
                         Gestioná qué categorías se muestran en la barra navegable del encabezado del catálogo. Podés activar/desactivar cada categoría y modificar libremente el texto visible que se mostrará en los botones (píldoras de navegación).
@@ -3456,7 +3691,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 8: Footer del Catálogo
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="footer">
                     <h3>🦶 8. Footer del Catálogo</h3>
                     
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
@@ -3495,7 +3730,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 9: Inicio SPA Nativa & Diapositivas Snap
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="home">
                     <h3>🏠 9. Inicio SPA Nativa & Diapositivas Snap (100vh)</h3>
                     <p style="color:#aaa; font-size:12px; margin-bottom:16px;">
                         Configurá la experiencia nativa de la Página de Inicio con diapositivas verticales de pantalla completa, botones de llamado a la acción (CTA) y banners dinámicos.
@@ -3539,7 +3774,19 @@ class Koux_Catalogo_Beta {
                             <div class="cb-admin-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">
                                 <div class="cb-admin-field">
                                     <label>Badge / Etiqueta Top</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($slide['badge'] ?? ''); ?>" placeholder="ej: ✨ NUEVA TEMPORADA">
+                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($slide['badge'] ?? ''); ?>" placeholder="ej: ✨ NUEVA TEMPORADA (vacío = ocultar)">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Forma / Estilo del Badge</label>
+                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge_style]">
+                                        <option value="pill" <?php selected(($slide['badge_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Redondeada (Clásico)</option>
+                                        <option value="square" <?php selected(($slide['badge_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Suave</option>
+                                        <option value="sharp" <?php selected(($slide['badge_style'] ?? '') === 'sharp'); ?>>▪️ Caja Recta Minimalista</option>
+                                        <option value="glowing" <?php selected(($slide['badge_style'] ?? '') === 'glowing'); ?>>✨ Resplandor Dorado (Neon Glow)</option>
+                                        <option value="minimal" <?php selected(($slide['badge_style'] ?? '') === 'minimal'); ?>>🔤 Texto Limpio sin Fondo</option>
+                                        <option value="tag" <?php selected(($slide['badge_style'] ?? '') === 'tag'); ?>>🏷️ Etiqueta Recortada (Tag)</option>
+                                    </select>
                                 </div>
 
                                 <div class="cb-admin-field">
@@ -3550,6 +3797,17 @@ class Koux_Catalogo_Beta {
                                 <div class="cb-admin-field">
                                     <label>Texto del Botón CTA</label>
                                     <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? ''); ?>" placeholder="ej: VER COLECCIÓN">
+                                </div>
+
+                                <div class="cb-admin-field">
+                                    <label>Estilo del Botón CTA</label>
+                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_style]">
+                                        <option value="pill" <?php selected(($slide['button_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Blanco/Dorado</option>
+                                        <option value="square" <?php selected(($slide['button_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Moderno</option>
+                                        <option value="glass" <?php selected(($slide['button_style'] ?? '') === 'glass'); ?>>💎 Cristal Esmerilado (Glass)</option>
+                                        <option value="outline" <?php selected(($slide['button_style'] ?? '') === 'outline'); ?>>🔲 Delimitado (Outline Transparente)</option>
+                                        <option value="accent" <?php selected(($slide['button_style'] ?? '') === 'accent'); ?>>🌟 Dorado Sólido Accent</option>
+                                    </select>
                                 </div>
 
                                 <div class="cb-admin-field">
@@ -3592,7 +3850,7 @@ class Koux_Catalogo_Beta {
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 10: Contacto, WhatsApp & Ubicación del Local (Bottom Drawer)
                 ═══════════════════════════════════════════════════════════ -->
-                <div class="cb-admin-section">
+                <div class="cb-admin-section" data-subtab="contact">
                     <h3>📍 10. Contacto, WhatsApp & Ubicación del Local (Bottom Sheet Drawer)</h3>
                     <p style="color:#aaa; font-size:12px; margin-bottom:16px;">
                         Configurá la ventana desplegable inferior (Bottom Sheet Modal) que integra el botón flotante con WhatsApp, información del Showroom, mapa embebido de Google Maps y horarios de atención en vivo.
@@ -3670,6 +3928,50 @@ class Koux_Catalogo_Beta {
                         </div>
 
                         <div class="cb-admin-field">
+                            <label>Estilo / Forma del Badge del Local (Abierto/Cerrado)</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_status_badge_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                                <option value="pill" <?php selected(($d['catalogo_beta_status_badge_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Redondeada (Clásico)</option>
+                                <option value="square" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Suave</option>
+                                <option value="glass" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'glass'); ?>>💎 Difuminado Glassmorphism</option>
+                                <option value="minimal" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'minimal'); ?>>🔤 Texto Limpio con Dot Neón</option>
+                                <option value="glowing" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'glowing'); ?>>✨ Resplandor Neón Glow</option>
+                            </select>
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Texto cuando el Local está Abierto</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_status_open_text]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_status_open_text'] ?? '🟢 Abierto ahora'); ?>" placeholder="🟢 Abierto ahora">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Texto cuando el Local está Cerrado</label>
+                            <input type="text" name="koux_wc_sync_options[catalogo_beta_status_closed_text]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_status_closed_text'] ?? '🔴 Cerrado ahora'); ?>" placeholder="🔴 Cerrado ahora">
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Estilo / Diseño del Botón Flotante</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_contact_float_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                                <option value="pill" <?php selected(($d['catalogo_beta_contact_float_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Completa (Icono + Texto)</option>
+                                <option value="square" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Moderno</option>
+                                <option value="circle" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'circle'); ?>>🔴 Círculo Icono Puro (Sin texto)</option>
+                                <option value="glass" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'glass'); ?>>💎 Cristal Esmerilado (Glassmorphism)</option>
+                                <option value="gradient" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'gradient'); ?>>🟢 Gradiente Verde WhatsApp Neón</option>
+                            </select>
+                        </div>
+
+                        <div class="cb-admin-field">
+                            <label>Animación del Botón Flotante</label>
+                            <select name="koux_wc_sync_options[catalogo_beta_contact_btn_animation]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                                <option value="pulse" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? 'pulse') === 'pulse'); ?>>🌊 Pulso Suave (Onda Expansiva)</option>
+                                <option value="bounce" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? '') === 'bounce'); ?>>🏀 Rebote Suave al Cargar</option>
+                                <option value="glow" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? '') === 'glow'); ?>>✨ Resplandor Neón Continuo</option>
+                                <option value="none" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? '') === 'none'); ?>>⏹️ Estático (Sin Animación)</option>
+                            </select>
+                        </div>
+
+                        <div class="cb-admin-field">
                             <label>Texto del Botón Flotante</label>
                             <input type="text" name="koux_wc_sync_options[catalogo_beta_contact_float_text]"
                                    value="<?php echo esc_attr($d['catalogo_beta_contact_float_text'] ?? 'WhatsApp & Local'); ?>" placeholder="WhatsApp & Local">
@@ -3699,6 +4001,51 @@ class Koux_Catalogo_Beta {
                             <label>Elevación Vertical en Móvil (bottom px)</label>
                             <input type="number" min="0" max="300" name="koux_wc_sync_options[catalogo_beta_contact_float_bottom_mb]"
                                    value="<?php echo esc_attr($d['catalogo_beta_contact_float_bottom_mb'] ?? 86); ?>">
+                        </div>
+
+                        <div class="cb-admin-field" style="grid-column: span 2; margin-top: 15px; background: #0c0c18; padding: 16px; border-radius: 8px; border: 1px solid #282840;">
+                            <h4 style="color:#c9a84c; margin:0 0 8px 0; font-size:14px; display:flex; align-items:center; gap:6px;">💬 Badges / Chips Explicativos de WhatsApp</h4>
+                            <p style="color:#a0a0c0; font-size:12px; margin-bottom:14px; line-height:1.4;">Personalizá los badges de texto explicativo que ven los usuarios en la sección de contacto. Podés definir el título del badge, el texto explicativo / mensaje que envía a WhatsApp, agregar nuevos o eliminar los existentes.</p>
+
+                            <!-- Paleta de Emojis para Copiar & Pegar -->
+                            <div style="background: #141424; border: 1px solid #282844; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                                    <span style="font-size: 11px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 0.05em;">📋 Paleta de Emojis Rápida (Hacé clic en cualquier emoji para copiar o insertar)</span>
+                                    <span id="cb-emoji-toast" style="font-size: 11px; font-weight: 700; color: #25D366; opacity: 0; transition: opacity 0.2s ease;">¡Emoji copiado!</span>
+                                </div>
+                                <div class="cb-emoji-picker-list" style="display: flex; flex-wrap: wrap; gap: 6px; user-select: none;">
+                                    <?php
+                                    $emojis = ['🛍️','📐','🏬','💼','🇺🇾','✈️','🚚','📦','💬','📱','🏷️','✨','⭐','🔥','⚡','🎯','💡','❓','📍','⏰','💸','💳','🎁','🎉','📞','✉️','ℹ️','🔎','💯','✅','🟢','🔴','🟡','➡️','👇','👋','🙌','🤝','👕','🧥','👖','👟'];
+                                    foreach ($emojis as $em):
+                                    ?>
+                                    <button type="button" onclick="copyEmojiToClipboard('<?php echo $em; ?>', this)" style="background: #0c0c18; border: 1px solid #282840; color: #fff; font-size: 16px; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;" title="Copiar / Insertar <?php echo $em; ?>"><?php echo $em; ?></button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+
+                            <div id="cb-wa-chips-container" style="display:flex; flex-direction:column; gap:10px;">
+                                <?php 
+                                $wa_chips = $d['catalogo_beta_whatsapp_chips'] ?? self::default_options()['catalogo_beta_whatsapp_chips'];
+                                if (!is_array($wa_chips)) $wa_chips = [];
+                                foreach ($wa_chips as $c_idx => $chip): 
+                                ?>
+                                <div class="cb-wa-chip-row" style="display:flex; gap:10px; align-items:center; background:#141424; border:1px solid #282844; padding:10px; border-radius:8px;">
+                                    <div style="flex:1;">
+                                        <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto del Badge / Chip (con emoji)</label>
+                                        <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][label]" value="<?php echo esc_attr($chip['label'] ?? ''); ?>" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                                    </div>
+                                    <div style="flex:2;">
+                                        <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto explicativo / mensaje al hacer clic</label>
+                                        <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][msg]" value="<?php echo esc_attr($chip['msg'] ?? ''); ?>" placeholder="ej: ¡Hola! Quisiera consultar disponibilidad..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                                    </div>
+                                    <button type="button" onclick="this.closest('.cb-wa-chip-row').remove();" style="background:#ef4444; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:12px; height:34px; align-self:flex-end;" title="Eliminar este badge">🗑️</button>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <button type="button" onclick="addWaChipRow()" style="margin-top:14px; background:#25D366; color:#000; font-weight:bold; border:none; padding:9px 16px; border-radius:6px; cursor:pointer; font-size:12px; display:inline-flex; align-items:center; gap:6px;">
+                                ➕ Agregar Nuevo Badge Explicativo
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -4016,6 +4363,289 @@ class Koux_Catalogo_Beta {
                 rows[1].scrollIntoView({ behavior: 'smooth' });
             }
         });
+
+        // Filtrado por Sub-Pestañas y Buscador en Tiempo Real del Panel Admin
+        window.currentCBSubTab = 'all';
+
+        window.setCBSubTab = function(tabKey) {
+            window.currentCBSubTab = tabKey;
+            document.querySelectorAll('.cb-subnav-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-subtab') === tabKey);
+            });
+            const searchVal = document.getElementById('cb-admin-search')?.value || '';
+            if (searchVal.trim() !== '') {
+                filterCBAdminSearch(searchVal);
+            } else {
+                document.querySelectorAll('.cb-admin-section').forEach(sec => {
+                    const secTab = sec.getAttribute('data-subtab');
+                    if (tabKey === 'all' || secTab === tabKey) {
+                        sec.classList.remove('hidden-by-filter');
+                    } else {
+                        sec.classList.add('hidden-by-filter');
+                    }
+                });
+                const counter = document.getElementById('cb-search-counter');
+                if (counter) counter.style.display = 'none';
+            }
+        };
+
+        window.filterCBAdminSearch = function(query) {
+            const cleanQ = query.toLowerCase().trim();
+            const clearBtn = document.getElementById('cb-search-clear');
+            const counter = document.getElementById('cb-search-counter');
+            if (clearBtn) clearBtn.style.display = cleanQ.length > 0 ? 'block' : 'none';
+
+            if (cleanQ === '') {
+                setCBSubTab(window.currentCBSubTab || 'all');
+                return;
+            }
+
+            let matchCount = 0;
+            document.querySelectorAll('.cb-admin-section').forEach(sec => {
+                const text = sec.innerText.toLowerCase();
+                const matches = text.includes(cleanQ);
+                if (matches) {
+                    sec.classList.remove('hidden-by-filter');
+                    matchCount++;
+                } else {
+                    sec.classList.add('hidden-by-filter');
+                }
+            });
+
+            if (counter) {
+                counter.style.display = 'inline-block';
+                counter.textContent = matchCount > 0 ? `${matchCount} sección(es) encontrada(s)` : 'Sin resultados';
+            }
+        };
+
+        window.clearCBAdminSearch = function() {
+            const input = document.getElementById('cb-admin-search');
+            if (input) input.value = '';
+            filterCBAdminSearch('');
+        };
+
+        window.copyEmojiToClipboard = function(emojiStr, btnEl) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(emojiStr);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = emojiStr;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+                const input = document.activeElement;
+                const start = input.selectionStart || 0;
+                const end = input.selectionEnd || 0;
+                const val = input.value;
+                input.value = val.substring(0, start) + emojiStr + val.substring(end);
+                input.selectionStart = input.selectionEnd = start + emojiStr.length;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            const toast = document.getElementById('cb-emoji-toast');
+            if (toast) {
+                toast.textContent = '¡Emoji ' + emojiStr + ' copiado al portapapeles!';
+                toast.style.opacity = '1';
+                setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+            }
+            if (btnEl) {
+                btnEl.style.borderColor = '#25D366';
+                btnEl.style.transform = 'scale(1.2)';
+                setTimeout(() => {
+                    btnEl.style.borderColor = '#282840';
+                    btnEl.style.transform = 'scale(1)';
+                }, 200);
+            }
+        };
+
+        window.addWaChipRow = function() {
+            const container = document.getElementById('cb-wa-chips-container');
+            if (!container) return;
+            const idx = Date.now();
+            const row = document.createElement('div');
+            row.className = 'cb-wa-chip-row';
+            row.style.cssText = 'display:flex; gap:10px; align-items:center; background:#141424; border:1px solid #282844; padding:10px; border-radius:8px;';
+            row.innerHTML = `
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto del Badge / Chip (con emoji)</label>
+                    <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][${idx}][label]" value="" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                </div>
+                <div style="flex:2;">
+                    <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto explicativo / mensaje al hacer clic</label>
+                    <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][${idx}][msg]" value="" placeholder="ej: ¡Hola! Quisiera consultar..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                </div>
+                <button type="button" onclick="this.closest('.cb-wa-chip-row').remove();" style="background:#ef4444; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:12px; height:34px; align-self:flex-end;" title="Eliminar este badge">🗑️</button>
+            `;
+            container.appendChild(row);
+        };
+
+        // ── JS Menú Interactivo de Orden de Productos (Drag & Drop) ──
+        (function() {
+            let allProductsData = <?php echo json_encode($products_js_data); ?>;
+            let savedOrdersMap = <?php echo json_encode($custom_product_orders); ?>;
+            let currentCategory = 'all';
+
+            window.selectOrderCategory = function(catSlug, btnEl) {
+                currentCategory = catSlug;
+                document.querySelectorAll('.cb-order-cat-btn').forEach(b => b.classList.remove('active'));
+                if (btnEl) btnEl.classList.add('active');
+                renderProductOrderGrid();
+            };
+
+            window.renderProductOrderGrid = function() {
+                const grid = document.getElementById('cb-product-order-grid');
+                if (!grid) return;
+
+                let categoryProducts = allProductsData.filter(p => {
+                    if (currentCategory === 'all') return true;
+                    return p.categories && p.categories.includes(currentCategory);
+                });
+
+                let orderIds = savedOrdersMap[currentCategory] || [];
+                if (orderIds && orderIds.length > 0) {
+                    let orderMap = {};
+                    orderIds.forEach((id, idx) => { orderMap[id] = idx; });
+                    categoryProducts.sort((a, b) => {
+                        let posA = orderMap[a.id] !== undefined ? orderMap[a.id] : 999999;
+                        let posB = orderMap[b.id] !== undefined ? orderMap[b.id] : 999999;
+                        if (posA === posB) return a.menu_order - b.menu_order;
+                        return posA - posB;
+                    });
+                }
+
+                grid.innerHTML = '';
+                if (categoryProducts.length === 0) {
+                    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #777; padding: 40px;">No hay prendas publicadas en esta categoría.</div>';
+                    return;
+                }
+
+                categoryProducts.forEach((p, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'cb-order-card';
+                    card.draggable = true;
+                    card.dataset.productId = p.id;
+
+                    const imgSrc = p.image || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23555" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+
+                    card.innerHTML = `
+                        <span class="cb-order-card-badge">#${idx + 1}</span>
+                        <span class="cb-order-card-drag-handle" title="Arrastrar para mover">⠿</span>
+                        <input type="hidden" name="koux_wc_sync_options[catalogo_beta_product_order][${currentCategory}][]" value="${p.id}">
+                        <div class="cb-order-card-img-frame">
+                            <img src="${imgSrc}" alt="${p.title}" loading="lazy">
+                        </div>
+                        <div class="cb-order-card-title" title="${p.title}">${p.title}</div>
+                        <div class="cb-order-card-meta">
+                            <span class="cb-order-card-price">${p.price_formatted}</span>
+                        </div>
+                        <div class="cb-order-card-controls">
+                            <button type="button" class="cb-order-btn" onclick="moveCard(this, 'first')" title="Mover al inicio">⏮</button>
+                            <button type="button" class="cb-order-btn" onclick="moveCard(this, 'prev')" title="Mover izquierda / arriba">◀</button>
+                            <button type="button" class="cb-order-btn" onclick="moveCard(this, 'next')" title="Mover derecha / abajo">▶</button>
+                            <button type="button" class="cb-order-btn" onclick="moveCard(this, 'last')" title="Mover al final">⏭</button>
+                        </div>
+                    `;
+
+                    card.addEventListener('dragstart', handleDragStart);
+                    card.addEventListener('dragover', handleDragOver);
+                    card.addEventListener('dragleave', handleDragLeave);
+                    card.addEventListener('drop', handleDrop);
+                    card.addEventListener('dragend', handleDragEnd);
+
+                    grid.appendChild(card);
+                });
+            };
+
+            window.moveCard = function(btn, direction) {
+                const card = btn.closest('.cb-order-card');
+                const grid = card.parentNode;
+                const cards = Array.from(grid.querySelectorAll('.cb-order-card'));
+                const index = cards.indexOf(card);
+
+                if (direction === 'prev' && index > 0) {
+                    grid.insertBefore(card, cards[index - 1]);
+                } else if (direction === 'next' && index < cards.length - 1) {
+                    grid.insertBefore(cards[index + 1], card);
+                } else if (direction === 'first' && index > 0) {
+                    grid.insertBefore(card, cards[0]);
+                } else if (direction === 'last' && index < cards.length - 1) {
+                    grid.appendChild(card);
+                }
+                updateOrderBadges();
+            };
+
+            window.resetCurrentCategoryOrder = function() {
+                if (confirm('¿Restablecer el orden de prendas en esta categoría?')) {
+                    savedOrdersMap[currentCategory] = [];
+                    renderProductOrderGrid();
+                }
+            };
+
+            function updateOrderBadges() {
+                const grid = document.getElementById('cb-product-order-grid');
+                if (!grid) return;
+                const cards = grid.querySelectorAll('.cb-order-card');
+                cards.forEach((c, i) => {
+                    const badge = c.querySelector('.cb-order-card-badge');
+                    if (badge) badge.textContent = '#' + (i + 1);
+                });
+            }
+
+            let draggedCard = null;
+
+            function handleDragStart(e) {
+                draggedCard = this;
+                this.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', this.dataset.productId);
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (this !== draggedCard) {
+                    this.classList.add('drag-over');
+                }
+            }
+
+            function handleDragLeave() {
+                this.classList.remove('drag-over');
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+                if (draggedCard && this !== draggedCard) {
+                    const grid = this.parentNode;
+                    const cards = Array.from(grid.querySelectorAll('.cb-order-card'));
+                    const draggedIdx = cards.indexOf(draggedCard);
+                    const targetIdx = cards.indexOf(this);
+
+                    if (draggedIdx < targetIdx) {
+                        grid.insertBefore(draggedCard, this.nextSibling);
+                    } else {
+                        grid.insertBefore(draggedCard, this);
+                    }
+                    updateOrderBadges();
+                }
+            }
+
+            function handleDragEnd() {
+                this.classList.remove('dragging');
+                document.querySelectorAll('.cb-order-card').forEach(c => c.classList.remove('drag-over'));
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                renderProductOrderGrid();
+            });
+            if (document.readyState !== 'loading') {
+                renderProductOrderGrid();
+            }
+        })();
 
         // Init observer y preview en load
         document.addEventListener('DOMContentLoaded', () => {
