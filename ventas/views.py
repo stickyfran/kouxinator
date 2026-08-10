@@ -4612,8 +4612,12 @@ def cliente_detail(request, pk):
         for cv in ComprobanteVenta.objects.filter(pedido_id__in=pedido_pks).select_related('jurisdiccion'):
             comprobantes_map[cv.pedido_id] = cv
 
-    paginator = Paginator(list(pedidos_qs), 20)
-    page = paginator.get_page(request.GET.get('page', 1))
+    is_print = request.GET.get('print') == '1'
+    if is_print:
+        pedidos_list = list(pedidos_qs)
+    else:
+        paginator = Paginator(list(pedidos_qs), 20)
+        pedidos_list = paginator.get_page(request.GET.get('page', 1))
 
     # Historial de pagos cronológico
     historial_pagos = PagoPedido.objects.filter(
@@ -4629,7 +4633,8 @@ def cliente_detail(request, pk):
 
     return render(request, 'ventas/cliente_detail.html', {
         'cliente': cliente,
-        'pedidos': page,
+        'pedidos': pedidos_list,
+        'is_print_mode': is_print,
         'comprobantes_map': comprobantes_map,
         'total_vendido': total_vendido,
         'total_pedidos': total_pedidos,

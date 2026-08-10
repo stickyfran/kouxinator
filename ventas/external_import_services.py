@@ -5,6 +5,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
@@ -428,6 +429,7 @@ def import_woocommerce_order(
             external_id=oid,
             pedido=pedido,
         )
+        cache.delete('woo_pending_count')
 
     return pedido, warnings
 

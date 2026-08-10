@@ -171,7 +171,7 @@ def woocommerce_orders_list(request):
     )
 
     rows = []
-    badge_counts = {'pending': 0, 'processing': 0, 'completed': 0, 'imported': 0}
+    badge_counts = {'pending': 0, 'processing': 0, 'completed': 0, 'imported': 0, 'cancelled': 0}
     for o in orders:
         oid = str(o.get('id', ''))
         already = oid in vinculos or oid in ignored_ids
@@ -196,6 +196,8 @@ def woocommerce_orders_list(request):
             badge_counts['completed'] += 1
         elif status_w == 'processing':
             badge_counts['processing'] += 1
+        elif status_w in ('cancelled', 'refunded', 'failed', 'trash'):
+            badge_counts['cancelled'] += 1
         else:
             badge_counts['pending'] += 1
 
@@ -301,7 +303,7 @@ def woocommerce_bulk_action(request):
                 continue
 
         # Ocultar de la lista local (sin crear Pedido)
-        PedidoExternoIgnorado.objects.create(
+        PedidoExternoIgnorado.objects.get_or_create(
             source=PedidoExternoIgnorado.SOURCE_WOOCOMMERCE,
             external_id=oid_str,
         )
@@ -315,6 +317,7 @@ def woocommerce_bulk_action(request):
     label = status_labels.get(action_type, 'Procesado')
 
     if marcados:
+        cache.delete('woo_pending_count')
         messages.success(
             request,
             f'{marcados} pedido(s) marcado(s) como {label} en WooCommerce. '
@@ -748,8 +751,11 @@ def woo_pending_count_api(request):
         ).values_list('external_id', flat=True))
 
         total = sum(
-            1 for oid in woo_order_ids
-            if oid not in imported_ids and oid not in ignored_ids
+            1 for o in orders
+            if str(o.get('id', ''))
+            and str(o.get('id', '')) not in imported_ids
+            and str(o.get('id', '')) not in ignored_ids
+            and (o.get('status') or '').strip().lower() not in ('cancelled', 'completed', 'refunded', 'failed', 'trash')
         )
     except Exception:
         pass

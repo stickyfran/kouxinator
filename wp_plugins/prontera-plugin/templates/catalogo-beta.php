@@ -113,6 +113,12 @@ $hdr_btn_dt      = $cb_opts['catalogo_beta_header_button_style_dt'] ?? 'minimal'
 $hdr_align_dt    = $cb_opts['catalogo_beta_header_align_dt'] ?? 'left';
 $pills_autocollapse_dt = !empty($cb_opts['catalogo_beta_pills_autocollapse_desktop']);
 
+$hdr_layout       = $cb_opts['catalogo_beta_header_layout'] ?? 'left_logo';
+$hdr_topbar_on    = !empty($cb_opts['catalogo_beta_header_topbar_enabled']);
+$hdr_topbar_text  = $cb_opts['catalogo_beta_header_topbar_text'] ?? '🚀 Envíos a todo el país | 6 Cuotas Sin Interés';
+$hdr_hover_img    = $cb_opts['catalogo_beta_header_hover_image'] ?? '';
+$menu_hover_eff   = $cb_opts['catalogo_beta_menu_hover_effect'] ?? 'none';
+
 $logo_glow_enabled   = !empty($cb_opts['catalogo_beta_logo_glow_enabled']);
 $logo_glow_hover     = !empty($cb_opts['catalogo_beta_logo_glow_hover']);
 $logo_glow_active    = !empty($cb_opts['catalogo_beta_logo_glow_active']);
@@ -402,6 +408,116 @@ $gfont_query = implode('&family=', $gfont_queries);
             border-bottom: 1px solid var(--cb-header-border-color) !important;
             box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6) !important;
         }
+
+        /* ─── Header Hover Effect (Imagen / Fondo) ────────────────────────── */
+        #cb-header:hover {
+            <?php if (!empty($hdr_hover_img)): ?>
+                background: url('<?php echo esc_url($hdr_hover_img); ?>') center/cover no-repeat !important;
+            <?php else: ?>
+                backdrop-filter: blur(calc(var(--cb-header-blur-static, 16px) * 1.5)) !important;
+                -webkit-backdrop-filter: blur(calc(var(--cb-header-blur-static, 16px) * 1.5)) !important;
+            <?php endif; ?>
+            transition: background 0.4s ease, backdrop-filter 0.4s ease;
+        }
+
+        /* ─── Disposiciones de Header Desktop ────────────────────────────────── */
+        @media (min-width: 769px) {
+            /* 1. Center Logo Split */
+            #cb-header.cb-layout-center_logo_split {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+            }
+            #cb-header.cb-layout-center_logo_split #cb-logo {
+                order: 2 !important;
+                margin: 0 auto !important;
+            }
+            #cb-header.cb-layout-center_logo_split #cb-logo-sep {
+                display: none !important;
+            }
+            #cb-header.cb-layout-center_logo_split #cb-categories {
+                order: 1 !important;
+                flex: 1 !important;
+                justify-content: center !important;
+            }
+            #cb-header.cb-layout-center_logo_split #cb-cart {
+                order: 3 !important;
+            }
+
+            /* 2. Center Logo Below */
+            #cb-header.cb-layout-center_logo_below {
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                align-items: center !important;
+                gap: 8px !important;
+                padding-top: 10px !important;
+                padding-bottom: 10px !important;
+                height: auto !important;
+                min-height: var(--cb-header-h-dt) !important;
+            }
+            #cb-header.cb-layout-center_logo_below #cb-logo {
+                margin: 0 auto !important;
+            }
+            #cb-header.cb-layout-center_logo_below #cb-logo-sep {
+                display: none !important;
+            }
+            #cb-header.cb-layout-center_logo_below #cb-categories {
+                justify-content: center !important;
+                width: 100% !important;
+            }
+            #cb-header.cb-layout-center_logo_below #cb-cart {
+                position: absolute !important;
+                right: var(--cb-header-px-dt) !important;
+                top: 16px !important;
+            }
+
+            /* 3. Right Logo */
+            #cb-header.cb-layout-right_logo {
+                flex-direction: row-reverse !important;
+            }
+            #cb-header.cb-layout-right_logo #cb-categories {
+                justify-content: flex-end !important;
+            }
+        }
+
+        /* ─── Top Bar Promocional (Double Header) ────────────────────────── */
+        .cb-header-topbar {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--cb-text);
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            padding: 6px 16px;
+            letter-spacing: 0.04em;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            position: relative;
+            z-index: 1001;
+            box-sizing: border-box;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        /* ─── Efectos Hover de Menú (Píldoras) ───────────────────────────── */
+        /* 1. Scale */
+        #cb-header.cb-menu-hover-scale .cb-cat-pill {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s, color 0.2s, box-shadow 0.2s !important;
+        }
+        #cb-header.cb-menu-hover-scale .cb-cat-pill:hover {
+            transform: scale(1.16) !important;
+            z-index: 10 !important;
+        }
+
+        /* 2. Gravitational */
+        #cb-header.cb-menu-hover-gravitational #cb-categories {
+            perspective: 1000px;
+        }
+        #cb-header.cb-menu-hover-gravitational .cb-cat-pill {
+            transition: transform 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+            will-change: transform;
+        }
+
         #cb-catalog {
             height: 100vh;
             height: 100dvh;
@@ -4016,8 +4132,14 @@ $gfont_query = implode('&family=', $gfont_queries);
 
 <div id="cb-app">
 
+    <?php if ($hdr_topbar_on || $hdr_layout === 'double_header'): ?>
+    <div class="cb-header-topbar">
+        <?php echo esc_html($hdr_topbar_text); ?>
+    </div>
+    <?php endif; ?>
+
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
-    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn_dt); ?>">
+    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn_dt); ?> cb-layout-<?php echo esc_attr($hdr_layout); ?> cb-menu-hover-<?php echo esc_attr($menu_hover_eff); ?>">
         <div id="cb-logo" class="<?php echo $logo_merge ? 'has-merge' : ''; ?>">
             <a href="#" id="cb-logo-link" title="Ver Página de Inicio (Portada)">
                 <span class="cb-logo-text"><?php bloginfo('name'); ?></span>
@@ -7442,6 +7564,41 @@ $gfont_query = implode('&family=', $gfont_queries);
     <span class="cb-contact-float-text"><?php echo esc_html($contact_float_text); ?></span>
 </button>
 <?php endif; ?>
+
+<script>
+/* JS Efecto Gravitacional para Píldoras del Menú (Prontera SPA) */
+(function() {
+    var nav = document.getElementById('cb-categories');
+    if (!nav || !document.querySelector('#cb-header.cb-menu-hover-gravitational')) return;
+
+    var pills = nav.querySelectorAll('.cb-cat-pill');
+    nav.addEventListener('mousemove', function(e) {
+        var mouseX = e.clientX;
+        pills.forEach(function(pill) {
+            var rect = pill.getBoundingClientRect();
+            var pillCenter = rect.left + rect.width / 2;
+            var dist = Math.abs(mouseX - pillCenter);
+            var maxDist = 160;
+            if (dist < maxDist) {
+                var factor = 1 - (dist / maxDist);
+                var scale = 1 + (factor * 0.28);
+                pill.style.transform = 'scale(' + scale + ') translateY(' + (-factor * 3) + 'px)';
+                pill.style.zIndex = Math.round(factor * 10) + 1;
+            } else {
+                pill.style.transform = 'scale(1) translateY(0)';
+                pill.style.zIndex = '1';
+            }
+        });
+    });
+
+    nav.addEventListener('mouseleave', function() {
+        pills.forEach(function(pill) {
+            pill.style.transform = 'scale(1) translateY(0)';
+            pill.style.zIndex = '1';
+        });
+    });
+})();
+</script>
 
 </body>
 </html>

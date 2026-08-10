@@ -345,6 +345,11 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_intro_mode_desktop'    => 'slide_down',
             'catalogo_beta_intro_mode_mobile'     => 'slide_down',
             // Configuración del Header (Desktop & Mobile)
+            'catalogo_beta_header_layout'          => 'left_logo',
+            'catalogo_beta_header_topbar_enabled'  => false,
+            'catalogo_beta_header_topbar_text'     => '🚀 Envíos a todo el país | 6 Cuotas Sin Interés',
+            'catalogo_beta_header_hover_image'     => '',
+            'catalogo_beta_menu_hover_effect'      => 'none',
             'catalogo_beta_header_height_desktop'       => 140,
             'catalogo_beta_header_height_mobile'        => 52,
             'catalogo_beta_header_padding_x_dt'         => 32,
@@ -631,6 +636,14 @@ class Koux_Catalogo_Beta {
         $aligns_dt = ['left', 'center', 'right'];
         $clean['catalogo_beta_header_align_dt'] = in_array($opts['catalogo_beta_header_align_dt'] ?? '', $aligns_dt, true) ? $opts['catalogo_beta_header_align_dt'] : 'left';
         $clean['catalogo_beta_pills_autocollapse_desktop'] = $bool_val('catalogo_beta_pills_autocollapse_desktop');
+
+        $layouts = ['left_logo', 'center_logo_split', 'center_logo_below', 'right_logo', 'double_header'];
+        $clean['catalogo_beta_header_layout']         = in_array($opts['catalogo_beta_header_layout'] ?? '', $layouts, true) ? $opts['catalogo_beta_header_layout'] : 'left_logo';
+        $clean['catalogo_beta_header_topbar_enabled'] = $bool_val('catalogo_beta_header_topbar_enabled');
+        $clean['catalogo_beta_header_topbar_text']    = sanitize_text_field($opts['catalogo_beta_header_topbar_text'] ?? '🚀 Envíos a todo el país | 6 Cuotas Sin Interés');
+        $clean['catalogo_beta_header_hover_image']    = esc_url_raw($opts['catalogo_beta_header_hover_image'] ?? '');
+        $menu_effects = ['none', 'scale', 'gravitational'];
+        $clean['catalogo_beta_menu_hover_effect']     = in_array($opts['catalogo_beta_menu_hover_effect'] ?? '', $menu_effects, true) ? $opts['catalogo_beta_menu_hover_effect'] : 'none';
 
         // Modo de Activación
         $mode = $opts['catalogo_beta_mode'] ?? 'test';
@@ -2850,6 +2863,111 @@ class Koux_Catalogo_Beta {
                     <h4 style="color:#c9a84c; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; margin:16px 0 10px; border-bottom:1px dashed #2a2a44; padding-bottom:6px;">
                         🖥️ Ajustes Desktop (Pantallas > 640px)
                     </h4>
+
+                    <!-- Sub-sección Disposición Estructural & Visual Cards -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.05);">
+                        <h5 style="margin: 0 0 10px 0; font-size: 13px; color: #00d4aa; text-transform: uppercase; letter-spacing: 0.05em;">📐 Disposición Estructural del Header & Visual Cards</h5>
+                        
+                        <input type="hidden" id="cb_hdr_layout_input" name="prontera_spa_options[catalogo_beta_header_layout]" value="<?php echo esc_attr($d['catalogo_beta_header_layout'] ?? 'left_logo'); ?>">
+                        <input type="hidden" id="cb_menu_hover_input" name="prontera_spa_options[catalogo_beta_menu_hover_effect]" value="<?php echo esc_attr($d['catalogo_beta_menu_hover_effect'] ?? 'none'); ?>">
+
+                        <div style="margin-bottom: 16px;">
+                            <label style="color:#94a3b8; font-size:11px; font-weight:700; text-transform:uppercase; display:block; margin-bottom:10px;">Seleccioná la disposición del Header (Desktop):</label>
+                            
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
+                                <?php
+                                $layouts_list = [
+                                    'left_logo'          => ['title' => 'Logo Izq / Menú Der', 'desc' => 'Predeterminado clásico', 'icon' => '🏷️ ⋯ 🛒'],
+                                    'center_logo_split'  => ['title' => 'Logo Centro / Dividido', 'desc' => 'Menú a ambos lados', 'icon' => '⋯ 🏷️ 🛒'],
+                                    'center_logo_below'  => ['title' => 'Logo Centro / Abajo', 'desc' => 'Doble nivel vertical', 'icon' => '🏷️<br>⋯ ⋯'],
+                                    'right_logo'         => ['title' => 'Logo Der / Menú Izq', 'desc' => 'Inverso vanguardista', 'icon' => '🛒 ⋯ 🏷️'],
+                                    'double_header'      => ['title' => 'Double Header', 'desc' => 'Top Bar Promocional + Main', 'icon' => '📢 TopBar<br>🏷️ ⋯ 🛒'],
+                                ];
+                                $curr_layout = $d['catalogo_beta_header_layout'] ?? 'left_logo';
+                                foreach ($layouts_list as $l_key => $l_info):
+                                    $is_sel = ($curr_layout === $l_key);
+                                ?>
+                                <div class="cb-hdr-card <?php echo $is_sel ? 'selected' : ''; ?>" onclick="setCBHeaderLayout('<?php echo $l_key; ?>', this)" style="background: <?php echo $is_sel ? 'rgba(0, 212, 170, 0.12)' : '#16182c'; ?>; border: 1px solid <?php echo $is_sel ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; border-radius: 10px; padding: 12px; cursor: pointer; text-align: center; transition: all 0.2s ease;">
+                                    <div style="font-size: 18px; margin-bottom: 6px;"><?php echo $l_info['icon']; ?></div>
+                                    <div style="font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 2px;"><?php echo esc_html($l_info['title']); ?></div>
+                                    <div style="font-size: 10px; color: #94a3b8;"><?php echo esc_html($l_info['desc']); ?></div>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <!-- Top Bar Promocional -->
+                        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.08);">
+                            <h5 style="margin: 0 0 10px 0; font-size: 12px; color: #fff;">Top Bar Promocional (Utility Bar)</h5>
+                            <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+                                <label class="cb-toggle">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_topbar_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_header_topbar_enabled'])); ?>>
+                                    <span class="cb-toggle-slider"></span>
+                                </label>
+                                <span class="cb-toggle-label">Activar Top Bar Promocional en Header</span>
+                                
+                                <input type="text" name="prontera_spa_options[catalogo_beta_header_topbar_text]" value="<?php echo esc_attr($d['catalogo_beta_header_topbar_text'] ?? '🚀 Envíos a todo el país | 6 Cuotas Sin Interés'); ?>" placeholder="Texto de la barra superior..." style="flex: 1; min-width: 240px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fondo e Imagen en Hover para Header Plegado -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.05);">
+                        <h5 style="margin: 0 0 6px 0; font-size: 13px; color: #fff;">Fondo e Imagen en Hover (Header Sticky / Plegado)</h5>
+                        <p style="color:#aaa; font-size:11px; margin-bottom:10px;">Configurá una imagen o textura de fondo que se revelará suavemente al pasar el mouse por el header en estado plegado. Si se deja vacío, utilizará el color predeterminado o desenfoque glassmorphism como fallback.</p>
+                        <div class="cb-admin-field">
+                            <label>URL de Imagen de Fondo para Hover (Opcional)</label>
+                            <input type="url" name="prontera_spa_options[catalogo_beta_header_hover_image]" value="<?php echo esc_url($d['catalogo_beta_header_hover_image'] ?? ''); ?>" placeholder="https://..." style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <!-- Efectos Hover en Píldoras del Menú (Visual Cards) -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.05);">
+                        <h5 style="margin: 0 0 10px 0; font-size: 13px; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.05em;">🧲 Efectos de Animación Hover en Botones del Menú</h5>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                            <?php
+                            $effects_list = [
+                                'none'          => ['title' => 'Sin Animación Especial', 'desc' => 'Estándar minimalista (Default)', 'icon' => '⏹️'],
+                                'scale'         => ['title' => 'Escala Magnética Simple', 'desc' => 'El botón se agranda al señalarlo', 'icon' => '🔍'],
+                                'gravitational' => ['title' => 'Efecto Gravitacional', 'desc' => 'Estilo Dock macOS (Afecta vecinos)', 'icon' => '🧲'],
+                            ];
+                            $curr_effect = $d['catalogo_beta_menu_hover_effect'] ?? 'none';
+                            foreach ($effects_list as $e_key => $e_info):
+                                $is_e_sel = ($curr_effect === $e_key);
+                            ?>
+                            <div class="cb-menu-card <?php echo $is_e_sel ? 'selected' : ''; ?>" onclick="setCBMenuHoverEffect('<?php echo $e_key; ?>', this)" style="background: <?php echo $is_e_sel ? 'rgba(59, 130, 246, 0.15)' : '#16182c'; ?>; border: 1px solid <?php echo $is_e_sel ? '#3b82f6' : 'rgba(255,255,255,0.08)'; ?>; border-radius: 10px; padding: 12px; cursor: pointer; text-align: center; transition: all 0.2s ease;">
+                                <div style="font-size: 18px; margin-bottom: 6px;"><?php echo $e_info['icon']; ?></div>
+                                <div style="font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 2px;"><?php echo esc_html($e_info['title']); ?></div>
+                                <div style="font-size: 10px; color: #94a3b8;"><?php echo esc_html($e_info['desc']); ?></div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <script>
+                    function setCBHeaderLayout(val, el) {
+                        document.getElementById('cb_hdr_layout_input').value = val;
+                        document.querySelectorAll('.cb-hdr-card').forEach(function(c) {
+                            c.style.background = '#16182c';
+                            c.style.borderColor = 'rgba(255,255,255,0.08)';
+                        });
+                        el.style.background = 'rgba(0, 212, 170, 0.12)';
+                        el.style.borderColor = '#00d4aa';
+                        if (typeof updateCBPreview === 'function') updateCBPreview();
+                    }
+
+                    function setCBMenuHoverEffect(val, el) {
+                        document.getElementById('cb_menu_hover_input').value = val;
+                        document.querySelectorAll('.cb-menu-card').forEach(function(c) {
+                            c.style.background = '#16182c';
+                            c.style.borderColor = 'rgba(255,255,255,0.08)';
+                        });
+                        el.style.background = 'rgba(59, 130, 246, 0.15)';
+                        el.style.borderColor = '#3b82f6';
+                        if (typeof updateCBPreview === 'function') updateCBPreview();
+                    }
+                    </script>
                     
                     <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.05);">
                         <h5 style="margin: 0 0 12px 0; font-size: 13px; color: #fff;">Estructura y Dimensiones</h5>
