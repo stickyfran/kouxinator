@@ -32,16 +32,18 @@
                         <th class="px-4 py-3 text-left">Producto</th>
                         <th class="px-4 py-3 text-center">Talle</th>
                         <th class="px-4 py-3 text-center">Color</th>
+                        <th class="px-4 py-3 text-center">Estado / Producción</th>
                         <th class="px-4 py-3 text-right">Precio</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for item in items_disponibles %}
-                    <tr class="hover:bg-slate-50 transition item-row">
+                    <tr class="hover:bg-slate-50 transition item-row {% if item.en_produccion %}bg-amber-50/30{% endif %}">
                         <td class="px-4 py-3 text-center">
                             <input type="checkbox" name="items" value="{{ item.detalle.pk }}"
-                                   class="item-check rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                   data-precio="{{ item.detalle.precio_final_cobrado }}">
+                                   class="item-check rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                                   data-precio="{{ item.detalle.precio_final_cobrado }}"
+                                   {% if not item.puede_entregar %}disabled title="Esta prenda está en producción ({{ item.estado_display }}) y no se puede entregar hasta ingresar a stock."{% endif %}>
                         </td>
                         <td class="px-4 py-3">
                             <a href="{% url 'ventas:pedido_detail' item.pedido.pk %}" class="text-indigo-600 hover:text-indigo-800 font-mono font-semibold text-xs" target="_blank">
@@ -64,13 +66,24 @@
                         <td class="px-4 py-3 text-center text-xs text-slate-600">
                             {% if item.detalle.unidad_fisica and item.detalle.unidad_fisica.modelo %}{{ item.detalle.unidad_fisica.modelo.color }}{% else %}—{% endif %}
                         </td>
+                        <td class="px-4 py-3 text-center">
+                            {% if item.en_produccion %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300" title="Prenda en producción">
+                                <i class="fas fa-hammer mr-1 text-[10px]"></i>{{ item.estado_display }}
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <i class="fas fa-check-circle mr-1 text-[10px]"></i>En Stock
+                            </span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3 text-right font-bold text-emerald-700">${{ item.detalle.precio_final_cobrado|pesos }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
                 <tfoot class="bg-slate-50 border-t border-slate-200">
                     <tr>
-                        <td colspan="5" class="px-4 py-3 text-right font-bold text-slate-700">Total seleccionado:</td>
+                        <td colspan="6" class="px-4 py-3 text-right font-bold text-slate-700">Total seleccionado:</td>
                         <td class="px-4 py-3 text-right font-bold text-lg text-emerald-700" id="total-seleccionado">$0</td>
                     </tr>
                 </tfoot>
@@ -203,7 +216,11 @@
 
     if (selectAll) {
         selectAll.addEventListener('change', function() {
-            checks.forEach(function(cb) { cb.checked = selectAll.checked; });
+            checks.forEach(function(cb) {
+                if (!cb.disabled) {
+                    cb.checked = selectAll.checked;
+                }
+            });
             updateTotal();
         });
     }

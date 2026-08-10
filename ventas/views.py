@@ -4709,9 +4709,21 @@ def remito_mayorista_crear(request, cliente_pk):
                 continue
             ya_entregado = det.entregas_remito.exists()
             if not ya_entregado:
+                u = det.unidad_fisica
+                en_produccion = False
+                estado_display = 'En Stock'
+                puede_entregar = True
+                if u and u.estado_produccion != 'STOCK':
+                    en_produccion = True
+                    puede_entregar = False
+                    estado_display = u.get_estado_produccion_display()
+
                 items_disponibles.append({
                     'detalle': det,
                     'pedido': p,
+                    'en_produccion': en_produccion,
+                    'estado_display': estado_display,
+                    'puede_entregar': puede_entregar,
                 })
 
     # Saldo a favor del cliente
@@ -4741,6 +4753,23 @@ def remito_mayorista_crear(request, cliente_pk):
             monto_pago = Decimal(monto_pago_str) if monto_pago_str else Decimal('0')
         except (ValueError, InvalidOperation):
             monto_pago = Decimal('0')
+
+        if selected_ids:
+            # Salvaguarda: Verificar que ninguna de las prendas seleccionadas esté aún en producción
+            detalles_val = DetallePedido.objects.filter(
+                pk__in=selected_ids, pedido__cliente=cliente, is_deleted=False
+            ).select_related('unidad_fisica', 'unidad_fisica__modelo')
+
+            for det in detalles_val:
+                u = det.unidad_fisica
+                if u and u.estado_produccion != 'STOCK':
+                    modelo_nombre = u.modelo.nombre if u.modelo else (det.descripcion or 'Prenda')
+                    messages.error(
+                        request,
+                        f'No se puede generar el remito: La prenda #{u.pk} ({modelo_nombre}) está en estado '
+                        f'"{u.get_estado_produccion_display()}" y aún no ha ingresado a Stock.'
+                    )
+                    return redirect('ventas:remito_mayorista_crear', cliente_pk=cliente_pk)
 
         if not selected_ids:
             saldo_aplicar = Decimal('0')
@@ -4949,37 +4978,59 @@ def remito_mayorista_anular(request, pk):
             pagos_qs.delete()
 
         # 2) Revertir cada unidad entregada
+        pedidos_afectados = set()
         for detalle_remito in remito.items.select_related(
             'detalle_pedido__unidad_fisica',
             'detalle_pedido__pedido__cliente__deposito',
         ).all():
             det = detalle_remito.detalle_pedido
+            if det and det.pedido_id:
+                pedidos_afectados.add(det.pedido_id)
             if not det.unidad_fisica_id:
                 continue
             u = det.unidad_fisica
             antes_u = None
 
-            # Restaurar estado a STOCK
+            # Restaurar estado anterior desde el historial
             if u.estado_produccion == 'VENDIDO':
                 antes_u = snapshot(u)
-                u.estado_produccion = 'STOCK'
                 u.fecha_vendido = None
 
-            # Volver al depósito del mayorista si corresponde
-            if cliente.deposito_id and u.deposito_id != cliente.deposito_id:
-                if antes_u is None:
-                    antes_u = snapshot(u)
-                u.deposito = cliente.deposito
-                DepositoMovimiento.objects.create(
-                    deposito=cliente.deposito,
-                    unidad_fisica=u,
-                    tipo_movimiento='ENTRADA',
-                    usuario=request.user,
-                    notas=f'Revertido — Anulación Remito #{remito.pk}',
-                )
-            u.save()
-            if antes_u is not None:
+                h_vendido = u.history.filter(estado_produccion='VENDIDO').order_by('history_date').first()
+                h_before = None
+                if h_vendido:
+                    h_before = u.history.filter(history_date__lt=h_vendido.history_date).order_by('-history_date').first()
+
+                if h_before:
+                    u.estado_produccion = h_before.estado_produccion
+                    u.deposito_id = h_before.deposito_id
+                else:
+                    u.estado_produccion = 'STOCK'
+                    if cliente.deposito_id:
+                        u.deposito = cliente.deposito
+
+                if u.deposito_id and cliente.deposito_id and u.deposito_id == cliente.deposito_id:
+                    DepositoMovimiento.objects.create(
+                        deposito=cliente.deposito,
+                        unidad_fisica=u,
+                        tipo_movimiento='ENTRADA',
+                        usuario=request.user,
+                        notas=f'Revertido — Anulación Remito #{remito.pk}',
+                    )
+                u.save()
                 audit_editar(request, u, antes_u)
+
+        # Revertir estado_logistico del Pedido a 'En Producción' si sus unidades volvieron a estar en producción
+        if pedidos_afectados:
+            estado_prod = EstadoPedido.objects.filter(nombre='En Producción').first()
+            if estado_prod:
+                for p_id in pedidos_afectados:
+                    tiene_prod = UnidadFisica.objects.filter(
+                        pedido_id=p_id,
+                        estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION', 'PERSONALIZADA']
+                    ).exists()
+                    if tiene_prod:
+                        Pedido.objects.filter(pk=p_id).update(estado_logistico=estado_prod)
 
         # 3) Eliminar el remito (DetalleRemito se elimina por CASCADE)
         audit_eliminar(request, remito)
