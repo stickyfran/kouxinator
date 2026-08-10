@@ -28,7 +28,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 # ── Path to the local plugin source (relative to this Django project) ──
-PLUGIN_SOURCE_DIR = Path(__file__).resolve().parent.parent / "wp_plugins" / "koux-flexible-woocommerce-price-sync"
+PLUGIN_SOURCE_DIR = Path(__file__).resolve().parent.parent / "wp_plugins" / "koux-flexible-link"
 
 
 class PluginPushError(RuntimeError):
@@ -164,7 +164,14 @@ def _iter_plugin_files(base_dir: Path) -> Iterator[tuple[Path, str]]:
             yield full_path, str(rel_path)
 
 
-def build_plugin_zip(base_dir: Path | None = None) -> tuple[bytes, str]:
+PRONTERA_PLUGIN_SOURCE_DIR = Path(__file__).resolve().parent.parent / "wp_plugins" / "prontera-plugin"
+
+
+def build_plugin_zip(
+    base_dir: Path | None = None,
+    folder_name: str = "koux-flexible-link",
+    main_file_name: str = "koux-flexible-link.php",
+) -> tuple[bytes, str]:
     """Create a ZIP of the plugin files in memory.
 
     Returns:
@@ -185,11 +192,11 @@ def build_plugin_zip(base_dir: Path | None = None) -> tuple[bytes, str]:
     with ZipFile(buf, "w", ZIP_DEFLATED) as zf:
         for full_path, rel_path in _iter_plugin_files(base_dir):
             # Write file into the ZIP with the plugin folder prefix
-            zip_path = f"koux-flexible-woocommerce-price-sync/{rel_path}"
+            zip_path = f"{folder_name}/{rel_path}"
             zf.write(str(full_path), zip_path)
 
             # Detect version from main plugin file
-            if rel_path == "koux-flexible-woocommerce-price-sync.php":
+            if rel_path == main_file_name:
                 content = full_path.read_text("utf-8", errors="replace")
                 for line in content.splitlines():
                     line = line.strip()
@@ -199,11 +206,88 @@ def build_plugin_zip(base_dir: Path | None = None) -> tuple[bytes, str]:
 
     zip_bytes = buf.getvalue()
     logger.info(
-        "Plugin ZIP creado: %.1f KB, versión %s",
+        "Plugin ZIP (%s) creado: %.1f KB, versión %s",
+        folder_name,
         len(zip_bytes) / 1024,
         version,
     )
     return zip_bytes, version
+
+
+def push_prontera_plugin_update(
+    cfg: PluginPushConfig,
+    *,
+    dry_run: bool = False,
+) -> dict:
+    zip_bytes, version = build_plugin_zip(
+        base_dir=PRONTERA_PLUGIN_SOURCE_DIR,
+        folder_name="prontera-plugin",
+        main_file_name="prontera-plugin.php",
+    )
+    zip_b64 = base64.b64encode(zip_bytes).decode("ascii")
+
+    payload = {
+        "plugin_zip_b64": zip_b64,
+        "version": version,
+    }
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+    if dry_run:
+        logger.info(
+            "[DRY RUN] Enviar Prontera Plugin versión %s a %s (%.1f KB)",
+            version,
+            cfg.url,
+            len(zip_bytes) / 1024,
+        )
+        return {
+            "ok": True,
+            "dry_run": True,
+            "version": version,
+            "size_kb": round(len(zip_bytes) / 1024, 1),
+            "url": cfg.url,
+        }
+
+    ts = int(time.time())
+    sig = _sign(ts, body, cfg.api_secret)
+
+    logger.info("Enviando Prontera Plugin versión %s a %s ...", version, cfg.url)
+
+    resp = requests.post(
+        cfg.url,
+        data=body.encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "X-Koux-ApiKey": cfg.api_key,
+            "X-Koux-Timestamp": str(ts),
+            "X-Koux-Signature": sig,
+        },
+        timeout=cfg.timeout_s,
+    )
+
+    if resp.status_code < 200 or resp.status_code >= 300:
+        raise PluginPushError(
+            f"WordPress respondió HTTP {resp.status_code}: {resp.text[:500]}"
+        )
+
+    try:
+        result = resp.json()
+    except Exception as exc:
+        raise PluginPushError(
+            f"WordPress devolvió JSON inválido: {resp.text[:300]}"
+        ) from exc
+
+    if not result.get("ok"):
+        raise PluginPushError(
+            f"WordPress rechazó la actualización: {result.get('message', 'sin mensaje')}"
+        )
+
+    logger.info(
+        "Prontera Plugin actualizado correctamente → versión %s (backup: %s)",
+        result.get("version", "?"),
+        result.get("backup_path", "N/A"),
+    )
+
+    return result
 
 
 def push_plugin_update(

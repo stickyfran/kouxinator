@@ -3442,8 +3442,13 @@ $gfont_query = implode('&family=', $gfont_queries);
             height: var(--cb-arrow-v-size-dt, 18px);
         }
     }
-    .cb-autofaded {
+    .cb-autofaded:not(:hover) {
         opacity: var(--cb-controls-fade-opacity, 0.2) !important;
+    }
+    .cb-autofaded:hover,
+    .cb-scroll-indicator:hover,
+    .cb-edge-arrow:hover {
+        opacity: 1 !important;
     }
     .cb-scroll-indicator svg {
         transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -5152,7 +5157,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         });
     }
 
-    // ─── Control de Scroll Agresivo en Computadora (Mouse Wheel / Trackpad) ───
+    // ─── Control de Scroll por Rueda / Trackpad (Navegación Fila por Fila Estricta) ───
     var wheelAccumulator = 0;
     var wheelLockTimer = null;
     var lastWheelTime = 0;
@@ -5172,6 +5177,11 @@ $gfont_query = implode('&family=', $gfont_queries);
                 return;
             }
 
+            if (isWheelAnimating) {
+                e.preventDefault();
+                return;
+            }
+
             var now = Date.now();
             var dt = now - lastWheelTime;
             lastWheelTime = now;
@@ -5188,30 +5198,19 @@ $gfont_query = implode('&family=', $gfont_queries);
             var absAccum = Math.abs(wheelAccumulator);
             var absDy = Math.abs(dy);
 
-            // Si el scroll de rueda/trackpad es agresivo (impulso rápido o acumulado alto)
-            if (absDy >= 110 || absAccum >= 200) {
+            // Umbral para avanzar estrictamente de a una fila a la vez
+            if (absDy >= 50 || absAccum >= 80) {
                 var rows = catalog.querySelectorAll('.cb-row');
                 if (!rows.length) return;
 
                 var direction = wheelAccumulator > 0 ? 1 : -1;
-                var rowsToAdvance = 1;
-
-                if (absDy >= 380 || absAccum >= 650) {
-                    rowsToAdvance = 4;
-                } else if (absDy >= 240 || absAccum >= 420) {
-                    rowsToAdvance = 3;
-                } else if (absDy >= 110 || absAccum >= 200) {
-                    rowsToAdvance = 2;
-                }
-
                 var currentIdx = state.currentRow || 0;
-                var targetIdx = currentIdx + (direction * rowsToAdvance);
+                var targetIdx = currentIdx + direction;
                 targetIdx = Math.max(0, Math.min(rows.length - 1, targetIdx));
 
                 if (targetIdx !== currentIdx && rows[targetIdx]) {
                     e.preventDefault();
 
-                    if (isWheelAnimating) return;
                     isWheelAnimating = true;
                     wheelAccumulator = 0;
 
@@ -5550,7 +5549,9 @@ $gfont_query = implode('&family=', $gfont_queries);
             if (timer) clearTimeout(timer);
             timer = setTimeout(function() {
                 items.forEach(function(el) {
-                    if (el) el.classList.add('cb-autofaded');
+                    if (el && !el.matches(':hover')) {
+                        el.classList.add('cb-autofaded');
+                    }
                 });
             }, CONTROLS_FADE_DELAY);
         }
@@ -5561,6 +5562,16 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (catalog) {
             catalog.addEventListener('scroll', resetFade, { passive: true });
         }
+
+        ['cb-scroll-indicator', 'cb-edge-prev', 'cb-edge-next'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('mouseenter', function() {
+                    el.classList.remove('cb-autofaded');
+                    resetFade();
+                });
+            }
+        });
 
         resetFade();
     }

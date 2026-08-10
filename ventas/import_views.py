@@ -250,9 +250,15 @@ def woocommerce_order_prefill(request, order_id: int):
 @permiso_required('ventas.crear')
 @require_POST
 def woocommerce_bulk_action(request):
-    """Acción masiva: marca órdenes seleccionadas como ignoradas (no crear Pedido local).
-    Solo afecta la lista de WooCommerce — no toca el resto del sistema."""
+    """Acción sobre órdenes de WooCommerce (masiva o individual).
+    action_type:
+      - 'completed': Marca la orden como 'completed' en WooCommerce y la ignora localmente.
+      - 'cancelled': Marca la orden como 'cancelled' en WooCommerce y la ignora localmente.
+      - 'ignore_local': Solo la oculta localmente sin modificar WooCommerce.
+    """
     order_ids = request.POST.getlist('order_ids')
+    action_type = request.POST.get('action_type', 'completed').strip()
+
     if not order_ids:
         messages.warning(request, 'No seleccionaste ninguna orden.')
         return redirect('ventas:woocommerce_orders')
@@ -287,12 +293,12 @@ def woocommerce_bulk_action(request):
             omitidos += 1
             continue
 
-        try:
-            # Marcar como completado en WooCommerce
-            update_order_status(cfg, int(oid_str), 'completed')
-        except WooError as e:
-            errores.append(f'#{oid_str}: {e}')
-            continue
+        if action_type in ('completed', 'cancelled'):
+            try:
+                update_order_status(cfg, int(oid_str), action_type)
+            except WooError as e:
+                errores.append(f'#{oid_str}: {e}')
+                continue
 
         # Ocultar de la lista local (sin crear Pedido)
         PedidoExternoIgnorado.objects.create(
@@ -301,10 +307,17 @@ def woocommerce_bulk_action(request):
         )
         marcados += 1
 
+    status_labels = {
+        'completed': 'Finalizado (completed)',
+        'cancelled': 'Cancelado (cancelled)',
+        'ignore_local': 'Oculto localmente',
+    }
+    label = status_labels.get(action_type, 'Procesado')
+
     if marcados:
         messages.success(
             request,
-            f'{marcados} pedido(s) marcado(s) como Finalizado en WooCommerce. '
+            f'{marcados} pedido(s) marcado(s) como {label} en WooCommerce. '
             'No aparecerán más en esta lista.',
         )
     if omitidos:

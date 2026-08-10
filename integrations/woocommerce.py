@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass
 from decimal import Decimal
@@ -74,6 +75,36 @@ def _wc_url(cfg: WooConfig, path: str) -> str:
     return f"{cfg.base_url}/wp-json/wc/v3{path}"
 
 
+def _safe_json(resp: requests.Response) -> dict | list:
+    try:
+        return resp.json()
+    except Exception as orig_err:
+        # Check if response text has valid JSON embedded after PHP warnings/notices
+        text = resp.text or ""
+        start_bracket = text.find('[')
+        start_brace = text.find('{')
+
+        start_idx = -1
+        if start_bracket != -1 and start_brace != -1:
+            start_idx = min(start_bracket, start_brace)
+        elif start_bracket != -1:
+            start_idx = start_bracket
+        elif start_brace != -1:
+            start_idx = start_brace
+
+        if start_idx != -1:
+            clean_text = text[start_idx:]
+            try:
+                return json.loads(clean_text)
+            except Exception:
+                pass
+
+        body_preview = text.strip()[:300]
+        raise WooError(
+            f"Respuesta inválida de WooCommerce (HTTP {resp.status_code}, no es JSON): {body_preview or '(cuerpo vacío)'}"
+        ) from orig_err
+
+
 def find_product_by_sku(cfg: WooConfig, sku: str) -> Optional[dict]:
     """
     Busca un producto simple por SKU.
@@ -89,7 +120,7 @@ def find_product_by_sku(cfg: WooConfig, sku: str) -> Optional[dict]:
     resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
     if resp.status_code != 200:
         raise WooError(f"Error buscando SKU {sku}: HTTP {resp.status_code} {resp.text[:200]}")
-    data = resp.json()
+    data = _safe_json(resp)
     if not data:
         return None
     return data[0]
@@ -101,7 +132,7 @@ def update_product_regular_price(cfg: WooConfig, product_id: int, price: Decimal
     resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
     if resp.status_code not in (200, 201):
         raise WooError(f"Error actualizando producto #{product_id}: HTTP {resp.status_code} {resp.text[:200]}")
-    return resp.json()
+    return _safe_json(resp)
 
 
 def list_orders(
@@ -137,7 +168,7 @@ def list_orders(
     resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
     if resp.status_code != 200:
         raise WooError(f"Error listando pedidos WooCommerce: HTTP {resp.status_code} {resp.text[:300]}")
-    data = resp.json()
+    data = _safe_json(resp)
     if not isinstance(data, list):
         raise WooError('Respuesta de pedidos WooCommerce inválida.')
     hdr = {
@@ -153,7 +184,7 @@ def get_order(cfg: WooConfig, order_id: int) -> dict:
     resp = requests.get(url, params=_params_kwargs(cfg)['params'], timeout=cfg.timeout_s, **_auth_kwargs(cfg))
     if resp.status_code != 200:
         raise WooError(f"Error obteniendo pedido #{order_id}: HTTP {resp.status_code} {resp.text[:200]}")
-    return resp.json()
+    return _safe_json(resp)
 
 
 def update_order_status(cfg: WooConfig, order_id: int, status: str) -> dict:
@@ -163,5 +194,5 @@ def update_order_status(cfg: WooConfig, order_id: int, status: str) -> dict:
     resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
     if resp.status_code not in (200, 201):
         raise WooError(f"Error actualizando pedido #{order_id} a '{status}': HTTP {resp.status_code} {resp.text[:200]}")
-    return resp.json()
+    return _safe_json(resp)
 

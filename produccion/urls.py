@@ -113,6 +113,7 @@ urlpatterns = [
     # Ajustes
     path('ajustes/', views.ajustes, name='ajustes'),
     path('ajustes/push-wp-plugin/', views.push_wp_plugin_view, name='push_wp_plugin'),
+    path('ajustes/push-prontera-plugin/', views.push_prontera_plugin_view, name='push_prontera_plugin'),
     path('ajustes/push-wp-theme/', views.push_wp_theme_view, name='push_wp_theme'),
     path('ajustes/costos-masivos/', views.costos_masivos, name='costos_masivos'),
     path('ajustes/edicion-masiva-precios/', views.edicion_masiva_precios, name='edicion_masiva_precios'),

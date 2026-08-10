@@ -44,6 +44,7 @@ from integrations.plugin_push import (
     PluginPushConfig,
     PluginPushError,
     push_plugin_update,
+    push_prontera_plugin_update,
 )
 from integrations.theme_push import (
     ThemePushConfig,
@@ -629,6 +630,31 @@ def push_wp_plugin_view(request):
         )
     except PluginPushError as e:
         messages.error(request, f'Plugin Push: {e}')
+
+    return redirect('produccion:ajustes')
+
+
+@login_required
+@permiso_required('ajustes.editar')
+@require_POST
+def push_prontera_plugin_view(request):
+    """Push the WordPress Prontera plugin from Django settings page."""
+    try:
+        cfg = PluginPushConfig.from_db()
+    except PluginPushError as e:
+        messages.error(request, f'Prontera Plugin Push: {e}')
+        return redirect('produccion:ajustes')
+
+    try:
+        result = push_prontera_plugin_update(cfg)
+        version = result.get('version', '?')
+        backup = result.get('backup_path', 'N/A')
+        messages.success(
+            request,
+            f'Prontera Plugin WP actualizado correctamente. Version: {version}. Backup: {backup}'
+        )
+    except PluginPushError as e:
+        messages.error(request, f'Prontera Plugin Push: {e}')
 
     return redirect('produccion:ajustes')
 
@@ -2541,10 +2567,12 @@ def taller_list(request):
         'pagado_corte', 'fecha_pago_corte',
         'pagado_confeccion', 'fecha_pago_confeccion',
         'notas_medidas',
+        'notas_produccion',
         'es_arreglo',
         'pedido_id',
         'pedido__id',
         'pedido__nombre_comprador',
+        'pedido__notas',
         'pedido__cliente__nombre',
     ).order_by('fecha_creacion'))
     
@@ -2770,10 +2798,12 @@ def taller_detail(request, pk):
             'pagado_corte', 'fecha_pago_corte',
             'pagado_confeccion', 'fecha_pago_confeccion',
             'notas_medidas',
+            'notas_produccion',
             'es_arreglo',
             'pedido_id',
             'pedido__id',
             'pedido__nombre_comprador',
+            'pedido__notas',
             'pedido__cliente__nombre',
         )
         .order_by('fecha_creacion')
@@ -2804,10 +2834,12 @@ def taller_detail(request, pk):
             'modelo_id',
             'modelo__nombre', 'modelo__talle', 'modelo__color',
             'notas_medidas',
+            'notas_produccion',
             'es_arreglo',
             'pedido_id',
             'pedido__id',
             'pedido__nombre_comprador',
+            'pedido__notas',
             'pedido__cliente__nombre',
         )
         .annotate(

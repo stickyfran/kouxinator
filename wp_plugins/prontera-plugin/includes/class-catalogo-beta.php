@@ -1755,6 +1755,9 @@ class Koux_Catalogo_Beta {
                             <a href="?page=prontera-spa&tab=pricing" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                                 <span>🎨</span> Precios
                             </a>
+                            <a href="?page=prontera-spa&tab=backup" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                                <span>💾</span> Backups
+                            </a>
                         </div>
 
                         <div class="cb-search-wrapper">

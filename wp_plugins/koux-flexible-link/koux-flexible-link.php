@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Koux Flexible WooCommerce Integration
+ * Plugin Name: Koux Flexible Link
  * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI) + Tabla de Talles por categoría.
  * Version: 1.0.0
  * Author: Koux Argentina
@@ -32,8 +32,6 @@ require_once __DIR__ . '/includes/class-stats-webhook.php';
 require_once __DIR__ . '/includes/class-invoice-admin.php';
 require_once __DIR__ . '/includes/class-prompt-generator.php';
 require_once __DIR__ . '/includes/class-uruguay.php';
-require_once __DIR__ . '/includes/class-catalogo-beta.php';
-require_once __DIR__ . '/includes/class-koux-checkout.php';
 
 class KouxFlexible_WC_Integration {
     const OPT_GROUP     = 'koux_wc_sync';
@@ -108,10 +106,7 @@ class KouxFlexible_WC_Integration {
             add_action('wp_enqueue_scripts', [__CLASS__, 'wholesale_enqueue_styles']);
         }
 
-        // ── KouxCheckout ──
-        Koux_Checkout::init();
-
-        // ── Pricing / Discount Illusion hooks ──
+        // ── Pricing / Discount Illusion hooks (Cart logic) ──
         $pricing_opts = self::get_options();
         if (!empty($pricing_opts['pricing_enabled'])) {
             if (!empty($pricing_opts['pricing_enable_cart'])) {
@@ -119,18 +114,7 @@ class KouxFlexible_WC_Integration {
                 add_action('woocommerce_cart_calculate_fees', [__CLASS__, 'pricing_apply_cash_discount'], 20, 1);
                 add_action('wp_footer', [__CLASS__, 'pricing_checkout_refresh_script']);
             }
-            if (!empty($pricing_opts['pricing_enable_frontend'])) {
-                add_filter('woocommerce_get_price_html', [__CLASS__, 'pricing_format_price_html'], 999, 2);
-                add_action('wp_head', [__CLASS__, 'pricing_enqueue_styles']);
-                add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
-            }
         }
-
-        // ── Size Chart (Tabla de Talles) frontend ──
-        add_action('woocommerce_single_product_summary', [__CLASS__, 'render_size_chart_button'], 35);
-        add_action('wp_footer', [__CLASS__, 'render_size_chart_modal']);
-        add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_size_chart_styles']);
-        add_shortcode('koux_tabla_talles', [__CLASS__, 'shortcode_tabla_talles']);
 
         // ── Uruguay module (mobile-first, independent) ──
         add_action('parse_request', [__CLASS__, 'uruguay_redirect'], 2);
@@ -140,9 +124,6 @@ class KouxFlexible_WC_Integration {
         // ── Uruguay Admin (snapshot timeline + rollback) ──
         add_action('parse_request', [__CLASS__, 'uruguay_admin_redirect'], 3);
         add_filter('template_include', [__CLASS__, 'uruguay_admin_template'], 101);
-
-        // ── Catálogo Beta (snap-scroll catalog) ──
-        Koux_Catalogo_Beta::init();
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -274,17 +255,6 @@ class KouxFlexible_WC_Integration {
     // ═══════════════════════════════════════════════════════════
 
     public static function admin_menu() {
-        // 🎨 Prontera SPA Engine (Theme & Experiencia Frontend)
-        add_menu_page(
-            'Prontera SPA',
-            'Prontera SPA',
-            'manage_woocommerce',
-            'prontera-spa',
-            [__CLASS__, 'render_spa_page'],
-            'dashicons-admin-appearance',
-            29
-        );
-
         // 🏢 Koux Flexible (Sincronización & Negocio)
         add_menu_page(
             'Koux Flexible Sync',
@@ -307,13 +277,6 @@ class KouxFlexible_WC_Integration {
             'type' => 'array',
             'sanitize_callback' => [__CLASS__, 'sanitize_options'],
             'default' => self::default_options(),
-        ]);
-
-        // 🎨 2. Prontera SPA - Opciones de Apariencia & Theme
-        register_setting(self::SPA_OPT_GROUP, self::SPA_OPT_KEY, [
-            'type' => 'array',
-            'sanitize_callback' => [__CLASS__, 'sanitize_spa_options'],
-            'default' => self::default_spa_options(),
         ]);
     }
 
@@ -3960,7 +3923,7 @@ class KouxFlexible_WC_Integration {
     /**
      * Detectar si la request actual está en modo mayorista.
      */
-    private static function is_wholesale_mode(): bool {
+    public static function is_wholesale_mode(): bool {
         $val = get_query_var(self::WHOLESALE_QUERY_VAR);
         return $val === '1' || $val === true || $val === 1;
     }
@@ -5414,52 +5377,56 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             return new WP_Error('koux_update', 'No se pudo abrir el ZIP: código ' . $res, ['status' => 400]);
         }
 
-        // Verify the ZIP contains the main plugin file
-        $plugin_dir_name = basename(dirname(__FILE__));
-        $main_file_found = $zip->locateName($plugin_dir_name . '/koux-flexible-woocommerce-price-sync.php') !== false;
-        if (!$main_file_found) {
-            // Maybe the ZIP has files at root without the folder prefix
-            $main_file_found = $zip->locateName('koux-flexible-woocommerce-price-sync.php') !== false;
-        }
-        if (!$main_file_found) {
+        // Detect which plugin is inside the ZIP
+        $target_slug = '';
+        $main_file_name = '';
+
+        if ($zip->locateName('koux-flexible-link/koux-flexible-link.php') !== false || $zip->locateName('koux-flexible-link.php') !== false) {
+            $target_slug = 'koux-flexible-link';
+            $main_file_name = 'koux-flexible-link.php';
+        } elseif ($zip->locateName('prontera-plugin/prontera-plugin.php') !== false || $zip->locateName('prontera-plugin.php') !== false) {
+            $target_slug = 'prontera-plugin';
+            $main_file_name = 'prontera-plugin.php';
+        } else {
             $zip->close();
             @unlink($tmp_zip);
             return new WP_Error(
                 'koux_update',
-                'El ZIP no contiene koux-flexible-woocommerce-price-sync.php.',
+                'El ZIP no contiene un plugin reconocido (koux-flexible-link o prontera-plugin).',
                 ['status' => 400]
             );
         }
 
-        // ── Backup current plugin ──
-        $plugin_dir = dirname(__FILE__); // wp-content/plugins/koux-flexible-woocommerce-price-sync
+        // ── Backup target plugin if exists ──
+        $plugin_dir = WP_PLUGIN_DIR . '/' . $target_slug;
         $backup_base = WP_CONTENT_DIR . '/koux-plugin-backups';
-        $backup_dir = $backup_base . '/' . $plugin_dir_name . '-' . date('Ymd-His');
+        $backup_dir = $backup_base . '/' . $target_slug . '-' . date('Ymd-His');
 
         if (!is_dir($backup_base)) {
             wp_mkdir_p($backup_base);
         }
 
-        // Copy current plugin to backup directory
-        self::copy_dir_recursive($plugin_dir, $backup_dir);
+        if (is_dir($plugin_dir)) {
+            self::copy_dir_recursive($plugin_dir, $backup_dir);
+        }
 
         $extract_ok = false;
         $extract_error = '';
 
-        // Determine extract path: if ZIP has folder prefix, extract to WP_PLUGIN_DIR
-        $has_folder = $zip->locateName($plugin_dir_name . '/koux-flexible-woocommerce-price-sync.php') !== false;
+        $has_folder = $zip->locateName($target_slug . '/' . $main_file_name) !== false;
 
-        // Remove current files (but keep backup)
-        self::remove_dir_contents($plugin_dir);
+        if (is_dir($plugin_dir)) {
+            self::remove_dir_contents($plugin_dir);
+        } else {
+            wp_mkdir_p($plugin_dir);
+        }
 
         if ($has_folder) {
-            // ZIP contains the folder, extract whole
             $extract_ok = $zip->extractTo(WP_PLUGIN_DIR);
             if (!$extract_ok) {
                 $extract_error = 'Error extrayendo el ZIP a ' . WP_PLUGIN_DIR;
             }
         } else {
-            // ZIP has files at root, extract directly into plugin dir
             $extract_ok = $zip->extractTo($plugin_dir);
             if (!$extract_ok) {
                 $extract_error = 'Error extrayendo el ZIP a ' . $plugin_dir;
@@ -5470,8 +5437,9 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         @unlink($tmp_zip);
 
         if (!$extract_ok) {
-            // Restore from backup
-            self::copy_dir_recursive($backup_dir, $plugin_dir);
+            if (is_dir($backup_dir)) {
+                self::copy_dir_recursive($backup_dir, $plugin_dir);
+            }
             return new WP_Error(
                 'koux_update',
                 'Error al extraer. Se restauró el backup. ' . $extract_error,
@@ -5479,21 +5447,19 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             );
         }
 
-        // Clean up outdated backups (keep last 5)
         self::cleanup_old_backups($backup_base, 5);
 
-        // Force WordPress to re-scan plugins
         wp_clean_plugins_cache();
         if (!function_exists('validate_plugin')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
-        // Re-run activation hook to ensure tables/cron exist
-        self::plugin_activate();
+        if ($target_slug === 'koux-flexible-link') {
+            self::plugin_activate();
+        }
 
-        // Try to get the new version from the updated file
         $new_version = $version;
-        $plugin_file = $plugin_dir . '/koux-flexible-woocommerce-price-sync.php';
+        $plugin_file = $plugin_dir . '/' . $main_file_name;
         if (file_exists($plugin_file)) {
             $plugin_data = get_plugin_data($plugin_file);
             if (!empty($plugin_data['Version'])) {

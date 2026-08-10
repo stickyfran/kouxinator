@@ -112,11 +112,11 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in en_corte %}
-                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer"{% if unidad.pedido %} data-pedido-id="{{ unidad.pedido.pk }}"{% endif %}>
                         <td class="px-4 py-3 text-left whitespace-nowrap">
                             <label class="inline-flex items-center gap-1.5 cursor-pointer">
                                 <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
-                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                                <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="font-mono font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                             </label>
                         </td>
                         <td class="px-4 py-3 min-w-[180px]">
@@ -125,7 +125,7 @@
                             {% if unidad.pedido %}
                             <div class="text-xs text-rose-500 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -133,16 +133,34 @@
                             {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% if unidad.pedido %}
+                            <div class="text-xs text-indigo-600 font-medium mt-0.5">
+                                <i class="fas fa-receipt mr-0.5"></i>
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-indigo-700 hover:text-indigo-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                            </div>
+                            {% endif %}
                             {% else %}
                             <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
                             {% if unidad.pedido %}
                             <div class="text-xs text-purple-600 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-purple-400">Producción personalizada</div>
                             {% endif %}
+                            {% endif %}
+                            {% if unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-amber-900 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-comment-dots text-amber-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-amber-800">Nota:</strong> {{ unidad.notas_produccion }}</span>
+                            </div>
+                            {% endif %}
+                            {% if unidad.pedido and unidad.pedido.notas and unidad.pedido.notas != unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-purple-900 bg-purple-50 border border-purple-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-sticky-note text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-purple-800">Nota pedido:</strong> {{ unidad.pedido.notas }}</span>
+                            </div>
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
@@ -226,11 +244,11 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in cortes_listos %}
-                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer"{% if unidad.pedido %} data-pedido-id="{{ unidad.pedido.pk }}"{% endif %}>
                         <td class="px-4 py-3 text-left whitespace-nowrap">
                             <label class="inline-flex items-center gap-1.5 cursor-pointer">
                                 <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-detail-corte-listo h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-500 cursor-pointer">
-                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                                <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="font-mono font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                             </label>
                         </td>
                         <td class="px-4 py-3 min-w-[180px]">
@@ -239,7 +257,7 @@
                             {% if unidad.pedido %}
                             <div class="text-xs text-rose-500 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -247,16 +265,34 @@
                             {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% if unidad.pedido %}
+                            <div class="text-xs text-indigo-600 font-medium mt-0.5">
+                                <i class="fas fa-receipt mr-0.5"></i>
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-indigo-700 hover:text-indigo-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                            </div>
+                            {% endif %}
                             {% else %}
                             <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
                             {% if unidad.pedido %}
                             <div class="text-xs text-purple-600 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-purple-400">Producción personalizada</div>
                             {% endif %}
+                            {% endif %}
+                            {% if unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-amber-900 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-comment-dots text-amber-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-amber-800">Nota:</strong> {{ unidad.notas_produccion }}</span>
+                            </div>
+                            {% endif %}
+                            {% if unidad.pedido and unidad.pedido.notas and unidad.pedido.notas != unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-purple-900 bg-purple-50 border border-purple-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-sticky-note text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-purple-800">Nota pedido:</strong> {{ unidad.pedido.notas }}</span>
+                            </div>
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
@@ -394,11 +430,11 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in en_confeccion %}
-                    <tr class="hover:bg-slate-50 transition cursor-pointer">
+                    <tr class="hover:bg-slate-50 transition cursor-pointer"{% if unidad.pedido %} data-pedido-id="{{ unidad.pedido.pk }}"{% endif %}>
                         <td class="px-4 py-3 text-left whitespace-nowrap">
                             <label class="inline-flex items-center gap-1.5 cursor-pointer">
                                 <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
-                                <span class="font-mono font-semibold text-slate-700">#{{ unidad.pk }}</span>
+                                <a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="font-mono font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                             </label>
                         </td>
                         <td class="px-4 py-3 min-w-[180px]">
@@ -407,7 +443,7 @@
                             {% if unidad.pedido %}
                             <div class="text-xs text-rose-500 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -422,16 +458,34 @@
                                 {% endif %}
                             </div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% if unidad.pedido %}
+                            <div class="text-xs text-indigo-600 font-medium mt-0.5">
+                                <i class="fas fa-receipt mr-0.5"></i>
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-indigo-700 hover:text-indigo-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                            </div>
+                            {% endif %}
                             {% else %}
                             <div class="font-semibold text-purple-700">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
                             {% if unidad.pedido %}
                             <div class="text-xs text-purple-600 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-purple-400">Producción personalizada</div>
                             {% endif %}
+                            {% endif %}
+                            {% if unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-amber-900 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-comment-dots text-amber-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-amber-800">Nota:</strong> {{ unidad.notas_produccion }}</span>
+                            </div>
+                            {% endif %}
+                            {% if unidad.pedido and unidad.pedido.notas and unidad.pedido.notas != unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-purple-900 bg-purple-50 border border-purple-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-sticky-note text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-purple-800">Nota pedido:</strong> {{ unidad.pedido.notas }}</span>
+                            </div>
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 text-center">
@@ -1011,15 +1065,15 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {% for unidad in completadas %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-3 py-2 font-mono font-semibold text-slate-700 text-xs">#{{ unidad.pk }}</td>
+                    <tr class="hover:bg-slate-50 transition"{% if unidad.pedido %} data-pedido-id="{{ unidad.pedido.pk }}"{% endif %}>
+                        <td class="px-3 py-2 font-mono font-semibold text-xs"><a href="{% url 'produccion:unidad_edit' unidad.pk %}" class="text-indigo-600 hover:text-indigo-800 hover:underline" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a></td>
                         <td class="px-3 py-2">
                             {% if unidad.es_arreglo %}
                             <div class="font-semibold text-rose-700 text-xs"><i class="fas fa-tools text-rose-500 mr-1"></i>{{ unidad.notas_medidas|default:"Arreglo" }}</div>
                             {% if unidad.pedido %}
                             <div class="text-xs text-rose-500 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-rose-700 hover:text-rose-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-rose-400"><i class="fas fa-tools mr-0.5"></i>Arreglo / Reparación</div>
@@ -1027,16 +1081,34 @@
                             {% elif unidad.modelo %}
                             <div class="font-semibold text-slate-800 text-xs">{{ unidad.modelo.nombre }}</div>
                             <div class="text-xs text-slate-500">{{ unidad.modelo.talle }} / {{ unidad.modelo.color }}</div>
+                            {% if unidad.pedido %}
+                            <div class="text-xs text-indigo-600 font-medium mt-0.5">
+                                <i class="fas fa-receipt mr-0.5"></i>
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-indigo-700 hover:text-indigo-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                            </div>
+                            {% endif %}
                             {% else %}
                             <div class="font-semibold text-purple-700 text-xs">{{ unidad.notas_medidas|default:"Personalizada" }}</div>
                             {% if unidad.pedido %}
                             <div class="text-xs text-purple-600 font-medium">
                                 <i class="fas fa-receipt mr-0.5"></i>
-                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" class="font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
+                                <a href="{% url 'ventas:pedido_detail' unidad.pedido.pk %}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold text-purple-700 hover:text-purple-900 hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre|default:unidad.pedido.nombre_comprador }}{% endif %}
                             </div>
                             {% else %}
                             <div class="text-xs text-purple-400">Producción personalizada</div>
                             {% endif %}
+                            {% endif %}
+                            {% if unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-amber-900 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-comment-dots text-amber-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-amber-800">Nota:</strong> {{ unidad.notas_produccion }}</span>
+                            </div>
+                            {% endif %}
+                            {% if unidad.pedido and unidad.pedido.notas and unidad.pedido.notas != unidad.notas_produccion %}
+                            <div class="mt-1 text-xs text-purple-900 bg-purple-50 border border-purple-200/80 rounded-md px-2 py-1 flex items-start gap-1 font-medium">
+                                <i class="fas fa-sticky-note text-purple-600 mt-0.5 shrink-0"></i>
+                                <span><strong class="text-purple-800">Nota pedido:</strong> {{ unidad.pedido.notas }}</span>
+                            </div>
                             {% endif %}
                         </td>
                         <td class="px-3 py-2">
@@ -1344,6 +1416,47 @@
     }
 
     bindAjaxForms(document);
+})();
+</script>
+<script>
+(function(){
+    function highlightPedido(pedidoId, enable) {
+        if (!pedidoId) return;
+        document.querySelectorAll('tr[data-pedido-id="' + pedidoId + '"]').forEach(function(tr) {
+            if (enable) {
+                tr.classList.add('!bg-amber-100/90', 'ring-2', 'ring-amber-400', 'ring-inset');
+            } else {
+                tr.classList.remove('!bg-amber-100/90', 'ring-2', 'ring-amber-400', 'ring-inset');
+            }
+        });
+    }
+
+    var currentHighlighted = null;
+
+    document.addEventListener('mouseover', function(e) {
+        var el = e.target.closest('[data-pedido-id]');
+        if (el) {
+            var pid = el.getAttribute('data-pedido-id');
+            if (currentHighlighted !== pid) {
+                if (currentHighlighted) highlightPedido(currentHighlighted, false);
+                currentHighlighted = pid;
+                highlightPedido(currentHighlighted, true);
+            }
+        } else if (currentHighlighted) {
+            highlightPedido(currentHighlighted, false);
+            currentHighlighted = null;
+        }
+    });
+
+    document.addEventListener('mouseout', function(e) {
+        var related = e.relatedTarget;
+        if (!related || !related.closest('[data-pedido-id]')) {
+            if (currentHighlighted) {
+                highlightPedido(currentHighlighted, false);
+                currentHighlighted = null;
+            }
+        }
+    });
 })();
 </script>
 {% endblock %}

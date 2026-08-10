@@ -28,7 +28,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 # ── Path to the local theme source (relative to this Django project) ──
-THEME_SOURCE_DIR = Path(__file__).resolve().parent.parent / "wp_themes" / "prontera-theme"
+THEME_SOURCE_DIR = Path(__file__).resolve().parent.parent / "wp_plugins" / "prontera-theme"
 
 
 class ThemePushError(RuntimeError):
