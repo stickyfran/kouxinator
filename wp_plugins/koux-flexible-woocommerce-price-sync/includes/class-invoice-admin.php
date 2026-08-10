@@ -53,73 +53,73 @@ class Koux_Invoice_Admin {
             return;
         }
         echo '<style>
-            .koux-admin-wrap { max-width:1200px; }
-            .koux-admin-wrap .form-table th { width:200px; }
+            .koux-admin-wrap { max-width:100%; }
+            .koux-admin-wrap .form-table th { width:200px; color: #94a3b8 !important; }
             .koux-status-badge {
-                display:inline-block; padding:2px 8px; border-radius:3px;
-                font-size:11px; font-weight:600;
+                display:inline-block; padding:3px 10px; border-radius:6px;
+                font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;
             }
-            .koux-status-pending { background:#fef3c7; color:#92400e; }
-            .koux-status-processing { background:#dbeafe; color:#1e40af; }
-            .koux-status-done { background:#d1fae5; color:#065f46; }
-            .koux-status-error { background:#fce4ec; color:#c62828; }
-            .koux-status-skipped { background:#f3f4f6; color:#6b7280; }
-            .koux-status-paid { background:#d1fae5; color:#065f46; }
-            .koux-status-overdue { background:#fce4ec; color:#b71c1c; }
+            .koux-status-pending { background:rgba(245, 158, 11, 0.15); color:#f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+            .koux-status-processing { background:rgba(59, 130, 246, 0.15); color:#3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }
+            .koux-status-done { background:rgba(16, 185, 129, 0.15); color:#10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+            .koux-status-error { background:rgba(244, 63, 94, 0.15); color:#f43f5e; border: 1px solid rgba(244, 63, 94, 0.3); }
+            .koux-status-skipped { background:rgba(100, 116, 139, 0.15); color:#94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
+            .koux-status-paid { background:rgba(16, 185, 129, 0.15); color:#10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+            .koux-status-overdue { background:rgba(244, 63, 94, 0.15); color:#f43f5e; border: 1px solid rgba(244, 63, 94, 0.3); }
             .koux-dashboard-card {
-                background:#fff; border:1px solid #e5e7eb; border-radius:8px;
-                padding:16px; margin-bottom:16px; display:inline-block;
-                min-width:180px; margin-right:12px;
+                background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px;
+                padding:20px; margin-bottom:16px; display:inline-block;
+                min-width:180px; margin-right:12px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
             }
-            .koux-dashboard-card h3 { margin:0 0 6px 0; font-size:13px; color:#6b7280; }
-            .koux-dashboard-card .value { font-size:26px; font-weight:700; color:#111827; }
-            .koux-dashboard-card .sub { font-size:11px; color:#9ca3af; }
-            .koux-nav-tab-wrapper { margin-bottom:16px; }
+            .koux-dashboard-card h3 { margin:0 0 6px 0; font-size:13px; color:#94a3b8 !important; font-weight:600; }
+            .koux-dashboard-card .value { font-size:26px; font-weight:800; color:#00d4aa; }
+            .koux-dashboard-card .sub { font-size:11px; color:#64748b; }
+            .koux-nav-tab-wrapper { margin-bottom:16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
             .koux-action-bar {
-                background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px;
-                padding:16px; margin:16px 0;
+                background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px;
+                padding:20px; margin:16px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
             }
             .koux-action-bar textarea {
-                width:100%; min-height:120px; font-family:monospace; font-size:12px;
+                width:100%; min-height:120px; font-family:monospace; font-size:12px; background:#1a1d30 !important; color:#ffffff !important; border:1px solid rgba(255,255,255,0.15) !important; border-radius:8px !important; padding:10px !important;
             }
             .koux-action-bar .koux-btn-row { margin-bottom:10px; }
             .koux-action-bar .koux-btn-row .button { margin-right:8px; }
             .koux-toggle-section { margin:12px 0; }
             .koux-toggle-section summary {
-                cursor:pointer; font-weight:600; padding:8px 12px;
-                background:#f3f4f6; border-radius:4px; font-size:14px;
+                cursor:pointer; font-weight:600; padding:10px 14px;
+                background:#16192e; color:#00d4aa; border-radius:8px; font-size:14px; border:1px solid rgba(255,255,255,0.08);
             }
-            .koux-toggle-section summary:hover { background:#e5e7eb; }
+            .koux-toggle-section summary:hover { background:#1e223c; }
             .koux-toggle-section .koux-toggle-content {
-                padding:12px; border:1px solid #e5e7eb; border-top:none;
-                border-radius:0 0 4px 4px;
+                padding:16px; background:#121424; border:1px solid rgba(255,255,255,0.08); border-top:none;
+                border-radius:0 0 12px 12px;
             }
             .koux-spinner { display:none; }
             .koux-result-item {
-                padding:6px 10px; margin:4px 0; border-radius:4px;
-                font-size:12px;
+                padding:8px 12px; margin:6px 0; border-radius:6px;
+                font-size:12px; font-weight:600;
             }
-            .koux-result-item.success { background:#d1fae5; color:#065f46; }
-            .koux-result-item.error { background:#fce4ec; color:#c62828; }
+            .koux-result-item.success { background:rgba(16, 185, 129, 0.15); color:#10b981; border:1px solid rgba(16, 185, 129, 0.3); }
+            .koux-result-item.error { background:rgba(244, 63, 94, 0.15); color:#f43f5e; border:1px solid rgba(244, 63, 94, 0.3); }
             .koux-prompt-textarea { display:none; }
             .koux-json-textarea { display:block; }
             .koux-config-section {
-                border:1px solid #e5e7eb; border-radius:6px; margin-bottom:12px;
+                border:1px solid rgba(255,255,255,0.08); border-radius:12px; margin-bottom:14px; overflow:hidden; background:#121424;
             }
             .koux-config-section summary {
-                cursor:pointer; font-weight:600; padding:12px 16px;
-                background:#f9fafb; border-radius:6px; font-size:14px;
+                cursor:pointer; font-weight:700; padding:12px 16px;
+                background:#16192e; color:#00d4aa; font-size:14px;
             }
-            .koux-config-section summary:hover { background:#f3f4f6; }
+            .koux-config-section summary:hover { background:#1e223c; }
             .koux-config-section .koux-config-body {
-                padding:16px; border-top:1px solid #e5e7eb;
+                padding:16px; border-top:1px solid rgba(255,255,255,0.08); background:#121424;
             }
             .koux-table-wrap { overflow-x:auto; }
             .koux-table-wrap table { margin-top:8px; }
             .koux-process-btn { font-size:11px; min-height:28px; line-height:26px; }
             .koux-process-btn:disabled { opacity:0.6; cursor:not-allowed; }
             .koux-row-spinner { display:none; vertical-align:middle; margin-left:4px; }
-            .koux-rule-form-row td { padding:6px 12px !important; background:#f0f7ff; }
+            .koux-rule-form-row td { padding:10px 14px !important; background:#16192e !important; }
             .koux-inline-rule-form { font-size:13px; }
             .koux-inline-rule-form label { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
             .koux-inline-rule-form select, .koux-inline-rule-form input { margin:0 2px; }
@@ -130,7 +130,7 @@ class Koux_Invoice_Admin {
             #koux-config-inbox-table td { max-width:250px; overflow:hidden; }
             #koux-config-inbox-table .koux-inbox-cb-header { width:30px; }
             #koux-config-inbox-table .koux-inbox-cb { width:30px; }
-            .koux-inbox-batch-bar { margin-top:12px; padding:8px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+            .koux-inbox-batch-bar { margin-top:12px; padding:12px 16px; background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
         </style>';
     }
 

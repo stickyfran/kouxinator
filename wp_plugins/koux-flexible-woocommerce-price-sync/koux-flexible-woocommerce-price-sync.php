@@ -36,9 +36,11 @@ require_once __DIR__ . '/includes/class-catalogo-beta.php';
 require_once __DIR__ . '/includes/class-koux-checkout.php';
 
 class KouxFlexible_WC_Integration {
-    const OPT_GROUP = 'koux_wc_sync';
-    const OPT_KEY = 'koux_wc_sync_options';
-    const REST_NS = 'koux-sync/v1';
+    const OPT_GROUP     = 'koux_wc_sync';
+    const OPT_KEY       = 'koux_wc_sync_options';
+    const SPA_OPT_GROUP = 'prontera_spa';
+    const SPA_OPT_KEY   = 'prontera_spa_options';
+    const REST_NS       = 'koux-sync/v1';
 
     // ─── Query vars para tracking público ───
     const QV_YEAR = 'koux_order_year';
@@ -124,44 +126,11 @@ class KouxFlexible_WC_Integration {
             }
         }
 
-        // ── WooCommerce Snippets / Fragmentos ──
-        $snippets_opts = self::get_options();
-        if (!empty($snippets_opts['woocommerce_snippets_replace_tabs'])) {
-            remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
-            add_action('woocommerce_after_single_product_summary', [__CLASS__, 'snippet_output_long_description'], 10);
-        }
-        if (!empty($snippets_opts['woocommerce_snippets_hide_sale_flash'])) {
-            add_filter('woocommerce_sale_flash', '__return_false');
-        }
-        if (!empty($snippets_opts['woocommerce_snippets_hide_reset_variations'])) {
-            add_filter('woocommerce_reset_variations_link', '__return_empty_string', 9999);
-        }
-
         // ── Size Chart (Tabla de Talles) frontend ──
         add_action('woocommerce_single_product_summary', [__CLASS__, 'render_size_chart_button'], 35);
         add_action('wp_footer', [__CLASS__, 'render_size_chart_modal']);
         add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_size_chart_styles']);
         add_shortcode('koux_tabla_talles', [__CLASS__, 'shortcode_tabla_talles']);
-
-        // ── Size Selector Swatches (Estilo Selector Talles) ──
-        $swatches_opts = self::get_options();
-        if (!empty($swatches_opts['swatches_enabled'])) {
-            add_filter('woocommerce_dropdown_variation_attribute_options_html', [__CLASS__, 'swatches_replace_select'], 99, 2);
-            add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_swatches_styles']);
-            add_action('wp_footer', [__CLASS__, 'swatches_inline_script']);
-        }
-
-        // ── WhatsApp Floating Button ──
-        $whatsapp_opts = self::get_options();
-        if (!empty($whatsapp_opts['whatsapp_enabled'])) {
-            if (empty($whatsapp_opts['whatsapp_mobile_only']) || wp_is_mobile()) {
-                // Check exclude pages
-                if (!self::is_whatsapp_excluded()) {
-                    add_action('wp_footer', [__CLASS__, 'render_whatsapp_button']);
-                    add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_whatsapp_styles']);
-                }
-            }
-        }
 
         // ── Uruguay module (mobile-first, independent) ──
         add_action('parse_request', [__CLASS__, 'uruguay_redirect'], 2);
@@ -300,7 +269,23 @@ class KouxFlexible_WC_Integration {
     //  ADMIN MENU
     // ═══════════════════════════════════════════════════════════
 
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN MENU
+    // ═══════════════════════════════════════════════════════════
+
     public static function admin_menu() {
+        // 🎨 Prontera SPA Engine (Theme & Experiencia Frontend)
+        add_menu_page(
+            'Prontera SPA',
+            'Prontera SPA',
+            'manage_woocommerce',
+            'prontera-spa',
+            [__CLASS__, 'render_spa_page'],
+            'dashicons-admin-appearance',
+            29
+        );
+
+        // 🏢 Koux Flexible (Sincronización & Negocio)
         add_menu_page(
             'Koux Flexible Sync',
             'Koux Flexible',
@@ -317,13 +302,24 @@ class KouxFlexible_WC_Integration {
     // ═══════════════════════════════════════════════════════════
 
     public static function register_settings() {
+        // 🏢 1. Koux Flexible - Opciones de Negocio
         register_setting(self::OPT_GROUP, self::OPT_KEY, [
             'type' => 'array',
             'sanitize_callback' => [__CLASS__, 'sanitize_options'],
             'default' => self::default_options(),
         ]);
+
+        // 🎨 2. Prontera SPA - Opciones de Apariencia & Theme
+        register_setting(self::SPA_OPT_GROUP, self::SPA_OPT_KEY, [
+            'type' => 'array',
+            'sanitize_callback' => [__CLASS__, 'sanitize_spa_options'],
+            'default' => self::default_spa_options(),
+        ]);
     }
 
+    /**
+     * Opciones de Negocio (koux_wc_sync_options)
+     */
     private static function default_options() {
         return [
             // Price sync
@@ -344,91 +340,74 @@ class KouxFlexible_WC_Integration {
             'ml_client_secret'     => '',
             'ml_site_id'           => 'MLA',
             'ml_timeout_s'         => 25,
-            // ML OAuth tokens (no se muestran en formulario, se guardan internamente)
             'ml_access_token'      => '',
             'ml_refresh_token'     => '',
             'ml_expires_at'        => 0,
             'ml_seller_id'         => '',
-            // Pricing / Discount Illusion
-            'pricing_enabled'              => true,
-            'pricing_enable_cart'          => true,
-            'pricing_enable_frontend'      => true,
-            'pricing_inflation_factor'     => '1.42857',
-            'pricing_cash_discount'        => 30,
-            'pricing_installments'         => 6,
-            'pricing_mp_methods'           => 'woo-mercado-pago-basic,woo-mercado-pago-custom,woo-mercado-pago-ticket',
-            'pricing_cash_label'           => 'en efectivo',
-            'pricing_installment_prefix'   => 'pagos de',
-            'pricing_total_prefix'         => '(',
-            'pricing_total_suffix'         => ')',
-            'pricing_cash_color'           => '#a8f0c6',
-            'pricing_installment_color'    => '#FFD700',
-            'pricing_text_color'           => '#ffffff',
-            // Mayorista / Wholesale
-            'wholesale_enabled'            => false,
-            'wholesale_slug'               => 'mayorista',
-            'wholesale_discount_percent'   => 20,
-            'wholesale_label'              => 'Precio mayorista',
-            'wholesale_price_color'        => '#00d4aa',
-            'wholesale_menu_items'         => '',
+            // Pricing (Lógica Financiera)
+            'pricing_enabled'          => true,
+            'pricing_enable_cart'      => true,
+            'pricing_enable_frontend'  => true,
+            'pricing_inflation_factor' => '1.42857',
+            'pricing_cash_discount'    => 30,
+            'pricing_installments'     => 6,
+            'pricing_mp_methods'       => 'woo-mercado-pago-basic,woo-mercado-pago-custom,woo-mercado-pago-ticket',
+            // Mayorista (Lógica B2B)
+            'wholesale_enabled'          => false,
+            'wholesale_slug'             => 'mayorista',
+            'wholesale_discount_percent' => 20,
+            'wholesale_menu_items'       => '',
             // Invoice Automation
-            'deepseek_api_key'             => '',
-            'stats_webhook_url'            => '',
-            'stats_webhook_api_key'        => '',
-            'stats_webhook_api_secret'     => '',
-            'invoice_temp_dir'             => '',
-            // WooCommerce Snippets (Fragmentos)
-            'woocommerce_snippets_replace_tabs'          => true,
-            'woocommerce_snippets_hide_sale_flash'       => true,
-            'woocommerce_snippets_hide_reset_variations' => true,
-            // Size Chart (Tabla de Talles)
-            'size_chart_urls' => [],
-            'size_chart_button_text'       => '📐 Tabla de Talles',
-            'size_chart_button_text_color'  => '#000000',
-            'size_chart_button_bg_color'    => '#eeee22',
-            // Size Selector Swatches (Estilo Selector Talles)
-            'swatches_enabled'             => false,
-            'swatches_bg_color'            => '#2d2d44',
-            'swatches_text_color'          => '#ffffff',
-            'swatches_selected_bg_color'   => '#00d4aa',
-            'swatches_selected_text_color' => '#000000',
-            'swatches_hover_bg_color'      => '#3d3d5c',
-            'swatches_hover_text_color'    => '#000000',
-            'swatches_border_radius'       => '30px',
-            'swatches_font_size'           => '14px',
-            'swatches_padding'             => '8px 18px',
-            // KouxCheckout
+            'deepseek_api_key'         => '',
+            'stats_webhook_url'        => '',
+            'stats_webhook_api_key'    => '',
+            'stats_webhook_api_secret' => '',
+            'invoice_temp_dir'         => '',
+            // KouxCheckout (Datos de Negocio & Banco)
             'koux_checkout_enabled'          => false,
             'koux_checkout_thankyou'         => true,
             'koux_checkout_mode'             => 'production',
-            'koux_checkout_theme'            => 'dark',
-            'koux_checkout_accent_color'     => '#a8f0c6',
-            'koux_checkout_trust_badges'     => true,
-            'koux_checkout_transfer_label'   => 'Transferencia Bancaria',
-            'koux_checkout_transfer_desc'    => 'Precio especial por pago directo. Acreditación en 24hs.',
             'koux_checkout_transfer_cbu'     => '',
             'koux_checkout_transfer_titular' => '',
-            'koux_checkout_mp_label'         => 'Tarjeta de Crédito / Débito',
-            'koux_checkout_mp_desc'          => 'Todas las tarjetas. Hasta 6 cuotas sin interés.',
             'koux_checkout_pickup_address'   => 'Malabia 15, Villa Crespo, C.A.B.A.',
             'koux_checkout_require_document' => true,
             'koux_checkout_notes'            => false,
-            // WhatsApp Floating Button
-            'whatsapp_enabled'             => false,
-            'whatsapp_phone'               => '5491123977082',
-            'whatsapp_exclude_pages'       => '/uruguay/',
-            'whatsapp_message'             => '',
-            'whatsapp_position'            => 'right',
-            'whatsapp_bg_color'            => '#25D366',
-            'whatsapp_icon_color'          => '#ffffff',
-            'whatsapp_size'                => 56,
-            'whatsapp_delay'               => 3,
-            'whatsapp_mobile_only'         => false,
+        ];
+    }
+
+    /**
+     * Opciones de Prontera SPA / Theme (prontera_spa_options)
+     */
+    public static function default_spa_options() {
+        return [
+            // Estilos visuales de Precios
+            'pricing_cash_label'         => 'en efectivo',
+            'pricing_installment_prefix' => 'pagos de',
+            'pricing_total_prefix'       => '(',
+            'pricing_total_suffix'       => ')',
+            'pricing_cash_color'         => '#a8f0c6',
+            'pricing_installment_color'  => '#FFD700',
+            'pricing_text_color'         => '#ffffff',
+            // Mayorista Visual
+            'wholesale_label'            => 'Precio mayorista',
+            'wholesale_price_color'      => '#00d4aa',
+            // Size Chart (Tabla de Talles)
+            'size_chart_urls'              => [],
+            'size_chart_button_text'       => '📐 Tabla de Talles',
+            'size_chart_button_text_color'  => '#000000',
+            'size_chart_button_bg_color'    => '#eeee22',
+            // Checkout SPA / Apariencia
+            'koux_checkout_theme'          => 'dark',
+            'koux_checkout_accent_color'   => '#a8f0c6',
+            'koux_checkout_trust_badges'   => true,
+            'koux_checkout_transfer_label' => 'Transferencia Bancaria',
+            'koux_checkout_transfer_desc'  => 'Precio especial por pago directo. Acreditación en 24hs.',
+            'koux_checkout_mp_label'       => 'Tarjeta de Crédito / Débito',
+            'koux_checkout_mp_desc'        => 'Todas las tarjetas. Hasta 6 cuotas sin interés.',
         ] + Koux_Catalogo_Beta::default_options();
     }
 
     public static function sanitize_options($opts) {
-        // 🔥 Merge with existing so each tab doesn't wipe the other's fields
         $existing = get_option(self::OPT_KEY, []);
         if (is_array($existing)) {
             $opts = array_merge($existing, $opts);
@@ -459,41 +438,30 @@ class KouxFlexible_WC_Integration {
         $clean['ml_site_id']       = sanitize_text_field(trim($opts['ml_site_id'] ?? 'MLA'));
         $clean['ml_timeout_s']     = intval($opts['ml_timeout_s'] ?? 25);
         if ($clean['ml_timeout_s'] <= 0) $clean['ml_timeout_s'] = 25;
-
-        // Tokens (no vienen del formulario, se preservan del merge)
         $clean['ml_access_token']  = $opts['ml_access_token'] ?? '';
         $clean['ml_refresh_token'] = $opts['ml_refresh_token'] ?? '';
         $clean['ml_expires_at']    = intval($opts['ml_expires_at'] ?? 0);
         $clean['ml_seller_id']     = sanitize_text_field(trim($opts['ml_seller_id'] ?? ''));
 
-        // Pricing / Discount Illusion
-        $clean['pricing_enabled']            = !empty($opts['pricing_enabled']);
-        $clean['pricing_enable_cart']        = !empty($opts['pricing_enable_cart']);
-        $clean['pricing_enable_frontend']    = !empty($opts['pricing_enable_frontend']);
-        $clean['pricing_inflation_factor']   = str_replace(',', '.', trim(strval($opts['pricing_inflation_factor'] ?? '1.42857')));
+        // Pricing logic
+        $clean['pricing_enabled']          = !empty($opts['pricing_enabled']);
+        $clean['pricing_enable_cart']      = !empty($opts['pricing_enable_cart']);
+        $clean['pricing_enable_frontend']  = !empty($opts['pricing_enable_frontend']);
+        $clean['pricing_inflation_factor'] = str_replace(',', '.', trim(strval($opts['pricing_inflation_factor'] ?? '1.42857')));
         $factor = floatval($clean['pricing_inflation_factor']);
         if ($factor <= 0) $factor = 1.42857;
-        $clean['pricing_inflation_factor']   = (string) $factor;
-        $clean['pricing_cash_discount']      = intval($opts['pricing_cash_discount'] ?? 30);
+        $clean['pricing_inflation_factor'] = (string) $factor;
+        $clean['pricing_cash_discount']    = intval($opts['pricing_cash_discount'] ?? 30);
         if ($clean['pricing_cash_discount'] < 0 || $clean['pricing_cash_discount'] > 100) $clean['pricing_cash_discount'] = 30;
-        $clean['pricing_installments']       = max(1, intval($opts['pricing_installments'] ?? 6));
-        $clean['pricing_mp_methods']         = sanitize_text_field(trim($opts['pricing_mp_methods'] ?? ''));
-        $clean['pricing_cash_label']         = sanitize_text_field(trim($opts['pricing_cash_label'] ?? 'en efectivo'));
-        $clean['pricing_installment_prefix'] = sanitize_text_field(trim($opts['pricing_installment_prefix'] ?? 'pagos de'));
-        $clean['pricing_total_prefix']       = sanitize_text_field(trim($opts['pricing_total_prefix'] ?? '('));
-        $clean['pricing_total_suffix']       = sanitize_text_field(trim($opts['pricing_total_suffix'] ?? ')'));
-        $clean['pricing_cash_color']         = sanitize_hex_color($opts['pricing_cash_color'] ?? '#a8f0c6') ?: '#a8f0c6';
-        $clean['pricing_installment_color']  = sanitize_hex_color($opts['pricing_installment_color'] ?? '#FFD700') ?: '#FFD700';
-        $clean['pricing_text_color']         = sanitize_hex_color($opts['pricing_text_color'] ?? '#ffffff') ?: '#ffffff';
+        $clean['pricing_installments']     = max(1, intval($opts['pricing_installments'] ?? 6));
+        $clean['pricing_mp_methods']       = sanitize_text_field(trim($opts['pricing_mp_methods'] ?? ''));
 
-        // Mayorista / Wholesale
+        // Mayorista logic
         $clean['wholesale_enabled']          = !empty($opts['wholesale_enabled']);
         $clean['wholesale_slug']             = sanitize_title_with_dashes(trim($opts['wholesale_slug'] ?? 'mayorista'));
         if (empty($clean['wholesale_slug'])) $clean['wholesale_slug'] = 'mayorista';
         $clean['wholesale_discount_percent'] = intval($opts['wholesale_discount_percent'] ?? 20);
         if ($clean['wholesale_discount_percent'] < 0 || $clean['wholesale_discount_percent'] > 100) $clean['wholesale_discount_percent'] = 20;
-        $clean['wholesale_label']            = sanitize_text_field(trim($opts['wholesale_label'] ?? 'Precio mayorista'));
-        $clean['wholesale_price_color']      = sanitize_hex_color($opts['wholesale_price_color'] ?? '#00d4aa') ?: '#00d4aa';
         $clean['wholesale_menu_items']       = sanitize_textarea_field($opts['wholesale_menu_items'] ?? '');
 
         // Invoice Automation
@@ -503,12 +471,41 @@ class KouxFlexible_WC_Integration {
         $clean['stats_webhook_api_secret'] = sanitize_text_field(trim($opts['stats_webhook_api_secret'] ?? ''));
         $clean['invoice_temp_dir']         = sanitize_text_field(trim($opts['invoice_temp_dir'] ?? ''));
 
-        // WooCommerce Snippets (Fragmentos)
-        $clean['woocommerce_snippets_replace_tabs']          = !empty($opts['woocommerce_snippets_replace_tabs']);
-        $clean['woocommerce_snippets_hide_sale_flash']       = !empty($opts['woocommerce_snippets_hide_sale_flash']);
-        $clean['woocommerce_snippets_hide_reset_variations'] = !empty($opts['woocommerce_snippets_hide_reset_variations']);
+        // KouxCheckout business logic
+        $clean['koux_checkout_enabled']          = !empty($opts['koux_checkout_enabled']);
+        $clean['koux_checkout_thankyou']         = !empty($opts['koux_checkout_thankyou']);
+        $clean['koux_checkout_mode']             = in_array($opts['koux_checkout_mode'] ?? 'production', ['production', 'test'], true) ? $opts['koux_checkout_mode'] : 'production';
+        $clean['koux_checkout_transfer_cbu']     = sanitize_text_field(trim($opts['koux_checkout_transfer_cbu'] ?? ''));
+        $clean['koux_checkout_transfer_titular'] = sanitize_text_field(trim($opts['koux_checkout_transfer_titular'] ?? ''));
+        $clean['koux_checkout_pickup_address']   = sanitize_text_field(trim($opts['koux_checkout_pickup_address'] ?? ''));
+        $clean['koux_checkout_require_document'] = !empty($opts['koux_checkout_require_document']);
+        $clean['koux_checkout_notes']            = !empty($opts['koux_checkout_notes']);
 
-        // Size Chart URLs (Tabla de Talles)
+        return $clean;
+    }
+
+    public static function sanitize_spa_options($opts) {
+        $existing = get_option(self::SPA_OPT_KEY, []);
+        if (is_array($existing)) {
+            $opts = array_merge($existing, $opts);
+        }
+
+        $clean = [];
+
+        // Pricing visual
+        $clean['pricing_cash_label']         = sanitize_text_field(trim($opts['pricing_cash_label'] ?? 'en efectivo'));
+        $clean['pricing_installment_prefix'] = sanitize_text_field(trim($opts['pricing_installment_prefix'] ?? 'pagos de'));
+        $clean['pricing_total_prefix']       = sanitize_text_field(trim($opts['pricing_total_prefix'] ?? '('));
+        $clean['pricing_total_suffix']       = sanitize_text_field(trim($opts['pricing_total_suffix'] ?? ')'));
+        $clean['pricing_cash_color']         = sanitize_hex_color($opts['pricing_cash_color'] ?? '#a8f0c6') ?: '#a8f0c6';
+        $clean['pricing_installment_color']  = sanitize_hex_color($opts['pricing_installment_color'] ?? '#FFD700') ?: '#FFD700';
+        $clean['pricing_text_color']         = sanitize_hex_color($opts['pricing_text_color'] ?? '#ffffff') ?: '#ffffff';
+
+        // Mayorista visual
+        $clean['wholesale_label']            = sanitize_text_field(trim($opts['wholesale_label'] ?? 'Precio mayorista'));
+        $clean['wholesale_price_color']      = sanitize_hex_color($opts['wholesale_price_color'] ?? '#00d4aa') ?: '#00d4aa';
+
+        // Size Chart
         $clean['size_chart_urls'] = [];
         $raw_urls = $opts['size_chart_urls'] ?? [];
         if (is_array($raw_urls)) {
@@ -520,61 +517,62 @@ class KouxFlexible_WC_Integration {
                 }
             }
         }
-
-        // Size Chart — Button customization
         $clean['size_chart_button_text']      = sanitize_text_field($opts['size_chart_button_text'] ?? '📐 Tabla de Talles');
         $clean['size_chart_button_text_color'] = sanitize_hex_color($opts['size_chart_button_text_color'] ?? '#000000') ?: '#000000';
         $clean['size_chart_button_bg_color']   = sanitize_hex_color($opts['size_chart_button_bg_color'] ?? '#eeee22') ?: '#eeee22';
 
-        // Size Selector Swatches (Estilo Selector Talles)
-        $clean['swatches_enabled']             = !empty($opts['swatches_enabled']);
-        $clean['swatches_bg_color']            = sanitize_hex_color($opts['swatches_bg_color'] ?? '#2d2d44') ?: '#2d2d44';
-        $clean['swatches_text_color']          = sanitize_hex_color($opts['swatches_text_color'] ?? '#ffffff') ?: '#ffffff';
-        $clean['swatches_selected_bg_color']   = sanitize_hex_color($opts['swatches_selected_bg_color'] ?? '#00d4aa') ?: '#00d4aa';
-        $clean['swatches_selected_text_color'] = sanitize_hex_color($opts['swatches_selected_text_color'] ?? '#000000') ?: '#000000';
-        $clean['swatches_hover_bg_color']      = sanitize_hex_color($opts['swatches_hover_bg_color'] ?? '#3d3d5c') ?: '#3d3d5c';
-        $clean['swatches_hover_text_color']    = sanitize_hex_color($opts['swatches_hover_text_color'] ?? '#000000') ?: '#000000';
-        $clean['swatches_border_radius']       = sanitize_text_field(trim($opts['swatches_border_radius'] ?? '30px'));
-        $clean['swatches_font_size']           = sanitize_text_field(trim($opts['swatches_font_size'] ?? '14px'));
-        $clean['swatches_padding']             = sanitize_text_field(trim($opts['swatches_padding'] ?? '8px 18px'));
+        // KouxCheckout SPA / Apariencia
+        $clean['koux_checkout_theme']          = in_array($opts['koux_checkout_theme'] ?? 'dark', ['dark', 'light', 'minimal'], true) ? $opts['koux_checkout_theme'] : 'dark';
+        $clean['koux_checkout_accent_color']   = sanitize_hex_color($opts['koux_checkout_accent_color'] ?? '#a8f0c6') ?: '#a8f0c6';
+        $clean['koux_checkout_trust_badges']   = !empty($opts['koux_checkout_trust_badges']);
+        $clean['koux_checkout_transfer_label'] = sanitize_text_field(trim($opts['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria'));
+        $clean['koux_checkout_transfer_desc']  = sanitize_text_field(trim($opts['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo. Acreditación en 24hs.'));
+        $clean['koux_checkout_mp_label']       = sanitize_text_field(trim($opts['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito'));
+        $clean['koux_checkout_mp_desc']        = sanitize_text_field(trim($opts['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.'));
 
-        // WhatsApp Floating Button
-        $clean['whatsapp_enabled']     = !empty($opts['whatsapp_enabled']);
-        $clean['whatsapp_phone']       = preg_replace('/[^0-9]/', '', $opts['whatsapp_phone'] ?? '');
-        $clean['whatsapp_message']     = sanitize_textarea_field($opts['whatsapp_message'] ?? '');
-        $position = strtolower($opts['whatsapp_position'] ?? 'right');
-        $clean['whatsapp_position']    = in_array($position, ['left', 'right'], true) ? $position : 'right';
-        $clean['whatsapp_bg_color']    = sanitize_hex_color($opts['whatsapp_bg_color'] ?? '#25D366') ?: '#25D366';
-        $clean['whatsapp_icon_color']  = sanitize_hex_color($opts['whatsapp_icon_color'] ?? '#ffffff') ?: '#ffffff';
-        $clean['whatsapp_size']        = max(32, min(120, intval($opts['whatsapp_size'] ?? 56)));
-        $clean['whatsapp_delay']       = max(0, intval($opts['whatsapp_delay'] ?? 3));
-        $clean['whatsapp_mobile_only'] = !empty($opts['whatsapp_mobile_only']);
-
-        // WhatsApp exclude pages — one path per line, sanitize each line
-        $raw = $opts['whatsapp_exclude_pages'] ?? '';
-        $lines = explode("\n", $raw);
-        $cleaned = [];
-        foreach ($lines as $line) {
-            $line = trim(sanitize_text_field($line));
-            if ($line !== '') {
-                $cleaned[] = $line;
-            }
-        }
-        $clean['whatsapp_exclude_pages'] = implode("\n", $cleaned);
-
-        // ── Catálogo Beta ──
+        // Catálogo Beta
         Koux_Catalogo_Beta::sanitize_into($clean, $opts);
-
-        // ── KouxCheckout ──
-        Koux_Checkout::sanitize_into($clean, $opts);
 
         return $clean;
     }
 
-    private static function get_options() {
+    public static function get_options() {
         $opts = get_option(self::OPT_KEY, []);
         return wp_parse_args($opts, self::default_options());
     }
+
+    public static function get_spa_options() {
+        $spa_opts = get_option(self::SPA_OPT_KEY, null);
+        if ($spa_opts === null || empty($spa_opts)) {
+            // Auto-migration from legacy single option key if present
+            $legacy = get_option(self::OPT_KEY, []);
+            if (!empty($legacy)) {
+                $spa_opts = [];
+                $spa_keys_exact = [
+                    'pricing_cash_label', 'pricing_installment_prefix', 'pricing_total_prefix', 'pricing_total_suffix',
+                    'pricing_cash_color', 'pricing_installment_color', 'pricing_text_color',
+                    'wholesale_label', 'wholesale_price_color',
+                    'size_chart_urls', 'size_chart_button_text', 'size_chart_button_text_color', 'size_chart_button_bg_color',
+                    'koux_checkout_theme', 'koux_checkout_accent_color', 'koux_checkout_trust_badges',
+                    'koux_checkout_transfer_label', 'koux_checkout_transfer_desc', 'koux_checkout_mp_label', 'koux_checkout_mp_desc',
+                ];
+                foreach ($legacy as $k => $v) {
+                    if (strpos($k, 'catalogo_beta_') === 0 || strpos($k, 'size_chart_') === 0 || in_array($k, $spa_keys_exact, true)) {
+                        $spa_opts[$k] = $v;
+                    }
+                }
+                if (!empty($spa_opts)) {
+                    update_option(self::SPA_OPT_KEY, $spa_opts);
+                }
+            }
+        }
+        return wp_parse_args($spa_opts ?: [], self::default_spa_options());
+    }
+
+    public static function get_combined_options() {
+        return array_merge(self::get_options(), self::get_spa_options());
+    }
+
 
     private static function admin_notice($type, $msg) {
         printf('<div class="notice notice-%s"><p>%s</p></div>', esc_attr($type), wp_kses_post($msg));
@@ -2160,6 +2158,696 @@ class KouxFlexible_WC_Integration {
         return ['found' => true, 'data' => $data, 'error' => ''];
     }
 
+    /**
+     * Estilos visuales oscuros unificados para todo el panel de administración (Prontera SPA y Koux Flexible).
+     */
+    private static function render_admin_dark_styles() {
+        ?>
+        <style>
+        /* ═══════════════════════════════════════════════════════════ */
+        /* KOUX & PRONTERA UNIFIED DARK THEME SYSTEM & FULL-WIDTH UI  */
+        /* ═══════════════════════════════════════════════════════════ */
+
+        /* 1. Global WP Admin Canvas & Full Width Expansion */
+        body.wp-admin,
+        #wpbody,
+        #wpbody-content,
+        #wpcontent,
+        #wpwrap {
+            background-color: #080911 !important;
+            color: #e0e0e0 !important;
+        }
+
+        #wpbody-content {
+            padding-bottom: 40px !important;
+        }
+
+        .koux-admin-wrap {
+            margin: 12px 20px 0 0 !important;
+            max-width: 100% !important;
+            width: calc(100% - 20px) !important;
+            box-sizing: border-box !important;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+        }
+
+        /* 2. Dashboard Main Grid (Sidebar + Content Area) */
+        .koux-dashboard-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 1080px) {
+            .koux-dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Sidebar Navigation */
+        .koux-sidebar-card {
+            background: #101221;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            position: sticky;
+            top: 40px;
+        }
+
+        .koux-sidebar-group-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #64748b;
+            padding: 8px 12px 6px 12px;
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .koux-sidebar-group-title:first-child { margin-top: 0; }
+
+        .koux-sidebar-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .koux-sidebar-menu-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: #cbd5e1;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            margin-bottom: 3px;
+            border: 1px solid transparent;
+        }
+
+        .koux-sidebar-menu-item a:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #ffffff;
+            transform: translateX(2px);
+        }
+
+        .koux-sidebar-menu-item a.active {
+            background: linear-gradient(135deg, rgba(0, 212, 170, 0.15) 0%, rgba(59, 130, 246, 0.15) 100%);
+            border-color: rgba(0, 212, 170, 0.4);
+            color: #00d4aa;
+            font-weight: 700;
+        }
+
+        /* 3. Split View Layout (Controls on Left, Live Preview on Right) */
+        .koux-split-container {
+            display: grid;
+            grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.2fr);
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 1380px) {
+            .koux-split-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Live Preview sticky card on right */
+        .koux-preview-card {
+            background: #121424;
+            border: 1px solid rgba(0, 212, 170, 0.25);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+            position: sticky;
+            top: 40px;
+        }
+
+        .koux-preview-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 212, 170, 0.12);
+            color: #00d4aa;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+        }
+
+        .koux-preview-canvas {
+            background: #0a0b14;
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            padding: 24px;
+            min-height: 240px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* ═══════════════════════════════════════════════════════════ */
+        /* COMPREHENSIVE DARK MODE OVERRIDES (NO MORE WHITE BOXES)     */
+        /* ═══════════════════════════════════════════════════════════ */
+
+        /* General Containers, Cards, Postboxes & Fieldsets */
+        .wrap .card,
+        .wrap .postbox,
+        .wrap .stuffbox,
+        .wrap .welcome-panel,
+        .koux-admin-wrap .card,
+        .koux-admin-wrap .postbox,
+        .koux-admin-wrap .stuffbox,
+        .koux-admin-wrap fieldset,
+        .koux-dashboard-content .card,
+        .koux-dashboard-content .postbox {
+            background: #121424 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 16px !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+            padding: 24px !important;
+            margin-bottom: 24px !important;
+            color: #cbd5e1 !important;
+        }
+
+        .postbox-header,
+        .postbox .hndle,
+        .stuffbox .hndle {
+            background: #16192e !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #00d4aa !important;
+            padding: 12px 18px !important;
+        }
+
+        .postbox .inside,
+        .stuffbox .inside {
+            background: #121424 !important;
+            color: #cbd5e1 !important;
+            padding: 16px !important;
+        }
+
+        /* Headings */
+        .wrap h1, .wrap h2, .wrap h3, .wrap h4,
+        .koux-admin-wrap h1, .koux-admin-wrap h2, .koux-admin-wrap h3, .koux-admin-wrap h4 {
+            color: #00d4aa !important;
+            font-weight: 700 !important;
+        }
+        .wrap h2, .wrap h3,
+        .koux-admin-wrap h2, .koux-admin-wrap h3 {
+            font-size: 16px !important;
+            margin-top: 0 !important;
+            margin-bottom: 16px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            padding-bottom: 10px !important;
+        }
+
+        /* Tables & List Tables (Widefat, Form Table, Striped) */
+        .wrap table,
+        .wrap table.widefat,
+        .wrap table.form-table,
+        .wrap table.wp-list-table,
+        .koux-admin-wrap table,
+        .koux-admin-wrap table.widefat,
+        .koux-admin-wrap table.form-table,
+        .koux-admin-wrap table.wp-list-table {
+            background: #121424 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 12px !important;
+            color: #cbd5e1 !important;
+            overflow: hidden !important;
+            width: 100% !important;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+
+        .wrap table.widefat th,
+        .wrap table.form-table th,
+        .wrap table.wp-list-table th,
+        .koux-admin-wrap table.widefat th,
+        .koux-admin-wrap table.form-table th,
+        .koux-admin-wrap table.wp-list-table th,
+        .koux-admin-wrap table thead th {
+            background: #16192e !important;
+            color: #00d4aa !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            padding: 12px 16px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+        }
+
+        .wrap table.widefat td,
+        .wrap table.form-table td,
+        .wrap table.wp-list-table td,
+        .koux-admin-wrap table.widefat td,
+        .koux-admin-wrap table.form-table td,
+        .koux-admin-wrap table.wp-list-table td,
+        .koux-admin-wrap table tbody td {
+            background: #101221 !important;
+            color: #e0e0e0 !important;
+            padding: 12px 16px !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.04) !important;
+        }
+
+        .wrap table.striped > tbody > tr:nth-child(odd),
+        .wrap table.widefat tbody tr:nth-child(even),
+        .koux-admin-wrap table.striped > tbody > tr:nth-child(odd),
+        .koux-admin-wrap table.widefat tbody tr:nth-child(even),
+        .koux-admin-wrap tr.alternate {
+            background: #141628 !important;
+        }
+        .wrap table.widefat tbody tr:hover td,
+        .koux-admin-wrap table.widefat tbody tr:hover td {
+            background: #1a1d36 !important;
+        }
+
+        /* All Form Inputs, Textareas, Selects & Option Elements */
+        .wrap input[type=text],
+        .wrap input[type=number],
+        .wrap input[type=password],
+        .wrap input[type=url],
+        .wrap input[type=email],
+        .wrap input[type=search],
+        .wrap input[type=tel],
+        .wrap input[type=date],
+        .wrap input[type=datetime-local],
+        .wrap select,
+        .wrap textarea,
+        .koux-admin-wrap input[type=text],
+        .koux-admin-wrap input[type=number],
+        .koux-admin-wrap input[type=password],
+        .koux-admin-wrap input[type=url],
+        .koux-admin-wrap input[type=email],
+        .koux-admin-wrap input[type=search],
+        .koux-admin-wrap input[type=tel],
+        .koux-admin-wrap input[type=date],
+        .koux-admin-wrap input[type=datetime-local],
+        .koux-admin-wrap select,
+        .koux-admin-wrap textarea {
+            background: #1a1d30 !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            color: #ffffff !important;
+            border-radius: 8px !important;
+            padding: 9px 14px !important;
+            font-size: 13px !important;
+            transition: all 0.2s ease !important;
+            box-shadow: none !important;
+        }
+
+        .wrap select option,
+        .koux-admin-wrap select option {
+            background: #101221 !important;
+            color: #ffffff !important;
+            padding: 6px 10px !important;
+        }
+
+        .wrap input:focus,
+        .wrap select:focus,
+        .wrap textarea:focus,
+        .koux-admin-wrap input:focus,
+        .koux-admin-wrap select:focus,
+        .koux-admin-wrap textarea:focus {
+            border-color: #00d4aa !important;
+            box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.25) !important;
+            outline: none !important;
+            background: #20243d !important;
+        }
+
+        /* Checkboxes & Radios */
+        .wrap input[type=checkbox],
+        .wrap input[type=radio],
+        .koux-admin-wrap input[type=checkbox],
+        .koux-admin-wrap input[type=radio] {
+            background: #1a1d30 !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            border-radius: 4px !important;
+            width: 18px !important;
+            height: 18px !important;
+        }
+
+        .wrap input[type=checkbox]:checked,
+        .wrap input[type=radio]:checked,
+        .koux-admin-wrap input[type=checkbox]:checked,
+        .koux-admin-wrap input[type=radio]:checked {
+            background: #00d4aa !important;
+            border-color: #00d4aa !important;
+        }
+
+        /* Buttons (Primary & Secondary) */
+        .wrap .button-primary,
+        .wrap input[type=submit].button-primary,
+        .koux-admin-wrap .button-primary,
+        .koux-admin-wrap input[type=submit].button-primary {
+            background: linear-gradient(135deg, #00d4aa 0%, #00b390 100%) !important;
+            color: #0b0c10 !important;
+            font-weight: 700 !important;
+            border: none !important;
+            border-radius: 10px !important;
+            padding: 10px 24px !important;
+            font-size: 13px !important;
+            cursor: pointer !important;
+            box-shadow: 0 4px 16px rgba(0, 212, 170, 0.3) !important;
+            transition: all 0.2s ease !important;
+            text-shadow: none !important;
+        }
+
+        .wrap .button-primary:hover,
+        .wrap input[type=submit].button-primary:hover,
+        .koux-admin-wrap .button-primary:hover,
+        .koux-admin-wrap input[type=submit].button-primary:hover {
+            background: linear-gradient(135deg, #02e0b4 0%, #00c7a0 100%) !important;
+            box-shadow: 0 6px 22px rgba(0, 212, 170, 0.45) !important;
+            transform: translateY(-1px) !important;
+        }
+
+        .wrap .button,
+        .wrap .button-secondary,
+        .koux-admin-wrap .button,
+        .koux-admin-wrap .button-secondary {
+            background: #1a1d30 !important;
+            color: #cbd5e1 !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            border-radius: 8px !important;
+            padding: 8px 16px !important;
+            font-size: 13px !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .wrap .button:hover,
+        .wrap .button-secondary:hover,
+        .koux-admin-wrap .button:hover,
+        .koux-admin-wrap .button-secondary:hover {
+            background: #252a45 !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.3) !important;
+        }
+
+        /* WP Notices, Alerts & Updated Blocks */
+        .wrap .notice,
+        .wrap .updated,
+        .wrap .error,
+        .koux-admin-wrap .notice,
+        .koux-admin-wrap .updated,
+        .koux-admin-wrap .error {
+            background: #121528 !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-left: 4px solid #00d4aa !important;
+            color: #f1f5f9 !important;
+            border-radius: 8px !important;
+            padding: 12px 16px !important;
+            margin-bottom: 20px !important;
+        }
+        .wrap .notice-success, .koux-admin-wrap .notice-success { border-left-color: #10b981 !important; }
+        .wrap .notice-warning, .koux-admin-wrap .notice-warning { border-left-color: #f59e0b !important; }
+        .wrap .notice-error, .wrap .error, .koux-admin-wrap .notice-error, .koux-admin-wrap .error { border-left-color: #f43f5e !important; }
+
+        /* Code Snippets & Monospace Blocks */
+        .wrap code, .wrap pre, .wrap kbd,
+        .koux-admin-wrap code, .koux-admin-wrap pre, .koux-admin-wrap kbd {
+            background: #090a12 !important;
+            color: #00d4aa !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 6px !important;
+            padding: 6px 10px !important;
+            font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace !important;
+            font-size: 12px !important;
+        }
+
+        /* Nav Tab Wrapper (Sub-tabs) */
+        .nav-tab-wrapper,
+        .koux-admin-wrap .nav-tab-wrapper {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+            margin-bottom: 20px !important;
+        }
+
+        .nav-tab,
+        .koux-admin-wrap .nav-tab {
+            background: #14172a !important;
+            color: #94a3b8 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-bottom: none !important;
+            border-radius: 8px 8px 0 0 !important;
+            padding: 8px 16px !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .nav-tab-active,
+        .nav-tab:hover,
+        .koux-admin-wrap .nav-tab-active,
+        .koux-admin-wrap .nav-tab:hover {
+            background: #1e223c !important;
+            color: #00d4aa !important;
+            border-color: #00d4aa !important;
+        }
+
+        /* Select2 Dropdown Component Overrides */
+        .select2-container--default .select2-selection--single,
+        .select2-container--default .select2-selection--multiple {
+            background-color: #1a1d30 !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            border-radius: 8px !important;
+            color: #ffffff !important;
+            min-height: 38px !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #ffffff !important;
+            line-height: 38px !important;
+        }
+
+        .select2-dropdown {
+            background-color: #101221 !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            color: #ffffff !important;
+        }
+
+        .select2-results__option {
+            background-color: #101221 !important;
+            color: #cbd5e1 !important;
+        }
+
+        .select2-results__option--highlighted[aria-selected] {
+            background-color: #00d4aa !important;
+            color: #000000 !important;
+        }
+
+        /* Quick Toast Notification */
+        .koux-toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #101221;
+            color: #00d4aa;
+            border: 1px solid #00d4aa;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 99999;
+            display: none;
+        }
+        </style>
+
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Live Search Filter for Settings
+            const searchInput = document.getElementById('koux-settings-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    const query = e.target.value.toLowerCase().trim();
+                    const rows = document.querySelectorAll('.form-table tr, .koux-sidebar-menu-item');
+                    rows.forEach(row => {
+                        const text = row.textContent.toLowerCase();
+                        if (query === '' || text.includes(query)) {
+                            row.style.display = '';
+                        } else {
+                            row.style.display = 'none';
+                        }
+                    });
+                });
+            }
+        });
+        </script>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN PAGE RENDER - PRONTERA SPA (THEME & FRONTEND)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function render_spa_page() {
+        if (!current_user_can('manage_woocommerce')) {
+            wp_die('No autorizado.');
+        }
+
+        $spa_opts   = self::get_spa_options();
+        $active_tab = sanitize_text_field($_GET['tab'] ?? 'catalogo');
+
+        ?>
+        <div class="wrap koux-admin-wrap">
+            <?php self::render_admin_dark_styles(); ?>
+
+            <!-- Contenido Principal 100% Ancho Completo sin Sidebar Lateral Comprimido -->
+            <?php if ($active_tab !== 'catalogo'): ?>
+            <!-- Barra Superior de Módulos (para pestañas secundarias) -->
+            <div class="koux-top-module-bar" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 20px; margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; margin-right:8px;">🎨 SPA & Apariencia:</span>
+                    <a href="?page=prontera-spa&tab=catalogo" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>🛍️</span> Catálogo Beta (SPA)
+                    </a>
+                    <a href="?page=prontera-spa&tab=checkout" style="background:<?php echo $active_tab === 'checkout' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'checkout' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'checkout' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>🛒</span> Checkout SPA
+                    </a>
+                    <a href="?page=prontera-spa&tab=sizechart" style="background:<?php echo $active_tab === 'sizechart' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'sizechart' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'sizechart' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>📐</span> Tabla de Talles
+                    </a>
+                    <a href="?page=prontera-spa&tab=pricing" style="background:<?php echo $active_tab === 'pricing' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'pricing' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pricing' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>🎨</span> Precios
+                    </a>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <div class="koux-dashboard-content" style="width:100% !important; max-width:100% !important;">
+                <?php if ($active_tab === 'checkout'): ?>
+                    <?php Koux_Checkout::render_spa_settings_tab($spa_opts); ?>
+                <?php elseif ($active_tab === 'sizechart'): ?>
+                    <?php self::render_size_chart_tab($spa_opts); ?>
+                <?php elseif ($active_tab === 'pricing'): ?>
+                    <?php self::render_pricing_visual_tab($spa_opts); ?>
+                <?php else: ?>
+                    <?php Koux_Catalogo_Beta::render_settings_tab($spa_opts); ?>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  ADMIN PAGE RENDER - KOUX FLEXIBLE (NEGOCIO & SYNC)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function render_page() {
+        if (!current_user_can('manage_woocommerce')) {
+            wp_die('No autorizado.');
+        }
+
+        // ── Acción POST: generar nuevas credenciales ──
+        if (isset($_POST['koux_generate_creds'])) {
+            check_admin_referer('koux_sync_generate', 'koux_sync_nonce');
+            $opts = self::get_options();
+            $opts['api_key'] = self::generate_token(16);
+            $opts['api_secret'] = self::generate_token(32);
+            update_option(self::OPT_KEY, $opts);
+            self::admin_notice('success', 'Credenciales generadas. Copialas a Koux Flexible (se muestran abajo).');
+        }
+
+        $opts = self::get_options();
+        $active_tab = sanitize_text_field($_GET['tab'] ?? 'sync');
+
+        ?>
+        <div class="wrap koux-admin-wrap">
+            <?php self::render_admin_dark_styles(); ?>
+
+            <!-- Dashboard Grid Layout -->
+            <div class="koux-dashboard-grid">
+                <!-- Sidebar Lateral Fijo -->
+                <div class="koux-sidebar-card">
+                    <div class="koux-sidebar-search" style="margin-bottom: 12px; position: relative;">
+                        <input type="search" id="koux-settings-search" placeholder="🔍 Buscar ajuste..." style="width:100%; background:rgba(10,11,20,0.8)!important; padding:8px 12px!important; border-radius:8px!important; font-size:12px!important;" />
+                    </div>
+
+                    <div class="koux-sidebar-group-title">
+                        <span>💰 Comercial & Negocio</span>
+                    </div>
+                    <ul class="koux-sidebar-menu">
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=sync" class="<?php echo $active_tab === 'sync' ? 'active' : ''; ?>">
+                                <span>🔄</span> Sync Precios (API)
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=tracking" class="<?php echo $active_tab === 'tracking' ? 'active' : ''; ?>">
+                                <span>📦</span> Seguimiento & MySQL
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=pricing" class="<?php echo $active_tab === 'pricing' ? 'active' : ''; ?>">
+                                <span>💰</span> Precios (Lógica Financiera)
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=wholesale" class="<?php echo $active_tab === 'wholesale' ? 'active' : ''; ?>">
+                                <span>🏬</span> Mayorista B2B
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=checkout" class="<?php echo $active_tab === 'checkout' ? 'active' : ''; ?>">
+                                <span>🛒</span> Checkout (CBU & Retiro)
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=uruguay" class="<?php echo $active_tab === 'uruguay' ? 'active' : ''; ?>">
+                                <span>🧥</span> Uruguay
+                            </a>
+                        </li>
+                    </ul>
+
+                    <div class="koux-sidebar-group-title">
+                        <span>🔌 Integraciones</span>
+                    </div>
+                    <ul class="koux-sidebar-menu">
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=mercadolibre" class="<?php echo $active_tab === 'mercadolibre' ? 'active' : ''; ?>">
+                                <span>🔌</span> Mercado Libre
+                            </a>
+                        </li>
+                        <li class="koux-sidebar-menu-item">
+                            <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard" class="<?php echo $active_tab === 'invoices' ? 'active' : ''; ?>">
+                                <span>📋</span> Facturación (AFIP)
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Contenido Principal -->
+                <div class="koux-dashboard-content">
+                    <?php if ($active_tab === 'sync'): ?>
+                        <?php self::render_sync_tab($opts); ?>
+                    <?php elseif ($active_tab === 'wholesale'): ?>
+                        <?php self::render_wholesale_tab($opts); ?>
+                    <?php elseif ($active_tab === 'mercadolibre'): ?>
+                        <?php self::render_mercadolibre_tab($opts); ?>
+                    <?php elseif ($active_tab === 'pricing'): ?>
+                        <?php self::render_pricing_logic_tab($opts); ?>
+                    <?php elseif ($active_tab === 'invoices'): ?>
+                        <?php Koux_Invoice_Admin::render_inline_page(); ?>
+                    <?php elseif ($active_tab === 'uruguay'): ?>
+                        <?php self::render_uruguay_tab(); ?>
+                    <?php elseif ($active_tab === 'checkout'): ?>
+                        <?php Koux_Checkout::render_biz_settings_tab($opts); ?>
+                    <?php else: ?>
+                        <?php self::render_tracking_tab($opts); ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
     // ─── Labels de estado de envío ───
     private static function estado_envio_label($key) {
         $map = [
@@ -2256,206 +2944,6 @@ class KouxFlexible_WC_Integration {
             'duracion_anios'    => $anios,
         ];
     }
-
-    // ═══════════════════════════════════════════════════════════
-    //  ADMIN PAGE RENDER
-    // ═══════════════════════════════════════════════════════════
-
-    public static function render_page() {
-        if (!current_user_can('manage_woocommerce')) {
-            wp_die('No autorizado.');
-        }
-
-        // ── Acción POST: generar nuevas credenciales ──
-        if (isset($_POST['koux_generate_creds'])) {
-            check_admin_referer('koux_sync_generate', 'koux_sync_nonce');
-            $opts = self::get_options();
-            $opts['api_key'] = self::generate_token(16);
-            $opts['api_secret'] = self::generate_token(32);
-            update_option(self::OPT_KEY, $opts);
-            self::admin_notice('success', 'Credenciales generadas. Copialas a Koux Flexible (se muestran abajo).');
-        }
-
-
-        $opts = self::get_options();
-        $active_tab = sanitize_text_field($_GET['tab'] ?? 'sync');
-
-        ?>
-        <div class="wrap">
-            <h1>Koux Flexible → WooCommerce</h1>
-
-            <style>
-            /* Modo Oscuro Global en WP Admin para todas las pestañas del plugin Koux */
-            body.wp-admin,
-            #wpbody,
-            #wpbody-content,
-            #wpcontent,
-            #wpwrap {
-                background-color: #0b0b14 !important;
-                color: #e0e0e0 !important;
-            }
-
-            #wpbody-content .wrap > h1 {
-                color: #ffffff !important;
-                font-weight: 700 !important;
-                letter-spacing: -0.02em;
-            }
-
-            .wrap {
-                color: #e0e0e0 !important;
-            }
-
-            .wrap h2, .wrap h3, .wrap h4, .wrap h5, .wrap label, .wrap th {
-                color: #ffffff !important;
-            }
-
-            .wrap p, .wrap description, .wrap .description {
-                color: #a0a0c0 !important;
-            }
-
-            .wrap table.form-table,
-            .wrap table.wp-list-table,
-            .wrap table.widefat,
-            .wrap .postbox,
-            .wrap .card,
-            .wrap div.updated,
-            .wrap div.error,
-            .wrap div.notice {
-                background-color: #141424 !important;
-                color: #e0e0e0 !important;
-                border-color: #282844 !important;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.2) !important;
-            }
-
-            .wrap table.wp-list-table td,
-            .wrap table.wp-list-table th,
-            .wrap table.widefat td,
-            .wrap table.widefat th,
-            .wrap table.form-table td,
-            .wrap table.form-table th {
-                color: #e0e0e0 !important;
-                border-bottom-color: #282844 !important;
-            }
-
-            .wrap input[type="text"],
-            .wrap input[type="number"],
-            .wrap input[type="password"],
-            .wrap input[type="email"],
-            .wrap input[type="url"],
-            .wrap select,
-            .wrap textarea {
-                background: #0b0b14 !important;
-                border: 1px solid #2d2d48 !important;
-                border-radius: 8px !important;
-                color: #ffffff !important;
-                padding: 8px 12px !important;
-            }
-
-            .wrap input[type="text"]:focus,
-            .wrap input[type="number"]:focus,
-            .wrap select:focus,
-            .wrap textarea:focus {
-                border-color: #c9a84c !important;
-                outline: none !important;
-                box-shadow: 0 0 8px rgba(201,168,76,0.25) !important;
-            }
-
-            .wrap .button-primary,
-            .wrap input[type="submit"].button-primary {
-                background: #c9a84c !important;
-                color: #000000 !important;
-                border: none !important;
-                font-weight: 700 !important;
-                text-shadow: none !important;
-                border-radius: 8px !important;
-                padding: 6px 16px !important;
-                box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3) !important;
-            }
-
-            .wrap .button-primary:hover {
-                background: #dfbb59 !important;
-                color: #000000 !important;
-            }
-
-            .wrap .button,
-            .wrap .button-secondary {
-                background: #1c1c30 !important;
-                color: #b0b0d0 !important;
-                border: 1px solid #2d2d4a !important;
-                border-radius: 8px !important;
-                text-shadow: none !important;
-            }
-
-            .wrap .button:hover,
-            .wrap .button-secondary:hover {
-                background: #262642 !important;
-                color: #ffffff !important;
-                border-color: #444466 !important;
-            }
-
-            .koux-admin-nav-container { margin: 15px 0 25px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-            .koux-admin-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; background: #141424; border: 1px solid #282844; border-radius: 12px; }
-            .koux-admin-nav-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 6px; background: rgba(201, 168, 76, 0.15); color: #c9a84c; border: 1px solid rgba(201, 168, 76, 0.3); margin-right: 6px; white-space: nowrap; }
-            .koux-admin-nav-tag--sales { background: rgba(0, 212, 170, 0.15); color: #00d4aa; border-color: rgba(0, 212, 170, 0.3); }
-            .koux-admin-nav-tag--sync { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
-            .koux-nav-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; background: #1c1c30; border: 1px solid #2d2d4a; color: #b0b0d0; text-decoration: none; font-size: 12px; font-weight: 600; transition: all 0.2s ease; }
-            .koux-nav-pill:hover { background: #262642; color: #ffffff; border-color: #444466; transform: translateY(-1px); }
-            .koux-nav-pill.active { background: #c9a84c; color: #000000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3); }
-            .koux-nav-pill.active.sales { background: #00d4aa; border-color: #00d4aa; color: #000000; box-shadow: 0 4px 12px rgba(0, 212, 170, 0.3); }
-            .koux-nav-pill.active.sync { background: #3b82f6; border-color: #3b82f6; color: #ffffff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
-            </style>
-
-            <div class="koux-admin-nav-container">
-                <!-- Grupo 1: Front-End & Experiencia SPA -->
-                <div class="koux-admin-nav-group">
-                    <span class="koux-admin-nav-tag">🛍️ Experiencia & Catálogo</span>
-                    <a href="?page=koux-flexible-sync&tab=catalogo" class="koux-nav-pill <?php echo $active_tab === 'catalogo' ? 'active' : ''; ?>">🛍️ Catálogo Beta (SPA)</a>
-                    <a href="?page=koux-flexible-sync&tab=checkout" class="koux-nav-pill <?php echo $active_tab === 'checkout' ? 'active' : ''; ?>">🛒 Checkout Koux</a>
-                    <a href="?page=koux-flexible-sync&tab=sizechart" class="koux-nav-pill <?php echo $active_tab === 'sizechart' ? 'active' : ''; ?>">📐 Tabla de Talles</a>
-                    <a href="?page=koux-flexible-sync&tab=uruguay" class="koux-nav-pill <?php echo $active_tab === 'uruguay' ? 'active' : ''; ?>">🧥 Uruguay</a>
-                </div>
-
-                <!-- Grupo 2: Precios & Comercial -->
-                <div class="koux-admin-nav-group">
-                    <span class="koux-admin-nav-tag koux-admin-nav-tag--sales">💰 Precios & Comercial</span>
-                    <a href="?page=koux-flexible-sync&tab=pricing" class="koux-nav-pill sales <?php echo $active_tab === 'pricing' ? 'active' : ''; ?>">💰 Precios & Descuentos</a>
-                    <a href="?page=koux-flexible-sync&tab=wholesale" class="koux-nav-pill sales <?php echo $active_tab === 'wholesale' ? 'active' : ''; ?>">🏬 Mayorista B2B</a>
-                    <a href="?page=koux-flexible-sync&tab=tracking" class="koux-nav-pill sales <?php echo $active_tab === 'tracking' ? 'active' : ''; ?>">📦 Seguimiento Pedidos</a>
-                </div>
-
-                <!-- Grupo 3: Integraciones & Sync -->
-                <div class="koux-admin-nav-group" style="margin-bottom:0;">
-                    <span class="koux-admin-nav-tag koux-admin-nav-tag--sync">🔌 Integraciones & Sync</span>
-                    <a href="?page=koux-flexible-sync&tab=sync" class="koux-nav-pill sync <?php echo $active_tab === 'sync' ? 'active' : ''; ?>">🔄 Sincronización Precios</a>
-                    <a href="?page=koux-flexible-sync&tab=mercadolibre" class="koux-nav-pill sync <?php echo $active_tab === 'mercadolibre' ? 'active' : ''; ?>">🔌 Mercado Libre</a>
-                    <a href="?page=koux-flexible-sync&tab=invoices&invoice_tab=dashboard" class="koux-nav-pill sync <?php echo $active_tab === 'invoices' ? 'active' : ''; ?>">📋 Facturación (AFIP)</a>
-                </div>
-            </div>
-
-           <?php if ($active_tab === 'sync'): ?>
-               <?php self::render_sync_tab($opts); ?>
-           <?php elseif ($active_tab === 'wholesale'): ?>
-               <?php self::render_wholesale_tab($opts); ?>
-           <?php elseif ($active_tab === 'mercadolibre'): ?>
-               <?php self::render_mercadolibre_tab($opts); ?>
-           <?php elseif ($active_tab === 'pricing'): ?>
-               <?php self::render_pricing_tab($opts); ?>
-           <?php elseif ($active_tab === 'invoices'): ?>
-               <?php Koux_Invoice_Admin::render_inline_page(); ?>
-           <?php elseif ($active_tab === 'sizechart'): ?>
-               <?php self::render_size_chart_tab($opts); ?>
-           <?php elseif ($active_tab === 'uruguay'): ?>
-               <?php self::render_uruguay_tab(); ?>
-           <?php elseif ($active_tab === 'checkout'): ?>
-               <?php Koux_Checkout::render_settings_tab($opts); ?>
-           <?php elseif ($active_tab === 'catalogo'): ?>
-               <?php Koux_Catalogo_Beta::render_settings_tab($opts); ?>
-           <?php else: ?>
-               <?php self::render_tracking_tab($opts); ?>
-           <?php endif; ?>
-       </div>
-       <?php
-   }
 
 
     /**
@@ -3940,26 +4428,21 @@ class KouxFlexible_WC_Integration {
     //  ADMIN – PRICING TAB
     // ═══════════════════════════════════════════════════════════
 
-    private static function render_pricing_tab($opts) {
-        $enabled        = !empty($opts['pricing_enabled']);
-        $enable_cart    = !empty($opts['pricing_enable_cart']);
-        $enable_front   = !empty($opts['pricing_enable_frontend']);
-        $factor         = $opts['pricing_inflation_factor'] ?? '1.42857';
-        $discount       = intval($opts['pricing_cash_discount'] ?? 30);
-        $installments   = intval($opts['pricing_installments'] ?? 6);
-        $mp_methods     = $opts['pricing_mp_methods'] ?? '';
-        $cash_label     = $opts['pricing_cash_label'] ?? 'en efectivo';
-        $inst_prefix    = $opts['pricing_installment_prefix'] ?? 'pagos de';
-        $total_prefix   = $opts['pricing_total_prefix'] ?? '(';
-        $total_suffix   = $opts['pricing_total_suffix'] ?? ')';
-        $cash_color     = $opts['pricing_cash_color'] ?? '#a8f0c6';
-        $inst_color     = $opts['pricing_installment_color'] ?? '#FFD700';
-        $text_color     = $opts['pricing_text_color'] ?? '#ffffff';
-        $currency       = get_woocommerce_currency_symbol();
+    /**
+     * Pestaña de Lógica Financiera de Precios (Koux Flexible).
+     */
+    private static function render_pricing_logic_tab($opts) {
+        $enabled      = !empty($opts['pricing_enabled']);
+        $enable_cart  = !empty($opts['pricing_enable_cart']);
+        $enable_front = !empty($opts['pricing_enable_frontend']);
+        $factor       = $opts['pricing_inflation_factor'] ?? '1.42857';
+        $discount     = intval($opts['pricing_cash_discount'] ?? 30);
+        $installments = intval($opts['pricing_installments'] ?? 6);
+        $mp_methods   = $opts['pricing_mp_methods'] ?? '';
         ?>
         <div style="margin-top: 16px;">
-            <h2>💰 Precios y Descuentos</h2>
-            <p>Configuración de la ilusión de descuento: inflado de precios en carrito para Mercado Pago + descuento simulado para otros medios de pago + formato visual en tienda.</p>
+            <h2>💰 Precios & Lógica Financiera</h2>
+            <p>Configuración de la ilusión de descuento: inflado de precios en carrito para Mercado Pago + descuento simulado para otros medios de pago.</p>
 
             <form method="post" action="options.php">
                 <?php settings_fields(self::OPT_GROUP); ?>
@@ -3971,7 +4454,7 @@ class KouxFlexible_WC_Integration {
                         <td>
                             <label>
                                 <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_enabled]" type="checkbox" value="1" <?php checked($enabled); ?> />
-                                Habilitar todas las funciones de precios (inflado, descuento y formato visual)
+                                Habilitar todas las funciones de precios (inflado y descuento en carrito)
                             </label>
                         </td>
                     </tr>
@@ -3989,7 +4472,7 @@ class KouxFlexible_WC_Integration {
                         <td>
                             <label>
                                 <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_enable_frontend]" type="checkbox" value="1" <?php checked($enable_front); ?> />
-                                Mostrar precio en efectivo + cuotas en páginas de producto
+                                Activar formato visual de precio en efectivo + cuotas
                             </label>
                         </td>
                     </tr>
@@ -4015,6 +4498,14 @@ class KouxFlexible_WC_Integration {
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><label for="pricing_installments">Cantidad de cuotas</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installments]" id="pricing_installments"
+                                   type="number" min="1" max="24" step="1"
+                                   value="<?php echo esc_attr($installments); ?>" class="small-text" />
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row"><label for="pricing_mp_methods">Métodos de Mercado Pago</label></th>
                         <td>
                             <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_mp_methods]" id="pricing_mp_methods"
@@ -4024,103 +4515,148 @@ class KouxFlexible_WC_Integration {
                     </tr>
                 </table>
 
-                <h3>🎨 Visualización en Tienda</h3>
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th scope="row"><label for="pricing_installments">Cantidad de cuotas</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installments]" id="pricing_installments"
-                                   type="number" min="1" max="24" step="1"
-                                   value="<?php echo esc_attr($installments); ?>" class="small-text" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_cash_label">Texto "en efectivo"</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_cash_label]" id="pricing_cash_label"
-                                   type="text" value="<?php echo esc_attr($cash_label); ?>" class="regular-text" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_installment_prefix">Texto antes de cuota</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installment_prefix]" id="pricing_installment_prefix"
-                                   type="text" value="<?php echo esc_attr($inst_prefix); ?>" class="regular-text" />
-                            <p class="description">Ej: "pagos de" → mostrará "6 pagos de $XXXX"</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_total_prefix">Prefijo del total</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_total_prefix]" id="pricing_total_prefix"
-                                   type="text" value="<?php echo esc_attr($total_prefix); ?>" class="small-text" />
-                            <p class="description">Texto antes del total con tarjeta. Ej: "(" → mostrará "($XXXX)"</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_total_suffix">Sufijo del total</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_total_suffix]" id="pricing_total_suffix"
-                                   type="text" value="<?php echo esc_attr($total_suffix); ?>" class="small-text" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_cash_color">Color del precio en efectivo</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_cash_color]" id="pricing_cash_color"
-                                   type="text" value="<?php echo esc_attr($cash_color); ?>" class="regular-text" style="max-width:120px;" />
-                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($cash_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_installment_color">Color de las cuotas</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_installment_color]" id="pricing_installment_color"
-                                   type="text" value="<?php echo esc_attr($inst_color); ?>" class="regular-text" style="max-width:120px;" />
-                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($inst_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="pricing_text_color">Color del texto complementario</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[pricing_text_color]" id="pricing_text_color"
-                                   type="text" value="<?php echo esc_attr($text_color); ?>" class="regular-text" style="max-width:120px;" />
-                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($text_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
-                        </td>
-                    </tr>
-                </table>
-
-                <?php submit_button('Guardar configuración de Precios'); ?>
+                <?php submit_button('Guardar Lógica de Precios'); ?>
             </form>
+        </div>
+        <?php
+    }
 
-            <h3>👁️ Vista Previa — Precios Normales</h3>
-            <?php
-            $precio_ejemplo = 10000;
-            $precio_mp_ejemplo = $precio_ejemplo * floatval($factor);
-            $cuota_ejemplo = $precio_mp_ejemplo / $installments;
-            ?>
-            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
-                <span style="display:block;margin-bottom:4px;">
-                    <strong style="color:<?php echo esc_attr($cash_color); ?>;font-weight:700;font-size:24px;">
-                        <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>
-                    </strong>
-                    <span style="font-size:16px;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
-                        <?php echo esc_html($cash_label); ?>
-                    </span>
-                </span>
-                <span style="display:block;font-size:16px;">
-                    <strong style="color:<?php echo esc_attr($inst_color); ?>;font-weight:700;">
-                        <?php echo esc_html($installments . ' ' . $inst_prefix . ' ' . $currency . self::pricing_format_number($cuota_ejemplo)); ?>
-                    </strong>
-                    <i style="font-style:italic;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
-                        <?php echo esc_html($total_prefix . $currency . self::pricing_format_number($precio_mp_ejemplo) . $total_suffix); ?>
-                    </i>
-                </span>
-                <p style="color:#888;font-size:12px;margin-top:8px;">
-                    Basado en un precio de <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?> en WooCommerce.
-                </p>
+    /**
+     * Pestaña de Estilos Visuales de Precios (Prontera SPA).
+     */
+    private static function render_pricing_visual_tab($spa_opts) {
+        $comb = self::get_combined_options();
+        $cash_label   = $spa_opts['pricing_cash_label'] ?? 'en efectivo';
+        $inst_prefix  = $spa_opts['pricing_installment_prefix'] ?? 'pagos de';
+        $total_prefix = $spa_opts['pricing_total_prefix'] ?? '(';
+        $total_suffix = $spa_opts['pricing_total_suffix'] ?? ')';
+        $cash_color   = $spa_opts['pricing_cash_color'] ?? '#a8f0c6';
+        $inst_color   = $spa_opts['pricing_installment_color'] ?? '#FFD700';
+        $text_color   = $spa_opts['pricing_text_color'] ?? '#ffffff';
+        $factor       = floatval($comb['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($comb['pricing_installments'] ?? 6);
+        $currency     = get_woocommerce_currency_symbol();
+        
+        $precio_ejemplo = 10000;
+        $precio_mp_ejemplo = $precio_ejemplo * $factor;
+        $cuota_ejemplo = $precio_mp_ejemplo / max(1, $installments);
+        ?>
+        <div class="koux-split-container">
+            <!-- Columna Izquierda: Formulario de Controles -->
+            <div class="koux-controls-column">
+                <div class="card">
+                    <h2>🎨 Precios & Estilos Visuales</h2>
+                    <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
+                        Personalización estética de etiquetas, cuotas y colores de precios en la tienda y catálogo SPA.
+                    </p>
+
+                    <form method="post" action="options.php">
+                        <?php settings_fields(self::SPA_OPT_GROUP); ?>
+
+                        <h3>🎨 Formato y Colores en Tienda</h3>
+                        <table class="form-table" role="presentation">
+                            <tr>
+                                <th scope="row"><label for="pricing_cash_label">Texto "en efectivo"</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_cash_label]" id="pricing_cash_label"
+                                           type="text" value="<?php echo esc_attr($cash_label); ?>" 
+                                           oninput="document.getElementById('live-cash-label').innerText = ' ' + this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_installment_prefix">Texto antes de cuota</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_installment_prefix]" id="pricing_installment_prefix"
+                                           type="text" value="<?php echo esc_attr($inst_prefix); ?>" 
+                                           oninput="document.getElementById('live-inst-prefix').innerText = ' ' + this.value + ' ';" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_total_prefix">Prefijo del total</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_total_prefix]" id="pricing_total_prefix"
+                                           type="text" value="<?php echo esc_attr($total_prefix); ?>" 
+                                           oninput="document.getElementById('live-total-prefix').innerText = this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_total_suffix">Sufijo del total</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_total_suffix]" id="pricing_total_suffix"
+                                           type="text" value="<?php echo esc_attr($total_suffix); ?>" 
+                                           oninput="document.getElementById('live-total-suffix').innerText = this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_cash_color">Color del precio en efectivo</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_cash_color]" id="pricing_cash_color"
+                                           type="color" value="<?php echo esc_attr($cash_color); ?>" 
+                                           oninput="document.getElementById('live-cash-price').style.color = this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_installment_color">Color de las cuotas</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_installment_color]" id="pricing_installment_color"
+                                           type="color" value="<?php echo esc_attr($inst_color); ?>" 
+                                           oninput="document.getElementById('live-inst-price').style.color = this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="pricing_text_color">Color texto complementario</label></th>
+                                <td>
+                                    <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[pricing_text_color]" id="pricing_text_color"
+                                           type="color" value="<?php echo esc_attr($text_color); ?>" 
+                                           oninput="document.querySelectorAll('.live-text-color').forEach(el => el.style.color = this.value);" />
+                                </td>
+                            </tr>
+                        </table>
+
+                        <?php submit_button('Guardar Estilos de Precios'); ?>
+                    </form>
+                </div>
             </div>
 
+            <!-- Columna Derecha: Previsualización en Vivo de Etiqueta de Precio -->
+            <div class="koux-preview-column">
+                <div class="koux-preview-card">
+                    <div class="koux-preview-badge">
+                        <span>👁️ Previsualización de Precios en Tienda</span>
+                    </div>
+                    <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
+                        Así se formateará el bloque de precios en tus productos individuales y catálogo:
+                    </p>
+
+                    <div class="koux-preview-canvas" style="background:#0a0b14;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);align-items:flex-start;">
+                        <div style="background:#121424;padding:20px;border-radius:12px;width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.05);">
+                            <!-- Cash Price Row -->
+                            <span style="display:block;margin-bottom:6px;">
+                                <strong id="live-cash-price" style="color:<?php echo esc_attr($cash_color); ?>;font-weight:700;font-size:24px;">
+                                    <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>
+                                </strong>
+                                <span class="live-text-color" id="live-cash-label" style="font-size:16px;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
+                                    <?php echo ' ' . esc_html($cash_label); ?>
+                                </span>
+                            </span>
+
+                            <!-- Installment Price Row -->
+                            <span style="display:block;font-size:16px;">
+                                <strong id="live-inst-price" style="color:<?php echo esc_attr($inst_color); ?>;font-weight:700;">
+                                    <?php echo esc_html($installments); ?><span id="live-inst-prefix"><?php echo ' ' . esc_html($inst_prefix) . ' '; ?></span><?php echo $currency . self::pricing_format_number($cuota_ejemplo); ?>
+                                </strong>
+                                <i class="live-text-color" style="font-style:italic;font-weight:400;color:<?php echo esc_attr($text_color); ?>;">
+                                    <span id="live-total-prefix"><?php echo esc_html($total_prefix); ?></span><?php echo $currency . self::pricing_format_number($precio_mp_ejemplo); ?><span id="live-total-suffix"><?php echo esc_html($total_suffix); ?></span>
+                                </i>
+                            </span>
+                            
+                            <p style="color:#64748b;font-size:12px;margin-top:12px;margin-bottom:0;">
+                                💡 Calculado dinámicamente para un producto base de <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
         <?php
     }
@@ -4398,125 +4934,120 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
             'order'      => 'ASC',
         ]);
         ?>
-        <div style="margin-top: 16px;">
-            <h2>📐 Tabla de Talles — Configuración</h2>
-            <p>Asigná una imagen de guía de talles a cada categoría de producto.
-               Si una categoría tiene una URL configurada, los productos de esa categoría mostrarán
-               un botón "Tabla de Talles" en la página de producto individual.</p>
+        <div class="koux-split-container">
+            <!-- Columna Izquierda: Formulario de Configuración -->
+            <div class="koux-controls-column">
+                <div class="card">
+                    <h2>📐 Tabla de Talles — Configuración</h2>
+                    <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
+                       Asigná una imagen de guía de talles a cada categoría de producto. 
+                       Si una categoría tiene una URL configurada, se mostrará el botón en la ficha individual de producto.
+                    </p>
 
-            <form method="post" action="options.php">
-                <?php settings_fields(self::OPT_GROUP); ?>
+                    <form method="post" action="options.php">
+                        <?php settings_fields(self::SPA_OPT_GROUP); ?>
 
-                <h3>🎨 Personalización del Botón</h3>
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th scope="row"><label for="size_chart_button_text">Texto del botón</label></th>
-                        <td>
-                            <input type="text"
-                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_text]"
-                                id="size_chart_button_text"
-                                value="<?php echo esc_attr($btn_text); ?>"
-                                class="regular-text" />
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="size_chart_button_text_color">Color del texto</label></th>
-                        <td>
-                            <input type="color"
-                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_text_color]"
-                                id="size_chart_button_text_color"
-                                value="<?php echo esc_attr($btn_color); ?>" />
-                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($btn_color); ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="size_chart_button_bg_color">Color de fondo</label></th>
-                        <td>
-                            <input type="color"
-                                name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_button_bg_color]"
-                                id="size_chart_button_bg_color"
-                                value="<?php echo esc_attr($btn_bg); ?>" />
-                            <span style="margin-left:8px;font-size:13px;color:#888;"><?php echo esc_html($btn_bg); ?></span>
-                            <p class="description">Se genera automáticamente un color hover más oscuro.</p>
-                        </td>
-                    </tr>
-                </table>
-
-                <h3>📂 Imágenes por Categoría</h3>
-
-                <?php if (is_wp_error($categories) || empty($categories)): ?>
-                    <div class="notice notice-warning">
-                        <p>No se encontraron categorías de producto. Asegurate de que WooCommerce esté activo y tengas categorías creadas.</p>
-                    </div>
-                <?php else: ?>
-                    <table class="widefat striped" style="max-width:800px;">
-                        <thead>
+                        <h3>🎨 Personalización del Botón</h3>
+                        <table class="form-table" role="presentation">
                             <tr>
-                                <th style="width:40px;">ID</th>
-                                <th>Categoría</th>
-                                <th>URL de la Imagen de Tabla de Talles</th>
-                                <th style="width:80px;">Vista Previa</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($categories as $cat):
-                                $cat_id = $cat->term_id;
-                                $current_url = $size_chart_urls[$cat_id] ?? '';
-                            ?>
-                            <tr>
-                                <td><?php echo intval($cat_id); ?></td>
+                                <th scope="row"><label for="size_chart_button_text">Texto del botón</label></th>
                                 <td>
-                                    <strong><?php echo esc_html($cat->name); ?></strong>
-                                    <?php if (!empty($cat->description)): ?>
-                                        <br><small style="color:#888;"><?php echo esc_html($cat->description); ?></small>
-                                    <?php endif; ?>
-                                    <br><small style="color:#888;">Slug: <?php echo esc_html($cat->slug); ?>
-                                    (<?php echo intval($cat->count); ?> productos)</small>
-                                </td>
-                                <td>
-                                    <input type="url"
-                                        name="<?php echo esc_attr(self::OPT_KEY); ?>[size_chart_urls][<?php echo intval($cat_id); ?>]"
-                                        value="<?php echo esc_attr($current_url); ?>"
-                                        class="regular-text"
-                                        placeholder="https://koux.com.ar/wp-content/uploads/..."
-                                        style="width:100%;max-width:500px;" />
-                                </td>
-                                <td style="text-align:center;">
-                                    <?php if (!empty($current_url)): ?>
-                                        <a href="<?php echo esc_url($current_url); ?>" target="_blank" title="Ver imagen">
-                                            <span style="font-size:24px;">🖼️</span>
-                                        </a>
-                                    <?php else: ?>
-                                        <span style="color:#ccc;">—</span>
-                                    <?php endif; ?>
+                                    <input type="text"
+                                        name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_button_text]"
+                                        id="size_chart_button_text"
+                                        value="<?php echo esc_attr($btn_text); ?>"
+                                        oninput="document.getElementById('size-chart-live-btn').innerText = this.value || '📐 Tabla de Talles';" />
                                 </td>
                             </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php endif; ?>
+                            <tr>
+                                <th scope="row"><label for="size_chart_button_text_color">Color del texto</label></th>
+                                <td>
+                                    <input type="color"
+                                        name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_button_text_color]"
+                                        id="size_chart_button_text_color"
+                                        value="<?php echo esc_attr($btn_color); ?>"
+                                        oninput="document.getElementById('size-chart-live-btn').style.color = this.value;" />
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="size_chart_button_bg_color">Color de fondo</label></th>
+                                <td>
+                                    <input type="color"
+                                        name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_button_bg_color]"
+                                        id="size_chart_button_bg_color"
+                                        value="<?php echo esc_attr($btn_bg); ?>"
+                                        oninput="document.getElementById('size-chart-live-btn').style.backgroundColor = this.value;" />
+                                </td>
+                            </tr>
+                        </table>
 
-                <?php submit_button('Guardar Tablas de Talles'); ?>
-            </form>
+                        <h3 style="margin-top:30px;">📂 Imágenes por Categoría</h3>
+                        <?php if (is_wp_error($categories) || empty($categories)): ?>
+                            <div class="notice notice-warning">
+                                <p>No se encontraron categorías de producto. Asegurate de que WooCommerce esté activo.</p>
+                            </div>
+                        <?php else: ?>
+                            <table class="widefat striped" style="border-radius:10px;overflow:hidden;margin-bottom:20px;">
+                                <thead>
+                                    <tr>
+                                        <th>Categoría</th>
+                                        <th>URL de la Imagen (Tabla de Talles)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($categories as $cat):
+                                        $cat_id = $cat->term_id;
+                                        $current_url = $size_chart_urls[$cat_id] ?? '';
+                                    ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?php echo esc_html($cat->name); ?></strong>
+                                            <br><small style="color:#64748b;">ID: <?php echo intval($cat_id); ?> | <?php echo intval($cat->count); ?> prods</small>
+                                        </td>
+                                        <td>
+                                            <input type="url"
+                                                name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_urls][<?php echo intval($cat_id); ?>]"
+                                                value="<?php echo esc_attr($current_url); ?>"
+                                                placeholder="https://..." />
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
 
-            <hr />
-
-            <h3>👁️ Vista Previa del Botón</h3>
-            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
-                <button type="button" style="display:inline-block;padding:10px 20px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:5px;cursor:pointer;font-size:15px;font-weight:600;">
-                    <?php echo esc_html($btn_text); ?>
-                </button>
+                        <?php submit_button('Guardar Tablas de Talles'); ?>
+                    </form>
+                </div>
             </div>
 
-            <hr />
+            <!-- Columna Derecha: Live Preview Sticky Mockup -->
+            <div class="koux-preview-column">
+                <div class="koux-preview-card">
+                    <div class="koux-preview-badge">
+                        <span>✨ Previsualización en Vivo</span>
+                    </div>
+                    <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
+                        Así es exactamente como se verá el botón en la ficha individual de tu producto en WooCommerce / Prontera SPA:
+                    </p>
 
-            <h3>ℹ️ Información</h3>
-            <ul style="list-style: disc; padding-left: 20px;">
-                <li>La URL debe apuntar directamente a una imagen (JPG, PNG, WebP).</li>
-                <li>Si un producto pertenece a <strong>varias categorías</strong>, se usará la <strong>primera</strong> que tenga una tabla de talles configurada.</li>
-                <li>Si una categoría <strong>no tiene URL</strong>, los productos de esa categoría <strong>no mostrarán</strong> el botón.</li>
-                <li>Las categorías "Femenina" y "Masculina" vienen preconfiguradas con imágenes por defecto al activar el plugin.</li>
-            </ul>
+                    <div class="koux-preview-canvas" style="background:#131525;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);">
+                        <!-- Fake Product Card Skeleton -->
+                        <div style="width:100%;max-width:320px;background:#0d0e1a;border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05);text-align:left;">
+                            <div style="width:100%;height:140px;background:#1a1d30;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
+                                👕
+                            </div>
+                            <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Remera Oversize Koux</div>
+                            <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 24.500 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
+                            
+                            <!-- Dynamic Live Size Chart Button -->
+                            <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+                                <?php echo esc_html($btn_text); ?>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
         <?php
     }

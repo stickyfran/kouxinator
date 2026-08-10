@@ -461,10 +461,12 @@ class Koux_Catalogo_Beta {
      * el array completo $clean por referencia.
      */
     public static function sanitize_into(&$clean, $opts) {
-        $raw_post = isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : [];
+        $raw_post = isset($_POST['prontera_spa_options']) && is_array($_POST['prontera_spa_options'])
+            ? $_POST['prontera_spa_options']
+            : (isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : []);
         $is_tab_submit = !empty($raw_post['_catalogo_form_submitted']) || isset($raw_post['catalogo_beta_font_family']) || isset($raw_post['catalogo_beta_design']) || isset($raw_post['catalogo_beta_single_design']) || isset($raw_post['catalogo_beta_products_per_page']);
 
-        $existing = get_option('koux_wc_sync_options', []);
+        $existing = get_option('prontera_spa_options', get_option('koux_wc_sync_options', []));
         $defaults = self::default_options();
 
         $get_val = function($key, $fallback = null) use ($is_tab_submit, $raw_post, $existing, $defaults) {
@@ -754,7 +756,10 @@ class Koux_Catalogo_Beta {
      * Lee los settings combinados (defaults + guardados).
      */
     public static function get_options() {
-        $all = get_option('koux_wc_sync_options', []);
+        $all = get_option('prontera_spa_options', []);
+        if (empty($all)) {
+            $all = get_option('koux_wc_sync_options', []);
+        }
         return wp_parse_args($all, self::default_options());
     }
 
@@ -1626,20 +1631,20 @@ class Koux_Catalogo_Beta {
             font-weight: 700 !important;
         }
 
-        .cb-admin-wrap { max-width: 1040px; margin-top: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #e0e0e0; }
-        .cb-admin-section { background: #161626; border: 1px solid #2a2a44; border-radius: 14px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
-        .cb-admin-section h3 { color: #c9a84c; margin: 0 0 18px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(201, 168, 76, 0.15); padding-bottom: 10px; }
+        .cb-admin-wrap { max-width: 100% !important; width: 100% !important; margin-top: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #e0e0e0; }
+        .cb-admin-section { background: #121424; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .cb-admin-section h3 { color: #00d4aa; margin: 0 0 18px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(0, 212, 170, 0.15); padding-bottom: 10px; }
         .cb-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
         .cb-admin-field { display: flex; flex-direction: column; gap: 6px; }
-        .cb-admin-field label { color: #aaa; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .cb-admin-field label { color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
         .cb-admin-field input[type="text"],
         .cb-admin-field input[type="number"],
-        .cb-admin-field select { background: #0b0b14; border: 1px solid #2d2d48; border-radius: 8px; color: #fff; padding: 9px 12px; font-size: 13px; width: 100%; transition: border-color 0.2s; }
+        .cb-admin-field select { background: #1a1d30 !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; border-radius: 8px !important; color: #fff !important; padding: 9px 12px !important; font-size: 13px !important; width: 100% !important; transition: border-color 0.2s !important; }
         .cb-admin-field input[type="text"]:focus,
         .cb-admin-field input[type="number"]:focus,
-        .cb-admin-field select:focus { border-color: #c9a84c; outline: none; }
-        .cb-admin-field input[type="range"] { width: 100%; accent-color: #c9a84c; cursor: pointer; }
-        .cb-admin-field .cb-range-val { color: #c9a84c; font-size: 12px; font-weight: 700; text-align: right; }
+        .cb-admin-field select:focus { border-color: #00d4aa !important; outline: none !important; }
+        .cb-admin-field input[type="range"] { width: 100%; accent-color: #00d4aa; cursor: pointer; }
+        .cb-admin-field .cb-range-val { color: #00d4aa; font-size: 12px; font-weight: 700; text-align: right; }
         .cb-color-row { display: flex; align-items: center; gap: 10px; }
         .cb-color-row input[type="color"] { width: 40px; height: 36px; border-radius: 6px; border: 1px solid #444; background: none; cursor: pointer; padding: 2px; }
         .cb-color-row input[type="text"] { flex: 1; }
@@ -1648,30 +1653,30 @@ class Koux_Catalogo_Beta {
         .cb-toggle input { opacity: 0; width: 0; height: 0; }
         .cb-toggle-slider { position: absolute; inset: 0; border-radius: 12px; background: #2a2a40; cursor: pointer; transition: background 0.2s; }
         .cb-toggle-slider::before { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-        .cb-toggle input:checked + .cb-toggle-slider { background: #c9a84c; }
+        .cb-toggle input:checked + .cb-toggle-slider { background: #00d4aa; }
         .cb-toggle input:checked + .cb-toggle-slider::before { transform: translateX(20px); }
         .cb-toggle-label { color: #ddd; font-size: 13px; font-weight: 500; cursor: pointer; }
         
-        .cb-save-btn { background: #c9a84c; color: #000; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 0.2s, background 0.2s; display: inline-flex; align-items: center; gap: 6px; }
-        .cb-save-btn:hover { background: #dfbb59; transform: translateY(-1px); }
-        .cb-admin-url { color: #c9a84c; text-decoration: none; font-weight: 600; }
+        .cb-save-btn { background: linear-gradient(135deg, #00d4aa 0%, #00b390 100%) !important; color: #0b0c10 !important; border: none !important; border-radius: 10px !important; padding: 10px 24px !important; font-size: 13px !important; font-weight: 700 !important; cursor: pointer !important; transition: transform 0.2s, background 0.2s !important; display: inline-flex; align-items: center; gap: 6px; }
+        .cb-save-btn:hover { background: linear-gradient(135deg, #02e0b4 0%, #00c7a0 100%) !important; transform: translateY(-1px); }
+        .cb-admin-url { color: #00d4aa; text-decoration: none; font-weight: 600; }
         .cb-admin-url:hover { text-decoration: underline; }
 
         /* Barra Sticky Superior de Control & Buscador */
-        .cb-sticky-toolbar { position: sticky; top: 32px; z-index: 100; background: #121222; border: 1px solid #2c2c48; border-radius: 12px; padding: 12px 18px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; backdrop-filter: blur(8px); }
-        .cb-search-wrapper { position: relative; flex: 1; min-width: 240px; max-width: 420px; }
-        .cb-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #8888aa; font-size: 14px; pointer-events: none; }
-        .cb-search-input { background: #0a0a14 !important; border: 1px solid #2d2d48 !important; border-radius: 20px !important; color: #fff !important; padding: 7px 14px 7px 34px !important; font-size: 12px !important; width: 100% !important; transition: border-color 0.2s, box-shadow 0.2s !important; }
-        .cb-search-input:focus { border-color: #c9a84c !important; box-shadow: 0 0 10px rgba(201, 168, 76, 0.2) !important; outline: none !important; }
-        .cb-search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; font-size: 14px; display: none; }
+        .cb-sticky-toolbar { position: sticky; top: 32px; z-index: 100; background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px 20px; margin-bottom: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 10px; backdrop-filter: blur(12px); }
+        .cb-search-wrapper { position: relative; flex: 1; min-width: 200px; max-width: 400px; }
+        .cb-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #8888aa; font-size: 14px; pointer-events: none; }
+        .cb-search-input { background: #1a1d30 !important; border: 1px solid rgba(255,255,255,0.15) !important; border-radius: 20px !important; color: #fff !important; padding: 8px 16px 8px 38px !important; font-size: 13px !important; width: 100% !important; transition: border-color 0.2s, box-shadow 0.2s !important; }
+        .cb-search-input:focus { border-color: #00d4aa !important; box-shadow: 0 0 10px rgba(0, 212, 170, 0.25) !important; outline: none !important; }
+        .cb-search-clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; font-size: 14px; display: none; }
         
-        .cb-subnav-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
-        .cb-subnav-pill { background: #141424; border: 1px solid #282844; color: #a0a0c0; border-radius: 20px; padding: 6px 14px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; user-select: none; }
-        .cb-subnav-pill:hover { background: #1f1f36; color: #ffffff; border-color: #444468; }
-        .cb-subnav-pill.active { background: #c9a84c; color: #000000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 2px 10px rgba(201, 168, 76, 0.3); }
+        .cb-subnav-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.08); width: 100%; }
+        .cb-subnav-pill { background: #141424; border: 1px solid rgba(255,255,255,0.08); color: #a0a0c0; border-radius: 16px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; user-select: none; text-align: center; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .cb-subnav-pill:hover { background: #1a1d34; color: #ffffff; border-color: rgba(0, 212, 170, 0.4); }
+        .cb-subnav-pill.active { background: linear-gradient(135deg, rgba(0, 212, 170, 0.25) 0%, rgba(59, 130, 246, 0.25) 100%); color: #00d4aa; border-color: #00d4aa; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 212, 170, 0.25); }
 
         .cb-admin-section.hidden-by-filter { display: none !important; }
-        .cb-search-counter { font-size: 11px; color: #c9a84c; font-weight: 600; display: none; }
+        .cb-search-counter { font-size: 11px; color: #00d4aa; font-weight: 600; display: none; }
         
         /* Visual Cards Grid & Styles */
         .cb-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 8px; }
@@ -1681,86 +1686,107 @@ class Koux_Catalogo_Beta {
         @media (max-width: 768px) { .cb-vgrid--2col, .cb-vgrid--3col, .cb-vgrid--4col { grid-template-columns: 1fr; } }
         
         .cb-vcard { position: relative; background: #0c0c18; border: 2px solid #282840; border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; gap: 6px; user-select: none; }
-        .cb-vcard:hover { border-color: rgba(201, 168, 76, 0.5); background: rgba(255, 255, 255, 0.03); transform: translateY(-2px); }
-        .cb-vcard.active { border-color: #c9a84c; background: rgba(201, 168, 76, 0.08); box-shadow: 0 0 15px rgba(201, 168, 76, 0.15); }
+        .cb-vcard:hover { border-color: rgba(0, 212, 170, 0.5); background: rgba(255, 255, 255, 0.03); transform: translateY(-2px); }
+        .cb-vcard.active { border-color: #00d4aa; background: rgba(0, 212, 170, 0.08); box-shadow: 0 0 15px rgba(0, 212, 170, 0.15); }
         .cb-vcard input[type="radio"] { display: none; }
         .cb-vcard-header { display: flex; align-items: center; gap: 8px; }
         .cb-vcard-icon { font-size: 18px; line-height: 1; }
         .cb-vcard-title { font-weight: 700; color: #fff; font-size: 13px; flex: 1; }
         .cb-vcard-badge { font-size: 10px; background: rgba(255,255,255,0.1); color: #aaa; padding: 2px 6px; border-radius: 4px; }
-        .cb-vcard.active .cb-vcard-badge { background: #c9a84c; color: #000; font-weight: 700; }
+        .cb-vcard.active .cb-vcard-badge { background: #00d4aa; color: #000; font-weight: 700; }
         .cb-vcard-demo { margin-top: 8px; background: #00000044; border: 1px dashed #333355; border-radius: 6px; padding: 8px; font-size: 11px; color: #aaa; }
 
         /* Snippet Preview Boxes */
         .cb-snippet-box { background: #0c0c18; border: 1px solid #282840; border-radius: 10px; padding: 14px; margin-top: 16px; }
-        .cb-snippet-header { font-size: 11px; font-weight: 700; color: #c9a84c; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+        .cb-snippet-header { font-size: 11px; font-weight: 700; color: #00d4aa; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
         .cb-snippet-preview { background: #000; border-radius: 8px; padding: 12px; }
 
-        .cb-save-btn { background: #c9a84c; color: #000; border: none; border-radius: 8px; padding: 12px 24px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform 0.2s, background 0.2s; }
-        .cb-save-btn:hover { background: #dfbb59; transform: translateY(-2px); }
-        .cb-admin-url { color: #c9a84c; text-decoration: none; font-weight: 600; }
+        .cb-save-btn { background: #00d4aa; color: #000; border: none; border-radius: 8px; padding: 12px 24px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform 0.2s, background 0.2s; }
+        .cb-save-btn:hover { background: #02e0b4; transform: translateY(-2px); }
+        .cb-admin-url { color: #00d4aa; text-decoration: none; font-weight: 600; }
         .cb-admin-url:hover { text-decoration: underline; }
 
         /* Estilos del Menú Interactivo de Ordenamiento de Productos */
         .cb-order-cat-btn { background: #0c0c18; border: 1px solid #282840; color: #a0a0c0; padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; user-select: none; }
         .cb-order-cat-btn:hover { background: #1c1c32; color: #fff; border-color: #3b3b5c; }
-        .cb-order-cat-btn.active { background: #c9a84c; color: #000; border-color: #c9a84c; font-weight: 700; box-shadow: 0 2px 8px rgba(201, 168, 76, 0.3); }
+        .cb-order-cat-btn.active { background: #00d4aa; color: #000; border-color: #00d4aa; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 212, 170, 0.3); }
 
-        .cb-product-order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; background: #0c0c18; border: 1px solid #282840; border-radius: 12px; padding: 16px; min-height: 220px; }
+        .cb-product-order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; background: #0c0c18; border: 1px solid #282840; border-radius: 12px; padding: 16px; min-height: 220px; }
 
         .cb-order-card { background: #141424; border: 1px solid #282844; border-radius: 10px; padding: 10px; position: relative; cursor: grab; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; display: flex; flex-direction: column; gap: 8px; user-select: none; }
         .cb-order-card:active { cursor: grabbing; }
-        .cb-order-card.dragging { opacity: 0.4; border-color: #c9a84c; transform: scale(0.96); }
+        .cb-order-card.dragging { opacity: 0.4; border-color: #00d4aa; transform: scale(0.96); }
         .cb-order-card.drag-over { border-color: #25D366; box-shadow: 0 0 14px rgba(37, 211, 102, 0.4); transform: translateY(-2px); }
 
-        .cb-order-card-badge { position: absolute; top: 6px; left: 6px; background: #c9a84c; color: #000; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 12px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+        .cb-order-card-badge { position: absolute; top: 6px; left: 6px; background: #00d4aa; color: #000; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 12px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
         .cb-order-card-drag-handle { position: absolute; top: 6px; right: 6px; color: #777799; font-size: 14px; z-index: 2; cursor: grab; }
 
-        .cb-order-card-img-frame { width: 100%; height: 130px; border-radius: 6px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+        .cb-order-card-img-frame { width: 100%; height: 120px; border-radius: 6px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
         .cb-order-card-img-frame img { width: 100%; height: 100%; object-fit: cover; }
 
         .cb-order-card-title { font-size: 12px; font-weight: 700; color: #ffffff; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .cb-order-card-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
-        .cb-order-card-price { font-weight: 700; color: #a8f0c6; }
+        .cb-order-card-price { font-weight: 700; color: #00d4aa; }
 
         .cb-order-card-controls { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: #0c0c18; padding: 4px; border-radius: 6px; border: 1px solid #202034; margin-top: auto; }
         .cb-order-btn { background: #1c1c30; border: 1px solid #2d2d4a; color: #ccc; font-size: 10px; font-weight: 700; padding: 4px 6px; border-radius: 4px; cursor: pointer; transition: all 0.15s ease; flex: 1; text-align: center; }
-        .cb-order-btn:hover { background: #c9a84c; color: #000; border-color: #c9a84c; }
+        .cb-order-btn:hover { background: #00d4aa; color: #000; border-color: #00d4aa; }
         </style>
 
         <div class="cb-admin-wrap">
             <form method="post" action="<?php echo esc_url($form_url); ?>" id="cb-admin-form">
-                <?php settings_fields('koux_wc_sync'); ?>
-                <input type="hidden" name="koux_wc_sync_options[_catalogo_form_submitted]" value="1">
+                <?php settings_fields('prontera_spa'); ?>
+                <input type="hidden" name="prontera_spa_options[_catalogo_form_submitted]" value="1">
 
-                <!-- ─── Sticky Toolbar: Buscador Live & Botón Guardar ────────────────── -->
+                <!-- ─── Sticky Toolbar: Buscador Live & Botón Guardar (Fila 1) + Sub-Pestañas (Fila 2) ────────────────── -->
                 <div class="cb-sticky-toolbar">
-                    <div class="cb-search-wrapper">
-                        <span class="cb-search-icon">🔍</span>
-                        <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="Buscar ajuste (ej: WhatsApp, Cuotas, Logo, Slider, Dots, Fuente...)" oninput="filterCBAdminSearch(this.value)">
-                        <button type="button" id="cb-search-clear" class="cb-search-clear" onclick="clearCBAdminSearch()" title="Limpiar búsqueda">&times;</button>
+                    <div style="width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+                        <!-- Píldoras de Navegación de Módulos (Integradas de Sidebar A) -->
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <a href="?page=prontera-spa&tab=catalogo" style="background:linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%); color:#00d4aa; border:1px solid #00d4aa; padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,212,170,0.2);">
+                                <span>🛍️</span> Catálogo Beta (SPA)
+                            </a>
+                            <a href="?page=prontera-spa&tab=checkout" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                                <span>🛒</span> Checkout SPA
+                            </a>
+                            <a href="?page=prontera-spa&tab=sizechart" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                                <span>📐</span> Tabla de Talles
+                            </a>
+                            <a href="?page=prontera-spa&tab=pricing" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                                <span>🎨</span> Precios
+                            </a>
+                        </div>
+
+                        <div class="cb-search-wrapper">
+                            <span class="cb-search-icon">🔍</span>
+                            <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="Buscar ajuste (ej: WhatsApp, Cuotas, Logo, Slider, Dots...)" oninput="filterCBAdminSearch(this.value)">
+                            <button type="button" id="cb-search-clear" class="cb-search-clear" onclick="clearCBAdminSearch()" title="Limpiar búsqueda">&times;</button>
+                        </div>
+                        <span id="cb-search-counter" class="cb-search-counter"></span>
+                        <button type="submit" class="cb-save-btn">
+                            <span>💾</span> Guardar Cambios
+                        </button>
                     </div>
-                    <span id="cb-search-counter" class="cb-search-counter"></span>
-                    <button type="submit" class="cb-save-btn">
-                        <span>💾</span> Guardar Cambios
-                    </button>
+
+                    <!-- Fila 2: Sub-Pestañas por Categoría (Ultra-Compacta) -->
+                    <div class="cb-subnav-pills" id="cb-subnav-pills">
+                        <button type="button" class="cb-subnav-pill active" data-subtab="order" onclick="setCBSubTab('order')">👕 Orden Productos</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="home" onclick="setCBSubTab('home')">🏠 Portada & Slides</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="layout" onclick="setCBSubTab('layout')">📐 Layout & Grid</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="header" onclick="setCBSubTab('header')">🏷️ Header & Menú</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="cards" onclick="setCBSubTab('cards')">🎴 Tarjetas & Efectos</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="product" onclick="setCBSubTab('product')">🛍️ Ficha SPA</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="pricing" onclick="setCBSubTab('pricing')">💳 Precios & Cuotas</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="design" onclick="setCBSubTab('design')">🎨 Colores & Fuentes</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="contact" onclick="setCBSubTab('contact')">📍 Contacto & Local</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="footer" onclick="setCBSubTab('footer')">🦶 Footer & Extras</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="motion" onclick="setCBSubTab('motion')">🚀 Animaciones</button>
+                    </div>
                 </div>
 
-                <!-- ─── Sub-Pestañas por Categoría ──────────────────────────────────── -->
-                <div class="cb-subnav-pills" id="cb-subnav-pills">
-                    <button type="button" class="cb-subnav-pill active" data-subtab="all" onclick="setCBSubTab('all')">🌟 Todas las Secciones</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="order" onclick="setCBSubTab('order')">👕 Orden de Productos (Drag & Drop)</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="home" onclick="setCBSubTab('home')">🏠 Portada & Diapositivas</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="layout" onclick="setCBSubTab('layout')">📐 Layout & Grid</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="header" onclick="setCBSubTab('header')">🏷️ Header & Menú</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="cards" onclick="setCBSubTab('cards')">🎴 Tarjetas & Efectos</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="product" onclick="setCBSubTab('product')">🛍️ Ficha Producto (SPA)</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="pricing" onclick="setCBSubTab('pricing')">💳 Precios & Cuotas</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="design" onclick="setCBSubTab('design')">🎨 Colores & Fuentes</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="contact" onclick="setCBSubTab('contact')">📍 Contacto & Local</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="footer" onclick="setCBSubTab('footer')">🦶 Footer & Extras</button>
-                    <button type="button" class="cb-subnav-pill" data-subtab="motion" onclick="setCBSubTab('motion')">🚀 Animaciones</button>
-                </div>
+                <!-- ─── Split View Layout (Controles a la Izquierda | Simulador a la Derecha) ───────────────── -->
+                <div class="koux-split-container">
+                    <div class="cb-controls-column">
 
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 0: Orden Personalizado de Productos (Drag & Drop)
@@ -1802,14 +1828,14 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_enabled'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_enabled'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Activar Catálogo Beta en Vivo</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_category_filter]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_category_filter]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_show_category_filter'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -1817,7 +1843,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_compact_spacing]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_compact_spacing]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_compact_spacing'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -1825,7 +1851,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enable_horizontal_swipe]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_enable_horizontal_swipe]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_enable_horizontal_swipe'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -1836,7 +1862,7 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:18px;">
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label style="color:#c9a84c;">🚀 Modo de Activación del Catálogo</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_mode]">
+                            <select name="prontera_spa_options[catalogo_beta_mode]">
                                 <option value="test" <?php selected($d['catalogo_beta_mode'] ?? 'test', 'test'); ?>>Modo Pruebas (Solo activo en /categoria-producto/prueba/)</option>
                                 <option value="production" <?php selected($d['catalogo_beta_mode'] ?? 'test', 'production'); ?>>Modo Producción (Activo en TODAS las categorías y tienda principal)</option>
                             </select>
@@ -1854,19 +1880,19 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid">
                         <div class="cb-admin-field">
                             <label>Altura Header Desktop (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_height_desktop]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_height_desktop]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_height_desktop'] ?? 140); ?>"
                                    min="50" max="300" step="5" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Productos por Carga</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_products_per_page]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_products_per_page]"
                                    value="<?php echo esc_attr($d['catalogo_beta_products_per_page']); ?>"
                                    min="4" max="96" step="4" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Columnas Desktop</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_columns_desktop]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_columns_desktop]" onchange="updateCBPreview()">
                                 <?php foreach ([2, 3, 4] as $c): ?>
                                     <option value="<?php echo $c; ?>" <?php selected($d['catalogo_beta_columns_desktop'], $c); ?>><?php echo $c; ?> columnas por fila</option>
                                 <?php endforeach; ?>
@@ -1874,14 +1900,14 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Columnas Mobile</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_columns_mobile]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_columns_mobile]" onchange="updateCBPreview()">
                                 <option value="1" <?php selected($d['catalogo_beta_columns_mobile'], 1); ?>>1 columna por fila</option>
                                 <option value="2" <?php selected($d['catalogo_beta_columns_mobile'], 2); ?>>2 columnas por fila</option>
                             </select>
                         </div>
                         <div class="cb-admin-field">
                             <label>Filas por Pantalla (Desktop)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_rows_desktop]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_rows_desktop]" onchange="updateCBPreview()">
                                 <?php foreach ([1, 2, 3] as $r): ?>
                                     <option value="<?php echo $r; ?>" <?php selected($d['catalogo_beta_rows_desktop'] ?? 1, $r); ?>><?php echo $r; ?> <?php echo $r === 1 ? 'fila (100% alto)' : 'filas por pantalla'; ?></option>
                                 <?php endforeach; ?>
@@ -1889,7 +1915,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Filas por Pantalla (Mobile)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_rows_mobile]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_rows_mobile]" onchange="updateCBPreview()">
                                 <?php foreach ([1, 2, 3] as $r): ?>
                                     <option value="<?php echo $r; ?>" <?php selected($d['catalogo_beta_rows_mobile'] ?? 1, $r); ?>><?php echo $r; ?> <?php echo $r === 1 ? 'fila (100% alto)' : 'filas por pantalla'; ?></option>
                                 <?php endforeach; ?>
@@ -1897,7 +1923,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Proporción de Imagen</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_image_ratio]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_image_ratio]" onchange="updateCBPreview()">
                                 <option value="4/5" <?php selected($d['catalogo_beta_image_ratio'], '4/5'); ?>>4:5 (Vertical) — Recomendado</option>
                                 <option value="3/4" <?php selected($d['catalogo_beta_image_ratio'], '3/4'); ?>>3:4 (Vertical)</option>
                                 <option value="1/1" <?php selected($d['catalogo_beta_image_ratio'], '1/1'); ?>>1:1 (Cuadrado)</option>
@@ -1907,14 +1933,14 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Ajuste de Imagen</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_image_fit]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_image_fit]" onchange="updateCBPreview()">
                                 <option value="cover" <?php selected($d['catalogo_beta_image_fit'], 'cover'); ?>>Recortar y centrar (Cover)</option>
                                 <option value="contain" <?php selected($d['catalogo_beta_image_fit'], 'contain'); ?>>Ajustar completo (Contain)</option>
                             </select>
                         </div>
                         <div class="cb-admin-field">
                             <label>Alineación de Texto</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_text_align]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_text_align]" onchange="updateCBPreview()">
                                 <option value="left" <?php selected($d['catalogo_beta_text_align'], 'left'); ?>>Izquierda</option>
                                 <option value="center" <?php selected($d['catalogo_beta_text_align'], 'center'); ?>>Centro (Simétrico)</option>
                                 <option value="right" <?php selected($d['catalogo_beta_text_align'], 'right'); ?>>Derecha</option>
@@ -1928,7 +1954,7 @@ class Koux_Catalogo_Beta {
                                        oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
                                        onchange="this.nextElementSibling.value=this.value; updateCBPreview();">
                                 <input type="text"
-                                       name="koux_wc_sync_options[catalogo_beta_image_bg]"
+                                       name="prontera_spa_options[catalogo_beta_image_bg]"
                                        value="<?php echo esc_attr($d['catalogo_beta_image_bg']); ?>"
                                        maxlength="7"
                                        oninput="this.previousElementSibling.value=this.value; updateCBPreview();"
@@ -1992,7 +2018,7 @@ class Koux_Catalogo_Beta {
 
                     <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:16px;">
                         <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'minimal' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="minimal" <?php checked($d['catalogo_beta_design'], 'minimal'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_design]" value="minimal" <?php checked($d['catalogo_beta_design'], 'minimal'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">◻</span>
                                 <span class="cb-vcard-title">Minimal Grid</span>
@@ -2002,7 +2028,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'editorial' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="editorial" <?php checked($d['catalogo_beta_design'], 'editorial'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_design]" value="editorial" <?php checked($d['catalogo_beta_design'], 'editorial'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">▧</span>
                                 <span class="cb-vcard-title">Editorial Magazine</span>
@@ -2012,7 +2038,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_design'] === 'brutalist' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_design]" value="brutalist" <?php checked($d['catalogo_beta_design'], 'brutalist'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_design]" value="brutalist" <?php checked($d['catalogo_beta_design'], 'brutalist'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">▪</span>
                                 <span class="cb-vcard-title">Brutalist App</span>
@@ -2050,7 +2076,7 @@ class Koux_Catalogo_Beta {
 
                     <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:16px;">
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_single_design'] ?? 'drawer') === 'drawer' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_single_design]" value="drawer" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'drawer'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_single_design]" value="drawer" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'drawer'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">📱</span>
                                 <span class="cb-vcard-title">App Drawer</span>
@@ -2060,7 +2086,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_single_design'] ?? 'drawer') === 'immersive' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_single_design]" value="immersive" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'immersive'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_single_design]" value="immersive" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'immersive'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">🎬</span>
                                 <span class="cb-vcard-title">Immersive Full-Screen</span>
@@ -2070,7 +2096,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_single_design'] ?? 'drawer') === 'editorial' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_single_design]" value="editorial" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'editorial'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_single_design]" value="editorial" <?php checked($d['catalogo_beta_single_design'] ?? 'drawer', 'editorial'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">🏛️</span>
                                 <span class="cb-vcard-title">Modern Editorial</span>
@@ -2096,7 +2122,7 @@ class Koux_Catalogo_Beta {
                             <span style="color:#c9a84c; font-size:12px; font-weight:600; display:block; margin-bottom:6px;">💻 Configuración Desktop</span>
                             <div class="cb-vgrid cb-vgrid--1col">
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'slide_down' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_desktop]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">⬇️</span>
                                         <span class="cb-vcard-title">Deslizar 2 ➔ 1</span>
@@ -2105,7 +2131,7 @@ class Koux_Catalogo_Beta {
                                 </label>
 
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'bounce' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_desktop]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">↕️</span>
                                         <span class="cb-vcard-title">Bounce Intro (1 ➔ 2 ➔ 1)</span>
@@ -2114,7 +2140,7 @@ class Koux_Catalogo_Beta {
                                 </label>
 
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_desktop]" value="none" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_desktop]" value="none" <?php checked($d['catalogo_beta_intro_mode_desktop'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">🛑</span>
                                         <span class="cb-vcard-title">Sin Animación</span>
@@ -2128,7 +2154,7 @@ class Koux_Catalogo_Beta {
                             <span style="color:#c9a84c; font-size:12px; font-weight:600; display:block; margin-bottom:6px;">📱 Configuración Mobile</span>
                             <div class="cb-vgrid cb-vgrid--1col">
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'slide_down' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_mobile]" value="slide_down" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'slide_down'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">⬇️</span>
                                         <span class="cb-vcard-title">Deslizar 2 ➔ 1</span>
@@ -2137,7 +2163,7 @@ class Koux_Catalogo_Beta {
                                 </label>
 
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'bounce' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_mobile]" value="bounce" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'bounce'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">↕️</span>
                                         <span class="cb-vcard-title">Bounce Intro (1 ➔ 2 ➔ 1)</span>
@@ -2146,7 +2172,7 @@ class Koux_Catalogo_Beta {
                                 </label>
 
                                 <label class="cb-vcard <?php echo ($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                    <input type="radio" name="koux_wc_sync_options[catalogo_beta_intro_mode_mobile]" value="none" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
+                                    <input type="radio" name="prontera_spa_options[catalogo_beta_intro_mode_mobile]" value="none" <?php checked($d['catalogo_beta_intro_mode_mobile'] ?? 'slide_down', 'none'); ?> onchange="updateCBPreview()">
                                     <div class="cb-vcard-header">
                                         <span class="cb-vcard-icon">🛑</span>
                                         <span class="cb-vcard-title">Sin Animación</span>
@@ -2161,7 +2187,7 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
                             <label>Vista previa de Fila Siguiente (Sneak Peek)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_sneak_peek]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_sneak_peek]" onchange="updateCBPreview()">
                                 <option value="none" <?php selected($d['catalogo_beta_sneak_peek'], 'none'); ?>>Desactivado (100% alto completo)</option>
                                 <option value="subtle" <?php selected($d['catalogo_beta_sneak_peek'], 'subtle'); ?>>Sutil (6% visible)</option>
                                 <option value="medium" <?php selected($d['catalogo_beta_sneak_peek'], 'medium'); ?>>Medio (12% visible — Recomendado)</option>
@@ -2170,7 +2196,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Tamaño Logo Contraído (px)</label>
-                            <input type="number" step="1" min="14" max="80" name="koux_wc_sync_options[catalogo_beta_logo_collapsed_size]"
+                            <input type="number" step="1" min="14" max="80" name="prontera_spa_options[catalogo_beta_logo_collapsed_size]"
                                    value="<?php echo esc_attr($d['catalogo_beta_logo_collapsed_size'] ?? 22); ?>" onchange="updateCBPreview()">
                         </div>
                     </div>
@@ -2180,7 +2206,7 @@ class Koux_Catalogo_Beta {
                     </label>
                     <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:16px;">
                         <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'minimal' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="minimal" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'minimal'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_scroll_arrow_style]" value="minimal" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'minimal'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">↓</span>
                                 <span class="cb-vcard-title">Flecha Minimalista</span>
@@ -2189,7 +2215,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'pill' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="pill" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'pill'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_scroll_arrow_style]" value="pill" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'pill'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">🏷️</span>
                                 <span class="cb-vcard-title">Píldora con Texto</span>
@@ -2198,7 +2224,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_scroll_arrow_style'] === 'chevron' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_style]" value="chevron" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'chevron'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_scroll_arrow_style]" value="chevron" <?php checked($d['catalogo_beta_scroll_arrow_style'], 'chevron'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⨠</span>
                                 <span class="cb-vcard-title">Chevron Doble</span>
@@ -2210,7 +2236,7 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_scroll_arrow]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_scroll_arrow]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_show_scroll_arrow'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2218,7 +2244,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_scroll_arrow_autohide]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_scroll_arrow_autohide]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_scroll_arrow_autohide'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2226,7 +2252,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_intro_wiggle]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_intro_wiggle]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_intro_wiggle'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2234,7 +2260,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_edge_arrows]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_edge_arrows]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_show_edge_arrows'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2242,7 +2268,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_edge_arrows_autocollapse]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_edge_arrows_autocollapse]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_edge_arrows_autocollapse'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2250,7 +2276,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_merge]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_logo_merge]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_logo_merge'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2258,7 +2284,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_mobile_autocollapse]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_logo_mobile_autocollapse]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_logo_mobile_autocollapse'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2266,7 +2292,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_logo_mobile_permanent_collapse]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_logo_mobile_permanent_collapse]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_logo_mobile_permanent_collapse'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2274,7 +2300,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field" style="margin: 8px 0 0 44px;">
                             <label style="font-size:11px; color:rgba(255,255,255,0.7);">Tiempo para contraer logo (móvil) <span class="cb-range-val" id="cb-logo-delay-val"><?php echo esc_html($d['catalogo_beta_logo_mobile_collapse_delay'] ?? 3000); ?>ms</span></label>
-                            <input type="range" name="koux_wc_sync_options[catalogo_beta_logo_mobile_collapse_delay]" min="500" max="10000" step="250"
+                            <input type="range" name="prontera_spa_options[catalogo_beta_logo_mobile_collapse_delay]" min="500" max="10000" step="250"
                                    value="<?php echo esc_attr($d['catalogo_beta_logo_mobile_collapse_delay'] ?? 3000); ?>"
                                    oninput="document.getElementById('cb-logo-delay-val').textContent=this.value+'ms'; updateCBPreview();">
                         </div>
@@ -2287,13 +2313,13 @@ class Koux_Catalogo_Beta {
                         <div class="cb-admin-grid">
                             <div class="cb-admin-field">
                                  <label>Opacidad Transparente <span class="cb-range-val" id="cb-fade-op-val"><?php echo esc_html($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>%</span></label>
-                                 <input type="range" name="koux_wc_sync_options[catalogo_beta_controls_autofade_opacity]" min="0" max="100" step="5"
+                                 <input type="range" name="prontera_spa_options[catalogo_beta_controls_autofade_opacity]" min="0" max="100" step="5"
                                         value="<?php echo esc_attr($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>"
                                         oninput="document.getElementById('cb-fade-op-val').textContent=this.value+'%'; updateCBPreview();">
                              </div>
                              <div class="cb-admin-field">
                                  <label>Fuente Indicadores / Swipes Horizontales</label>
-                                 <select name="koux_wc_sync_options[catalogo_beta_swipe_font_family]" onchange="updateCBPreview()">
+                                 <select name="prontera_spa_options[catalogo_beta_swipe_font_family]" onchange="updateCBPreview()">
                                      <option value="Montserrat" <?php selected(($d['catalogo_beta_swipe_font_family'] ?? 'Montserrat'), 'Montserrat'); ?>>Montserrat</option>
                                      <option value="Inter" <?php selected(($d['catalogo_beta_swipe_font_family'] ?? ''), 'Inter'); ?>>Inter</option>
                                      <option value="Outfit" <?php selected(($d['catalogo_beta_swipe_font_family'] ?? ''), 'Outfit'); ?>>Outfit</option>
@@ -2305,7 +2331,7 @@ class Koux_Catalogo_Beta {
                              </div>
                              <div class="cb-admin-field">
                                  <label>Grosor / Peso Tipografía Swipe</label>
-                                 <select name="koux_wc_sync_options[catalogo_beta_swipe_font_weight]" onchange="updateCBPreview()">
+                                 <select name="prontera_spa_options[catalogo_beta_swipe_font_weight]" onchange="updateCBPreview()">
                                      <option value="100" <?php selected(($d['catalogo_beta_swipe_font_weight'] ?? ''), '100'); ?>>100 — Thin (Ultra Fina)</option>
                                      <option value="300" <?php selected(($d['catalogo_beta_swipe_font_weight'] ?? ''), '300'); ?>>300 — Light (Fina)</option>
                                      <option value="400" <?php selected(($d['catalogo_beta_swipe_font_weight'] ?? '400'), '400'); ?>>400 — Regular (Normal)</option>
@@ -2317,36 +2343,36 @@ class Koux_Catalogo_Beta {
                              </div>
                             <div class="cb-admin-field">
                                 <label>Flecha Vertical (Móvil) <span class="cb-range-val" id="cb-v-size-mb-val"><?php echo esc_html($d['catalogo_beta_arrow_vertical_size_mobile'] ?? 14); ?>px</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_vertical_size_mobile]" min="8" max="48" step="1"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_arrow_vertical_size_mobile]" min="8" max="48" step="1"
                                        value="<?php echo esc_attr($d['catalogo_beta_arrow_vertical_size_mobile'] ?? 14); ?>"
                                        oninput="document.getElementById('cb-v-size-mb-val').textContent=this.value+'px'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Flecha Vertical (Desktop) <span class="cb-range-val" id="cb-v-size-dt-val"><?php echo esc_html($d['catalogo_beta_arrow_vertical_size_desktop'] ?? 18); ?>px</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_vertical_size_desktop]" min="8" max="64" step="1"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_arrow_vertical_size_desktop]" min="8" max="64" step="1"
                                        value="<?php echo esc_attr($d['catalogo_beta_arrow_vertical_size_desktop'] ?? 18); ?>"
                                        oninput="document.getElementById('cb-v-size-dt-val').textContent=this.value+'px'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Flecha Horizontal (Móvil) <span class="cb-range-val" id="cb-h-size-mb-val"><?php echo esc_html($d['catalogo_beta_arrow_horizontal_size_mobile'] ?? 14); ?>px</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_horizontal_size_mobile]" min="8" max="48" step="1"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_arrow_horizontal_size_mobile]" min="8" max="48" step="1"
                                        value="<?php echo esc_attr($d['catalogo_beta_arrow_horizontal_size_mobile'] ?? 14); ?>"
                                        oninput="document.getElementById('cb-h-size-mb-val').textContent=this.value+'px'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Flecha Horizontal (Desktop) <span class="cb-range-val" id="cb-h-size-dt-val"><?php echo esc_html($d['catalogo_beta_arrow_horizontal_size_desktop'] ?? 20); ?>px</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_arrow_horizontal_size_desktop]" min="8" max="64" step="1"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_arrow_horizontal_size_desktop]" min="8" max="64" step="1"
                                        value="<?php echo esc_attr($d['catalogo_beta_arrow_horizontal_size_desktop'] ?? 20); ?>"
                                        oninput="document.getElementById('cb-h-size-dt-val').textContent=this.value+'px'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Inactividad Transparencia (ms)</label>
-                                <input type="number" step="250" min="500" max="30000" name="koux_wc_sync_options[catalogo_beta_controls_autofade_delay]"
+                                <input type="number" step="250" min="500" max="30000" name="prontera_spa_options[catalogo_beta_controls_autofade_delay]"
                                        value="<?php echo esc_attr($d['catalogo_beta_controls_autofade_delay'] ?? 2500); ?>" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Opacidad Transparente <span class="cb-range-val" id="cb-fade-op-val"><?php echo esc_html($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>%</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_controls_autofade_opacity]" min="0" max="100" step="5"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_controls_autofade_opacity]" min="0" max="100" step="5"
                                        value="<?php echo esc_attr($d['catalogo_beta_controls_autofade_opacity'] ?? 20); ?>"
                                        oninput="document.getElementById('cb-fade-op-val').textContent=this.value+'%'; updateCBPreview();">
                             </div>
@@ -2355,7 +2381,7 @@ class Koux_Catalogo_Beta {
                         <div style="display:flex; flex-wrap:wrap; gap:20px; margin-top:14px;">
                             <div class="cb-toggle-row">
                                 <label class="cb-toggle">
-                                    <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_controls_autofade]" value="1"
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_controls_autofade]" value="1"
                                         <?php checked(!empty($d['catalogo_beta_controls_autofade'])); ?> onchange="updateCBPreview()">
                                     <span class="cb-toggle-slider"></span>
                                 </label>
@@ -2390,7 +2416,7 @@ class Koux_Catalogo_Beta {
                     </label>
                     <div class="cb-vgrid cb-vgrid--4col" style="margin-bottom:20px;">
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'none' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="none" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'none'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_hover_effect]" value="none" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'none'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⏹</span>
                                 <span class="cb-vcard-title">Sin Efecto</span>
@@ -2399,7 +2425,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'lift_shadow' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="lift_shadow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'lift_shadow'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_hover_effect]" value="lift_shadow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'lift_shadow'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⬆️</span>
                                 <span class="cb-vcard-title">Elevación Suave</span>
@@ -2408,7 +2434,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'scale_image' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="scale_image" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'scale_image'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_hover_effect]" value="scale_image" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'scale_image'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">🔍</span>
                                 <span class="cb-vcard-title">Zoom Imagen</span>
@@ -2417,7 +2443,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'glow' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="glow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'glow'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_hover_effect]" value="glow" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'glow'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">✨</span>
                                 <span class="cb-vcard-title">Resplandor Dorado</span>
@@ -2426,7 +2452,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_hover_effect'] ?? 'none') === 'border_beam' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_hover_effect]" value="border_beam" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'border_beam'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_hover_effect]" value="border_beam" <?php checked($d['catalogo_beta_hover_effect'] ?? 'none', 'border_beam'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⚡</span>
                                 <span class="cb-vcard-title">Línea de Luz & Glow</span>
@@ -2441,7 +2467,7 @@ class Koux_Catalogo_Beta {
                     </label>
                     <div class="cb-vgrid cb-vgrid--3col" style="margin-bottom:18px;">
                         <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'crossfade' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="crossfade" <?php checked($d['catalogo_beta_gallery_transition'], 'crossfade'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_gallery_transition]" value="crossfade" <?php checked($d['catalogo_beta_gallery_transition'], 'crossfade'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">🌌</span>
                                 <span class="cb-vcard-title">Crossfade Apple</span>
@@ -2450,7 +2476,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'slide' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="slide" <?php checked($d['catalogo_beta_gallery_transition'], 'slide'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_gallery_transition]" value="slide" <?php checked($d['catalogo_beta_gallery_transition'], 'slide'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">↔️</span>
                                 <span class="cb-vcard-title">Slide Horizontal</span>
@@ -2459,7 +2485,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo $d['catalogo_beta_gallery_transition'] === 'zoom' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_gallery_transition]" value="zoom" <?php checked($d['catalogo_beta_gallery_transition'], 'zoom'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_gallery_transition]" value="zoom" <?php checked($d['catalogo_beta_gallery_transition'], 'zoom'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">💥</span>
                                 <span class="cb-vcard-title">Zoom & Swap</span>
@@ -2471,7 +2497,7 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
                             <label>Intervalo Auto-Galería (segundos)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_auto_gallery_interval]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_auto_gallery_interval]" onchange="updateCBPreview()">
                                 <option value="3" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 3); ?>>3 segundos (Rápido)</option>
                                 <option value="5" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 5); ?>>5 segundos (Recomendado)</option>
                                 <option value="8" <?php selected($d['catalogo_beta_auto_gallery_interval'] ?? 5, 8); ?>>8 segundos (Sutil)</option>
@@ -2482,7 +2508,7 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_enable_secondary_img]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_enable_secondary_img]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_enable_secondary_img'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2490,7 +2516,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_auto_gallery_desktop]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_auto_gallery_desktop]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_auto_gallery_desktop'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2498,7 +2524,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_gallery_dots]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_gallery_dots]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_show_gallery_dots'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2506,7 +2532,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_auto_gallery_mobile]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_auto_gallery_mobile]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_auto_gallery_mobile'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2542,7 +2568,7 @@ class Koux_Catalogo_Beta {
                     <div style="background: rgba(201, 168, 76, 0.08); border: 1px solid rgba(201, 168, 76, 0.3); border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_show_installments]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_installments]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_show_installments'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2558,7 +2584,7 @@ class Koux_Catalogo_Beta {
                     </label>
                     <div class="cb-vgrid cb-vgrid--2col" style="margin-bottom:20px;">
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged') === 'unmerged_to_merged' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_price_fold_direction]" value="unmerged_to_merged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'unmerged_to_merged'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_price_fold_direction]" value="unmerged_to_merged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'unmerged_to_merged'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⬇️</span>
                                 <span class="cb-vcard-title">Desplegado ➔ Plegado (Normal)</span>
@@ -2570,7 +2596,7 @@ class Koux_Catalogo_Beta {
                         </label>
 
                         <label class="cb-vcard <?php echo ($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged') === 'merged_to_unmerged' ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                            <input type="radio" name="koux_wc_sync_options[catalogo_beta_price_fold_direction]" value="merged_to_unmerged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'merged_to_unmerged'); ?> onchange="updateCBPreview()">
+                            <input type="radio" name="prontera_spa_options[catalogo_beta_price_fold_direction]" value="merged_to_unmerged" <?php checked($d['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged', 'merged_to_unmerged'); ?> onchange="updateCBPreview()">
                             <div class="cb-vcard-header">
                                 <span class="cb-vcard-icon">⬆️</span>
                                 <span class="cb-vcard-title">Plegado ➔ Desplegado (Inverso)</span>
@@ -2586,27 +2612,27 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
                             <label>Retraso Plegado Precio (ms)</label>
-                            <input type="number" step="50" min="0" max="5000" name="koux_wc_sync_options[catalogo_beta_price_merge_delay]"
+                            <input type="number" step="50" min="0" max="5000" name="prontera_spa_options[catalogo_beta_price_merge_delay]"
                                    value="<?php echo esc_attr($d['catalogo_beta_price_merge_delay'] ?? 600); ?>" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Inactividad Despliegue (ms)</label>
-                            <input type="number" step="1000" min="1000" max="120000" name="koux_wc_sync_options[catalogo_beta_price_unmerge_timeout]"
+                            <input type="number" step="1000" min="1000" max="120000" name="prontera_spa_options[catalogo_beta_price_unmerge_timeout]"
                                    value="<?php echo esc_attr($d['catalogo_beta_price_unmerge_timeout'] ?? 20000); ?>" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Duración Animación Texto (s)</label>
-                            <input type="number" step="0.05" min="0.1" max="3" name="koux_wc_sync_options[catalogo_beta_anim_duration]"
+                            <input type="number" step="0.05" min="0.1" max="3" name="prontera_spa_options[catalogo_beta_anim_duration]"
                                    value="<?php echo esc_attr($d['catalogo_beta_anim_duration'] ?? 0.45); ?>" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Duración Animación Título (s)</label>
-                            <input type="number" step="0.1" min="0.2" max="5.0" name="koux_wc_sync_options[catalogo_beta_title_anim_duration]"
+                            <input type="number" step="0.1" min="0.2" max="5.0" name="prontera_spa_options[catalogo_beta_title_anim_duration]"
                                    value="<?php echo esc_attr($d['catalogo_beta_title_anim_duration'] ?? 1.2); ?>" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Tiempo Pliegue Flechas Laterales (ms)</label>
-                            <input type="number" step="100" min="500" max="15000" name="koux_wc_sync_options[catalogo_beta_edge_collapse_timeout]"
+                            <input type="number" step="100" min="500" max="15000" name="prontera_spa_options[catalogo_beta_edge_collapse_timeout]"
                                    value="<?php echo esc_attr($d['catalogo_beta_edge_collapse_timeout'] ?? 2500); ?>" onchange="updateCBPreview()">
                         </div>
                     </div>
@@ -2614,7 +2640,7 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_title_overlay_anim]" value="1"
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_title_overlay_anim]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_title_overlay_anim'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
                             </label>
@@ -2644,7 +2670,7 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
                             <label>Familia Tipográfica</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_font_family]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_font_family]" onchange="updateCBPreview()">
                                 <?php foreach ($fonts as $font_val => $font_label): ?>
                                     <option value="<?php echo esc_attr($font_val); ?>" <?php selected($d['catalogo_beta_font_family'], $font_val); ?>>
                                         <?php echo esc_html($font_label); ?>
@@ -2654,7 +2680,7 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Peso del Título</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_font_weight_title]" onchange="updateCBPreview()">
+                            <select name="prontera_spa_options[catalogo_beta_font_weight_title]" onchange="updateCBPreview()">
                                 <?php foreach (['300' => 'Light 300', '400' => 'Regular 400', '500' => 'Medium 500', '600' => 'SemiBold 600', '700' => 'Bold 700', '800' => 'ExtraBold 800'] as $w => $wl): ?>
                                     <option value="<?php echo esc_attr($w); ?>" <?php selected($d['catalogo_beta_font_weight_title'], $w); ?>>
                                         <?php echo esc_html($wl); ?>
@@ -2664,21 +2690,21 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-admin-field">
                             <label>Tamaño Título <span class="cb-range-val" id="cb-title-size-val"><?php echo esc_html($d['catalogo_beta_font_size_title']); ?>px</span></label>
-                            <input type="range" name="koux_wc_sync_options[catalogo_beta_font_size_title]"
+                            <input type="range" name="prontera_spa_options[catalogo_beta_font_size_title]"
                                    min="10" max="24" step="1"
                                    value="<?php echo esc_attr($d['catalogo_beta_font_size_title']); ?>"
                                    oninput="document.getElementById('cb-title-size-val').textContent=this.value+'px'; updateCBPreview();">
                         </div>
                         <div class="cb-admin-field">
                             <label>Tamaño Precio <span class="cb-range-val" id="cb-price-size-val"><?php echo esc_html($d['catalogo_beta_font_size_price']); ?>px</span></label>
-                            <input type="range" name="koux_wc_sync_options[catalogo_beta_font_size_price]"
+                            <input type="range" name="prontera_spa_options[catalogo_beta_font_size_price]"
                                    min="12" max="32" step="1"
                                    value="<?php echo esc_attr($d['catalogo_beta_font_size_price']); ?>"
                                    oninput="document.getElementById('cb-price-size-val').textContent=this.value+'px'; updateCBPreview();">
                         </div>
                         <div class="cb-admin-field">
                             <label>Border Radius Cards <span class="cb-range-val" id="cb-radius-val"><?php echo esc_html($d['catalogo_beta_border_radius']); ?>px</span></label>
-                            <input type="range" name="koux_wc_sync_options[catalogo_beta_border_radius]"
+                            <input type="range" name="prontera_spa_options[catalogo_beta_border_radius]"
                                    min="0" max="32" step="1"
                                    value="<?php echo esc_attr($d['catalogo_beta_border_radius']); ?>"
                                    oninput="document.getElementById('cb-radius-val').textContent=this.value+'px'; updateCBPreview();">
@@ -2692,21 +2718,21 @@ class Koux_Catalogo_Beta {
                         <div class="cb-admin-grid">
                             <div class="cb-admin-field">
                                 <label>Aumento Título Desktop <span class="cb-range-val" id="cb-scale-title-val">+<?php echo esc_html($d['catalogo_beta_scale_title_desktop'] ?? 40); ?>%</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_title_desktop]"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_scale_title_desktop]"
                                        min="0" max="200" step="5"
                                        value="<?php echo esc_attr($d['catalogo_beta_scale_title_desktop'] ?? 40); ?>"
                                        oninput="document.getElementById('cb-scale-title-val').textContent='+'+this.value+'%'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Aumento Precio Desktop <span class="cb-range-val" id="cb-scale-price-val">+<?php echo esc_html($d['catalogo_beta_scale_price_desktop'] ?? 40); ?>%</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_price_desktop]"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_scale_price_desktop]"
                                        min="0" max="200" step="5"
                                        value="<?php echo esc_attr($d['catalogo_beta_scale_price_desktop'] ?? 40); ?>"
                                        oninput="document.getElementById('cb-scale-price-val').textContent='+'+this.value+'%'; updateCBPreview();">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Aumento Auxiliares Desktop <span class="cb-range-val" id="cb-scale-aux-val">+<?php echo esc_html($d['catalogo_beta_scale_aux_desktop'] ?? 40); ?>%</span></label>
-                                <input type="range" name="koux_wc_sync_options[catalogo_beta_scale_aux_desktop]"
+                                <input type="range" name="prontera_spa_options[catalogo_beta_scale_aux_desktop]"
                                        min="0" max="200" step="5"
                                        value="<?php echo esc_attr($d['catalogo_beta_scale_aux_desktop'] ?? 40); ?>"
                                        oninput="document.getElementById('cb-scale-aux-val').textContent='+'+this.value+'%'; updateCBPreview();">
@@ -2775,7 +2801,7 @@ class Koux_Catalogo_Beta {
                                        oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
                                        onchange="this.nextElementSibling.value=this.value; updateCBPreview();">
                                 <input type="text"
-                                       name="koux_wc_sync_options[<?php echo esc_attr($field); ?>]"
+                                       name="prontera_spa_options[<?php echo esc_attr($field); ?>]"
                                        value="<?php echo $val; ?>"
                                        maxlength="7"
                                        oninput="this.previousElementSibling.value=this.value; updateCBPreview();"
@@ -2827,19 +2853,19 @@ class Koux_Catalogo_Beta {
                         <div class="cb-admin-grid">
                             <div class="cb-admin-field">
                                 <label>Altura Header (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_height_desktop]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_height_desktop]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_height_desktop'] ?? 140); ?>"
                                        min="40" max="300" step="5" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Padding Horizontal (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_padding_x_dt]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_padding_x_dt]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_padding_x_dt'] ?? 32); ?>"
                                        min="0" max="120" step="4" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Gap / Espaciado Interno (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_gap_dt]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_gap_dt]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_gap_dt'] ?? 20); ?>"
                                        min="0" max="80" step="2" onchange="updateCBPreview()">
                             </div>
@@ -2852,25 +2878,25 @@ class Koux_Catalogo_Beta {
                         <div class="cb-admin-grid">
                             <div class="cb-admin-field">
                                 <label>Tamaño Texto / Isotipo Logo Desktop (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_logo_size_dt]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_logo_size_dt]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_logo_size_dt'] ?? 16); ?>"
                                        min="10" max="80" step="1" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Tamaño Fuente Píldoras / Categorías (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_pills_size_dt]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_pills_size_dt]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_pills_size_dt'] ?? 12); ?>"
                                        min="8" max="32" step="1" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Tamaño Ícono Carrito (px)</label>
-                                <input type="number" name="koux_wc_sync_options[catalogo_beta_header_cart_icon_size_dt]"
+                                <input type="number" name="prontera_spa_options[catalogo_beta_header_cart_icon_size_dt]"
                                        value="<?php echo esc_attr($d['catalogo_beta_header_cart_icon_size_dt'] ?? 20); ?>"
                                        min="12" max="60" step="1" onchange="updateCBPreview()">
                             </div>
                             <div class="cb-admin-field">
                                 <label>Estilo Botones Desktop</label>
-                                <select name="koux_wc_sync_options[catalogo_beta_header_button_style_dt]" onchange="updateCBPreview()">
+                                <select name="prontera_spa_options[catalogo_beta_header_button_style_dt]" onchange="updateCBPreview()">
                                     <option value="minimal" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? 'minimal'), 'minimal'); ?>>Minimalista (Default)</option>
                                     <option value="modern_uppercase" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'modern_uppercase'); ?>>Moderno Uppercase (Montserrat)</option>
                                     <option value="pill_solid" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'pill_solid'); ?>>Píldora Sólida</option>
@@ -2880,7 +2906,7 @@ class Koux_Catalogo_Beta {
                             </div>
                             <div class="cb-admin-field">
                                 <label>Alineación de Botones/Categorías Desktop</label>
-                                <select name="koux_wc_sync_options[catalogo_beta_header_align_dt]" onchange="updateCBPreview()">
+                                <select name="prontera_spa_options[catalogo_beta_header_align_dt]" onchange="updateCBPreview()">
                                     <option value="left" <?php selected(($d['catalogo_beta_header_align_dt'] ?? 'left'), 'left'); ?>>Izquierda (Default)</option>
                                     <option value="center" <?php selected(($d['catalogo_beta_header_align_dt'] ?? ''), 'center'); ?>>Centrado (Al Centro)</option>
                                     <option value="right" <?php selected(($d['catalogo_beta_header_align_dt'] ?? ''), 'right'); ?>>Derecha</option>
@@ -2892,14 +2918,14 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_header_element_scaling]" value="1" <?php checked(!empty($d['catalogo_beta_header_element_scaling'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_element_scaling]" value="1" <?php checked(!empty($d['catalogo_beta_header_element_scaling'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Auto-escalar Elementos Proporcionalmente a la Altura del Header (Opcional)</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_pills_autocollapse_desktop]" value="1" <?php checked(!empty($d['catalogo_beta_pills_autocollapse_desktop'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_pills_autocollapse_desktop]" value="1" <?php checked(!empty($d['catalogo_beta_pills_autocollapse_desktop'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Auto-contraer Nombre de Producto en la Píldora del Header (Desktop)</span>
@@ -2913,31 +2939,31 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
                             <label>Altura Header Mobile (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_height_mobile]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_height_mobile]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_height_mobile'] ?? 52); ?>"
                                    min="30" max="120" step="2" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Padding Horizontal Mobile (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_padding_x_mb]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_padding_x_mb]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_padding_x_mb'] ?? 12); ?>"
                                    min="0" max="40" step="2" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Espaciado / Gap Mobile (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_gap_mb]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_gap_mb]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_gap_mb'] ?? 8); ?>"
                                    min="0" max="30" step="2" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Tamaño Isotipo / Logo Contraído (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_logo_collapsed_size]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_logo_collapsed_size]"
                                    value="<?php echo esc_attr($d['catalogo_beta_logo_collapsed_size'] ?? 36); ?>"
                                    min="14" max="100" step="2" onchange="updateCBPreview()">
                         </div>
                         <div class="cb-admin-field">
                             <label>Tiempo Pliegue Logo (ms)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_logo_mobile_collapse_delay]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_logo_mobile_collapse_delay]"
                                    value="<?php echo esc_attr($d['catalogo_beta_logo_mobile_collapse_delay'] ?? 3000); ?>"
                                    min="500" max="15000" step="500">
                         </div>
@@ -2996,9 +3022,11 @@ class Koux_Catalogo_Beta {
                     </div>
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field">
-                            <label>Color de Iluminación / Resplandor (Glow)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_logo_glow_color]"
-                                   value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#c9a84c'); ?>" placeholder="#c9a84c">
+                            <label>Color de Resplandor (Glow)</label>
+                            <div class="cb-color-row">
+                                <input type="color" value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#00d4aa'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text" name="koux_wc_sync_options[catalogo_beta_logo_glow_color]" value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#00d4aa'); ?>" maxlength="7" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 90px;">
+                            </div>
                         </div>
                         <div class="cb-admin-field">
                             <label>Intensidad de la Luz</label>
@@ -3011,19 +3039,23 @@ class Koux_Catalogo_Beta {
                     </div>
 
                     <!-- Sub-sección Fondo, Transparencia & Glassmorphism -->
-                    <h4 style="color:#c9a84c; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; margin:20px 0 10px; border-bottom:1px dashed #2a2a44; padding-bottom:6px;">
+                    <h4 style="color:#00d4aa; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; margin:20px 0 10px; border-bottom:1px dashed #2a2a44; padding-bottom:6px;">
                         ✨ Fondos, Transparencia & Glassmorphism (Desenfoque)
                     </h4>
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
-                        <div class="cb-admin-field" style="grid-column: span 2;">
-                            <label>Fondo Estático / Inicial (CSS Color / Gradiente / rgba)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_static]"
-                                   value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? ''); ?>">
+                        <div class="cb-admin-field">
+                            <label>Fondo Estático / Inicial</label>
+                            <div class="cb-color-row">
+                                <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? '#141424'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_static]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? '#141424'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                            </div>
                         </div>
-                        <div class="cb-admin-field" style="grid-column: span 2;">
-                            <label>Fondo al Hacer Scroll / Plegado (CSS Color / rgba)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_scrolled]"
-                                   value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? ''); ?>">
+                        <div class="cb-admin-field">
+                            <label>Fondo al Hacer Scroll</label>
+                            <div class="cb-color-row">
+                                <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? '#0a0a14'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_scrolled]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? '#0a0a14'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                            </div>
                         </div>
                         <div class="cb-admin-field">
                             <label>Blur / Desenfoque Estático (px)</label>
@@ -3037,20 +3069,39 @@ class Koux_Catalogo_Beta {
                                    value="<?php echo esc_attr($d['catalogo_beta_header_blur_scrolled'] ?? 20); ?>"
                                    min="0" max="50" step="1">
                         </div>
-                        <div class="cb-admin-field" style="grid-column: span 2;">
-                            <label>Color Borde Inferior (hex / rgba)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_header_border_color]"
-                                   value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? ''); ?>">
+                        <div class="cb-admin-field">
+                            <label>Color Borde Inferior</label>
+                            <div class="cb-color-row">
+                                <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? '#282844'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
+                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_border_color]" value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? '#282844'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                            </div>
                         </div>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:20px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
                                 <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_header_border_bottom]" value="1" <?php checked(!empty($d['catalogo_beta_header_border_bottom'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Mostrar Borde Inferior en el Header</span>
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Header -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Encabezado Configurado</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; padding:16px; border-radius:8px;">
+                            <div id="cb-snip-header-demo" style="background:#141424; padding:12px 16px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; border:1px solid rgba(0,212,170,0.3);">
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <span style="font-size:14px; font-weight:800; color:#00d4aa;">🌸 PRONTERA SPA</span>
+                                </div>
+                                <div style="display:flex; gap:8px;">
+                                    <span style="background:#00d4aa; color:#000; padding:3px 10px; border-radius:12px; font-size:10px; font-weight:700;">🌟 Colección</span>
+                                    <span style="background:#1a1d30; color:#aaa; padding:3px 10px; border-radius:12px; font-size:10px;">👗 Novedades</span>
+                                </div>
+                                <div style="font-size:12px; color:#aaa;">🛒 Carrito</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3064,6 +3115,18 @@ class Koux_Catalogo_Beta {
                         Gestioná qué categorías se muestran en la barra navegable del encabezado del catálogo. Podés activar/desactivar cada categoría y modificar libremente el texto visible que se mostrará en los botones (píldoras de navegación).
                     </p>
 
+                    <!-- Inline Category Bar Live Preview -->
+                    <div class="cb-snippet-box" style="margin-bottom:18px;">
+                        <div class="cb-snippet-header">🔍 Vista Previa en Vivo de Píldoras de Categoría Configurada</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; padding:12px;">
+                            <div id="cb-cat-pills-live-preview" style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <span style="background:#00d4aa; color:#000; padding:4px 12px; border-radius:14px; font-size:11px; font-weight:700;">🌟 Todass</span>
+                                <span style="background:#141424; border:1px solid #282844; color:#fff; padding:4px 12px; border-radius:14px; font-size:11px; font-weight:600;">👗 Vestidos</span>
+                                <span style="background:#141424; border:1px solid #282844; color:#fff; padding:4px 12px; border-radius:14px; font-size:11px; font-weight:600;">👚 Tops</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <?php
                     $all_wc_terms = get_terms([
                         'taxonomy'   => 'product_cat',
@@ -3075,10 +3138,10 @@ class Koux_Catalogo_Beta {
 
                     <style>
                     .cb-cat-editor-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
-                    .cb-cat-editor-table th { text-align: left; padding: 10px 12px; background: #0b0b14; color: #c9a84c; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #2d2d48; }
+                    .cb-cat-editor-table th { text-align: left; padding: 10px 12px; background: #0b0b14; color: #00d4aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #2d2d48; }
                     .cb-cat-editor-table td { padding: 12px; border-bottom: 1px solid #2a2a40; vertical-align: middle; }
                     .cb-cat-editor-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
-                    .cb-slug-badge { font-size: 10px; background: rgba(201, 168, 76, 0.15); color: #c9a84c; padding: 2px 6px; border-radius: 4px; font-family: monospace; margin-left: 6px; }
+                    .cb-slug-badge { font-size: 10px; background: rgba(0, 212, 170, 0.15); color: #00d4aa; padding: 2px 6px; border-radius: 4px; font-family: monospace; margin-left: 6px; }
                     </style>
 
                     <div style="overflow-x: auto;">
@@ -3718,11 +3781,25 @@ class Koux_Catalogo_Beta {
                         </div>
                     </div>
 
-                    <div class="cb-admin-grid">
+                    <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Texto de Copyright / Pie</label>
                             <input type="text" name="koux_wc_sync_options[catalogo_beta_footer_copyright]"
                                    value="<?php echo esc_attr($d['catalogo_beta_footer_copyright'] ?? ''); ?>">
+                        </div>
+                    </div>
+
+                    <!-- Contextual Snippet Preview Box Footer -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Footer Renderizado</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; padding:16px; border-radius:8px; text-align:center;">
+                            <div style="display:flex; justify-content:center; gap:12px; margin-bottom:10px; font-size:11px; color:#00d4aa; flex-wrap:wrap;">
+                                <span>💳 Mercado Pago / 3 y 6 Cuotas Sin Interés</span>
+                                <span>🚚 Envíos a todo el país</span>
+                            </div>
+                            <div style="font-size:11px; color:#888;">
+                                <?php echo esc_html($d['catalogo_beta_footer_copyright'] ?? '© 2026 PRONTERA SPA — Todos los derechos reservados'); ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3763,13 +3840,27 @@ class Koux_Catalogo_Beta {
                     <div id="cb-slides-editor" style="display:flex; flex-direction:column; gap:16px;">
                         <?php foreach ($slides as $idx => $slide): ?>
                         <div class="cb-slide-item-card" style="background:#0b0b16; border:1px solid #282844; border-radius:10px; padding:16px; position:relative;">
-                            <div style="display:flex; justify-block:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                                <strong style="color:#c9a84c; font-size:13px;">Diapositiva #<?php echo $idx + 1; ?></strong>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
+                                <strong style="color:#00d4aa; font-size:13px;">Diapositiva #<?php echo $idx + 1; ?></strong>
                                 <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#ccc; cursor:pointer;">
                                     <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!empty($slide['active'])); ?>> Activa
                                 </label>
                             </div>
                             <input type="hidden" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][id]" value="<?php echo esc_attr($slide['id'] ?? ($idx + 1)); ?>">
+
+                            <!-- Visual Banner 16:9 Live Preview Card -->
+                            <div style="background:linear-gradient(135deg, #1f1c2c 0%, #0a0a14 100%); border-radius:8px; border:1px solid rgba(0,212,170,0.3); padding:16px; margin-bottom:14px; text-align:center; position:relative; overflow:hidden; min-height:100px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;">
+                                <?php if (!empty($slide['badge'])): ?>
+                                    <span style="background:#00d4aa; color:#000; font-size:9px; font-weight:800; padding:2px 8px; border-radius:10px; text-transform:uppercase;"><?php echo esc_html($slide['badge']); ?></span>
+                                <?php endif; ?>
+                                <h4 style="margin:0; color:#fff; font-size:14px; font-weight:800;"><?php echo esc_html($slide['title'] ?? 'TÍTULO DE BANNER'); ?></h4>
+                                <?php if (!empty($slide['description'])): ?>
+                                    <p style="margin:0; color:#aaa; font-size:10px;"><?php echo esc_html($slide['description']); ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($slide['button_text'])): ?>
+                                    <span style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; font-size:10px; font-weight:800; padding:4px 12px; border-radius:12px; margin-top:4px; display:inline-block;"><?php echo esc_html($slide['button_text']); ?></span>
+                                <?php endif; ?>
+                            </div>
 
                             <div class="cb-admin-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">
                                 <div class="cb-admin-field">
@@ -4048,11 +4139,110 @@ class Koux_Catalogo_Beta {
                             </button>
                         </div>
                     </div>
+
+                    <!-- Contextual Snippet Preview Box Contact Drawer -->
+                    <div class="cb-snippet-box">
+                        <div class="cb-snippet-header">🔍 Recuadro de Vista Previa Contextual: Bottom Sheet Drawer de Contacto</div>
+                        <div class="cb-snippet-preview" style="background:#0a0a0a; padding:16px; border-radius:8px;">
+                            <div style="background:#141424; border-radius:12px; padding:14px; border:1px solid rgba(37,211,102,0.3);">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <strong style="font-size:13px; color:#fff;"><?php echo esc_html($d['catalogo_beta_store_name'] ?? 'Showroom Oficial KOUX'); ?></strong>
+                                    <span style="background:rgba(37,211,102,0.15); color:#25D366; font-size:9px; font-weight:800; padding:2px 8px; border-radius:10px;">🟢 ABIERTO AHORA</span>
+                                </div>
+                                <p style="font-size:11px; color:#aaa; margin:0 0 10px 0;"><?php echo esc_html($d['catalogo_beta_store_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.'); ?></p>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                                    <span style="background:#25D366; color:#000; font-size:10px; font-weight:700; padding:4px 10px; border-radius:12px;">🛍️ Consultar Stock</span>
+                                    <span style="background:#0c0c18; border:1px solid #333; color:#ccc; font-size:10px; padding:4px 10px; border-radius:12px;">📐 Asesoramiento de Talles</span>
+                                </div>
+                                <div style="background:#25D366; color:#000; font-weight:800; font-size:12px; padding:8px; border-radius:8px; text-align:center;">
+                                    💬 Abrir Chat de WhatsApp Directo
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div style="text-align:center; margin-top:24px;">
                     <button type="submit" class="cb-save-btn">💾 Guardar Todos los Ajustes del Catálogo</button>
                 </div>
+            </div> <!-- /cb-controls-column -->
+
+                    <!-- ─── COLUMNA DERECHA: Live Preview Simulator Sticky ─────────────────── -->
+                    <div class="cb-simulator-column">
+                        <div class="koux-preview-card" style="position:sticky; top:40px;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+                                <span class="koux-preview-badge">✨ Live Simulator SPA</span>
+                                <div style="display:flex; gap:6px;">
+                                    <button type="button" id="cb-sim-btn-desktop" class="button button-primary" onclick="switchSimDevice('desktop')">💻 Desktop</button>
+                                    <button type="button" id="cb-sim-btn-mobile" class="button" onclick="switchSimDevice('mobile')">📱 Mobile</button>
+                                </div>
+                            </div>
+
+                            <div id="cb-sim-device" class="cb-sim-device cb-sim-mode--desktop">
+                                <div id="cb-sim-screen" class="cb-sim-screen" style="background:#0a0a0a; border-radius:12px; border:1px solid rgba(255,255,255,0.1); padding:16px; min-height:480px; max-height:720px; overflow-y:auto;">
+                                    
+                                    <!-- Header Simulator -->
+                                    <div id="cb-sim-header" style="background:#141424; padding:12px 16px; border-radius:8px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; border:1px solid rgba(255,255,255,0.08);">
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <span style="font-size:15px; font-weight:800; color:#00d4aa; letter-spacing:1px;">🌸 PRONTERA SPA</span>
+                                        </div>
+                                        <div style="display:flex; gap:12px; font-size:12px; color:#94a3b8;">
+                                            <span>🔍 Buscar</span>
+                                            <span>🛒 Carrito (<strong id="cb-sim-cart-count" style="color:#00d4aa;">0</strong>)</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Hero Banner Simulator -->
+                                    <div id="cb-sim-hero" style="background:linear-gradient(135deg, rgba(0,212,170,0.15) 0%, rgba(59,130,246,0.15) 100%); border:1px solid rgba(0,212,170,0.3); padding:20px; border-radius:10px; margin-bottom:16px; text-align:center;">
+                                        <h4 id="cb-sim-hero-title" style="margin:0 0 6px 0; color:#00d4aa; font-size:15px; font-weight:800;">Experiencia & Catalog Frontend</h4>
+                                        <p id="cb-sim-hero-sub" style="margin:0; color:#cbd5e1; font-size:11px;">Personalización visual e interacción en vivo</p>
+                                    </div>
+
+                                    <!-- Category Filters Simulator -->
+                                    <div id="cb-sim-cats" style="display:flex; gap:6px; margin-bottom:16px; overflow-x:auto; padding-bottom:4px;">
+                                        <span style="background:#00d4aa; color:#000; padding:4px 10px; border-radius:12px; font-size:10px; font-weight:700;">🌟 Todast</span>
+                                        <span style="background:#1a1d30; color:#94a3b8; padding:4px 10px; border-radius:12px; font-size:10px; font-weight:600;">👗 Vestidos</span>
+                                        <span style="background:#1a1d30; color:#94a3b8; padding:4px 10px; border-radius:12px; font-size:10px; font-weight:600;">👚 Tops</span>
+                                    </div>
+
+                                    <!-- Product Grid Simulator -->
+                                    <div id="cb-sim-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:12px;">
+                                        <!-- Card 1 -->
+                                        <div class="cb-sim-card-demo" style="background:#141424; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.08); position:relative;">
+                                            <div style="aspect-ratio:4/5; background:#1a1d30; position:relative; overflow:hidden;">
+                                                <img src="https://images.unsplash.com/photo-1544441893-675973e31985?w=300&q=80" style="width:100%; height:100%; object-fit:cover;">
+                                                <span id="cb-sim-badge1" style="position:absolute; top:6px; right:6px; background:#00d4aa; color:#000; font-size:9px; font-weight:800; padding:2px 6px; border-radius:4px;">-20% OFF</span>
+                                            </div>
+                                            <div style="padding:10px;">
+                                                <div id="cb-sim-title1" style="font-size:12px; font-weight:700; color:#fff; margin-bottom:4px;">Top Prontera Silk</div>
+                                                <div id="cb-sim-price1" style="font-size:14px; font-weight:800; color:#00d4aa;">$34.900</div>
+                                                <div id="cb-sim-inst1" style="font-size:10px; color:#f59e0b; margin-top:2px;">3 cuotas sin interés de $11.633</div>
+                                            </div>
+                                        </div>
+                                        <!-- Card 2 -->
+                                        <div class="cb-sim-card-demo" style="background:#141424; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.08); position:relative;">
+                                            <div style="aspect-ratio:4/5; background:#1a1d30; position:relative; overflow:hidden;">
+                                                <img src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=300&q=80" style="width:100%; height:100%; object-fit:cover;">
+                                            </div>
+                                            <div style="padding:10px;">
+                                                <div id="cb-sim-title2" style="font-size:12px; font-weight:700; color:#fff; margin-bottom:4px;">Vestido Velvet SPA</div>
+                                                <div id="cb-sim-price2" style="font-size:14px; font-weight:800; color:#00d4aa;">$58.000</div>
+                                                <div id="cb-sim-inst2" style="font-size:10px; color:#f59e0b; margin-top:2px;">3 cuotas sin interés de $19.333</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Floating WhatsApp Button Simulator -->
+                                    <div id="cb-sim-wa-float" style="position:sticky; bottom:10px; margin-top:16px; margin-left:auto; display:inline-flex; align-items:center; gap:6px; background:#25D366; color:#000; font-weight:800; font-size:11px; padding:8px 14px; border-radius:20px; box-shadow:0 4px 14px rgba(37,211,102,0.4); width:fit-content;">
+                                        <span>💬 Consultar WhatsApp</span>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </div> <!-- /cb-simulator-column -->
+
+                </div> <!-- /koux-split-container -->
             </form>
         </div>
 
@@ -4088,7 +4278,9 @@ class Koux_Catalogo_Beta {
         document.getElementById('cb-admin-form')?.addEventListener('input', updateCBPreview);
 
         function getFieldVal(name) {
-            const el = document.querySelector(`[name="koux_wc_sync_options[${name}]"]:checked`) ||
+            const el = document.querySelector(`[name="prontera_spa_options[${name}]"]:checked`) ||
+                       document.querySelector(`[name="prontera_spa_options[${name}]"]`) ||
+                       document.querySelector(`[name="koux_wc_sync_options[${name}]"]:checked`) ||
                        document.querySelector(`[name="koux_wc_sync_options[${name}]"]`);
             return el ? el.value : '';
         }
@@ -4100,10 +4292,14 @@ class Koux_Catalogo_Beta {
 
             if (mode === 'mobile') {
                 dev.className = 'cb-sim-device cb-sim-mode--mobile';
+                dev.style.maxWidth = '375px';
+                dev.style.margin = '0 auto';
                 btnMob.classList.add('active', 'button-primary');
                 btnDt.classList.remove('active', 'button-primary');
             } else {
                 dev.className = 'cb-sim-device cb-sim-mode--desktop';
+                dev.style.maxWidth = '100%';
+                dev.style.margin = '0';
                 btnDt.classList.add('active', 'button-primary');
                 btnMob.classList.remove('active', 'button-primary');
             }
@@ -4148,38 +4344,72 @@ class Koux_Catalogo_Beta {
             const screen = document.getElementById('cb-sim-screen');
             if (!screen) return;
 
-            const bg       = getFieldVal('catalogo_beta_card_bg')          || '#141414';
+            const bg       = getFieldVal('catalogo_beta_card_bg')          || '#141424';
             const text     = getFieldVal('catalogo_beta_text_color')        || '#ffffff';
-            const price    = getFieldVal('catalogo_beta_price_color')       || '#a8f0c6';
-            const inst     = getFieldVal('catalogo_beta_installment_color') || '#FFD700';
-            const accent   = getFieldVal('catalogo_beta_accent_color')      || '#c9a84c';
+            const price    = getFieldVal('catalogo_beta_price_color')       || '#00d4aa';
+            const inst     = getFieldVal('catalogo_beta_installment_color') || '#f59e0b';
+            const accent   = getFieldVal('catalogo_beta_accent_color')      || '#00d4aa';
             const font     = getFieldVal('catalogo_beta_font_family')       || 'Inter';
             const weight   = getFieldVal('catalogo_beta_font_weight_title') || '600';
             const titleSz  = getFieldVal('catalogo_beta_font_size_title')   || '13';
             const priceSz  = getFieldVal('catalogo_beta_font_size_price')   || '17';
             const radius   = getFieldVal('catalogo_beta_border_radius')     || '10';
             const mainBg   = getFieldVal('catalogo_beta_bg_color')          || '#0a0a0a';
-            const headerBg = getFieldVal('catalogo_beta_header_bg')        || '#0a0a0a';
-            const imgBg    = getFieldVal('catalogo_beta_image_bg')          || '#1a1a2e';
+            const headerBg = getFieldVal('catalogo_beta_header_bg')        || '#141424';
+            const imgBg    = getFieldVal('catalogo_beta_image_bg')          || '#1a1d30';
             const imgFit   = getFieldVal('catalogo_beta_image_fit')         || 'cover';
             const txtAlign = getFieldVal('catalogo_beta_text_align')        || 'left';
-            const arrowSt  = getFieldVal('catalogo_beta_scroll_arrow_style')  || 'minimal';
-            const textAnim = getFieldVal('catalogo_beta_text_animation')      || 'slide_fade';
-            const galTrans = getFieldVal('catalogo_beta_gallery_transition')  || 'crossfade';
-            const colsDt   = getFieldVal('catalogo_beta_columns_desktop')     || '3';
-            const colsMb   = getFieldVal('catalogo_beta_columns_mobile')      || '2';
-            const rowsDt   = getFieldVal('catalogo_beta_rows_desktop')        || '1';
-            const rowsMb   = getFieldVal('catalogo_beta_rows_mobile')         || '1';
+            const colsDt   = getFieldVal('catalogo_beta_columns_desktop')     || '2';
+            const colsMb   = getFieldVal('catalogo_beta_columns_mobile')      || '1';
             const design   = getFieldVal('catalogo_beta_design')              || 'minimal';
-            const foldDir  = getFieldVal('catalogo_beta_price_fold_direction')|| 'unmerged_to_merged';
-            const scaleT   = parseInt(getFieldVal('catalogo_beta_scale_title_desktop') || '40', 10);
-            const scaleP   = parseInt(getFieldVal('catalogo_beta_scale_price_desktop') || '40', 10);
-            const scaleA   = parseInt(getFieldVal('catalogo_beta_scale_aux_desktop')   || '40', 10);
 
-            const showArrow = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_scroll_arrow]"]')?.checked;
-            const showInst  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_installments]"]')?.checked;
-            const showCats  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_show_category_filter]"]')?.checked;
-            const secImgEn  = document.querySelector('[name="koux_wc_sync_options[catalogo_beta_enable_secondary_img]"]')?.checked;
+            const showInst  = document.querySelector('[name="prontera_spa_options[catalogo_beta_show_installments]"]')?.checked ?? true;
+            const showCats  = document.querySelector('[name="prontera_spa_options[catalogo_beta_show_category_filter]"]')?.checked ?? true;
+
+            // Update Main Live Simulator Canvas Grid
+            const simGrid = document.getElementById('cb-sim-grid');
+            if (simGrid) {
+                const isMobile = document.getElementById('cb-sim-device')?.classList.contains('cb-sim-mode--mobile');
+                const cols = isMobile ? colsMb : colsDt;
+                simGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            }
+
+            const simTitles = [document.getElementById('cb-sim-title1'), document.getElementById('cb-sim-title2')];
+            simTitles.forEach(t => {
+                if (t) {
+                    t.style.color = text;
+                    t.style.fontFamily = font;
+                    t.style.fontWeight = weight;
+                }
+            });
+
+            const simPrices = [document.getElementById('cb-sim-price1'), document.getElementById('cb-sim-price2')];
+            simPrices.forEach(p => {
+                if (p) {
+                    p.style.color = price;
+                    p.style.fontFamily = font;
+                }
+            });
+
+            const simInsts = [document.getElementById('cb-sim-inst1'), document.getElementById('cb-sim-inst2')];
+            simInsts.forEach(i => {
+                if (i) {
+                    i.style.color = inst;
+                    i.style.display = showInst ? 'block' : 'none';
+                }
+            });
+
+            const simCards = document.querySelectorAll('.cb-sim-card-demo');
+            simCards.forEach(c => {
+                c.style.background = bg;
+                c.style.borderRadius = radius + 'px';
+            });
+
+            const badge1 = document.getElementById('cb-sim-badge1');
+            if (badge1) badge1.style.background = accent;
+
+            const simCats = document.getElementById('cb-sim-cats');
+            if (simCats) simCats.style.display = showCats ? 'flex' : 'none';
 
             let imgRatio = getFieldVal('catalogo_beta_image_ratio') || '4/5';
             if (imgRatio === 'auto') imgRatio = '4/5';
@@ -4365,7 +4595,7 @@ class Koux_Catalogo_Beta {
         });
 
         // Filtrado por Sub-Pestañas y Buscador en Tiempo Real del Panel Admin
-        window.currentCBSubTab = 'all';
+        window.currentCBSubTab = 'order';
 
         window.setCBSubTab = function(tabKey) {
             window.currentCBSubTab = tabKey;
@@ -4378,7 +4608,7 @@ class Koux_Catalogo_Beta {
             } else {
                 document.querySelectorAll('.cb-admin-section').forEach(sec => {
                     const secTab = sec.getAttribute('data-subtab');
-                    if (tabKey === 'all' || secTab === tabKey) {
+                    if (secTab === tabKey) {
                         sec.classList.remove('hidden-by-filter');
                     } else {
                         sec.classList.add('hidden-by-filter');
@@ -4396,7 +4626,7 @@ class Koux_Catalogo_Beta {
             if (clearBtn) clearBtn.style.display = cleanQ.length > 0 ? 'block' : 'none';
 
             if (cleanQ === '') {
-                setCBSubTab(window.currentCBSubTab || 'all');
+                setCBSubTab(window.currentCBSubTab || 'order');
                 return;
             }
 
@@ -4650,10 +4880,12 @@ class Koux_Catalogo_Beta {
         // Init observer y preview en load
         document.addEventListener('DOMContentLoaded', () => {
             initSimObserver();
+            setCBSubTab('order');
             updateCBPreview();
         });
         if (document.readyState !== 'loading') {
             initSimObserver();
+            setCBSubTab('order');
             updateCBPreview();
         }
         </script>

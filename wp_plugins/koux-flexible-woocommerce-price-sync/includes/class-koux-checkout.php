@@ -291,23 +291,126 @@ class Koux_Checkout {
     // ═══════════════════════════════════════════════════════════
 
     public static function render_settings_tab($opts) {
+        self::render_spa_settings_tab($opts);
+    }
+
+    /**
+     * Tab de Apariencia del Checkout (Prontera SPA Engine)
+     */
+    public static function render_spa_settings_tab($opts) {
         $d = $opts;
         ?>
         <div style="max-width:900px; padding: 20px 0;">
-
             <div class="notice notice-info inline" style="margin-bottom:24px;">
                 <p>
-                    <strong>KouxCheckout</strong> reemplaza la página <code>/finalizar-compra/</code>
-                    con un checkout premium distraction-free integrado al esquema de precios Koux.
+                    <strong>KouxCheckout (Apariencia SPA)</strong> — Configuración estética del checkout distraction-free (colores, temas, badges y textos de pago).
+                </p>
+            </div>
+
+            <form method="post" action="options.php">
+                <?php settings_fields('prontera_spa'); ?>
+                <input type="hidden" name="prontera_spa_options[_checkout_spa_form_submitted]" value="1">
+
+                <!-- ─── Diseño ─── -->
+                <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">🎨 Tema & Colores</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Tema</th>
+                        <td>
+                            <label style="margin-right:16px;">
+                                <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="dark"
+                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'dark'); ?>>
+                                🌑 Oscuro (igual al catálogo)
+                            </label>
+                            <label>
+                                <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="light"
+                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'light'); ?>>
+                                ☀️ Claro
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Color de Acento</th>
+                        <td>
+                            <input type="color" name="prontera_spa_options[koux_checkout_accent_color]"
+                                   value="<?php echo esc_attr($d['koux_checkout_accent_color'] ?? '#a8f0c6'); ?>">
+                            <span style="color:#666; font-size:12px;">Color de acento para precios y botones de acción</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Mostrar Trust Badges</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="prontera_spa_options[koux_checkout_trust_badges]" value="1"
+                                       <?php checked(!empty($d['koux_checkout_trust_badges']) || !isset($d['koux_checkout_trust_badges'])); ?>>
+                                Mostrar íconos de Envío, Garantía y Seguridad
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ─── Textos de Pagos ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">💳 Textos & Etiquetas de Pago</h2>
+                <table class="form-table" style="margin-bottom:24px;">
+                    <tr>
+                        <th>Transferencia — Label</th>
+                        <td>
+                            <input type="text" name="prontera_spa_options[koux_checkout_transfer_label]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria'); ?>"
+                                   class="regular-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Transferencia — Descripción</th>
+                        <td>
+                            <input type="text" name="prontera_spa_options[koux_checkout_transfer_desc]"
+                                   value="<?php echo esc_attr($d['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo. Acreditación en 24hs.'); ?>"
+                                   class="large-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Label</th>
+                        <td>
+                            <input type="text" name="prontera_spa_options[koux_checkout_mp_label]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito'); ?>"
+                                   class="regular-text">
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>MercadoPago — Descripción</th>
+                        <td>
+                            <input type="text" name="prontera_spa_options[koux_checkout_mp_desc]"
+                                   value="<?php echo esc_attr($d['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.'); ?>"
+                                   class="large-text">
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button('💾 Guardar Apariencia de Checkout'); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+    /**
+     * Tab de Configuración de Negocio del Checkout (Koux Flexible)
+     */
+    public static function render_biz_settings_tab($opts) {
+        $d = $opts;
+        ?>
+        <div style="max-width:900px; padding: 20px 0;">
+            <div class="notice notice-info inline" style="margin-bottom:24px;">
+                <p>
+                    <strong>KouxCheckout (Datos de Negocio & Banco)</strong> — Configuración de pasarelas, datos bancarios (CBU) y dirección de retiro en local.
                 </p>
             </div>
 
             <form method="post" action="options.php">
                 <?php settings_fields('koux_wc_sync'); ?>
-                <input type="hidden" name="koux_wc_sync_options[_checkout_form_submitted]" value="1">
+                <input type="hidden" name="koux_wc_sync_options[_checkout_biz_form_submitted]" value="1">
 
                 <!-- ─── General ─── -->
-                <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">⚙️ General</h2>
+                <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">⚙️ Estado & Modo</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
                         <th>Habilitar KouxCheckout</th>
@@ -340,121 +443,33 @@ class Koux_Checkout {
                     </tr>
                 </table>
 
-                <!-- ─── Diseño ─── -->
-                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">🎨 Diseño</h2>
+                <!-- ─── Datos de Transferencia ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">🏦 Datos Bancarios (Transferencia)</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
-                        <th>Tema</th>
-                        <td>
-                            <label style="margin-right:16px;">
-                                <input type="radio" name="koux_wc_sync_options[koux_checkout_theme]" value="dark"
-                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'dark'); ?>>
-                                🌑 Oscuro (igual al catálogo)
-                            </label>
-                            <label>
-                                <input type="radio" name="koux_wc_sync_options[koux_checkout_theme]" value="light"
-                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'light'); ?>>
-                                ☀️ Claro
-                            </label>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Color de Acento</th>
-                        <td>
-                            <input type="color" name="koux_wc_sync_options[koux_checkout_accent_color]"
-                                   value="<?php echo esc_attr($d['koux_checkout_accent_color'] ?? '#a8f0c6'); ?>">
-                            <span style="color:#666; font-size:12px;">Color verde del precio en transferencia y CTAs</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Mostrar Trust Badges</th>
-                        <td>
-                            <label>
-                                <input type="checkbox" name="koux_wc_sync_options[koux_checkout_trust_badges]" value="1"
-                                       <?php checked(!empty($d['koux_checkout_trust_badges']) || !isset($d['koux_checkout_trust_badges'])); ?>>
-                                Mostrar íconos de Envío, Garantía y Seguridad
-                            </label>
-                        </td>
-                    </tr>
-                </table>
-
-                <!-- ─── Pagos ─── -->
-                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">💳 Métodos de Pago</h2>
-                <table class="form-table" style="margin-bottom:24px;">
-                    <tr>
-                        <th>Transferencia — Label</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_label]"
-                                   value="<?php echo esc_attr($d['koux_checkout_transfer_label'] ?? 'Transferencia Bancaria'); ?>"
-                                   class="regular-text">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Transferencia — Descripción</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_desc]"
-                                   value="<?php echo esc_attr($d['koux_checkout_transfer_desc'] ?? 'Precio especial por pago directo. Acreditación en 24hs.'); ?>"
-                                   class="large-text">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Transferencia — CBU / Alias</th>
+                        <th>CBU / Alias</th>
                         <td>
                             <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_cbu]"
                                    value="<?php echo esc_attr($d['koux_checkout_transfer_cbu'] ?? ''); ?>"
                                    class="regular-text" placeholder="CBU o Alias">
-                            <p class="description">Se muestra en el pedido tras elegir transferencia.</p>
+                            <p class="description">Se muestra en la página de confirmación tras elegir transferencia.</p>
                         </td>
                     </tr>
                     <tr>
-                        <th>Transferencia — Titular</th>
+                        <th>Titular de la Cuenta</th>
                         <td>
                             <input type="text" name="koux_wc_sync_options[koux_checkout_transfer_titular]"
                                    value="<?php echo esc_attr($d['koux_checkout_transfer_titular'] ?? ''); ?>"
                                    class="regular-text" placeholder="Nombre del titular de la cuenta">
                         </td>
                     </tr>
-                    <tr>
-                        <th>MercadoPago — Label</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_label]"
-                                   value="<?php echo esc_attr($d['koux_checkout_mp_label'] ?? 'Tarjeta de Crédito / Débito'); ?>"
-                                   class="regular-text">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>MercadoPago — Descripción</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_desc]"
-                                   value="<?php echo esc_attr($d['koux_checkout_mp_desc'] ?? 'Todas las tarjetas. Hasta 6 cuotas sin interés.'); ?>"
-                                   class="large-text">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>MercadoPago — Tarjetas Aceptadas (Badges)</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_badges]"
-                                   value="<?php echo esc_attr($d['koux_checkout_mp_badges'] ?? '<span>💳 VISA</span><span>💳 Mastercard</span><span>💳 Amex</span><span>🏦 Débito</span><span>🎫 Ahora 12</span>'); ?>"
-                                   class="large-text">
-                            <p class="description">Iconos y marcas de tarjetas mostradas (permite HTML como &lt;span&gt;💳 VISA&lt;/span&gt;).</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>MercadoPago — Aviso de Redirección / Pago</th>
-                        <td>
-                            <input type="text" name="koux_wc_sync_options[koux_checkout_mp_disclaimer]"
-                                   value="<?php echo esc_attr($d['koux_checkout_mp_disclaimer'] ?? 'Serás redirigido a MercadoPago para completar el pago de forma segura.'); ?>"
-                                   class="large-text">
-                            <p class="description">Texto de aclaración mostrado al seleccionar MercadoPago.</p>
-                        </td>
-                    </tr>
                 </table>
 
-                <!-- ─── Envío ─── -->
-                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">📦 Envío</h2>
+                <!-- ─── Envío & Retiro ─── -->
+                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">📦 Retiro en Local</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
-                        <th>Icono Retiro en Local</th>
+                        <th>Dirección del Local</th>
                         <td>
                             <input type="text" name="koux_wc_sync_options[koux_checkout_pickup_address]"
                                    value="<?php echo esc_attr($d['koux_checkout_pickup_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A.'); ?>"
