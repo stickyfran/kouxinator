@@ -646,7 +646,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 
 /* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
 .kc-mobile-summary {
-    display: none;
+    display: none !important;
     background: var(--kc-sidebar);
     border-bottom: 1px solid var(--kc-border);
 }
@@ -752,6 +752,8 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     [data-step] { display: block !important; }
     .kc-submit-wrap { display: block !important; }
     .kc-mobile-bottom-bar { display: none !important; }
+    .kc-mobile-summary { display: none !important; }
+    .kc-stepper { display: none !important; }
 }
 </style>
 
@@ -1041,18 +1043,6 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
                 <div class="kc-step-nav">
                     <button type="button" class="kc-step-btn kc-step-btn-back" data-goto="1">← Volver a Datos</button>
                 </div>
-
-                <div class="kc-submit-wrap">
-                    <button type="submit" class="kc-submit-btn" id="kcSubmitBtn">
-                        <div class="kc-spinner"></div>
-                        <span class="kc-btn-text">
-                            🔒 Confirmar Compra — <span id="kcSubmitTotal"><?php echo $totals['cash_total']; ?></span>
-                        </span>
-                    </button>
-                    <div style="text-align:center; font-size:11px; color:var(--kc-muted); margin-top:10px;">
-                        Al confirmar aceptás los <a href="/terminos-y-condiciones/" style="color:var(--kc-muted);">términos y condiciones</a>.
-                    </div>
-                </div>
             </div>
 
         </form>
@@ -1115,6 +1105,18 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
             </div>
         </div>
         <?php endif; ?>
+
+        <div class="kc-submit-wrap" style="margin-top:20px;">
+            <button type="button" class="kc-submit-btn" id="kcSubmitBtn" onclick="submitCheckout();">
+                <div class="kc-spinner"></div>
+                <span class="kc-btn-text">
+                    🔒 Confirmar Compra — <span id="kcSubmitTotal"><?php echo $totals['cash_total']; ?></span>
+                </span>
+            </button>
+            <div style="text-align:center; font-size:11px; color:var(--kc-muted); margin-top:10px;">
+                Al confirmar aceptás los <a href="/terminos-y-condiciones/" target="_blank" style="color:var(--kc-muted);">términos y condiciones</a>.
+            </div>
+        </div>
     </div>
 </div>
 

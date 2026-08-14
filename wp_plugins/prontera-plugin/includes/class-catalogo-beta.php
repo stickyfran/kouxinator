@@ -101,7 +101,7 @@ class Koux_Catalogo_Beta {
      */
     public static function prevent_canonical_redirect($redirect_url, $requested_url) {
         $opts = self::get_options();
-        if (!empty($opts['catalogo_beta_enabled']) && ($opts['catalogo_beta_mode'] ?? 'test') === 'production') {
+        if (!empty($opts['catalogo_beta_enabled']) && ($opts['catalogo_beta_mode'] ?? 'production') === 'production') {
             if (empty($_GET['cb_raw_home']) && empty($_GET['cb_legacy'])) {
                 return false;
             }
@@ -132,7 +132,7 @@ class Koux_Catalogo_Beta {
         }
 
         $request = trim($wp->request ?? '', '/');
-        $mode = $opts['catalogo_beta_mode'] ?? 'test';
+        $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
         if ($mode === 'production') {
             if (
@@ -178,7 +178,7 @@ class Koux_Catalogo_Beta {
 
         global $wp;
         $opts = self::get_options();
-        $mode = $opts['catalogo_beta_mode'] ?? 'test';
+        $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
         $should_load = false;
         if (!empty($wp->query_vars[self::QV_CATALOGO])) {
@@ -216,7 +216,7 @@ class Koux_Catalogo_Beta {
 
         global $wp;
         $opts = self::get_options();
-        $mode = $opts['catalogo_beta_mode'] ?? 'test';
+        $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
         if (!empty($wp->query_vars[self::QV_CATALOGO])) {
             $tpl = __DIR__ . '/../templates/catalogo-beta.php';
@@ -369,8 +369,26 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_header_button_style_dt'      => 'minimal',
             'catalogo_beta_header_align_dt'             => 'left',
             'catalogo_beta_pills_autocollapse_desktop'  => false,
+            // Tipografía y Estilos del Header
+            'catalogo_beta_header_font_family'          => 'inherit',
+            'catalogo_beta_header_font_weight'          => '600',
+            'catalogo_beta_header_text_transform'       => 'uppercase',
+            'catalogo_beta_header_letter_spacing'        => '0.05em',
+            'catalogo_beta_header_btn_hover_color'       => '',
+            'catalogo_beta_header_btn_hover_bg'          => '',
+            'catalogo_beta_header_btn_active_color'      => '',
+            'catalogo_beta_header_btn_active_bg'         => '',
+            'catalogo_beta_header_btn_underline'         => false,
+            'catalogo_beta_header_btn_hover_effects'     => [],
+            'catalogo_beta_header_btn_active_effects'    => [],
+            'catalogo_beta_show_category_hud'            => true,
+            'catalogo_beta_cart_button_enabled'          => true,
+            'catalogo_beta_cart_button_action'           => 'cart',
+            'catalogo_beta_cart_button_display_mode'     => 'icon_only',
+            'catalogo_beta_cart_button_label'            => 'Carrito',
+            'catalogo_beta_cart_button_url'              => '',
             // Modo de Activación
-            'catalogo_beta_mode'                  => 'test', // 'test' | 'production'
+            'catalogo_beta_mode'                  => 'production', // 'test' | 'production'
             // Footer del Catálogo
             'catalogo_beta_footer_enabled'        => true,
             'catalogo_beta_footer_copyright'      => '© ' . date('Y') . ' KOUX. Todos los derechos reservados.',
@@ -485,13 +503,13 @@ class Koux_Catalogo_Beta {
         };
 
         $bool_val = function($key) use ($is_tab_submit, $raw_post, $existing, $defaults) {
-            if ($is_tab_submit && array_key_exists($key, $raw_post)) {
-                return !empty($raw_post[$key]);
+            if ($is_tab_submit) {
+                if (array_key_exists($key, $raw_post)) {
+                    return !empty($raw_post[$key]);
+                }
+                return isset($existing[$key]) ? !empty($existing[$key]) : !empty($defaults[$key] ?? true);
             }
-            if (array_key_exists($key, $existing)) {
-                return !empty($existing[$key]);
-            }
-            return !empty($defaults[$key] ?? false);
+            return isset($existing[$key]) ? !empty($existing[$key]) : !empty($defaults[$key] ?? true);
         };
 
         $clean['catalogo_beta_enabled']              = $bool_val('catalogo_beta_enabled');
@@ -615,49 +633,99 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_intro_mode_mobile']   = in_array($opts['catalogo_beta_intro_mode_mobile'] ?? '', $intro_modes, true) ? $opts['catalogo_beta_intro_mode_mobile'] : 'slide_down';
 
         // Configuración Granular del Header (Desktop & Mobile)
-        $clean['catalogo_beta_header_height_desktop']  = max(40, min(300, intval($opts['catalogo_beta_header_height_desktop'] ?? 140)));
-        $clean['catalogo_beta_header_height_mobile']   = max(30, min(150, intval($opts['catalogo_beta_header_height_mobile'] ?? 52)));
-        $clean['catalogo_beta_header_padding_x_dt']    = max(0, min(120, intval($opts['catalogo_beta_header_padding_x_dt'] ?? 32)));
-        $clean['catalogo_beta_header_padding_x_mb']    = max(0, min(60, intval($opts['catalogo_beta_header_padding_x_mb'] ?? 12)));
-        $clean['catalogo_beta_header_gap_dt']          = max(0, min(80, intval($opts['catalogo_beta_header_gap_dt'] ?? 20)));
-        $clean['catalogo_beta_header_gap_mb']          = max(0, min(40, intval($opts['catalogo_beta_header_gap_mb'] ?? 8)));
-        $clean['catalogo_beta_header_bg_static']       = sanitize_text_field($opts['catalogo_beta_header_bg_static'] ?? 'linear-gradient(180deg, rgba(10, 10, 10, 0.85) 0%, rgba(10, 10, 10, 0.35) 70%, rgba(10, 10, 10, 0) 100%)');
-        $clean['catalogo_beta_header_bg_scrolled']     = sanitize_text_field($opts['catalogo_beta_header_bg_scrolled'] ?? 'rgba(10, 10, 10, 0.88)');
-        $clean['catalogo_beta_header_blur_static']     = max(0, min(50, intval($opts['catalogo_beta_header_blur_static'] ?? 16)));
-        $clean['catalogo_beta_header_blur_scrolled']   = max(0, min(50, intval($opts['catalogo_beta_header_blur_scrolled'] ?? 20)));
+        $clean['catalogo_beta_header_height_desktop']  = max(40, min(300, intval($get_val('catalogo_beta_header_height_desktop', 140))));
+        $clean['catalogo_beta_header_height_mobile']   = max(30, min(150, intval($get_val('catalogo_beta_header_height_mobile', 52))));
+        $clean['catalogo_beta_header_padding_x_dt']    = max(0, min(120, intval($get_val('catalogo_beta_header_padding_x_dt', 32))));
+        $clean['catalogo_beta_header_padding_x_mb']    = max(0, min(60, intval($get_val('catalogo_beta_header_padding_x_mb', 12))));
+        $clean['catalogo_beta_header_gap_dt']          = max(0, min(80, intval($get_val('catalogo_beta_header_gap_dt', 20))));
+        $clean['catalogo_beta_header_gap_mb']          = max(0, min(40, intval($get_val('catalogo_beta_header_gap_mb', 8))));
+        $clean['catalogo_beta_header_bg_static']       = sanitize_text_field($get_val('catalogo_beta_header_bg_static', 'linear-gradient(180deg, rgba(10, 10, 10, 0.85) 0%, rgba(10, 10, 10, 0.35) 70%, rgba(10, 10, 10, 0) 100%)'));
+        $clean['catalogo_beta_header_bg_scrolled']     = sanitize_text_field($get_val('catalogo_beta_header_bg_scrolled', 'rgba(10, 10, 10, 0.88)'));
+        $clean['catalogo_beta_header_blur_static']     = max(0, min(50, intval($get_val('catalogo_beta_header_blur_static', 16))));
+        $clean['catalogo_beta_header_blur_scrolled']   = max(0, min(50, intval($get_val('catalogo_beta_header_blur_scrolled', 20))));
         $clean['catalogo_beta_header_border_bottom']   = $bool_val('catalogo_beta_header_border_bottom');
-        $clean['catalogo_beta_header_border_color']    = sanitize_text_field($opts['catalogo_beta_header_border_color'] ?? 'rgba(255, 255, 255, 0.08)');
+        $clean['catalogo_beta_header_border_color']    = sanitize_text_field($get_val('catalogo_beta_header_border_color', 'rgba(255, 255, 255, 0.08)'));
         $clean['catalogo_beta_header_element_scaling'] = $bool_val('catalogo_beta_header_element_scaling');
-        $clean['catalogo_beta_header_logo_size_dt']    = max(10, min(80, intval($opts['catalogo_beta_header_logo_size_dt'] ?? 16)));
-        $clean['catalogo_beta_header_pills_size_dt']   = max(8, min(30, intval($opts['catalogo_beta_header_pills_size_dt'] ?? 12)));
-        $clean['catalogo_beta_header_cart_icon_size_dt'] = max(12, min(60, intval($opts['catalogo_beta_header_cart_icon_size_dt'] ?? 20)));
+        $clean['catalogo_beta_header_logo_size_dt']    = max(10, min(80, intval($get_val('catalogo_beta_header_logo_size_dt', 16))));
+        $clean['catalogo_beta_header_pills_size_dt']   = max(8, min(30, intval($get_val('catalogo_beta_header_pills_size_dt', 12))));
+        $clean['catalogo_beta_header_cart_icon_size_dt'] = max(12, min(60, intval($get_val('catalogo_beta_header_cart_icon_size_dt', 20))));
+
         $btn_styles_dt = ['minimal', 'modern_uppercase', 'pill_solid', 'outline_accent', 'glass_morphism'];
-        $clean['catalogo_beta_header_button_style_dt'] = in_array($opts['catalogo_beta_header_button_style_dt'] ?? '', $btn_styles_dt, true) ? $opts['catalogo_beta_header_button_style_dt'] : 'minimal';
+        $clean['catalogo_beta_header_button_style_dt'] = in_array($get_val('catalogo_beta_header_button_style_dt', 'minimal'), $btn_styles_dt, true) ? $get_val('catalogo_beta_header_button_style_dt', 'minimal') : 'minimal';
         $aligns_dt = ['left', 'center', 'right'];
-        $clean['catalogo_beta_header_align_dt'] = in_array($opts['catalogo_beta_header_align_dt'] ?? '', $aligns_dt, true) ? $opts['catalogo_beta_header_align_dt'] : 'left';
+        $clean['catalogo_beta_header_align_dt'] = in_array($get_val('catalogo_beta_header_align_dt', 'left'), $aligns_dt, true) ? $get_val('catalogo_beta_header_align_dt', 'left') : 'left';
         $clean['catalogo_beta_pills_autocollapse_desktop'] = $bool_val('catalogo_beta_pills_autocollapse_desktop');
 
         $layouts = ['left_logo', 'center_logo_split', 'center_logo_below', 'right_logo', 'double_header'];
-        $clean['catalogo_beta_header_layout']         = in_array($opts['catalogo_beta_header_layout'] ?? '', $layouts, true) ? $opts['catalogo_beta_header_layout'] : 'left_logo';
+        $clean['catalogo_beta_header_layout']         = in_array($get_val('catalogo_beta_header_layout', 'left_logo'), $layouts, true) ? $get_val('catalogo_beta_header_layout', 'left_logo') : 'left_logo';
         $clean['catalogo_beta_header_topbar_enabled'] = $bool_val('catalogo_beta_header_topbar_enabled');
-        $clean['catalogo_beta_header_topbar_text']    = sanitize_text_field($opts['catalogo_beta_header_topbar_text'] ?? '🚀 Envíos a todo el país | 6 Cuotas Sin Interés');
-        $clean['catalogo_beta_header_hover_image']    = esc_url_raw($opts['catalogo_beta_header_hover_image'] ?? '');
+        $clean['catalogo_beta_header_topbar_text']    = sanitize_text_field($get_val('catalogo_beta_header_topbar_text', '🚀 Envíos a todo el país | 6 Cuotas Sin Interés'));
+        $clean['catalogo_beta_header_hover_image']    = esc_url_raw($get_val('catalogo_beta_header_hover_image', ''));
         $menu_effects = ['none', 'scale', 'gravitational'];
-        $clean['catalogo_beta_menu_hover_effect']     = in_array($opts['catalogo_beta_menu_hover_effect'] ?? '', $menu_effects, true) ? $opts['catalogo_beta_menu_hover_effect'] : 'none';
+        $clean['catalogo_beta_menu_hover_effect']     = in_array($get_val('catalogo_beta_menu_hover_effect', 'none'), $menu_effects, true) ? $get_val('catalogo_beta_menu_hover_effect', 'none') : 'none';
 
-        // Modo de Activación
-        $mode = $opts['catalogo_beta_mode'] ?? 'test';
-        $clean['catalogo_beta_mode']                 = in_array($mode, ['test', 'production'], true) ? $mode : 'test';
+        // Sanitización Tipografía y Estilos de Botones del Header
+        $header_fonts = ['inherit', 'Inter', 'Outfit', 'Space Grotesk', 'Roboto', 'DM Sans', 'Plus Jakarta Sans', 'Montserrat', 'Cinzel', 'Syne', 'Unbounded', 'Playfair Display', 'Bebas Neue', 'Manrope'];
+        $clean['catalogo_beta_header_font_family']    = in_array($get_val('catalogo_beta_header_font_family', 'inherit'), $header_fonts, true) ? $get_val('catalogo_beta_header_font_family', 'inherit') : 'inherit';
+        $header_weights = ['300', '400', '500', '600', '700', '800', '900'];
+        $clean['catalogo_beta_header_font_weight']    = in_array($get_val('catalogo_beta_header_font_weight', '600'), $header_weights, true) ? $get_val('catalogo_beta_header_font_weight', '600') : '600';
+        $header_transforms = ['uppercase', 'none', 'lowercase', 'capitalize'];
+        $clean['catalogo_beta_header_text_transform'] = in_array($get_val('catalogo_beta_header_text_transform', 'uppercase'), $header_transforms, true) ? $get_val('catalogo_beta_header_text_transform', 'uppercase') : 'uppercase';
+        $header_spacings = ['0px', '0.05em', '0.1em', '0.15em', '0.2em', '0.3em', '1px', '2px', '3px'];
+        $clean['catalogo_beta_header_letter_spacing']  = in_array($get_val('catalogo_beta_header_letter_spacing', '0.05em'), $header_spacings, true) ? $get_val('catalogo_beta_header_letter_spacing', '0.05em') : '0.05em';
+        $clean['catalogo_beta_header_btn_hover_color']  = sanitize_text_field($get_val('catalogo_beta_header_btn_hover_color', ''));
+        $clean['catalogo_beta_header_btn_hover_bg']     = sanitize_text_field($get_val('catalogo_beta_header_btn_hover_bg', ''));
+        $clean['catalogo_beta_header_btn_active_color'] = sanitize_text_field($get_val('catalogo_beta_header_btn_active_color', ''));
+        $clean['catalogo_beta_header_btn_active_bg']    = sanitize_text_field($get_val('catalogo_beta_header_btn_active_bg', ''));
+        $clean['catalogo_beta_header_btn_underline']    = $bool_val('catalogo_beta_header_btn_underline');
+
+        $allowed_hover_eff = ['glow', 'zoom', 'lift', 'underline', 'spacing', 'brightness', 'pulse'];
+        if (array_key_exists('catalogo_beta_header_btn_hover_effects', $raw_post) && is_array($raw_post['catalogo_beta_header_btn_hover_effects'])) {
+            $clean['catalogo_beta_header_btn_hover_effects'] = array_values(array_intersect($raw_post['catalogo_beta_header_btn_hover_effects'], $allowed_hover_eff));
+        } else if (!array_key_exists('catalogo_beta_header_btn_hover_effects', $raw_post)) {
+            $clean['catalogo_beta_header_btn_hover_effects'] = $existing['catalogo_beta_header_btn_hover_effects'] ?? [];
+        } else {
+            $clean['catalogo_beta_header_btn_hover_effects'] = [];
+        }
+
+        $allowed_active_eff = ['glow', 'zoom', 'underline', 'highlight', 'border_glow', 'indicator_dot'];
+        if (array_key_exists('catalogo_beta_header_btn_active_effects', $raw_post) && is_array($raw_post['catalogo_beta_header_btn_active_effects'])) {
+            $clean['catalogo_beta_header_btn_active_effects'] = array_values(array_intersect($raw_post['catalogo_beta_header_btn_active_effects'], $allowed_active_eff));
+        } else if (!array_key_exists('catalogo_beta_header_btn_active_effects', $raw_post)) {
+            $clean['catalogo_beta_header_btn_active_effects'] = $existing['catalogo_beta_header_btn_active_effects'] ?? [];
+        } else {
+            $clean['catalogo_beta_header_btn_active_effects'] = [];
+        }
+        if (!empty($clean['catalogo_beta_header_btn_underline']) && !in_array('underline', $clean['catalogo_beta_header_btn_active_effects'], true)) {
+            $clean['catalogo_beta_header_btn_active_effects'][] = 'underline';
+        }
+        $clean['catalogo_beta_show_category_hud'] = $bool_val('catalogo_beta_show_category_hud');
+
+        $clean['catalogo_beta_cart_button_enabled']      = $bool_val('catalogo_beta_cart_button_enabled');
+        $cart_actions = ['cart', 'page', 'link'];
+        $clean['catalogo_beta_cart_button_action']       = in_array($get_val('catalogo_beta_cart_button_action', 'cart'), $cart_actions, true) ? $get_val('catalogo_beta_cart_button_action', 'cart') : 'cart';
+        $cart_displays = ['icon_only', 'text_only', 'icon_text'];
+        $clean['catalogo_beta_cart_button_display_mode'] = in_array($get_val('catalogo_beta_cart_button_display_mode', 'icon_only'), $cart_displays, true) ? $get_val('catalogo_beta_cart_button_display_mode', 'icon_only') : 'icon_only';
+        $clean['catalogo_beta_cart_button_label']        = sanitize_text_field($get_val('catalogo_beta_cart_button_label', 'Carrito'));
+        $clean['catalogo_beta_cart_button_url']          = esc_url_raw($get_val('catalogo_beta_cart_button_url', ''));
+
+        // Modo de Activación (Solo actualizar si viene en la petición)
+        if (isset($opts['catalogo_beta_mode'])) {
+            $mode = $opts['catalogo_beta_mode'];
+            $clean['catalogo_beta_mode'] = in_array($mode, ['test', 'production'], true) ? $mode : 'test';
+        }
 
         // Footer del Catálogo
-        $clean['catalogo_beta_footer_enabled']       = $bool_val('catalogo_beta_footer_enabled');
-        $clean['catalogo_beta_footer_copyright']     = sanitize_text_field($opts['catalogo_beta_footer_copyright'] ?? ('© ' . date('Y') . ' KOUX. Todos los derechos reservados.'));
-        $clean['catalogo_beta_footer_show_payments'] = $bool_val('catalogo_beta_footer_show_payments');
-        $clean['catalogo_beta_footer_show_shipping'] = $bool_val('catalogo_beta_footer_show_shipping');
+        if (isset($opts['catalogo_beta_footer_enabled']) || isset($opts['catalogo_beta_footer_copyright'])) {
+            $clean['catalogo_beta_footer_enabled']       = $bool_val('catalogo_beta_footer_enabled');
+            $clean['catalogo_beta_footer_copyright']     = sanitize_text_field($opts['catalogo_beta_footer_copyright'] ?? ('© ' . date('Y') . ' KOUX. Todos los derechos reservados.'));
+            $clean['catalogo_beta_footer_show_payments'] = $bool_val('catalogo_beta_footer_show_payments');
+            $clean['catalogo_beta_footer_show_shipping'] = $bool_val('catalogo_beta_footer_show_shipping');
+        }
 
         // Editor de Categorías del Header
-        $cat_config = [];
         if (isset($opts['catalogo_beta_category_config']) && is_array($opts['catalogo_beta_category_config'])) {
+            $cat_config = $clean['catalogo_beta_category_config'] ?? [];
             foreach ($opts['catalogo_beta_category_config'] as $slug => $c_data) {
                 $slug_clean = sanitize_key($slug);
                 $cat_config[$slug_clean] = [
@@ -666,8 +734,8 @@ class Koux_Catalogo_Beta {
                     'order'   => intval($c_data['order'] ?? 0),
                 ];
             }
+            $clean['catalogo_beta_category_config'] = $cat_config;
         }
-        $clean['catalogo_beta_category_config'] = $cat_config;
 
         // Inicio SPA Nativa & Slides
         $clean['catalogo_beta_home_mode'] = ($opts['catalogo_beta_home_mode'] ?? 'native') === 'offcanvas' ? 'offcanvas' : 'native';
@@ -770,10 +838,15 @@ class Koux_Catalogo_Beta {
      */
     public static function get_options() {
         $all = get_option('prontera_spa_options', []);
-        if (empty($all)) {
+        if (empty($all) || !is_array($all)) {
             $all = get_option('koux_wc_sync_options', []);
         }
-        return wp_parse_args($all, self::default_options());
+        $defaults = self::default_options();
+        $opts = wp_parse_args($all, $defaults);
+        if (!isset($all['catalogo_beta_enabled']) || $all['catalogo_beta_enabled'] === '' || $all['catalogo_beta_enabled'] === null) {
+            $opts['catalogo_beta_enabled'] = true;
+        }
+        return $opts;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -884,6 +957,36 @@ class Koux_Catalogo_Beta {
         return $filtered;
     }
 
+    public static function get_header_nav_items() {
+        $items = [];
+        $pages = get_pages(['post_status' => 'publish', 'number' => 100, 'sort_column' => 'post_title']);
+        if (is_array($pages)) {
+            foreach ($pages as $p) {
+                $item = new \stdClass();
+                $item->slug = $p->post_name;
+                $item->name = $p->post_title;
+                $item->custom_label = $p->post_title;
+                $item->is_page = true;
+                $items[] = $item;
+            }
+        }
+        $v_item = new \stdClass();
+        $v_item->slug = 'prontera_galeria';
+        $v_item->name = '🎥 Galería de Videos (prontera_galeria)';
+        $v_item->custom_label = '🎥 Galería de Videos';
+        $v_item->is_page = true;
+        $items[] = $v_item;
+
+        $px_item = new \stdClass();
+        $px_item->slug = 'prontera_fotos';
+        $px_item->name = '🖼️ Galería de Fotos (prontera_fotos)';
+        $px_item->custom_label = '🖼️ Galería de Fotos';
+        $px_item->is_page = true;
+        $items[] = $px_item;
+
+        return $items;
+    }
+
     /**
      * Retorna la configuración para la opción 'Todos' del header.
      *
@@ -920,38 +1023,71 @@ class Koux_Catalogo_Beta {
      * @return array
      */
     public static function get_custom_pages() {
+        $opts   = self::get_options();
+        $config = $opts['catalogo_beta_category_config'] ?? [];
+        $result = [];
+
         $pages = get_pages([
             'post_status' => 'publish',
             'sort_column' => 'menu_order, post_title',
         ]);
 
-        if (empty($pages) || is_wp_error($pages)) {
-            return [];
+        if (!empty($pages) && !is_wp_error($pages)) {
+            foreach ($pages as $p) {
+                $slug  = 'page_' . $p->ID;
+                $c_opt = $config[$slug] ?? null;
+
+                if (!$c_opt || empty($c_opt['enabled'])) {
+                    continue;
+                }
+
+                $item = new stdClass();
+                $item->is_page      = true;
+                $item->page_id      = $p->ID;
+                $item->slug         = $slug;
+                $item->name         = $p->post_title;
+                $item->custom_label = !empty($c_opt['label']) ? $c_opt['label'] : $p->post_title;
+                $item->custom_order = isset($c_opt['order']) ? intval($c_opt['order']) : 100;
+                $item->url          = get_permalink($p->ID);
+
+                if (!empty($p->post_content)) {
+                    if (preg_match('/\[prontera_fotos\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $p->post_content, $m)) {
+                        $item->url = home_url('/prontera_fotos?id=' . $m[1]);
+                    } elseif (preg_match('/\[prontera_galeria\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $p->post_content, $m)) {
+                        $item->url = home_url('/prontera_galeria?id=' . $m[1]);
+                    }
+                }
+
+                $result[] = $item;
+            }
         }
 
-        $opts   = self::get_options();
-        $config = $opts['catalogo_beta_category_config'] ?? [];
+        // Virtual Page: Videacao (prontera_galeria)
+        $v_c_opt = $config['prontera_galeria'] ?? null;
+        if ($v_c_opt && !empty($v_c_opt['enabled'])) {
+            $v_item = new stdClass();
+            $v_item->is_page      = true;
+            $v_item->page_id      = 0;
+            $v_item->slug         = 'prontera_galeria';
+            $v_item->name         = 'Galería de Videos';
+            $v_item->custom_label = !empty($v_c_opt['label']) ? $v_c_opt['label'] : '🎥 Galería Videos';
+            $v_item->custom_order = isset($v_c_opt['order']) ? intval($v_c_opt['order']) : 90;
+            $v_item->url          = home_url('/prontera_galeria');
+            $result[] = $v_item;
+        }
 
-        $result = [];
-        foreach ($pages as $p) {
-            $slug  = 'page_' . $p->ID;
-            $c_opt = $config[$slug] ?? null;
-
-            // Solo se activan si están habilitadas explícitamente en el Admin
-            if (!$c_opt || empty($c_opt['enabled'])) {
-                continue;
-            }
-
-            $item = new stdClass();
-            $item->is_page      = true;
-            $item->page_id      = $p->ID;
-            $item->slug         = $slug;
-            $item->name         = $p->post_title;
-            $item->custom_label = !empty($c_opt['label']) ? $c_opt['label'] : $p->post_title;
-            $item->custom_order = isset($c_opt['order']) ? intval($c_opt['order']) : 100;
-            $item->url          = get_permalink($p->ID);
-
-            $result[] = $item;
+        // Virtual Page: Pixelizado (prontera_fotos)
+        $p_c_opt = $config['prontera_fotos'] ?? null;
+        if ($p_c_opt && !empty($p_c_opt['enabled'])) {
+            $p_item = new stdClass();
+            $p_item->is_page      = true;
+            $p_item->page_id      = 0;
+            $p_item->slug         = 'prontera_fotos';
+            $p_item->name         = 'Galería de Fotos';
+            $p_item->custom_label = !empty($p_c_opt['label']) ? $p_c_opt['label'] : '📸 Galería Fotos';
+            $p_item->custom_order = isset($p_c_opt['order']) ? intval($p_c_opt['order']) : 91;
+            $p_item->url          = home_url('/prontera_fotos');
+            $result[] = $p_item;
         }
 
         return $result;
@@ -1490,14 +1626,48 @@ class Koux_Catalogo_Beta {
             }
         }
 
-        // Guía de Talles URL (Legacy o Mapa de categoría)
+        // Guía de Talles URL / Preset (HTML, Imagen o "none" por categoría)
         $size_chart_url = '';
         $cats = wp_get_post_terms($product_id, 'product_cat', ['fields' => 'ids']);
         if (!empty($cats)) {
-            $cat_id = $cats[0];
             $sc_map = get_option('koux_size_chart_category_map', []);
-            if (!empty($sc_map[$cat_id])) {
-                $size_chart_url = $sc_map[$cat_id];
+            $spa_opts = get_option('prontera_spa_options', []);
+            $spa_urls = $spa_opts['size_chart_urls'] ?? [];
+
+            $explicit_found = false;
+            foreach ($cats as $cat_id) {
+                $val = '';
+                if (isset($sc_map[$cat_id])) {
+                    $val = trim($sc_map[$cat_id]);
+                } elseif (isset($spa_urls[$cat_id])) {
+                    $val = trim($spa_urls[$cat_id]);
+                }
+
+                if ($val !== '') {
+                    $explicit_found = true;
+                    if ($val !== 'none') {
+                        $size_chart_url = $val;
+                    }
+                    break;
+                }
+            }
+
+            // Automatic fallback based on category slug/name ONLY IF no explicit setting was found
+            if (!$explicit_found && empty($size_chart_url)) {
+                foreach ($cats as $cat_id) {
+                    $term = get_term($cat_id, 'product_cat');
+                    if ($term && !is_wp_error($term)) {
+                        $slug = strtolower($term->slug);
+                        $name = strtolower($term->name);
+                        if (strpos($slug, 'ramona') !== false || strpos($slug, 'femenin') !== false || strpos($slug, 'mujer') !== false || strpos($name, 'ramona') !== false || strpos($name, 'femenin') !== false || strpos($name, 'mujer') !== false) {
+                            $size_chart_url = 'html_ramona';
+                            break;
+                        } elseif (strpos($slug, 'masculin') !== false || strpos($slug, 'hombre') !== false || strpos($name, 'masculin') !== false || strpos($name, 'hombre') !== false) {
+                            $size_chart_url = 'html_masculino';
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -1751,28 +1921,85 @@ class Koux_Catalogo_Beta {
                 <?php settings_fields('prontera_spa'); ?>
                 <input type="hidden" name="prontera_spa_options[_catalogo_form_submitted]" value="1">
 
+                <script>
+                window.updateCBPreview = window.updateCBPreview || function(){};
+                window.currentCBSubTab = 'order';
+
+                window.setCBSubTab = function(tabKey) {
+                    window.currentCBSubTab = tabKey;
+                    var pills = document.querySelectorAll('.cb-subnav-pill');
+                    for (var i = 0; i < pills.length; i++) {
+                        var btn = pills[i];
+                        if (btn.getAttribute('data-subtab') === tabKey) {
+                            btn.classList.add('active');
+                        } else {
+                            btn.classList.remove('active');
+                        }
+                    }
+
+                    var searchInput = document.getElementById('cb-admin-search');
+                    var searchVal = searchInput ? searchInput.value : '';
+                    if (searchVal.trim() !== '') {
+                        if (typeof window.filterCBAdminSearch === 'function') {
+                            window.filterCBAdminSearch(searchVal);
+                        }
+                    } else {
+                        var sections = document.querySelectorAll('.cb-controls-column > .cb-admin-section');
+                        for (var j = 0; j < sections.length; j++) {
+                            var sec = sections[j];
+                            var secTab = sec.getAttribute('data-subtab');
+                            if (!secTab || secTab === tabKey || tabKey === 'all') {
+                                sec.classList.remove('hidden-by-filter');
+                            } else {
+                                sec.classList.add('hidden-by-filter');
+                            }
+                        }
+                        var counter = document.getElementById('cb-search-counter');
+                        if (counter) counter.style.display = 'none';
+                    }
+                };
+
+                window.filterCBAdminSearch = function(query) {
+                    var cleanQ = query.toLowerCase().trim();
+                    var clearBtn = document.getElementById('cb-search-clear');
+                    var counter = document.getElementById('cb-search-counter');
+                    if (clearBtn) clearBtn.style.display = cleanQ.length > 0 ? 'block' : 'none';
+
+                    if (cleanQ === '') {
+                        window.setCBSubTab(window.currentCBSubTab || 'order');
+                        return;
+                    }
+
+                    var matchCount = 0;
+                    var sections = document.querySelectorAll('.cb-controls-column > .cb-admin-section');
+                    for (var k = 0; k < sections.length; k++) {
+                        var sec = sections[k];
+                        var text = (sec.innerText || sec.textContent || '').toLowerCase();
+                        var matches = text.indexOf(cleanQ) !== -1;
+                        if (matches) {
+                            sec.classList.remove('hidden-by-filter');
+                            matchCount++;
+                        } else {
+                            sec.classList.add('hidden-by-filter');
+                        }
+                    }
+
+                    if (counter) {
+                        counter.style.display = 'inline-block';
+                        counter.textContent = matchCount > 0 ? matchCount + ' sección(es) encontrada(s)' : 'Sin resultados';
+                    }
+                };
+
+                window.clearCBAdminSearch = function() {
+                    var input = document.getElementById('cb-admin-search');
+                    if (input) input.value = '';
+                    window.filterCBAdminSearch('');
+                };
+                </script>
+
                 <!-- ─── Sticky Toolbar: Buscador Live & Botón Guardar (Fila 1) + Sub-Pestañas (Fila 2) ────────────────── -->
                 <div class="cb-sticky-toolbar">
                     <div style="width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
-                        <!-- Píldoras de Navegación de Módulos (Integradas de Sidebar A) -->
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <a href="?page=prontera-spa&tab=catalogo" style="background:linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%); color:#00d4aa; border:1px solid #00d4aa; padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,212,170,0.2);">
-                                <span>🛍️</span> Catálogo Beta (SPA)
-                            </a>
-                            <a href="?page=prontera-spa&tab=checkout" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                                <span>🛒</span> Checkout SPA
-                            </a>
-                            <a href="?page=prontera-spa&tab=sizechart" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                                <span>📐</span> Tabla de Talles
-                            </a>
-                            <a href="?page=prontera-spa&tab=pricing" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                                <span>🎨</span> Precios
-                            </a>
-                            <a href="?page=prontera-spa&tab=backup" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                                <span>💾</span> Backups
-                            </a>
-                        </div>
-
                         <div class="cb-search-wrapper">
                             <span class="cb-search-icon">🔍</span>
                             <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="Buscar ajuste (ej: WhatsApp, Cuotas, Logo, Slider, Dots...)" oninput="filterCBAdminSearch(this.value)">
@@ -3036,6 +3263,329 @@ class Koux_Catalogo_Beta {
                         </div>
                     </div>
 
+                    <!-- 🔤 Tipografía del Header (Logo, Menú y Topbar) -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.05);">
+                        <h5 style="margin: 0 0 4px 0; font-size: 13px; color: #00d4aa; text-transform: uppercase; letter-spacing: 0.05em;">🔤 Tipografía del Header (Logo, Menú y Topbar)</h5>
+                        <p style="color:#aaa; font-size:11px; margin-bottom:12px;">Personalizá la fuente, grosor, transformación de texto y espaciado de letras del header.</p>
+                        <div class="cb-admin-grid">
+                            <div class="cb-admin-field">
+                                <label>Fuente / Familia del Header</label>
+                                <select name="prontera_spa_options[catalogo_beta_header_font_family]" onchange="updateCBPreview()">
+                                    <option value="inherit" <?php selected(($d['catalogo_beta_header_font_family'] ?? 'inherit'), 'inherit'); ?>>Heredar del sitio (Default)</option>
+                                    <option value="Inter" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Inter'); ?>>Inter (Clean Modern Sans)</option>
+                                    <option value="Outfit" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Outfit'); ?>>Outfit (Tech Contemporary)</option>
+                                    <option value="Space Grotesk" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Space Grotesk'); ?>>Space Grotesk (Futuristic Geometric)</option>
+                                    <option value="Montserrat" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Montserrat'); ?>>Montserrat (Bold Geometric Sans)</option>
+                                    <option value="Plus Jakarta Sans" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Plus Jakarta Sans'); ?>>Plus Jakarta Sans (Modern UX)</option>
+                                    <option value="DM Sans" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'DM Sans'); ?>>DM Sans (Low-contrast Sans)</option>
+                                    <option value="Roboto" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Roboto'); ?>>Roboto (Standard Neo-Grotesque)</option>
+                                    <option value="Cinzel" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Cinzel'); ?>>Cinzel (Classic Luxury Serif)</option>
+                                    <option value="Syne" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Syne'); ?>>Syne (Trendy Avant-Garde Display)</option>
+                                    <option value="Unbounded" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Unbounded'); ?>>Unbounded (Ultra Modern Tech)</option>
+                                    <option value="Playfair Display" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Playfair Display'); ?>>Playfair Display (High-Fashion Serif)</option>
+                                    <option value="Bebas Neue" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Bebas Neue'); ?>>Bebas Neue (Impact All-Caps)</option>
+                                    <option value="Manrope" <?php selected(($d['catalogo_beta_header_font_family'] ?? ''), 'Manrope'); ?>>Manrope (Semi-geometric Sans)</option>
+                                </select>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Grosor / Peso (Font Weight)</label>
+                                <select name="prontera_spa_options[catalogo_beta_header_font_weight]" onchange="updateCBPreview()">
+                                    <option value="300" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '300'); ?>>300 — Light</option>
+                                    <option value="400" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '400'); ?>>400 — Regular</option>
+                                    <option value="500" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '500'); ?>>500 — Medium</option>
+                                    <option value="600" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '600'); ?>>600 — Semi Bold (Default)</option>
+                                    <option value="700" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '700'); ?>>700 — Bold</option>
+                                    <option value="800" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '800'); ?>>800 — Extra Bold</option>
+                                    <option value="900" <?php selected(($d['catalogo_beta_header_font_weight'] ?? '600'), '900'); ?>>900 — Black</option>
+                                </select>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Transformación de Texto</label>
+                                <select name="prontera_spa_options[catalogo_beta_header_text_transform]" onchange="updateCBPreview()">
+                                    <option value="uppercase" <?php selected(($d['catalogo_beta_header_text_transform'] ?? 'uppercase'), 'uppercase'); ?>>MAYÚSCULAS (UPPERCASE)</option>
+                                    <option value="none" <?php selected(($d['catalogo_beta_header_text_transform'] ?? ''), 'none'); ?>>Normal / Mixto (none)</option>
+                                    <option value="lowercase" <?php selected(($d['catalogo_beta_header_text_transform'] ?? ''), 'lowercase'); ?>>minúsculas (lowercase)</option>
+                                    <option value="capitalize" <?php selected(($d['catalogo_beta_header_text_transform'] ?? ''), 'capitalize'); ?>>Capitalizar Palabras (Capitalize)</option>
+                                </select>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Espaciado de Letras (Letter Spacing)</label>
+                                <select name="prontera_spa_options[catalogo_beta_header_letter_spacing]" onchange="updateCBPreview()">
+                                    <option value="0px" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? '0.05em'), '0px'); ?>>Normal (0px)</option>
+                                    <option value="0.05em" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? '0.05em'), '0.05em'); ?>>Sutil (0.05em)</option>
+                                    <option value="0.1em" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? ''), '0.1em'); ?>>Medio (0.1em)</option>
+                                    <option value="0.15em" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? ''), '0.15em'); ?>>Amplio (0.15em)</option>
+                                    <option value="0.2em" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? ''), '0.2em'); ?>>Muy Amplio (0.2em)</option>
+                                    <option value="0.3em" <?php selected(($d['catalogo_beta_header_letter_spacing'] ?? ''), '0.3em'); ?>>Ultra Espaciado (0.3em)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🎨 Personalización de Colores & Barrita de Botones (Hover & Activo/Select) -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 18px; border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.07);">
+                        <h5 style="margin: 0 0 4px 0; font-size: 13px; color: #00d4aa; text-transform: uppercase; letter-spacing: 0.05em; display:flex; align-items:center; gap:6px;">
+                            🎨 Colores de Botones del Header (Hover & Activo/Select)
+                        </h5>
+                        <p style="color:#aaa; font-size:11px; margin-bottom:14px;">Elegí los colores mediante el selector gráfico o código HEX/RGBA, probá presets rápidos y combiná múltiples efectos de hover y estado activo.</p>
+                        
+                        <div class="cb-admin-grid">
+                            <div class="cb-admin-field">
+                                <label>Color Texto / Borde en HOVER</label>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <input type="color" class="cb-color-picker-swatch"
+                                           value="<?php echo esc_attr((!empty($d['catalogo_beta_header_btn_hover_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', $d['catalogo_beta_header_btn_hover_color'])) ? $d['catalogo_beta_header_btn_hover_color'] : '#00d4aa'); ?>"
+                                           oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                           style="width:36px; height:36px; padding:0; border:1px solid rgba(255,255,255,0.2); border-radius:6px; cursor:pointer; background:none; shrink:0;">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_header_btn_hover_color]"
+                                           value="<?php echo esc_attr($d['catalogo_beta_header_btn_hover_color'] ?? ''); ?>"
+                                           placeholder="ej: #00d4aa o var(--cb-accent)"
+                                           oninput="if(this.value.match(/^#[0-9A-Fa-f]{6}$/)) this.previousElementSibling.value=this.value; updateCBPreview();"
+                                           style="flex:1;">
+                                </div>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Color Fondo en HOVER (Opcional)</label>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <input type="color" class="cb-color-picker-swatch"
+                                           value="<?php echo esc_attr((!empty($d['catalogo_beta_header_btn_hover_bg']) && preg_match('/^#[0-9A-Fa-f]{6}$/', $d['catalogo_beta_header_btn_hover_bg'])) ? $d['catalogo_beta_header_btn_hover_bg'] : '#1a1d30'); ?>"
+                                           oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                           style="width:36px; height:36px; padding:0; border:1px solid rgba(255,255,255,0.2); border-radius:6px; cursor:pointer; background:none; shrink:0;">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_header_btn_hover_bg]"
+                                           value="<?php echo esc_attr($d['catalogo_beta_header_btn_hover_bg'] ?? ''); ?>"
+                                           placeholder="ej: rgba(255,255,255,0.1)"
+                                           oninput="if(this.value.match(/^#[0-9A-Fa-f]{6}$/)) this.previousElementSibling.value=this.value; updateCBPreview();"
+                                           style="flex:1;">
+                                </div>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Color Texto / Borde en ACTIVO / SELECT</label>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <input type="color" class="cb-color-picker-swatch"
+                                           value="<?php echo esc_attr((!empty($d['catalogo_beta_header_btn_active_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', $d['catalogo_beta_header_btn_active_color'])) ? $d['catalogo_beta_header_btn_active_color'] : '#c9a84c'); ?>"
+                                           oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                           style="width:36px; height:36px; padding:0; border:1px solid rgba(255,255,255,0.2); border-radius:6px; cursor:pointer; background:none; shrink:0;">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_header_btn_active_color]"
+                                           value="<?php echo esc_attr($d['catalogo_beta_header_btn_active_color'] ?? ''); ?>"
+                                           placeholder="ej: #c9a84c o #ffffff"
+                                           oninput="if(this.value.match(/^#[0-9A-Fa-f]{6}$/)) this.previousElementSibling.value=this.value; updateCBPreview();"
+                                           style="flex:1;">
+                                </div>
+                            </div>
+                            <div class="cb-admin-field">
+                                <label>Color Fondo en ACTIVO / SELECT (Opcional)</label>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <input type="color" class="cb-color-picker-swatch"
+                                           value="<?php echo esc_attr((!empty($d['catalogo_beta_header_btn_active_bg']) && preg_match('/^#[0-9A-Fa-f]{6}$/', $d['catalogo_beta_header_btn_active_bg'])) ? $d['catalogo_beta_header_btn_active_bg'] : '#282844'); ?>"
+                                           oninput="this.nextElementSibling.value=this.value; updateCBPreview();"
+                                           style="width:36px; height:36px; padding:0; border:1px solid rgba(255,255,255,0.2); border-radius:6px; cursor:pointer; background:none; shrink:0;">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_header_btn_active_bg]"
+                                           value="<?php echo esc_attr($d['catalogo_beta_header_btn_active_bg'] ?? ''); ?>"
+                                           placeholder="ej: rgba(201,168,76,0.15)"
+                                           oninput="if(this.value.match(/^#[0-9A-Fa-f]{6}$/)) this.previousElementSibling.value=this.value; updateCBPreview();"
+                                           style="flex:1;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Presets de Colores Rápidos -->
+                        <div style="margin-top:12px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; background:rgba(0,0,0,0.2); padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
+                            <span style="font-size:11px; color:#aaa; font-weight:600; margin-right:4px;">Presets de Color Rápido:</span>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#00d4aa', '#c9a84c')" style="background:#00d4aa; color:#000; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">✨ Neón Mint & Gold</button>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#c9a84c', '#ffffff')" style="background:#c9a84c; color:#000; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">👑 Gold & White</button>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#ff5e62', '#ff9966')" style="background:#ff5e62; color:#fff; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">🔥 Coral Spark</button>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#a855f7', '#ec4899')" style="background:#a855f7; color:#fff; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">🔮 Cyber Purple</button>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#00b4d8', '#90e0ef')" style="background:#00b4d8; color:#000; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">⚡ Electric Blue</button>
+                            <button type="button" class="cb-preset-btn" onclick="applyCBPresetColor('#ffffff', 'rgba(255,255,255,0.2)')" style="background:#ffffff; color:#000; border:none; border-radius:12px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;">🤍 Blanco Puro</button>
+                        </div>
+
+                        <!-- ⚡ Efectos de Hover Seleccionables -->
+                        <div style="margin-top:16px; padding-top:14px; border-top:1px dashed rgba(255,255,255,0.08);">
+                            <h6 style="margin:0 0 6px 0; font-size:12px; color:#00d4aa; text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:6px;">
+                                ⚡ Efectos de Hover Seleccionables (Podés elegir varios)
+                            </h6>
+                            <p style="color:#aaa; font-size:11px; margin-bottom:10px;">Seleccioná qué efectos interactivos se activan al pasar el cursor sobre los botones del header.</p>
+                            <?php
+                            $h_effects = $d['catalogo_beta_header_btn_hover_effects'] ?? [];
+                            if (!is_array($h_effects)) $h_effects = [];
+                            ?>
+                            <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:10px;">
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="glow" <?php checked(in_array('glow', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">✨ Glow / Resplandor Neón</strong>
+                                        <span style="font-size:10px; color:#aaa;">Aura luminosa flotante alrededor del botón.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="zoom" <?php checked(in_array('zoom', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🔍 Texto Agrandado / Zoom</strong>
+                                        <span style="font-size:10px; color:#aaa;">Escalado sutil del texto y tamaño (scale 1.08).</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="lift" <?php checked(in_array('lift', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🚀 Elevación / Lift</strong>
+                                        <span style="font-size:10px; color:#aaa;">Elevación vertical ligera con sombra profunda.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="underline" <?php checked(in_array('underline', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">➖ Subrayado Dinámico</strong>
+                                        <span style="font-size:10px; color:#aaa;">Línea/borde inferior que aparece en hover.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="spacing" <?php checked(in_array('spacing', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">↔️ Espaciado de Letras</strong>
+                                        <span style="font-size:10px; color:#aaa;">Expansión suave del letter-spacing.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="brightness" <?php checked(in_array('brightness', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">💡 Brillo Intensificado</strong>
+                                        <span style="font-size:10px; color:#aaa;">Filtro de brillo e intensidad de contraste.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_hover_effects][]" value="pulse" <?php checked(in_array('pulse', $h_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">💓 Animación Pulso Neón</strong>
+                                        <span style="font-size:10px; color:#aaa;">Pulso de respiración luminosa intermitente.</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 🔥 Efectos de Activo / Seleccionado Seleccionables -->
+                        <div style="margin-top:16px; padding-top:14px; border-top:1px dashed rgba(255,255,255,0.08);">
+                            <h6 style="margin:0 0 6px 0; font-size:12px; color:#c9a84c; text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:6px;">
+                                🔥 Efectos de Activo / Seleccionado (Podés elegir varios)
+                            </h6>
+                            <p style="color:#aaa; font-size:11px; margin-bottom:10px;">Seleccioná qué efectos destacan de forma continua el botón o categoría seleccionada.</p>
+                            <?php
+                            $a_effects = $d['catalogo_beta_header_btn_active_effects'] ?? [];
+                            if (!is_array($a_effects)) $a_effects = [];
+                            if (!empty($d['catalogo_beta_header_btn_underline']) && !in_array('underline', $a_effects, true)) {
+                                $a_effects[] = 'underline';
+                            }
+                            ?>
+                            <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:10px;">
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="glow" <?php checked(in_array('glow', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">✨ Resplandor Activo / Active Glow</strong>
+                                        <span style="font-size:10px; color:#aaa;">Aura resplandeciente continua sobre el botón activo.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="zoom" <?php checked(in_array('zoom', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🔍 Texto Agrandado Activo</strong>
+                                        <span style="font-size:10px; color:#aaa;">Zoom y peso de letra mayor permanente en botón activo.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="underline" <?php checked(in_array('underline', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">➖ Barrita de Iluminación Inferior</strong>
+                                        <span style="font-size:10px; color:#aaa;">Barrita de acento inferior en botón seleccionado.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="highlight" <?php checked(in_array('highlight', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🏷️ Insignia Destacada / Highlight</strong>
+                                        <span style="font-size:10px; color:#aaa;">Fondo badge de alto contraste para opción activa.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="border_glow" <?php checked(in_array('border_glow', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🔳 Borde Neón / Outline Destacado</strong>
+                                        <span style="font-size:10px; color:#aaa;">Borde o marco resplandeciente en botón activo.</span>
+                                    </div>
+                                </label>
+                                <label class="cb-effect-card" style="display:flex; align-items:flex-start; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; cursor:pointer;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_active_effects][]" value="indicator_dot" <?php checked(in_array('indicator_dot', $a_effects, true)); ?> onchange="updateCBPreview()">
+                                    <div>
+                                        <strong style="display:block; font-size:12px; color:#fff;">🔴 Punto Indicador Activo</strong>
+                                        <span style="font-size:10px; color:#aaa;">Dot resplandeciente flotando debajo del botón activo.</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Opción Barrita Tradicional -->
+                        <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.08); display:none;">
+                            <div class="cb-toggle-row">
+                                <label class="cb-toggle">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_btn_underline]" value="1"
+                                        <?php checked(!empty($d['catalogo_beta_header_btn_underline'])); ?> onchange="updateCBPreview()">
+                                    <span class="cb-toggle-slider"></span>
+                                </label>
+                                <span class="cb-toggle-label">Mostrar barrita de iluminación inferior en botón activo (desactivado por defecto)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🛒 Configuración del Botón del Carrito / Acción Personalizada del Header -->
+                    <div style="background: rgba(255,255,255,0.02); padding: 18px; border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.07);">
+                        <h5 style="margin: 0 0 4px 0; font-size: 13px; color: #00d4aa; text-transform: uppercase; letter-spacing: 0.05em; display:flex; align-items:center; gap:6px;">
+                            🛒 Botón del Carrito / Acción Personalizada del Header
+                        </h5>
+                        <p style="color:#aaa; font-size:11px; margin-bottom:14px;">Activá o desactivá el botón del carrito en el header, elegí si querés mostrarlo como icono, texto o ambos, o reemplazalo por un botón personalizado (Contacto, WhatsApp u otra página).</p>
+
+                        <div style="margin-bottom:14px;">
+                            <div class="cb-toggle-row">
+                                <label class="cb-toggle">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_cart_button_enabled]" value="1" <?php checked(!isset($d['catalogo_beta_cart_button_enabled']) || !empty($d['catalogo_beta_cart_button_enabled'])); ?> onchange="updateCBPreview()">
+                                    <span class="cb-toggle-slider"></span>
+                                </label>
+                                <span class="cb-toggle-label">Mostrar Botón de Acción en el Header (Desmarcar para ocultar por completo)</span>
+                            </div>
+                        </div>
+
+                        <div class="cb-admin-grid">
+                            <div class="cb-admin-field">
+                                <label>Acción al Hacer Clic</label>
+                                <select name="prontera_spa_options[catalogo_beta_cart_button_action]" onchange="updateCBPreview()">
+                                    <option value="cart" <?php selected(($d['catalogo_beta_cart_button_action'] ?? 'cart'), 'cart'); ?>>🛒 Carrito de Compras de WooCommerce (Abrir Carrito Lateral)</option>
+                                    <option value="page" <?php selected(($d['catalogo_beta_cart_button_action'] ?? 'cart'), 'page'); ?>>📄 Abrir Página o Módulo en Panel Deslizante (Contacto, Galería, etc.)</option>
+                                    <option value="link" <?php selected(($d['catalogo_beta_cart_button_action'] ?? 'cart'), 'link'); ?>>🔗 Abrir Enlace Personalizado (WhatsApp, Web Externa, etc.)</option>
+                                </select>
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Modo de Visualización en el Header</label>
+                                <select name="prontera_spa_options[catalogo_beta_cart_button_display_mode]" onchange="updateCBPreview()">
+                                    <option value="icon_only" <?php selected(($d['catalogo_beta_cart_button_display_mode'] ?? 'icon_only'), 'icon_only'); ?>>🖼️ Solo Icono / Isotipo</option>
+                                    <option value="text_only" <?php selected(($d['catalogo_beta_cart_button_display_mode'] ?? 'icon_only'), 'text_only'); ?>>🔤 Solo Texto Personalizado</option>
+                                    <option value="icon_text" <?php selected(($d['catalogo_beta_cart_button_display_mode'] ?? 'icon_only'), 'icon_text'); ?>>🖼️+🔤 Icono + Texto</option>
+                                </select>
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Texto / Nombre del Botón</label>
+                                <input type="text" name="prontera_spa_options[catalogo_beta_cart_button_label]"
+                                       value="<?php echo esc_attr($d['catalogo_beta_cart_button_label'] ?? 'Carrito'); ?>"
+                                       placeholder="ej: Contacto, WhatsApp, Carrito" onchange="updateCBPreview()">
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>URL de Destino (para Páginas o Enlaces)</label>
+                                <input type="text" name="prontera_spa_options[catalogo_beta_cart_button_url]"
+                                       value="<?php echo esc_attr($d['catalogo_beta_cart_button_url'] ?? ''); ?>"
+                                       placeholder="ej: /contacto/ o https://wa.me/54911..." onchange="updateCBPreview()">
+                            </div>
+                        </div>
+                    </div>
+
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
@@ -3050,6 +3600,13 @@ class Koux_Catalogo_Beta {
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Auto-contraer Nombre de Producto en la Píldora del Header (Desktop)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_show_category_hud]" value="1" <?php checked(!isset($d['catalogo_beta_show_category_hud']) || !empty($d['catalogo_beta_show_category_hud'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Mostrar Cartel Flotante HUD (Nombre de Sección / Categoría) al Cambiar de Pestaña (Desactivar para Ocultar)</span>
                         </div>
                     </div>
 
@@ -3215,7 +3772,7 @@ class Koux_Catalogo_Beta {
                         <div class="cb-snippet-preview" style="background:#0a0a0a; padding:16px; border-radius:8px;">
                             <div id="cb-snip-header-demo" style="background:#141424; padding:12px 16px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; border:1px solid rgba(0,212,170,0.3);">
                                 <div style="display:flex; align-items:center; gap:8px;">
-                                    <span style="font-size:14px; font-weight:800; color:#00d4aa;">🌸 PRONTERA SPA</span>
+                                    <span style="font-size:14px; font-weight:800; color:#00d4aa; display:inline-flex; align-items:center; gap:6px;">🌸 PRONTERA SPA <span style="font-size:10px; font-weight:800; background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; border-radius:10px; padding:1px 6px;">v1</span></span>
                                 </div>
                                 <div style="display:flex; gap:8px;">
                                     <span style="background:#00d4aa; color:#000; padding:3px 10px; border-radius:12px; font-size:10px; font-weight:700;">🌟 Colección</span>
@@ -3231,9 +3788,9 @@ class Koux_Catalogo_Beta {
                      SECCIÓN 8: Editor de Categorías del Header
                 ═══════════════════════════════════════════════════════════ -->
                 <div class="cb-admin-section" data-subtab="header">
-                    <h3>🏷️ 8. Editor de Categorías del Header</h3>
+                    <h3>🏷️ 8. Editor de Categorías y Páginas del Header</h3>
                     <p style="color:#aaa; font-size:12px; margin-bottom:18px;">
-                        Gestioná qué categorías se muestran en la barra navegable del encabezado del catálogo. Podés activar/desactivar cada categoría y modificar libremente el texto visible que se mostrará en los botones (píldoras de navegación).
+                        Gestioná qué categorías, páginas de WordPress y módulos virtuales se muestran en la barra navegable del encabezado del catálogo. Podés activar/desactivar cada elemento, cambiar su orden y personalizar el texto visible.
                     </p>
 
                     <!-- Inline Category Bar Live Preview -->
@@ -3254,15 +3811,49 @@ class Koux_Catalogo_Beta {
                         'hide_empty' => false,
                         'exclude'    => [get_option('default_product_cat')],
                     ]);
+                    $wp_all_pages = get_pages(['post_status' => 'publish', 'sort_column' => 'post_title']);
                     $cat_cfg = $d['catalogo_beta_category_config'] ?? [];
                     ?>
+
+                    <!-- Collapsible Dropdown: Añadir Página WP al Header -->
+                    <div style="margin-bottom:18px;">
+                        <button type="button" onclick="toggleAddPagePanel()" style="background:#14162a; border:1px solid rgba(0, 212, 170, 0.3); color:#00d4aa; border-radius:10px; padding:10px 18px; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease;">
+                            <span>➕</span> Añadir Página de WordPress / Módulo <span id="cb-add-page-arrow" style="font-size:10px; transition:transform 0.2s; display:inline-block;">▼</span>
+                        </button>
+
+                        <div id="cb-add-page-panel" style="display:none; margin-top:10px; background:#121426; border:1px solid rgba(0,212,170,0.3); border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,0.4);">
+                            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                                <select id="cb-wp-pages-dropdown" style="background:#0b0b14; border:1px solid #2d2d48; border-radius:8px; color:#fff; padding:8px 12px; font-size:13px; flex:1; min-width:240px;">
+                                    <option value="">-- Seleccionar Página o Módulo --</option>
+                                    <option value="prontera_galeria">🎥 Módulo Virtual: Videos (prontera_galeria)</option>
+                                    <option value="prontera_fotos">📸 Módulo Virtual: Fotos (prontera_fotos)</option>
+                                    <?php if (!empty($wp_all_pages) && !is_wp_error($wp_all_pages)): ?>
+                                        <?php foreach ($wp_all_pages as $wp_p): ?>
+                                            <option value="page_<?php echo $wp_p->ID; ?>">📄 Página WP: <?php echo esc_html($wp_p->post_title); ?></option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                                <button type="button" onclick="addWPPageToHeaderBar()" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; border:none; border-radius:8px; padding:9px 18px; font-weight:700; font-size:13px; cursor:pointer;">
+                                    ➕ Habilitar en Header
+                                </button>
+                            </div>
+                        </div>
+                    </div>
 
                     <style>
                     .cb-cat-editor-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
                     .cb-cat-editor-table th { text-align: left; padding: 10px 12px; background: #0b0b14; color: #00d4aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #2d2d48; }
                     .cb-cat-editor-table td { padding: 12px; border-bottom: 1px solid #2a2a40; vertical-align: middle; }
-                    .cb-cat-editor-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+                    .cb-cat-editor-table tr:hover td { background: rgba(255, 255, 255, 0.03); }
                     .cb-slug-badge { font-size: 10px; background: rgba(0, 212, 170, 0.15); color: #00d4aa; padding: 2px 6px; border-radius: 4px; font-family: monospace; margin-left: 6px; }
+                    
+                    /* Custom Toggle Switch for Header Editor */
+                    .cb-toggle { position: relative; width: 44px; height: 24px; display: inline-block; flex-shrink: 0; }
+                    .cb-toggle input { opacity: 0; width: 0; height: 0; }
+                    .cb-toggle-slider { position: absolute; inset: 0; border-radius: 12px; background: #1f2238; border: 1px solid #333355; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+                    .cb-toggle-slider::before { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #8888aa; transition: transform 0.2s, background 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+                    .cb-toggle input:checked + .cb-toggle-slider { background: #00d4aa; border-color: #00d4aa; }
+                    .cb-toggle input:checked + .cb-toggle-slider::before { transform: translateX(20px); background: #000; }
                     </style>
 
                     <div style="overflow-x: auto;">
@@ -3271,9 +3862,9 @@ class Koux_Catalogo_Beta {
                                 <tr>
                                     <th style="width: 70px; text-align: center;">Visible</th>
                                     <th style="width: 80px; text-align: center;">Orden</th>
-                                    <th>Categoría Original</th>
+                                    <th>Categoría / Página Original</th>
                                     <th>Nombre Personalizado a Mostrar</th>
-                                    <th style="width: 90px; text-align: right;">Productos</th>
+                                    <th style="width: 100px; text-align: right;">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -3288,7 +3879,7 @@ class Koux_Catalogo_Beta {
                                     <td style="text-align: center;">
                                         <label class="cb-toggle" style="margin: 0 auto;">
                                             <input type="checkbox"
-                                                   name="koux_wc_sync_options[catalogo_beta_category_config][index][enabled]"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][index][enabled]"
                                                    value="1"
                                                    <?php checked($idx_is_vis); ?>
                                                    onchange="updateCBPreview()">
@@ -3297,7 +3888,7 @@ class Koux_Catalogo_Beta {
                                     </td>
                                     <td style="text-align: center;">
                                         <input type="number"
-                                               name="koux_wc_sync_options[catalogo_beta_category_config][index][order]"
+                                               name="prontera_spa_options[catalogo_beta_category_config][index][order]"
                                                value="<?php echo $idx_ord; ?>"
                                                min="0" max="999"
                                                style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
@@ -3309,7 +3900,7 @@ class Koux_Catalogo_Beta {
                                     </td>
                                     <td>
                                         <input type="text"
-                                               name="koux_wc_sync_options[catalogo_beta_category_config][index][label]"
+                                               name="prontera_spa_options[catalogo_beta_category_config][index][label]"
                                                value="<?php echo $idx_lbl; ?>"
                                                placeholder="Índice"
                                                style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
@@ -3331,7 +3922,7 @@ class Koux_Catalogo_Beta {
                                     <td style="text-align: center;">
                                         <label class="cb-toggle" style="margin: 0 auto;">
                                             <input type="checkbox"
-                                                   name="koux_wc_sync_options[catalogo_beta_category_config][all][enabled]"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][all][enabled]"
                                                    value="1"
                                                    <?php checked($all_is_vis); ?>
                                                    onchange="updateCBPreview()">
@@ -3340,7 +3931,7 @@ class Koux_Catalogo_Beta {
                                     </td>
                                     <td style="text-align: center;">
                                         <input type="number"
-                                               name="koux_wc_sync_options[catalogo_beta_category_config][all][order]"
+                                               name="prontera_spa_options[catalogo_beta_category_config][all][order]"
                                                value="<?php echo $all_ord; ?>"
                                                min="0" max="999"
                                                style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
@@ -3352,7 +3943,7 @@ class Koux_Catalogo_Beta {
                                     </td>
                                     <td>
                                         <input type="text"
-                                               name="koux_wc_sync_options[catalogo_beta_category_config][all][label]"
+                                               name="prontera_spa_options[catalogo_beta_category_config][all][label]"
                                                value="<?php echo $all_lbl; ?>"
                                                placeholder="Todos"
                                                style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
@@ -3386,7 +3977,7 @@ class Koux_Catalogo_Beta {
                                         <td style="text-align: center;">
                                             <label class="cb-toggle" style="margin: 0 auto;">
                                                 <input type="checkbox"
-                                                       name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][enabled]"
+                                                       name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][enabled]"
                                                        value="1"
                                                        <?php checked($is_vis); ?>
                                                        onchange="updateCBPreview()">
@@ -3395,7 +3986,7 @@ class Koux_Catalogo_Beta {
                                         </td>
                                         <td style="text-align: center;">
                                             <input type="number"
-                                                   name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][order]"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][order]"
                                                    value="<?php echo $ord_val; ?>"
                                                    min="0" max="999"
                                                    style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
@@ -3407,28 +3998,205 @@ class Koux_Catalogo_Beta {
                                         </td>
                                         <td>
                                             <input type="text"
-                                                   name="koux_wc_sync_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][label]"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($slug); ?>][label]"
                                                    value="<?php echo $cust_lbl; ?>"
                                                    placeholder="<?php echo esc_attr($term->name); ?>"
                                                    style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
                                                    oninput="updateCBPreview()">
                                         </td>
                                         <td style="text-align: right; color: #c9a84c; font-weight: bold;">
-                                            <?php echo intval($term->count); ?>
+                                            <?php echo intval($term->count); ?> prod.
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="5" style="text-align: center; color: #888; padding: 20px;">
-                                            No se encontraron categorías de productos en WooCommerce.
-                                        </td>
-                                    </tr>
                                 <?php endif; ?>
+
+                                <!-- ─── SECCIÓN PÁGINAS WORDPRESS Y MÓDULOS VIRTUALES ─── -->
+                                <tr style="background:rgba(0, 212, 170, 0.08);">
+                                    <td colspan="5" style="padding:10px 12px; border-bottom:1px solid #00d4aa; color:#00d4aa; font-weight:700; font-size:12px; text-transform:uppercase;">
+                                        📄 Páginas de WordPress y Módulos Virtuales
+                                    </td>
+                                </tr>
+
+                                <?php
+                                // Virtual Page: Videacao
+                                $vg_opt = $cat_cfg['prontera_galeria'] ?? [];
+                                $vg_vis = !empty($vg_opt['enabled']);
+                                $vg_lbl = esc_attr($vg_opt['label'] ?? '🎥 Galería Videos');
+                                $vg_ord = intval($vg_opt['order'] ?? 90);
+                                ?>
+                                <tr class="cb-page-row" data-slug="prontera_galeria" style="<?php echo $vg_vis ? 'background:rgba(0,212,170,0.06);' : ''; ?>">
+                                    <td style="text-align: center;">
+                                        <label class="cb-toggle" style="margin: 0 auto;">
+                                            <input type="checkbox" id="cb-chk-prontera_galeria"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][prontera_galeria][enabled]"
+                                                   value="1"
+                                                   <?php checked($vg_vis); ?>
+                                                   onchange="updateCBPreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <input type="number" id="cb-ord-prontera_galeria"
+                                               name="prontera_spa_options[catalogo_beta_category_config][prontera_galeria][order]"
+                                               value="<?php echo $vg_ord; ?>"
+                                               min="0" max="999"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td>
+                                        <strong style="color: #00d4aa;">🎥 Módulo Virtual: Videos</strong>
+                                        <span class="cb-slug-badge">prontera_galeria</span>
+                                    </td>
+                                    <td>
+                                        <input type="text" id="cb-lbl-prontera_galeria"
+                                               name="prontera_spa_options[catalogo_beta_category_config][prontera_galeria][label]"
+                                               value="<?php echo $vg_lbl; ?>"
+                                               placeholder="🎥 Galería Videos"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a href="<?php echo esc_url(home_url('/prontera_galeria')); ?>" target="_blank" style="color:#00d4aa; text-decoration:none; font-size:12px; font-weight:600;">Ver ↗</a>
+                                    </td>
+                                </tr>
+
+                                <?php
+                                // Virtual Page: Pixelizado
+                                $pf_opt = $cat_cfg['prontera_fotos'] ?? [];
+                                $pf_vis = !empty($pf_opt['enabled']);
+                                $pf_lbl = esc_attr($pf_opt['label'] ?? '📸 Galería Fotos');
+                                $pf_ord = intval($pf_opt['order'] ?? 91);
+                                ?>
+                                <tr class="cb-page-row" data-slug="prontera_fotos" style="<?php echo $pf_vis ? 'background:rgba(0,212,170,0.06);' : ''; ?>">
+                                    <td style="text-align: center;">
+                                        <label class="cb-toggle" style="margin: 0 auto;">
+                                            <input type="checkbox" id="cb-chk-prontera_fotos"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][prontera_fotos][enabled]"
+                                                   value="1"
+                                                   <?php checked($pf_vis); ?>
+                                                   onchange="updateCBPreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <input type="number" id="cb-ord-prontera_fotos"
+                                               name="prontera_spa_options[catalogo_beta_category_config][prontera_fotos][order]"
+                                               value="<?php echo $pf_ord; ?>"
+                                               min="0" max="999"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td>
+                                        <strong style="color: #00d4aa;">📸 Módulo Virtual: Fotos</strong>
+                                        <span class="cb-slug-badge">prontera_fotos</span>
+                                    </td>
+                                    <td>
+                                        <input type="text" id="cb-lbl-prontera_fotos"
+                                               name="prontera_spa_options[catalogo_beta_category_config][prontera_fotos][label]"
+                                               value="<?php echo $pf_lbl; ?>"
+                                               placeholder="📸 Galería Fotos"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a href="<?php echo esc_url(home_url('/prontera_fotos')); ?>" target="_blank" style="color:#00d4aa; text-decoration:none; font-size:12px; font-weight:600;">Ver ↗</a>
+                                    </td>
+                                </tr>
+
+                                <?php
+                                if (!empty($wp_all_pages) && !is_wp_error($wp_all_pages)):
+                                    foreach ($wp_all_pages as $wpage):
+                                        $pslug   = 'page_' . $wpage->ID;
+                                        $p_opt   = $cat_cfg[$pslug] ?? [];
+                                        $p_vis   = !empty($p_opt['enabled']);
+                                        $p_lbl   = esc_attr($p_opt['label'] ?? $wpage->post_title);
+                                        $p_ord   = intval($p_opt['order'] ?? 100);
+                                        $p_url   = get_permalink($wpage->ID);
+                                ?>
+                                <tr class="cb-page-row" data-slug="<?php echo esc_attr($pslug); ?>" style="<?php echo $p_vis ? 'background:rgba(0,212,170,0.06);' : ''; ?>">
+                                    <td style="text-align: center;">
+                                        <label class="cb-toggle" style="margin: 0 auto;">
+                                            <input type="checkbox" id="cb-chk-<?php echo esc_attr($pslug); ?>"
+                                                   name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($pslug); ?>][enabled]"
+                                                   value="1"
+                                                   <?php checked($p_vis); ?>
+                                                   onchange="updateCBPreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <input type="number" id="cb-ord-<?php echo esc_attr($pslug); ?>"
+                                               name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($pslug); ?>][order]"
+                                               value="<?php echo $p_ord; ?>"
+                                               min="0" max="999"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #c9a84c; padding: 6px; font-size: 13px; width: 54px; text-align: center; font-weight: bold;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td>
+                                        <strong style="color: #fff;">📄 <?php echo esc_html($wpage->post_title); ?></strong>
+                                        <span class="cb-slug-badge">ID: <?php echo $wpage->ID; ?></span>
+                                    </td>
+                                    <td>
+                                        <input type="text" id="cb-lbl-<?php echo esc_attr($pslug); ?>"
+                                               name="prontera_spa_options[catalogo_beta_category_config][<?php echo esc_attr($pslug); ?>][label]"
+                                               value="<?php echo $p_lbl; ?>"
+                                               placeholder="<?php echo esc_attr($wpage->post_title); ?>"
+                                               style="background: #0b0b14; border: 1px solid #2d2d48; border-radius: 6px; color: #fff; padding: 6px 10px; font-size: 13px; width: 100%;"
+                                               oninput="updateCBPreview()">
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a href="<?php echo esc_url($p_url); ?>" target="_blank" style="color:#00d4aa; text-decoration:none; font-size:12px; font-weight:600;">Ver ↗</a>
+                                    </td>
+                                </tr>
+                                <?php
+                                    endforeach;
+                                endif;
+                                ?>
                             </tbody>
                         </table>
                     </div>
                 </div>
+
+                <script>
+                function toggleAddPagePanel() {
+                    var panel = document.getElementById('cb-add-page-panel');
+                    var arrow = document.getElementById('cb-add-page-arrow');
+                    if (!panel) return;
+                    var isHidden = panel.style.display === 'none' || !panel.style.display;
+                    panel.style.display = isHidden ? 'block' : 'none';
+                    if (arrow) {
+                        arrow.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+                    }
+                }
+
+                function addWPPageToHeaderBar() {
+                    var select = document.getElementById('cb-wp-pages-dropdown');
+                    if (!select || !select.value) {
+                        alert('Por favor seleccioná una página de la lista.');
+                        return;
+                    }
+                    var slug = select.value;
+                    var chk = document.getElementById('cb-chk-' + slug);
+                    var row = document.querySelector('.cb-page-row[data-slug="' + slug + '"]');
+
+                    if (chk) {
+                        chk.checked = true;
+                        if (row) {
+                            row.style.background = 'rgba(0,212,170,0.18)';
+                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            setTimeout(function() {
+                                row.style.background = 'rgba(0,212,170,0.06)';
+                            }, 2000);
+                        }
+                        if (typeof updateCBPreview === 'function') {
+                            updateCBPreview();
+                        }
+                    } else {
+                        alert('No se encontró la página seleccionada en la tabla.');
+                    }
+                }
+                </script>
 
                 <!-- ═══════════════════════════════════════════════════════════
                      LIVE PREVIEW 2.0 (Device Simulator)
@@ -3957,17 +4725,46 @@ class Koux_Catalogo_Beta {
                     <?php
                     $slides = $d['catalogo_beta_home_slides'] ?? [];
                     $all_cats = self::get_categories();
+                    $header_nav_items = self::get_header_nav_items();
+                    $page_nav_items = array_filter($header_nav_items, function($it) { return !empty($it->is_page); });
                     ?>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+                        <h4 style="margin:0; color:#fff; font-size:16px; display:flex; align-items:center; gap:8px;">
+                            🖼️ Diapositivas / Banners del Slider Principal
+                        </h4>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <button type="button" class="cb-quick-add-slide" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">➕ Agregar Banner</button>
+                            <button type="button" id="cb-batch-media-slides" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">📸 Medios WP (Múltiples)</button>
+                        </div>
+                    </div>
+
                     <div id="cb-slides-editor" style="display:flex; flex-direction:column; gap:16px;">
                         <?php foreach ($slides as $idx => $slide): ?>
                         <div class="cb-slide-item-card" style="background:#0b0b16; border:1px solid #282844; border-radius:10px; padding:16px; position:relative;">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                                <strong style="color:#00d4aa; font-size:13px;">Diapositiva #<?php echo $idx + 1; ?></strong>
-                                <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#ccc; cursor:pointer;">
-                                    <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!empty($slide['active'])); ?>> Activa
-                                </label>
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
+                                    <div class="cb-slide-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                        <?php if (!empty($slide['image_desktop'])): ?>
+                                            <img src="<?php echo esc_url($slide['image_desktop']); ?>" class="cb-slide-thumb-img" style="width:100%; height:100%; object-fit:cover;">
+                                        <?php else: ?>
+                                            <span class="cb-slide-thumb-ph" style="font-size:18px;">🖼️</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <strong style="color:#00d4aa; font-size:13px;">Diapositiva #<span class="cb-slide-index"><?php echo $idx + 1; ?></span></strong>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
+                                        <button type="button" class="cb-move-up" title="Subir diapositiva" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
+                                        <button type="button" class="cb-move-down" title="Bajar diapositiva" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                                    </div>
+                                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#ccc; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
+                                        <input type="checkbox" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!empty($slide['active'])); ?>> Activa
+                                    </label>
+                                    <button type="button" class="cb-delete-slide" title="Remover diapositiva rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
+                                </div>
                             </div>
-                            <input type="hidden" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][id]" value="<?php echo esc_attr($slide['id'] ?? ($idx + 1)); ?>">
+                            <input type="hidden" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][id]" value="<?php echo esc_attr($slide['id'] ?? ($idx + 1)); ?>">
 
                             <!-- Visual Banner 16:9 Live Preview Card -->
                             <div style="background:linear-gradient(135deg, #1f1c2c 0%, #0a0a14 100%); border-radius:8px; border:1px solid rgba(0,212,170,0.3); padding:16px; margin-bottom:14px; text-align:center; position:relative; overflow:hidden; min-height:100px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;">
@@ -3986,12 +4783,12 @@ class Koux_Catalogo_Beta {
                             <div class="cb-admin-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">
                                 <div class="cb-admin-field">
                                     <label>Badge / Etiqueta Top</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($slide['badge'] ?? ''); ?>" placeholder="ej: ✨ NUEVA TEMPORADA (vacío = ocultar)">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($slide['badge'] ?? ''); ?>" placeholder="ej: ✨ NUEVA TEMPORADA (vacío = ocultar)">
                                 </div>
 
                                 <div class="cb-admin-field">
                                     <label>Forma / Estilo del Badge</label>
-                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge_style]">
+                                    <select name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][badge_style]">
                                         <option value="pill" <?php selected(($slide['badge_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Redondeada (Clásico)</option>
                                         <option value="square" <?php selected(($slide['badge_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Suave</option>
                                         <option value="sharp" <?php selected(($slide['badge_style'] ?? '') === 'sharp'); ?>>▪️ Caja Recta Minimalista</option>
@@ -4003,17 +4800,17 @@ class Koux_Catalogo_Beta {
 
                                 <div class="cb-admin-field">
                                     <label>Título Principal</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($slide['title'] ?? ''); ?>" placeholder="ej: CAMPERAS DE CUERO">
+                                    <input type="text" class="cb-slide-title-input" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($slide['title'] ?? ''); ?>" placeholder="ej: CAMPERAS DE CUERO">
                                 </div>
 
                                 <div class="cb-admin-field">
                                     <label>Texto del Botón CTA</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? ''); ?>" placeholder="ej: VER COLECCIÓN">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? ''); ?>" placeholder="ej: VER COLECCIÓN">
                                 </div>
 
                                 <div class="cb-admin-field">
                                     <label>Estilo del Botón CTA</label>
-                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_style]">
+                                    <select name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_style]">
                                         <option value="pill" <?php selected(($slide['button_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Blanco/Dorado</option>
                                         <option value="square" <?php selected(($slide['button_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Moderno</option>
                                         <option value="glass" <?php selected(($slide['button_style'] ?? '') === 'glass'); ?>>💎 Cristal Esmerilado (Glass)</option>
@@ -4024,40 +4821,349 @@ class Koux_Catalogo_Beta {
 
                                 <div class="cb-admin-field">
                                     <label>Destino al hacer Click</label>
-                                    <select name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_category]">
-                                        <option value="all" <?php selected(($slide['button_category'] ?? 'all') === 'all'); ?>>Todas las Categorías</option>
-                                        <?php foreach ($all_cats as $cat_item): ?>
-                                            <option value="<?php echo esc_attr($cat_item->slug); ?>" <?php selected(($slide['button_category'] ?? '') === $cat_item->slug); ?>>
-                                                Categoría: <?php echo esc_html($cat_item->name); ?>
-                                            </option>
-                                        <?php endforeach; ?>
+                                    <select name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][button_category]">
+                                        <option value="all" <?php selected(($slide['button_category'] ?? 'all') === 'all'); ?>>🌟 Todas las Categorías (Inicio)</option>
+                                        
+                                        <?php if (!empty($all_cats)): ?>
+                                        <optgroup label="🛍️ Categorías de Productos (WooCommerce)">
+                                            <?php foreach ($all_cats as $cat_item): ?>
+                                                <option value="<?php echo esc_attr($cat_item->slug); ?>" <?php selected(($slide['button_category'] ?? '') === $cat_item->slug); ?>>
+                                                    Categoría: <?php echo esc_html($cat_item->name); ?> (<?php echo esc_html($cat_item->slug); ?>)
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <?php endif; ?>
+
+                                        <?php if (!empty($page_nav_items)): ?>
+                                        <optgroup label="📄 Páginas y Módulos del Header">
+                                            <?php foreach ($page_nav_items as $nav_item): ?>
+                                                <option value="<?php echo esc_attr($nav_item->slug); ?>" <?php selected(($slide['button_category'] ?? '') === $nav_item->slug); ?>>
+                                                    Página/Módulo: <?php echo esc_html($nav_item->custom_label ?? $nav_item->name); ?> (<?php echo esc_html($nav_item->slug); ?>)
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <?php endif; ?>
                                     </select>
                                 </div>
 
                                 <div class="cb-admin-field" style="grid-column: span 2;">
                                     <label>URL Imagen Desktop</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_desktop]" value="<?php echo esc_attr($slide['image_desktop'] ?? ''); ?>" placeholder="https://...">
+                                    <div style="display:flex; gap:8px;">
+                                        <input type="text" class="cb-slide-img-dt" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_desktop]" value="<?php echo esc_attr($slide['image_desktop'] ?? ''); ?>" placeholder="https://..." onchange="if(typeof updateCBPreview==='function')updateCBPreview()">
+                                        <button type="button" class="cb-pick-media-dt" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                    </div>
                                 </div>
 
                                 <div class="cb-admin-field" style="grid-column: span 2;">
                                     <label>URL Imagen Móvil</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_mobile]" value="<?php echo esc_attr($slide['image_mobile'] ?? ''); ?>" placeholder="https://...">
+                                    <div style="display:flex; gap:8px;">
+                                        <input type="text" class="cb-slide-img-mb" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][image_mobile]" value="<?php echo esc_attr($slide['image_mobile'] ?? ''); ?>" placeholder="https://..." onchange="if(typeof updateCBPreview==='function')updateCBPreview()">
+                                        <button type="button" class="cb-pick-media-mb" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                    </div>
                                 </div>
 
                                 <div class="cb-admin-field" style="grid-column: span 2;">
                                     <label>Descripción / Bajada</label>
-                                    <input type="text" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][description]" value="<?php echo esc_attr($slide['description'] ?? ''); ?>" placeholder="Descripción corta del banner...">
+                                    <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][description]" value="<?php echo esc_attr($slide['description'] ?? ''); ?>" placeholder="Descripción corta del banner...">
                                 </div>
 
                                 <div class="cb-admin-field">
                                     <label>Oscuridad Gradiente (%)</label>
-                                    <input type="number" min="0" max="100" name="koux_wc_sync_options[catalogo_beta_home_slides][<?php echo $idx; ?>][overlay_darkness]" value="<?php echo esc_attr($slide['overlay_darkness'] ?? 50); ?>">
+                                    <input type="number" min="0" max="100" name="prontera_spa_options[catalogo_beta_home_slides][<?php echo $idx; ?>][overlay_darkness]" value="<?php echo esc_attr($slide['overlay_darkness'] ?? 50); ?>">
                                 </div>
                             </div>
                         </div>
                         <?php endforeach; ?>
                     </div>
+
+                    <div style="margin-top:16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+                        <button type="button" class="cb-quick-add-slide" style="background:#1e293b; color:#00d4aa; border:1px dashed #00d4aa; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer;">
+                            ➕ Agregar Diapositiva Vacía
+                        </button>
+                    </div>
                 </div>
+
+                <template id="cb-blank-slide-template">
+                    <div class="cb-slide-item-card" style="background:#0b0b16; border:1px solid #282844; border-radius:10px; padding:16px; position:relative;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
+                                <div class="cb-slide-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                    <span class="cb-slide-thumb-ph" style="font-size:18px;">🖼️</span>
+                                </div>
+                                <strong style="color:#00d4aa; font-size:13px;">Diapositiva #<span class="cb-slide-index">1</span></strong>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
+                                    <button type="button" class="cb-move-up" title="Subir diapositiva" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
+                                    <button type="button" class="cb-move-down" title="Bajar diapositiva" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                                </div>
+                                <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#ccc; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
+                                    <input type="checkbox" name="prontera_spa_options[catalogo_beta_home_slides][0][active]" value="1" checked> Activa
+                                </label>
+                                <button type="button" class="cb-delete-slide" title="Remover diapositiva rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
+                            </div>
+                        </div>
+                        <input type="hidden" name="prontera_spa_options[catalogo_beta_home_slides][0][id]" value="1">
+
+                        <div class="cb-admin-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">
+                            <div class="cb-admin-field">
+                                <label>Badge / Etiqueta Top</label>
+                                <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][0][badge]" value="" placeholder="ej: ✨ NUEVA TEMPORADA (vacío = ocultar)">
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Forma / Estilo del Badge</label>
+                                <select name="prontera_spa_options[catalogo_beta_home_slides][0][badge_style]">
+                                    <option value="pill">💊 Píldora Redondeada (Clásico)</option>
+                                    <option value="square">🔲 Rectángulo Suave</option>
+                                    <option value="sharp">▪️ Caja Recta Minimalista</option>
+                                    <option value="glowing">✨ Resplandor Dorado (Neon Glow)</option>
+                                    <option value="minimal">🔤 Texto Limpio sin Fondo</option>
+                                    <option value="tag">🏷️ Etiqueta Recortada (Tag)</option>
+                                </select>
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Título Principal</label>
+                                <input type="text" class="cb-slide-title-input" name="prontera_spa_options[catalogo_beta_home_slides][0][title]" value="" placeholder="ej: NUEVO BANNER">
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Texto del Botón CTA</label>
+                                <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][0][button_text]" value="VER COLECCIÓN" placeholder="ej: VER COLECCIÓN">
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Estilo del Botón CTA</label>
+                                <select name="prontera_spa_options[catalogo_beta_home_slides][0][button_style]">
+                                    <option value="pill">💊 Píldora Blanco/Dorado</option>
+                                    <option value="square">🔲 Rectángulo Moderno</option>
+                                    <option value="glass">💎 Cristal Esmerilado (Glass)</option>
+                                    <option value="outline">🔲 Delimitado (Outline Transparente)</option>
+                                    <option value="accent">🌟 Dorado Sólido Accent</option>
+                                </select>
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Destino al hacer Click</label>
+                                <select name="prontera_spa_options[catalogo_beta_home_slides][0][button_category]">
+                                    <option value="all">🌟 Todas las Categorías (Inicio)</option>
+                                    <?php if (!empty($all_cats)): ?>
+                                    <optgroup label="🛍️ Categorías de Productos (WooCommerce)">
+                                        <?php foreach ($all_cats as $cat_item): ?>
+                                            <option value="<?php echo esc_attr($cat_item->slug); ?>">Categoría: <?php echo esc_html($cat_item->name); ?> (<?php echo esc_html($cat_item->slug); ?>)</option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                    <?php endif; ?>
+
+                                    <?php 
+                                    if (!empty($page_nav_items)):
+                                    ?>
+                                    <optgroup label="📄 Páginas y Módulos del Header">
+                                        <?php foreach ($page_nav_items as $nav_item): ?>
+                                            <option value="<?php echo esc_attr($nav_item->slug); ?>">Página/Módulo: <?php echo esc_html($nav_item->custom_label ?? $nav_item->name); ?> (<?php echo esc_html($nav_item->slug); ?>)</option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+
+                            <div class="cb-admin-field" style="grid-column: span 2;">
+                                <label>URL Imagen Desktop</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" class="cb-slide-img-dt" name="prontera_spa_options[catalogo_beta_home_slides][0][image_desktop]" value="" placeholder="https://..." onchange="if(typeof updateCBPreview==='function')updateCBPreview()">
+                                    <button type="button" class="cb-pick-media-dt" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                </div>
+                            </div>
+
+                            <div class="cb-admin-field" style="grid-column: span 2;">
+                                <label>URL Imagen Móvil</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" class="cb-slide-img-mb" name="prontera_spa_options[catalogo_beta_home_slides][0][image_mobile]" value="" placeholder="https://..." onchange="if(typeof updateCBPreview==='function')updateCBPreview()">
+                                    <button type="button" class="cb-pick-media-mb" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                </div>
+                            </div>
+
+                            <div class="cb-admin-field" style="grid-column: span 2;">
+                                <label>Descripción / Bajada</label>
+                                <input type="text" name="prontera_spa_options[catalogo_beta_home_slides][0][description]" value="" placeholder="Descripción corta del banner...">
+                            </div>
+
+                            <div class="cb-admin-field">
+                                <label>Oscuridad Gradiente (%)</label>
+                                <input type="number" min="0" max="100" name="prontera_spa_options[catalogo_beta_home_slides][0][overlay_darkness]" value="50">
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <script>
+                (function() {
+                    var container = document.getElementById('cb-slides-editor');
+                    if (!container) return;
+
+                    function openWPMediaPicker(title, multiple, callback) {
+                        if (typeof wp !== 'undefined' && wp.media) {
+                            try {
+                                var frame = wp.media({
+                                    title: title || 'Seleccionar Imagen',
+                                    button: { text: 'Usar imagen seleccionada' },
+                                    multiple: !!multiple
+                                });
+                                frame.on('select', function() {
+                                    var selection = frame.state().get('selection');
+                                    if (multiple) {
+                                        var items = selection.map(function(att) { return att.toJSON(); });
+                                        callback(items);
+                                    } else {
+                                        var item = selection.first().toJSON();
+                                        callback([item]);
+                                    }
+                                });
+                                frame.open();
+                                return;
+                            } catch (err) {
+                                console.warn('wp.media frame error, falling back to prompt:', err);
+                            }
+                        }
+                        var url = prompt('Ingresá la URL de la imagen:');
+                        if (url && url.trim() !== '') {
+                            callback([{ url: url.trim(), title: '' }]);
+                        }
+                    }
+
+                    function updateCardThumb(card) {
+                        var dtInp = card.querySelector('.cb-slide-img-dt');
+                        var thumbBox = card.querySelector('.cb-slide-thumb-box');
+                        if (!dtInp || !thumbBox) return;
+                        var url = dtInp.value.trim();
+                        if (url) {
+                            thumbBox.innerHTML = '<img src="' + url + '" class="cb-slide-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">';
+                        } else {
+                            thumbBox.innerHTML = '<span class="cb-slide-thumb-ph" style="font-size:18px;">🖼️</span>';
+                        }
+                    }
+
+                    function reindex() {
+                        var cards = container.querySelectorAll('.cb-slide-item-card');
+                        cards.forEach(function(card, idx) {
+                            var num = card.querySelector('.cb-slide-index');
+                            if (num) num.textContent = idx + 1;
+                            var inputs = card.querySelectorAll('input, select');
+                            inputs.forEach(function(inp) {
+                                var name = inp.getAttribute('name');
+                                if (name) {
+                                    inp.setAttribute('name', name.replace(/(koux_wc_sync_options|prontera_spa_options)\[catalogo_beta_home_slides\]\[\d+\]/, 'prontera_spa_options[catalogo_beta_home_slides][' + idx + ']'));
+                                }
+                            });
+                            updateCardThumb(card);
+                        });
+                        if (typeof updateCBPreview === 'function') updateCBPreview();
+                    }
+
+                    function addBlankSlide(defaultUrl, defaultTitle) {
+                        var template = document.getElementById('cb-blank-slide-template');
+                        var tempDiv = document.createElement('div');
+                        if (template) {
+                            tempDiv.innerHTML = template.innerHTML;
+                        } else {
+                            var firstCard = container.querySelector('.cb-slide-item-card');
+                            if (firstCard) {
+                                tempDiv.appendChild(firstCard.cloneNode(true));
+                            }
+                        }
+                        var newCard = tempDiv.firstElementChild;
+                        if (!newCard) return;
+
+                        if (defaultUrl) {
+                            var dtInp = newCard.querySelector('.cb-slide-img-dt');
+                            var mbInp = newCard.querySelector('.cb-slide-img-mb');
+                            if (dtInp) dtInp.value = defaultUrl;
+                            if (mbInp) mbInp.value = defaultUrl;
+                        }
+                        if (defaultTitle) {
+                            var titleInp = newCard.querySelector('.cb-slide-title-input');
+                            if (titleInp) titleInp.value = defaultTitle;
+                        }
+
+                        container.appendChild(newCard);
+                        reindex();
+                    }
+
+                    document.addEventListener('click', function(e) {
+                        var btn = e.target.closest('button');
+                        if (!btn) return;
+
+                        if (btn.classList.contains('cb-pick-media-dt')) {
+                            var card = btn.closest('.cb-slide-item-card');
+                            if (!card) return;
+                            openWPMediaPicker('Seleccionar Imagen Desktop para Diapositiva', false, function(items) {
+                                if (items && items.length > 0) {
+                                    var att = items[0];
+                                    var dtInp = card.querySelector('.cb-slide-img-dt');
+                                    var mbInp = card.querySelector('.cb-slide-img-mb');
+                                    var titleInp = card.querySelector('.cb-slide-title-input');
+                                    if (dtInp) dtInp.value = att.url;
+                                    if (mbInp && !mbInp.value) mbInp.value = att.url;
+                                    if (titleInp && !titleInp.value && att.title) titleInp.value = att.title;
+                                    updateCardThumb(card);
+                                    if (typeof updateCBPreview === 'function') updateCBPreview();
+                                }
+                            });
+                        } else if (btn.classList.contains('cb-pick-media-mb')) {
+                            var card = btn.closest('.cb-slide-item-card');
+                            if (!card) return;
+                            openWPMediaPicker('Seleccionar Imagen Móvil para Diapositiva', false, function(items) {
+                                if (items && items.length > 0) {
+                                    var att = items[0];
+                                    var mbInp = card.querySelector('.cb-slide-img-mb');
+                                    if (mbInp) mbInp.value = att.url;
+                                    updateCardThumb(card);
+                                    if (typeof updateCBPreview === 'function') updateCBPreview();
+                                }
+                            });
+                        } else if (btn.id === 'cb-batch-media-slides') {
+                            openWPMediaPicker('Elegir / Cargar Múltiples Diapositivas para Portada', true, function(items) {
+                                if (items && items.length > 0) {
+                                    items.forEach(function(att) {
+                                        addBlankSlide(att.url, att.title || att.filename || '');
+                                    });
+                                }
+                            });
+                        } else if (btn.classList.contains('cb-quick-add-slide')) {
+                            addBlankSlide();
+                        } else if (btn.classList.contains('cb-delete-slide')) {
+                            var card = btn.closest('.cb-slide-item-card');
+                            if (card && confirm('¿Remover esta diapositiva de la lista?')) {
+                                card.remove();
+                                reindex();
+                            }
+                        } else if (btn.classList.contains('cb-move-up')) {
+                            var card = btn.closest('.cb-slide-item-card');
+                            if (card && card.previousElementSibling) {
+                                container.insertBefore(card, card.previousElementSibling);
+                                reindex();
+                            }
+                        } else if (btn.classList.contains('cb-move-down')) {
+                            var card = btn.closest('.cb-slide-item-card');
+                            if (card && card.nextElementSibling) {
+                                container.insertBefore(card.nextElementSibling, card);
+                                reindex();
+                            }
+                        }
+                    });
+
+                    container.addEventListener('input', function(e) {
+                        if (e.target.classList.contains('cb-slide-img-dt')) {
+                            var card = e.target.closest('.cb-slide-item-card');
+                            if (card) updateCardThumb(card);
+                        }
+                    });
+
+                    reindex();
+                })();
+                </script>
 
                 <!-- ═══════════════════════════════════════════════════════════
                      SECCIÓN 10: Contacto, WhatsApp & Ubicación del Local (Bottom Drawer)
@@ -4305,7 +5411,7 @@ class Koux_Catalogo_Beta {
                                     <!-- Header Simulator -->
                                     <div id="cb-sim-header" style="background:#141424; padding:12px 16px; border-radius:8px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; border:1px solid rgba(255,255,255,0.08);">
                                         <div style="display:flex; align-items:center; gap:8px;">
-                                            <span style="font-size:15px; font-weight:800; color:#00d4aa; letter-spacing:1px;">🌸 PRONTERA SPA</span>
+                                            <span style="font-size:15px; font-weight:800; color:#00d4aa; letter-spacing:1px; display:inline-flex; align-items:center; gap:6px;">🌸 PRONTERA SPA <span style="font-size:10px; font-weight:800; background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; border-radius:10px; padding:1px 6px;">v1</span></span>
                                         </div>
                                         <div style="display:flex; gap:12px; font-size:12px; color:#94a3b8;">
                                             <span>🔍 Buscar</span>
@@ -4461,6 +5567,24 @@ class Koux_Catalogo_Beta {
             rows.forEach(r => simObserver.observe(r));
         }
 
+        function applyCBPresetColor(hoverColor, activeColor) {
+            const hCol = document.querySelector('[name="prontera_spa_options[catalogo_beta_header_btn_hover_color]"]');
+            const aCol = document.querySelector('[name="prontera_spa_options[catalogo_beta_header_btn_active_color]"]');
+            if (hCol) {
+                hCol.value = hoverColor;
+                if (hCol.previousElementSibling && hCol.previousElementSibling.type === 'color' && hoverColor.startsWith('#')) {
+                    hCol.previousElementSibling.value = hoverColor;
+                }
+            }
+            if (aCol) {
+                aCol.value = activeColor;
+                if (aCol.previousElementSibling && aCol.previousElementSibling.type === 'color' && activeColor.startsWith('#')) {
+                    aCol.previousElementSibling.value = activeColor;
+                }
+            }
+            updateCBPreview();
+        }
+
         function updateCBPreview() {
             const screen = document.getElementById('cb-sim-screen');
             if (!screen) return;
@@ -4483,6 +5607,11 @@ class Koux_Catalogo_Beta {
             const colsDt   = getFieldVal('catalogo_beta_columns_desktop')     || '2';
             const colsMb   = getFieldVal('catalogo_beta_columns_mobile')      || '1';
             const design   = getFieldVal('catalogo_beta_design')              || 'minimal';
+
+            const btnHoverC  = getFieldVal('catalogo_beta_header_btn_hover_color')  || accent;
+            const btnHoverBg = getFieldVal('catalogo_beta_header_btn_hover_bg')     || 'transparent';
+            const btnActiveC = getFieldVal('catalogo_beta_header_btn_active_color') || '#c9a84c';
+            const btnActiveBg= getFieldVal('catalogo_beta_header_btn_active_bg')    || 'rgba(201,168,76,0.15)';
 
             const showInst  = document.querySelector('[name="prontera_spa_options[catalogo_beta_show_installments]"]')?.checked ?? true;
             const showCats  = document.querySelector('[name="prontera_spa_options[catalogo_beta_show_category_filter]"]')?.checked ?? true;

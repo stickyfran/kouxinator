@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Daniela Calcagno – Directora de Arte - Slider</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --color-pink: #ffd3e0;
+            --color-white: #ffffff;
+            --color-bg: #0c0c0c;
+            --font-main: 'Averia Serif Libre', serif;
+            
+            /* Responsive vars */
+            --title-size: 50px;
+            --title-lh: 60px;
+            --subtitle-size: 50px;
+            --subtitle-lh: 55px;
+            --info-size: 20px;
+            --btn-padding: 0 50px;
+            --btn-height: 50px;
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                --title-size: 30px;
+                --title-lh: 40px;
+                --subtitle-size: 30px;
+                --subtitle-lh: 40px;
+                --info-size: 16px;
+                --btn-padding: 0 40px;
+                --btn-height: 40px;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Scope todo a un wrapper para no romper WordPress */
+        #dc-slider-wrapper {
+            position: relative;
+            width: 100vw;
+            margin-left: calc(50% - 50vw);
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--color-bg);
+            font-family: var(--font-main);
+            color: var(--color-white);
+            overscroll-behavior: none;
+        }
+
+        /* Container that holds all slides */
+        #slider-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            z-index: 2;
+        }
+
+        /* Background Video - Smart Aspect Ratio handling */
+        .bg-video-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            background: #000;
+        }
+        
+        .bg-video-container::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.2); /* Slight overlay for readability */
+        }
+
+        .bg-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* This makes it smartly fill the screen regardless of aspect ratio */
+            object-position: center;
+            /* Scale slightly for a premium effect if needed, but 1 by default */
+            transform: scale(1.02);
+            transition: transform 10s linear;
+        }
+        
+        .slide.active .bg-video {
+            transform: scale(1);
+        }
+
+        /* Content */
+        .slide-content {
+            position: relative;
+            z-index: 10;
+            padding-left: 10%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .slide-content {
+                padding-left: 0;
+                padding: 0 20px;
+                margin: 0 auto;
+                align-items: center;
+                text-align: center;
+                width: 100%;
+            }
+        }
+
+        /* Typography */
+        .label {
+            font-size: var(--title-size);
+            font-weight: 700;
+            line-height: var(--title-lh);
+            text-decoration: underline;
+            letter-spacing: -1px;
+            
+            /* Animation initial state */
+            transform: translateY(50px);
+            opacity: 0;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
+            transition-delay: 0s;
+        }
+
+        .title {
+            font-size: var(--subtitle-size);
+            font-weight: 700;
+            line-height: var(--subtitle-lh);
+            color: var(--color-pink);
+            letter-spacing: -3px;
+            
+            transform: translateY(50px);
+            opacity: 0;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
+            transition-delay: 0.1s;
+        }
+
+        .info {
+            font-size: var(--info-size);
+            font-weight: 400;
+            letter-spacing: 0;
+            margin-top: 15px;
+            margin-bottom: 25px;
+            
+            transform: translateY(50px);
+            opacity: 0;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
+            transition-delay: 0.2s;
+        }
+
+        .btn-view {
+            font-family: var(--font-main);
+            font-size: 16px;
+            font-weight: 400;
+            color: var(--color-white);
+            text-transform: uppercase;
+            text-decoration: none;
+            line-height: var(--btn-height);
+            height: var(--btn-height);
+            padding: var(--btn-padding);
+            background: transparent;
+            border: 1px solid var(--color-white);
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0px 2px 5px rgba(0,0,0,0.3);
+            
+            transform: translateY(50px);
+            opacity: 0;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease, background 0.3s, color 0.3s;
+            transition-delay: 0.3s;
+        }
+
+        .btn-view:hover {
+            background: var(--color-white);
+            color: var(--color-bg);
+        }
+
+        /* Active slide animations */
+        .slide.active .label,
+        .slide.active .title,
+        .slide.active .info,
+        .slide.active .btn-view {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        /* Exit animation (when scrolling away) */
+        .slide.exit-up .label, .slide.exit-up .title, .slide.exit-up .info, .slide.exit-up .btn-view {
+            transform: translateY(-50px);
+            opacity: 0;
+        }
+        
+        .slide.exit-down .label, .slide.exit-down .title, .slide.exit-down .info, .slide.exit-down .btn-view {
+            transform: translateY(50px);
+            opacity: 0;
+        }
+
+        /* Counter */
+        .counter-wrapper {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            z-index: 20;
+            font-size: 14px;
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0.8;
+        }
+
+        @media (max-width: 768px) {
+            .counter-wrapper {
+                bottom: 20px;
+                right: 20px;
+            }
+        }
+
+        /* Next Button Arrow */
+        .next-arrow {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0.7;
+            transition: opacity 0.3s;
+            animation: bounce 2s infinite;
+        }
+        
+        .next-arrow:hover {
+            opacity: 1;
+        }
+        
+        .next-arrow svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0) translateX(-50%); }
+            40% { transform: translateY(-10px) translateX(-50%); }
+            60% { transform: translateY(-5px) translateX(-50%); }
+        }
+
+        /* Modal */
+        #video-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s, visibility 0.4s;
+        }
+
+        #video-modal.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            position: relative;
+            width: 90%;
+            max-width: 1200px;
+            aspect-ratio: 16/9;
+            background: #000;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .modal-content video {
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        
+        .modal-content iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 30px;
+            right: 40px;
+            color: white;
+            font-size: 40px;
+            font-weight: 100;
+            cursor: pointer;
+            z-index: 1001;
+            transition: transform 0.3s;
+            line-height: 1;
+        }
+        
+        .close-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        /* Preloader */
+        #preloader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--color-bg);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="dc-slider-wrapper">
+        <div id="preloader"><div class="spinner"></div></div>
+
+    <div id="slider-container">
+        <!-- Slides will be injected here via JS -->
+    </div>
+
+    <!-- Counters & UI -->
+    <div class="counter-wrapper">
+        <span id="current-slide">001</span>
+        <span>&mdash;</span>
+        <span id="total-slides">000</span>
+    </div>
+    
+    <div class="next-arrow" id="next-btn" title="Siguiente">
+        <svg viewBox="0 0 24 24">
+            <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+        </svg>
+    </div>
+
+    <!-- Modal for Full Video -->
+        <div id="video-modal">
+            <div class="close-btn" id="close-modal">&times;</div>
+            <div class="modal-content" id="modal-content-container">
+                <!-- Video/Iframe goes here -->
+            </div>
+        </div>
+    </div> <!-- /dc-slider-wrapper -->
+
+    <script>
+        const SLIDES = [
+    {
+        "label": "Salado Cine",
+        "title": "La noche de 12 a\u00f1os",
+        "info": "2018 - ALVARO BRECHNER",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Filmelier-MX-La-noche-de-12-anos-Trailer-HD.webm"
+    },
+    {
+        "label": "Leica",
+        "title": "100 a\u00f1os",
+        "info": "2018 - TINO & JONES",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/4.-LEICA_100_anos__Short_film.webm"
+    },
+    {
+        "label": "U FILMS",
+        "title": "9",
+        "info": "2020 - M. BARRENECHEA - N. BRANCA",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm"
+    },
+    {
+        "label": "LA POBLADORA CINE",
+        "title": "CHICO VENTANA TAMBIEN QUISIERA TENER UN SUBMARINO",
+        "info": "2020 - M. BARRENECHEA - N. BRANCA",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/chicoventana.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/chico_ventana_-_official_trailer-1080p.webm"
+    },
+    {
+        "label": "Amazon Prime",
+        "title": "El Presidente",
+        "info": "2020 - A. BO - D. REZENDE -  A. BRECHNER - D. THOMAS",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/presidentebg.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/elpresidentetrailer.mp4"
+    },
+    {
+        "label": "Beast Games",
+        "title": "Fight to win a private island",
+        "info": "Conklin & Douglas-Walker - 2024 / 2025",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/Isla.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/CompletoIsla.mp4"
+    },
+    {
+        "label": "SALADO CINE",
+        "title": "Mr. Kaplan",
+        "info": "2014 - ALVARO BRECHNER",
+        "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/mrkaplanbg.webm",
+        "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Festival_de_Huelva_Cine_Iberoamericano_MR_KAPLAN_Trailer_Oficial.webm"
+    }
+];
+
+        let currentIndex = 0;
+        let isAnimating = false;
+        const animationDuration = 800; // ms
+        
+        let container, currentCounter, totalCounter, modal, closeBtn, modalContent;
+
+        // Initialize Slides
+        function initSlider() {
+            container = document.getElementById('slider-container');
+            currentCounter = document.getElementById('current-slide');
+            totalCounter = document.getElementById('total-slides');
+            modal = document.getElementById('video-modal');
+            closeBtn = document.getElementById('close-modal');
+            modalContent = document.getElementById('modal-content-container');
+            
+            if(!container) return; // Prevent crash if element missing
+
+            SLIDES.forEach((data, index) => {
+                const slide = document.createElement('div');
+                slide.className = 'slide' + (index === 0 ? ' active' : '');
+                slide.dataset.index = index;
+
+                // Create bg container
+                const bgContainer = document.createElement('div');
+                bgContainer.className = 'bg-video-container';
+
+                const isImage = data.bgVideo.match(/\.(jpg|jpeg|png|webp|gif)$/i);
+                if (isImage) {
+                    const img = document.createElement('img');
+                    img.className = 'bg-video';
+                    img.src = data.bgVideo;
+                    img.alt = 'Background';
+                    bgContainer.appendChild(img);
+                } else {
+                    const vid = document.createElement('video');
+                    vid.className = 'bg-video';
+                    vid.src = data.bgVideo;
+                    vid.muted = true;          // must be set as JS property for Firefox
+                    vid.loop = true;
+                    vid.playsInline = true;
+                    vid.setAttribute('playsinline', ''); // iOS
+                    vid.preload = 'metadata';
+                    if (index === 0) {
+                        vid.autoplay = true;
+                        vid.play().catch(function() {
+                            // Autoplay blocked — wait for first user interaction
+                            var playOnInteract = function() {
+                                vid.play().catch(function(){});
+                                document.removeEventListener('click', playOnInteract);
+                                document.removeEventListener('touchstart', playOnInteract);
+                                document.removeEventListener('keydown', playOnInteract);
+                                document.removeEventListener('wheel', playOnInteract);
+                            };
+                            document.addEventListener('click', playOnInteract, { once: true });
+                            document.addEventListener('touchstart', playOnInteract, { once: true });
+                            document.addEventListener('keydown', playOnInteract, { once: true });
+                            document.addEventListener('wheel', playOnInteract, { once: true });
+                        });
+                    }
+                    bgContainer.appendChild(vid);
+                }
+
+                slide.appendChild(bgContainer);
+
+                // Create content
+                const content = document.createElement('div');
+                content.className = 'slide-content';
+                if (data.label) {
+                    var lbl = document.createElement('div');
+                    lbl.className = 'label';
+                    lbl.textContent = data.label;
+                    content.appendChild(lbl);
+                }
+                if (data.title) {
+                    var ttl = document.createElement('div');
+                    ttl.className = 'title';
+                    ttl.textContent = data.title;
+                    content.appendChild(ttl);
+                }
+                if (data.info) {
+                    var inf = document.createElement('div');
+                    inf.className = 'info';
+                    inf.textContent = data.info;
+                    content.appendChild(inf);
+                }
+                if (data.gallery) {
+                    var btn = document.createElement('button');
+                    btn.className = 'btn-view';
+                    btn.textContent = 'Ver Galería';
+                    (function(i){ btn.addEventListener('click', function(){ openGallery(i); }); })(index);
+                    content.appendChild(btn);
+                } else if (data.fullVideo) {
+                    var btn = document.createElement('button');
+                    btn.className = 'btn-view';
+                    btn.textContent = 'Ver Completo';
+                    (function(url){ btn.addEventListener('click', function(){ openModal(url); }); })(data.fullVideo);
+                    content.appendChild(btn);
+                }
+                slide.appendChild(content);
+                
+                container.appendChild(slide);
+            });
+
+            updateCounters();
+            
+            const firstVideo = container.querySelector('.bg-video');
+            if (firstVideo) {
+                firstVideo.addEventListener('canplaythrough', hidePreloader, { once: true });
+                setTimeout(hidePreloader, 3000); // fallback
+            } else {
+                hidePreloader();
+            }
+
+            document.getElementById('next-btn').addEventListener('click', nextSlide);
+            closeBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal(); 
+            });
+        }
+        function hidePreloader() {
+            const pre = document.getElementById('preloader');
+            if(pre) {
+                pre.style.opacity = '0';
+                setTimeout(() => pre.remove(), 500);
+            }
+        }
+
+        function formatNumber(num) {
+            return num.toString().padStart(3, '0');
+        }
+
+        function updateCounters() {
+            currentCounter.innerText = formatNumber(currentIndex + 1);
+            totalCounter.innerText = formatNumber(SLIDES.length);
+        }
+
+        function goToSlide(newIndex, direction) {
+            if (isAnimating || newIndex === currentIndex || newIndex < 0 || newIndex >= SLIDES.length) return;
+            isAnimating = true;
+
+            const slides = document.querySelectorAll('.slide');
+            const currentSlide = slides[currentIndex];
+            const nextSlide = slides[newIndex];
+
+            currentSlide.classList.remove('active');
+            if (direction === 'down') {
+                currentSlide.classList.add('exit-up');
+            } else {
+                currentSlide.classList.add('exit-down');
+            }
+            
+            nextSlide.classList.remove('exit-up', 'exit-down');
+            nextSlide.classList.add('active');
+
+            const currentVideo = currentSlide.querySelector('video');
+            const nextVideo = nextSlide.querySelector('video');
+            
+            if(nextVideo) {
+                // No reset currentTime - avoids server seek request and stutter
+                nextVideo.play().catch(e => console.log("Play interrupted"));
+            }
+            
+            currentIndex = newIndex;
+            updateCounters();
+
+            setTimeout(() => {
+                currentSlide.classList.remove('exit-up', 'exit-down');
+                if(currentVideo) currentVideo.pause();
+                preloadAdjacent();
+                isAnimating = false;
+            }, animationDuration);
+        }
+        
+        function preloadAdjacent() {
+            const slides = document.querySelectorAll('.slide');
+            if (currentIndex < slides.length - 1) {
+                const nextVid = slides[currentIndex + 1].querySelector('video');
+                if (nextVid) {
+                    if (nextVid.getAttribute('preload') === 'none') {
+                    nextVid.setAttribute('preload', 'metadata');
+                    }
+                }
+            }
+        }
+
+        function nextSlide() {
+            if (currentIndex < SLIDES.length - 1) {
+                goToSlide(currentIndex + 1, 'down');
+            } else {
+                goToSlide(0, 'down');
+            }
+        }
+
+        function prevSlide() {
+            if (currentIndex > 0) {
+                goToSlide(currentIndex - 1, 'up');
+            } else {
+                 goToSlide(SLIDES.length - 1, 'up');
+            }
+        }
+
+        let wheelTimeout;
+        window.addEventListener('wheel', (e) => {
+            if (modal.classList.contains('show')) return; 
+            clearTimeout(wheelTimeout);
+            wheelTimeout = setTimeout(() => {
+                if (e.deltaY > 0) nextSlide();
+                else if (e.deltaY < 0) prevSlide();
+            }, 50); 
+        }, { passive: false });
+
+        let touchStartY = 0;
+        window.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener('touchend', (e) => {
+            if (modal.classList.contains('show')) return;
+            const touchEndY = e.changedTouches[0].clientY;
+            const diff = touchStartY - touchEndY;
+            if (Math.abs(diff) > 50) { 
+                if (diff > 0) nextSlide();
+                else prevSlide();
+            }
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            if (modal.classList.contains('show')) {
+                if (e.key === 'Escape') closeModal();
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'PageDown') nextSlide();
+            if (e.key === 'ArrowUp' || e.key === 'PageUp') prevSlide();
+        });
+
+        
+
+        window.openModal = function(videoUrl) {
+            modalContent.innerHTML = '';
+            if (videoUrl.includes('vimeo.com') || videoUrl.includes('youtube.com')) {
+                let iframeSrc = videoUrl;
+                if (videoUrl.includes('vimeo.com')) {
+                    if (!videoUrl.includes('player.vimeo')) {
+                    const match = videoUrl.match(/vimeo\.com\/(\d+)/);
+                    if (match) iframeSrc = 'https://player.vimeo.com/video/' + match[1] + '?autoplay=1';
+                    }
+                }
+                modalContent.innerHTML = `<iframe src="${iframeSrc}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+            } else {
+                modalContent.innerHTML = `<video controls autoplay playsinline src="${videoUrl}"></video>`;
+                const vid = modalContent.querySelector('video');
+                if (vid) vid.play().catch(e => console.log("Modal play error:", e));
+            }
+            
+            modal.classList.add('show');
+            const bgVid = document.querySelector(`.slide[data-index="${currentIndex}"] video`);
+            if (bgVid) bgVid.pause();
+        };
+
+        window.openGallery = function(slideIndex) {
+            const slide = SLIDES[slideIndex];
+            if (!slide || !slide.gallery || slide.gallery.length === 0) return;
+            
+            let galleryHTML = `
+            <div class="gallery-container" style="position:relative; width:100%; height:100%; display:flex; justify-content:center; align-items:center;">
+                ${slide.gallery.length > 1 ? `<button class="gallery-prev" onclick="changeGalleryImage(-1)" style="position:absolute; left:20px; z-index:10; background:rgba(0,0,0,0.5); border:none; color:white; font-size:40px; cursor:pointer; width:60px; height:60px; border-radius:50%; display:flex; justify-content:center; align-items:center; transition:background 0.3s;">&#10094;</button>` : ''}
+                <img id="gallery-current-img" src="${slide.gallery[0]}" style="max-width:100%; max-height:100%; object-fit:contain; opacity:0; transition:opacity 0.3s ease;" onload="this.style.opacity=1" />
+                ${slide.gallery.length > 1 ? `<button class="gallery-next" onclick="changeGalleryImage(1)" style="position:absolute; right:20px; z-index:10; background:rgba(0,0,0,0.5); border:none; color:white; font-size:40px; cursor:pointer; width:60px; height:60px; border-radius:50%; display:flex; justify-content:center; align-items:center; transition:background 0.3s;">&#10095;</button>` : ''}
+            </div>`;
+            
+            window.currentGallery = slide.gallery;
+            window.currentGalleryIndex = 0;
+            
+            modalContent.innerHTML = galleryHTML;
+            modal.classList.add('show');
+            const bgVid = document.querySelector(`.slide[data-index="${currentIndex}"] video`);
+            if (bgVid) bgVid.pause();
+        };
+
+        window.changeGalleryImage = function(dir) {
+            if (!window.currentGallery) return;
+            window.currentGalleryIndex += dir;
+            if (window.currentGalleryIndex < 0) window.currentGalleryIndex = window.currentGallery.length - 1;
+            if (window.currentGalleryIndex >= window.currentGallery.length) window.currentGalleryIndex = 0;
+            
+            const img = document.getElementById('gallery-current-img');
+            img.style.opacity = 0;
+            setTimeout(() => {
+                img.src = window.currentGallery[window.currentGalleryIndex];
+            }, 300);
+        };
+
+        window.closeModal = function() {
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modalContent.innerHTML = ''; 
+            }, 400);
+            
+            const bgVid = document.querySelector(`.slide[data-index="${currentIndex}"] video`);
+            if (bgVid) bgVid.play().catch(e=>{});
+        };
+
+
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSlider);
+        } else {
+            initSlider();
+        }
+
+    </script>
+</body>
+</html>

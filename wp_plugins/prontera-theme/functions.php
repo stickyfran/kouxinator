@@ -14,8 +14,14 @@ if (!defined('ABSPATH')) { exit; }
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 define('PRONTERA_VERSION', '1.0.0');
+define('PRONTERA_VERSION_TAG', 'v1');
 define('PRONTERA_DIR', get_template_directory());
 define('PRONTERA_URI', get_template_directory_uri());
+
+// ─── Meta Generator Hook ───────────────────────────────────────────────────
+add_action('wp_head', function() {
+    echo '<meta name="generator" content="Prontera Theme v1 (1.0.0)" />' . "\n";
+}, 1);
 
 // ─── Core Modules ──────────────────────────────────────────────────────────
 require_once PRONTERA_DIR . '/inc/theme-setup.php';

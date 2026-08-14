@@ -119,6 +119,22 @@ $hdr_topbar_text  = $cb_opts['catalogo_beta_header_topbar_text'] ?? '🚀 Envío
 $hdr_hover_img    = $cb_opts['catalogo_beta_header_hover_image'] ?? '';
 $menu_hover_eff   = $cb_opts['catalogo_beta_menu_hover_effect'] ?? 'none';
 
+$hdr_font_fam = $cb_opts['catalogo_beta_header_font_family'] ?? 'inherit';
+$hdr_font_fw  = $cb_opts['catalogo_beta_header_font_weight'] ?? '600';
+$hdr_font_tt  = $cb_opts['catalogo_beta_header_text_transform'] ?? 'uppercase';
+$hdr_font_ls  = $cb_opts['catalogo_beta_header_letter_spacing'] ?? '0.05em';
+$hdr_btn_hover_c  = $cb_opts['catalogo_beta_header_btn_hover_color']  ?? '';
+$hdr_btn_hover_bg = $cb_opts['catalogo_beta_header_btn_hover_bg']     ?? '';
+$hdr_btn_active_c = $cb_opts['catalogo_beta_header_btn_active_color'] ?? '';
+$hdr_btn_active_bg= $cb_opts['catalogo_beta_header_btn_active_bg']    ?? '';
+$hdr_btn_underline= !empty($cb_opts['catalogo_beta_header_btn_underline']);
+$hdr_btn_hover_eff  = isset($cb_opts['catalogo_beta_header_btn_hover_effects']) && is_array($cb_opts['catalogo_beta_header_btn_hover_effects']) ? $cb_opts['catalogo_beta_header_btn_hover_effects'] : [];
+$hdr_btn_active_eff = isset($cb_opts['catalogo_beta_header_btn_active_effects']) && is_array($cb_opts['catalogo_beta_header_btn_active_effects']) ? $cb_opts['catalogo_beta_header_btn_active_effects'] : [];
+if ($hdr_btn_underline && !in_array('underline', $hdr_btn_active_eff, true)) {
+    $hdr_btn_active_eff[] = 'underline';
+}
+$show_category_hud = !isset($cb_opts['catalogo_beta_show_category_hud']) || !empty($cb_opts['catalogo_beta_show_category_hud']);
+
 $logo_glow_enabled   = !empty($cb_opts['catalogo_beta_logo_glow_enabled']);
 $logo_glow_hover     = !empty($cb_opts['catalogo_beta_logo_glow_hover']);
 $logo_glow_active    = !empty($cb_opts['catalogo_beta_logo_glow_active']);
@@ -174,21 +190,32 @@ if (function_exists('is_product') && is_product()) {
         $requested_product_id = $post->ID;
     }
 }
-$is_direct_checkout = function_exists('is_checkout') && is_checkout() && !is_order_received_page() && !is_wc_endpoint_url('order-pay');
+$is_direct_checkout = function_exists('is_checkout') && is_checkout() && (!function_exists('is_order_received_page') || !is_order_received_page()) && (!function_exists('is_wc_endpoint_url') || !is_wc_endpoint_url('order-pay'));
 
 // ─── Carga inicial de categorías y productos ─────────────────────────────
 $categories   = $show_cats ? Koux_Catalogo_Beta::get_categories() : [];
 $custom_pages = Koux_Catalogo_Beta::get_custom_pages();
 $all_cfg      = Koux_Catalogo_Beta::get_all_category_config();
+$index_cfg    = Koux_Catalogo_Beta::get_index_category_config();
 
 $nav_items = [];
 
-if ($all_cfg['enabled']) {
+if (!empty($index_cfg['enabled'])) {
+    $idx_item = new stdClass();
+    $idx_item->is_page      = false;
+    $idx_item->is_index     = true;
+    $idx_item->slug         = 'index';
+    $idx_item->custom_label = $index_cfg['label'];
+    $idx_item->custom_order = intval($index_cfg['order'] ?? 0);
+    $nav_items[] = $idx_item;
+}
+
+if (!empty($all_cfg['enabled'])) {
     $all_item = new stdClass();
     $all_item->is_page      = false;
     $all_item->slug         = 'all';
     $all_item->custom_label = $all_cfg['label'];
-    $all_item->custom_order = intval($all_cfg['order'] ?? 0);
+    $all_item->custom_order = intval($all_cfg['order'] ?? 10);
     $nav_items[] = $all_item;
 }
 
@@ -241,15 +268,23 @@ $swipe_font   = $cb_opts['catalogo_beta_swipe_font_family'] ?? 'Montserrat';
 $swipe_weight = $cb_opts['catalogo_beta_swipe_font_weight'] ?? '400';
 
 $gfonts_map = [
-    'Inter'             => 'Inter:wght@100;200;300;400;500;600;700;800',
-    'Outfit'            => 'Outfit:wght@100;200;300;400;500;600;700;800',
+    'Inter'             => 'Inter:wght@100;200;300;400;500;600;700;800;900',
+    'Outfit'            => 'Outfit:wght@100;200;300;400;500;600;700;800;900',
     'Space Grotesk'     => 'Space+Grotesk:wght@300;400;500;600;700',
-    'Roboto'            => 'Roboto:wght@100;300;400;500;700',
-    'DM Sans'           => 'DM+Sans:wght@100;200;300;400;500;600;700',
+    'Roboto'            => 'Roboto:wght@100;300;400;500;700;900',
+    'DM Sans'           => 'DM+Sans:wght@100;200;300;400;500;600;700;800;900',
     'Plus Jakarta Sans' => 'Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800',
     'Montserrat'        => 'Montserrat:wght@100;200;300;400;500;600;700;800;900',
+    'Cinzel'            => 'Cinzel:wght@400;500;600;700;800;900',
+    'Syne'              => 'Syne:wght@400;500;600;700;800',
+    'Unbounded'         => 'Unbounded:wght@300;400;500;600;700;800;900',
+    'Playfair Display'  => 'Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400',
+    'Bebas Neue'        => 'Bebas+Neue:wght@400',
+    'Manrope'           => 'Manrope:wght@300;400;500;600;700;800',
 ];
-$fonts_to_load = array_unique([$font, $swipe_font]);
+$fonts_to_load = array_filter(array_unique([$font, $swipe_font, $hdr_font_fam]), function($f) {
+    return !empty($f) && $f !== 'inherit';
+});
 $gfont_queries = [];
 foreach ($fonts_to_load as $f) {
     if (isset($gfonts_map[$f])) {
@@ -310,6 +345,10 @@ $gfont_query = implode('&family=', $gfont_queries);
         --cb-header-logo-size-dt: <?php echo esc_attr($hdr_logo_dt); ?>px;
         --cb-header-pills-size-dt: <?php echo esc_attr($hdr_pills_dt); ?>px;
         --cb-header-cart-size-dt: <?php echo esc_attr($hdr_cart_dt); ?>px;
+        --cb-header-font: <?php echo ($hdr_font_fam !== 'inherit') ? "'".esc_attr($hdr_font_fam)."', " : ''; ?>var(--cb-font);
+        --cb-header-fw: <?php echo esc_attr($hdr_font_fw); ?>;
+        --cb-header-tt: <?php echo esc_attr($hdr_font_tt); ?>;
+        --cb-header-ls: <?php echo esc_attr($hdr_font_ls); ?>;
         --cb-img-ratio:   <?php echo esc_attr($img_ratio === 'auto' ? 'auto' : str_replace('/', ' / ', $img_ratio)); ?>;
         --cb-img-fit:     <?php echo esc_attr($img_fit); ?>;
         --cb-img-bg:      <?php echo esc_attr($img_bg); ?>;
@@ -371,7 +410,19 @@ $gfont_query = implode('&family=', $gfont_queries);
         gap: var(--cb-header-gap-mb);
         z-index: 100000;
         position: relative;
+        font-family: var(--cb-header-font);
         transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, height 0.35s ease;
+    }
+
+    #cb-header .cb-cat-pill,
+    #cb-header .cb-logo-text,
+    #cb-header #cb-logo-link,
+    #cb-header .cb-topbar-text,
+    #cb-header #cb-cart {
+        font-family: var(--cb-header-font) !important;
+        font-weight: var(--cb-header-fw);
+        text-transform: var(--cb-header-tt);
+        letter-spacing: var(--cb-header-ls);
     }
 
     /* Desktop Header & Granular Scaling */
@@ -823,28 +874,32 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     @media (min-width: 641px) {
-        /* modern_uppercase (Montserrat) */
+        /* modern_uppercase */
         .cb-btn-style-modern_uppercase .cb-cat-pill {
-            font-family: 'Montserrat', var(--cb-font);
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
-            font-weight: 600;
+            font-family: var(--cb-header-font) !important;
+            text-transform: var(--cb-header-tt, uppercase) !important;
+            letter-spacing: var(--cb-header-ls, 0.12em) !important;
+            font-weight: var(--cb-header-fw, 600) !important;
             font-size: calc((var(--cb-header-pills-size-dt) - 1px) * var(--cb-header-scale, 1));
             padding: 6px 14px;
             border-radius: 4px;
             border: none;
             background: transparent;
+            transition: color 0.25s ease, background 0.25s ease, border-color 0.25s ease;
         }
         .cb-btn-style-modern_uppercase .cb-cat-pill:hover {
-            color: var(--cb-accent);
-            background: transparent;
+            color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent)'; ?> !important;
+            background: <?php echo !empty($hdr_btn_hover_bg) ? esc_attr($hdr_btn_hover_bg) : 'transparent'; ?> !important;
         }
         .cb-btn-style-modern_uppercase .cb-cat-pill.active {
-            border-bottom: 2px solid var(--cb-accent);
-            border-radius: 0;
-            background: transparent;
-            color: var(--cb-accent);
-            padding-bottom: 4px; /* compensate for border */
+            border: none !important;
+            background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'transparent'; ?> !important;
+            color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            <?php if ($hdr_btn_underline): ?>
+            border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            border-radius: 0 !important;
+            padding-bottom: 4px !important;
+            <?php endif; ?>
         }
         
         /* pill_solid */
@@ -853,13 +908,18 @@ $gfont_query = implode('&family=', $gfont_queries);
             background: rgba(255,255,255,0.08);
             border: none;
             padding: 6px 16px;
+            transition: color 0.25s ease, background 0.25s ease;
         }
         .cb-btn-style-pill_solid .cb-cat-pill:hover {
-            background: rgba(255,255,255,0.15);
+            background: <?php echo !empty($hdr_btn_hover_bg) ? esc_attr($hdr_btn_hover_bg) : 'rgba(255,255,255,0.15)'; ?> !important;
+            color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'inherit'; ?> !important;
         }
         .cb-btn-style-pill_solid .cb-cat-pill.active {
-            background: var(--cb-accent);
-            color: #000;
+            background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'var(--cb-accent)'; ?> !important;
+            color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : '#000000'; ?> !important;
+            <?php if ($hdr_btn_underline): ?>
+            border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            <?php endif; ?>
         }
 
         /* outline_accent */
@@ -868,15 +928,20 @@ $gfont_query = implode('&family=', $gfont_queries);
             border: 1px solid rgba(255,255,255,0.2);
             padding: 5px 14px;
             background: transparent;
+            transition: color 0.25s ease, background 0.25s ease, border-color 0.25s ease;
         }
         .cb-btn-style-outline_accent .cb-cat-pill:hover {
-            border-color: rgba(255,255,255,0.5);
-            background: transparent;
+            border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(255,255,255,0.5)'; ?> !important;
+            background: <?php echo !empty($hdr_btn_hover_bg) ? esc_attr($hdr_btn_hover_bg) : 'transparent'; ?> !important;
+            color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'inherit'; ?> !important;
         }
         .cb-btn-style-outline_accent .cb-cat-pill.active {
-            border-color: var(--cb-accent);
-            color: var(--cb-accent);
-            background: rgba(201,168,76, 0.08); /* slight accent tint */
+            border-color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'rgba(201,168,76, 0.08)'; ?> !important;
+            <?php if ($hdr_btn_underline): ?>
+            border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            <?php endif; ?>
         }
 
         /* glass_morphism */
@@ -888,18 +953,124 @@ $gfont_query = implode('&family=', $gfont_queries);
             -webkit-backdrop-filter: blur(8px);
             padding: 6px 16px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: color 0.25s ease, background 0.25s ease, border-color 0.25s ease;
         }
         .cb-btn-style-glass_morphism .cb-cat-pill:hover {
-            background: rgba(255,255,255,0.1);
-            border-color: rgba(255,255,255,0.2);
+            background: <?php echo !empty($hdr_btn_hover_bg) ? esc_attr($hdr_btn_hover_bg) : 'rgba(255,255,255,0.1)'; ?> !important;
+            border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(255,255,255,0.2)'; ?> !important;
+            color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'inherit'; ?> !important;
         }
         .cb-btn-style-glass_morphism .cb-cat-pill.active {
-            background: rgba(255,255,255,0.15);
-            border-color: rgba(255,255,255,0.35);
-            color: #fff;
+            background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'rgba(255,255,255,0.15)'; ?> !important;
+            border-color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'rgba(255,255,255,0.35)'; ?> !important;
+            color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : '#fff'; ?> !important;
             box-shadow: 0 4px 16px rgba(255,255,255,0.05);
+            <?php if ($hdr_btn_underline): ?>
+            border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            <?php endif; ?>
+        }
+
+        /* minimal */
+        .cb-btn-style-minimal .cb-cat-pill:hover {
+            color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent)'; ?> !important;
+            background: <?php echo !empty($hdr_btn_hover_bg) ? esc_attr($hdr_btn_hover_bg) : 'transparent'; ?> !important;
+        }
+        .cb-btn-style-minimal .cb-cat-pill.active {
+            color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'transparent'; ?> !important;
+            <?php if ($hdr_btn_underline): ?>
+            border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent)'; ?> !important;
+            <?php endif; ?>
         }
     }
+
+    /* ─── Efectos Dinámicos de Hover & Activo (Plugin Prontera) ─── */
+    @keyframes cb-btn-pulse-glow {
+        0%, 100% {
+            box-shadow: 0 0 6px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?>;
+            transform: scale(1);
+        }
+        50% {
+            box-shadow: 0 0 20px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?>;
+            transform: scale(1.04);
+        }
+    }
+
+    .cb-cat-pill, #cb-header .cb-cat-pill {
+        transition: all 0.25s cubic-bezier(0.25, 1, 0.5, 1) !important;
+    }
+
+    <?php if (!empty($hdr_btn_hover_eff)): ?>
+    .cb-cat-pill:hover, #cb-header .cb-cat-pill:hover {
+        <?php if (in_array('glow', $hdr_btn_hover_eff, true)): ?>
+        box-shadow: 0 0 16px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
+        text-shadow: 0 0 8px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('zoom', $hdr_btn_hover_eff, true)): ?>
+        transform: scale(1.08) !important;
+        z-index: 5 !important;
+        <?php endif; ?>
+        <?php if (in_array('lift', $hdr_btn_hover_eff, true)): ?>
+        transform: translateY(-3px) !important;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.35) !important;
+        <?php endif; ?>
+        <?php if (in_array('underline', $hdr_btn_hover_eff, true)): ?>
+        border-bottom: 2px solid <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('spacing', $hdr_btn_hover_eff, true)): ?>
+        letter-spacing: 0.12em !important;
+        <?php endif; ?>
+        <?php if (in_array('brightness', $hdr_btn_hover_eff, true)): ?>
+        filter: brightness(1.3) contrast(1.1) !important;
+        <?php endif; ?>
+        <?php if (in_array('pulse', $hdr_btn_hover_eff, true)): ?>
+        animation: cb-btn-pulse-glow 1.5s infinite ease-in-out !important;
+        <?php endif; ?>
+    }
+    <?php endif; ?>
+
+    <?php if (!empty($hdr_btn_active_eff)): ?>
+    .cb-cat-pill.active, #cb-header .cb-cat-pill.active {
+        <?php if (in_array('glow', $hdr_btn_active_eff, true)): ?>
+        box-shadow: 0 0 18px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
+        text-shadow: 0 0 10px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('zoom', $hdr_btn_active_eff, true)): ?>
+        transform: scale(1.06) !important;
+        font-weight: 700 !important;
+        <?php endif; ?>
+        <?php if (in_array('underline', $hdr_btn_active_eff, true)): ?>
+        border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('highlight', $hdr_btn_active_eff, true)): ?>
+        background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        color: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : '#000000'; ?> !important;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.25) !important;
+        <?php endif; ?>
+        <?php if (in_array('border_glow', $hdr_btn_active_eff, true)): ?>
+        border: 1px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        box-shadow: inset 0 0 8px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?>, 0 0 10px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('indicator_dot', $hdr_btn_active_eff, true)): ?>
+        position: relative !important;
+        <?php endif; ?>
+    }
+
+    <?php if (in_array('indicator_dot', $hdr_btn_active_eff, true)): ?>
+    .cb-cat-pill.active::after, #cb-header .cb-cat-pill.active::after {
+        content: '' !important;
+        position: absolute !important;
+        bottom: -4px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 5px !important;
+        height: 5px !important;
+        border-radius: 50% !important;
+        background: <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        box-shadow: 0 0 8px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+    }
+    <?php endif; ?>
+    <?php endif; ?>
 
     .cb-pill-crumb {
         display: inline-flex;
@@ -986,6 +1157,12 @@ $gfont_query = implode('&family=', $gfont_queries);
         height: 100%;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
+    }
+    @media (min-width: 901px) {
+        #cb-checkout-content .kc-mobile-summary,
+        .kc-mobile-summary {
+            display: none !important;
+        }
     }
 
     /* ─── Carrito WooCommerce ────────────────────────────────────────────── */
@@ -2228,19 +2405,61 @@ $gfont_query = implode('&family=', $gfont_queries);
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 700;
         color: #fff;
         margin-bottom: 10px;
     }
+    .cb-pv-select-text {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        color: rgba(255, 255, 255, 0.65);
+        text-transform: uppercase;
+    }
     .cb-pv-size-guide-btn {
-        background: none;
-        border: none;
-        color: var(--cb-accent, #c9a84c);
-        font-size: 12px;
+        background: rgba(201, 168, 76, 0.12);
+        border: 1px solid rgba(201, 168, 76, 0.35);
+        color: #c9a84c;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        padding: 5px 14px;
+        border-radius: 20px;
         cursor: pointer;
-        text-decoration: underline;
-        padding: 0;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+    .cb-pv-size-guide-btn:hover {
+        background: rgba(201, 168, 76, 0.25);
+        border-color: rgba(201, 168, 76, 0.65);
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(201, 168, 76, 0.3);
+    }
+    .cb-pv-size-guide-btn:active {
+        transform: translateY(0);
+    }
+
+    @media (max-width: 767px) {
+        .cb-pv-size-label {
+            justify-content: flex-start;
+            margin-bottom: 10px;
+        }
+        .cb-pv-size-label .cb-pv-select-text {
+            display: none !important;
+        }
+        .cb-pv-size-guide-btn {
+            padding: 6px 16px;
+            font-size: 11.5px;
+            letter-spacing: 0.6px;
+        }
     }
     .cb-pv-size-pills {
         display: flex;
@@ -3832,6 +4051,9 @@ $gfont_query = implode('&family=', $gfont_queries);
             transform: translate(-50%, -50%);
         }
     }
+    <?php if (!$show_category_hud): ?>
+    #cb-cat-hud { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+    <?php endif; ?>
 
     /* ─── Micro-interacción al snap ──────────────────────────────────────── */
     .cb-row.snapping .cb-card {
@@ -4107,9 +4329,311 @@ $gfont_query = implode('&family=', $gfont_queries);
         }
     }
 
-    @keyframes cbSlideFadeUp {
-        from { opacity: 0; transform: translateY(24px); }
-        to { opacity: 1; transform: translateY(0); }
+    /* ─── HTML Size Chart Modal System (Masculino & Ramona) ─────────────── */
+    .koux-sc-overlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(8, 9, 15, 0.88);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        z-index: 999999;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .koux-sc-overlay.koux-sc-visible {
+        display: flex !important;
+    }
+    .koux-sc-modal {
+        position: relative;
+        background: linear-gradient(145deg, #131629 0%, #0d0e19 100%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 20px;
+        padding: 26px;
+        max-width: 640px;
+        width: 100%;
+        color: #fff;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.12);
+        max-height: 90vh;
+        overflow-y: auto;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .koux-sc-close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #fff;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        font-size: 20px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        z-index: 10;
+    }
+    .koux-sc-close:hover {
+        background: rgba(239, 68, 68, 0.85);
+        border-color: rgba(239, 68, 68, 1);
+        transform: scale(1.05);
+    }
+    .koux-sc-top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+    .koux-sc-badge {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        color: #c9a84c;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+    }
+    .koux-sc-title {
+        font-size: 20px;
+        font-weight: 800;
+        margin: 0 0 2px 0;
+        color: #ffffff;
+        line-height: 1.25;
+    }
+    .koux-sc-brand {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        color: rgba(255, 255, 255, 0.45);
+        text-transform: uppercase;
+    }
+    .koux-sc-unit-switch {
+        display: flex;
+        background: rgba(0, 0, 0, 0.4);
+        padding: 3px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .koux-sg-unit-btn {
+        background: transparent;
+        border: none;
+        color: rgba(255, 255, 255, 0.6);
+        padding: 5px 14px;
+        border-radius: 16px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .koux-sg-unit-btn.active {
+        background: linear-gradient(135deg, #c9a84c 0%, #a68432 100%);
+        color: #000;
+        box-shadow: 0 2px 8px rgba(201, 168, 76, 0.3);
+    }
+    .koux-sc-info-note {
+        background: rgba(201, 168, 76, 0.08);
+        border: 1px solid rgba(201, 168, 76, 0.2);
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 12px;
+        color: #e2e8f0;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .koux-sc-tags-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+    }
+    .koux-sc-tag {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #cbd5e1;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    .koux-sc-table-container {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(0, 0, 0, 0.25);
+        margin-bottom: 14px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .koux-size-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 13px;
+    }
+    .koux-size-table th {
+        background: rgba(255, 255, 255, 0.06);
+        color: #94a3b8;
+        font-weight: 700;
+        padding: 12px 10px;
+        text-align: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        white-space: nowrap;
+    }
+    .koux-size-table th.sticky-col {
+        text-align: left;
+        padding-left: 14px;
+        position: sticky;
+        left: 0;
+        background: #14172a;
+        z-index: 3;
+        box-shadow: 2px 0 5px rgba(0,0,0,0.3);
+    }
+    .sc-size-pill {
+        display: inline-block;
+        background: rgba(201, 168, 76, 0.15);
+        color: #c9a84c;
+        border: 1px solid rgba(201, 168, 76, 0.3);
+        padding: 2px 10px;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 12px;
+    }
+    .koux-size-table td {
+        padding: 11px 12px;
+        text-align: center;
+        color: #f1f5f9;
+        font-weight: 600;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        transition: background 0.15s ease;
+        white-space: nowrap;
+    }
+    .koux-size-table td.sticky-col {
+        position: sticky;
+        left: 0;
+        background: #14172a;
+        z-index: 2;
+        text-align: left;
+        padding-left: 14px;
+        color: #cbd5e1;
+        font-weight: 700;
+        box-shadow: 2px 0 5px rgba(0,0,0,0.3);
+    }
+    .koux-size-table tr:hover td {
+        background: rgba(201, 168, 76, 0.1);
+        color: #fff;
+    }
+    .koux-size-table tr:hover td.sticky-col {
+        background: #1c2038;
+        color: #c9a84c;
+    }
+    /* ─── Interactive Vector SVG Diagram & Part Highlighting ─────────────── */
+    .koux-sc-diagram-wrap {
+        background: rgba(10, 14, 26, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        padding: 14px 12px;
+        margin-bottom: 14px;
+        text-align: center;
+    }
+    .koux-sc-svg-diagram {
+        max-width: 100%;
+        height: auto;
+        max-height: 220px;
+        margin: 0 auto;
+        display: block;
+        overflow: visible;
+    }
+    .sc-jacket-base {
+        fill: rgba(30, 35, 60, 0.35);
+        stroke: rgba(255, 255, 255, 0.4);
+        stroke-width: 2px;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .sc-jacket-detail {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.28);
+        stroke-width: 1.5px;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .sc-part-group {
+        cursor: pointer;
+        transition: all 0.25s ease;
+    }
+    .sc-part-group .part-highlight-fill {
+        fill: rgba(239, 68, 68, 0.0);
+        transition: all 0.25s ease;
+    }
+    .sc-part-group .part-highlight-stroke {
+        stroke: rgba(239, 68, 68, 0.5);
+        stroke-width: 2.5px;
+        transition: all 0.25s ease;
+    }
+    .sc-part-group .part-indicator {
+        stroke: #ef4444;
+        transition: all 0.25s ease;
+    }
+    .sc-part-group text {
+        fill: #ef4444;
+        font-weight: 700;
+        transition: all 0.25s ease;
+    }
+    .sc-part-group:hover,
+    .sc-part-group.active {
+        filter: drop-shadow(0 0 8px rgba(255, 51, 68, 0.9)) drop-shadow(0 0 16px rgba(255, 51, 68, 0.6));
+    }
+    .sc-part-group:hover .part-highlight-fill,
+    .sc-part-group.active .part-highlight-fill {
+        fill: rgba(255, 51, 68, 0.3) !important;
+    }
+    .sc-part-group:hover .part-highlight-stroke,
+    .sc-part-group.active .part-highlight-stroke {
+        stroke: #ff3344 !important;
+        stroke-width: 3.5px !important;
+    }
+    .sc-part-group:hover .part-indicator,
+    .sc-part-group.active .part-indicator {
+        stroke: #ffffff !important;
+        stroke-width: 3px !important;
+    }
+    .sc-part-group:hover text,
+    .sc-part-group.active text {
+        fill: #ffffff !important;
+        font-weight: 900 !important;
+        text-shadow: 0 0 8px #ff3344;
+    }
+
+    .koux-sc-tag[data-part] {
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .koux-sc-tag[data-part]:hover,
+    .koux-sc-tag[data-part].active {
+        background: rgba(239, 68, 68, 0.25) !important;
+        border-color: rgba(239, 68, 68, 0.6) !important;
+        color: #ffffff !important;
+        box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        transform: translateY(-1px);
+    }
+
+    .koux-size-table tr[data-part] {
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .koux-size-table tr[data-part].active td {
+        background: rgba(239, 68, 68, 0.18) !important;
+        color: #ffffff !important;
+    }
+    .koux-size-table tr[data-part].active td.sticky-col {
+        background: #2a1520 !important;
+        color: #ff5566 !important;
     }
     </style>
 </head>
@@ -4162,7 +4686,12 @@ $gfont_query = implode('&family=', $gfont_queries);
                         data-slug="<?php echo esc_attr($item->slug); ?>"
                         data-is-page="1"
                         data-page-url="<?php echo esc_url($item->url); ?>">
-                    📄 <?php echo esc_html($item->custom_label); ?>
+                    <?php echo esc_html($item->custom_label); ?>
+                </button>
+            <?php elseif (!empty($item->is_index)): ?>
+                <button class="cb-cat-pill cb-index-pill<?php echo $active_class; ?>" 
+                        data-slug="index">
+                    <?php echo esc_html($item->custom_label); ?>
                 </button>
             <?php else: ?>
                 <button class="cb-cat-pill<?php echo $active_class; ?>" 
@@ -4175,18 +4704,55 @@ $gfont_query = implode('&family=', $gfont_queries);
         <?php endif; ?>
 
         <?php
-        $cart_url   = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
-        $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+        $cart_btn_enabled = !isset($cb_opts['catalogo_beta_cart_button_enabled']) || !empty($cb_opts['catalogo_beta_cart_button_enabled']);
+        $cart_btn_action  = $cb_opts['catalogo_beta_cart_button_action'] ?? 'cart';
+        $cart_btn_display = $cb_opts['catalogo_beta_cart_button_display_mode'] ?? 'icon_only';
+        $cart_btn_label   = $cb_opts['catalogo_beta_cart_button_label'] ?? 'Carrito';
+        $cart_btn_url     = $cb_opts['catalogo_beta_cart_button_url'] ?? '';
+
+        if ($cart_btn_enabled):
+            $cart_url   = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
+            $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
+            
+            $href_val = 'javascript:void(0);';
+            $extra_attrs = ' data-action="' . esc_attr($cart_btn_action) . '"';
+            $btn_title = 'Ver Carrito de Compras';
+
+            if ($cart_btn_action === 'cart') {
+                $href_val = esc_url($cart_url);
+            } else if ($cart_btn_action === 'page') {
+                $target_page = !empty($cart_btn_url) ? esc_url($cart_btn_url) : home_url('/contacto/');
+                $extra_attrs .= ' data-page-url="' . esc_attr($target_page) . '" data-label="' . esc_attr($cart_btn_label) . '"';
+                $btn_title = esc_attr($cart_btn_label);
+            } else if ($cart_btn_action === 'link') {
+                $href_val = !empty($cart_btn_url) ? esc_url($cart_btn_url) : home_url('/contacto/');
+                $extra_attrs .= ' target="_blank" rel="noopener"';
+                $btn_title = esc_attr($cart_btn_label);
+            }
         ?>
-        <a id="cb-cart" href="<?php echo esc_url($cart_url); ?>" title="Ver Carrito de Compras">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-            </svg>
-            <?php if ($cart_count > 0): ?>
+        <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?>">
+            <?php if ($cart_btn_display === 'icon_only' || $cart_btn_display === 'icon_text'): ?>
+                <?php if ($cart_btn_action === 'cart'): ?>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                    </svg>
+                <?php else: ?>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($cart_btn_display === 'text_only' || $cart_btn_display === 'icon_text'): ?>
+                <span class="cb-cart-label" style="font-size:12px; font-weight:600; text-transform:var(--cb-header-tt, uppercase); <?php echo $cart_btn_display === 'icon_text' ? 'margin-left:5px;' : ''; ?>"><?php echo esc_html($cart_btn_label); ?></span>
+            <?php endif; ?>
+
+            <?php if ($cart_btn_action === 'cart' && $cart_count > 0): ?>
                 <span class="cb-cart-badge"><?php echo esc_html($cart_count); ?></span>
             <?php endif; ?>
         </a>
+        <?php endif; ?>
     </header>
 
     <?php if (($home_mode ?? 'native') === 'native'): ?>
@@ -4515,7 +5081,9 @@ $gfont_query = implode('&family=', $gfont_queries);
         toastTimer = setTimeout(function() { toast.classList.remove('show'); }, 2200);
     }
 
+    var SHOW_CAT_HUD = <?php echo $show_category_hud ? 'true' : 'false'; ?>;
     function showCategoryHUD(name) {
+        if (!SHOW_CAT_HUD) return;
         var hud = document.getElementById('cb-cat-hud');
         if (!hud) return;
         hud.textContent = name;
@@ -4898,6 +5466,13 @@ $gfont_query = implode('&family=', $gfont_queries);
         catPills.forEach(function(p) { p.classList.remove('active'); });
         pillEl.classList.add('active');
         pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+        if (pillEl.dataset.isPage === '1') {
+            if (typeof openSidePage === 'function') openSidePage(pillEl.dataset.pageUrl);
+            showCategoryHUD(pillEl.textContent.trim());
+            updateEdgeArrows();
+            return;
+        }
 
         state.currentCategory = slug;
         state.page = 1;
@@ -6051,9 +6626,9 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (data.is_variable && data.attributes && data.attributes.length > 0) {
             data.attributes.forEach(function(attr) {
                 attributesHtml += '<div class="cb-pv-size-section">';
-                attributesHtml += '<div class="cb-pv-size-label"><span>SELECCIONAR ' + attr.name.toUpperCase() + ':</span>';
+                attributesHtml += '<div class="cb-pv-size-label"><span class="cb-pv-select-text">SELECCIONAR ' + attr.name.toUpperCase() + ':</span>';
                 if (data.size_chart_url) {
-                    attributesHtml += '<button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">📏 Guía de Talles</button>';
+                    attributesHtml += '<button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">Guía de Talles</button>';
                 }
                 attributesHtml += '</div>';
                 attributesHtml += '<div class="cb-pv-size-pills">';
@@ -6083,7 +6658,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                 attributesHtml += '</div></div>';
             });
         } else if (data.size_chart_url) {
-            attributesHtml += '<div class="cb-pv-size-section"><button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">📏 Guía de Medidas</button></div>';
+            attributesHtml += '<div class="cb-pv-size-section"><div class="cb-pv-size-label"><button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">Guía de Talles</button></div></div>';
         }
 
         var html = '' +
@@ -6165,7 +6740,329 @@ $gfont_query = implode('&family=', $gfont_queries);
         content.style.display = 'block';
 
         bindProductViewEvents(data);
-    }
+    };
+
+    window.getSizeChartPresetHTML = function(type) {
+        var str = String(type || '').toLowerCase();
+        var isRamona = (str.indexOf('ramona') !== -1 || str.indexOf('femenin') !== -1 || str.indexOf('mujer') !== -1);
+        
+        var title = isRamona ? 'Tabla de Talles — Modelo Ramona' : 'Tabla de Talles — Masculino';
+        var brand = 'KOUX CUEROS';
+
+        var rowsHtml = '';
+        if (isRamona) {
+            rowsHtml = '' +
+                '<tr data-part="mangas">' +
+                    '<td class="sticky-col">Mangas</td>' +
+                    '<td data-cm="60" data-in="23.6">60</td>' +
+                    '<td data-cm="61" data-in="24.0">61</td>' +
+                    '<td data-cm="62" data-in="24.4">62</td>' +
+                    '<td data-cm="63" data-in="24.8">63</td>' +
+                    '<td data-cm="64" data-in="25.2">64</td>' +
+                '</tr>' +
+                '<tr data-part="espalda">' +
+                    '<td class="sticky-col">Espalda</td>' +
+                    '<td data-cm="34" data-in="13.4">34</td>' +
+                    '<td data-cm="36" data-in="14.2">36</td>' +
+                    '<td data-cm="38" data-in="15.0">38</td>' +
+                    '<td data-cm="40" data-in="15.7">40</td>' +
+                    '<td data-cm="42" data-in="16.5">42</td>' +
+                '</tr>' +
+                '<tr data-part="cadera">' +
+                    '<td class="sticky-col">Cont. Cadera</td>' +
+                    '<td data-cm="84" data-in="33.1">84</td>' +
+                    '<td data-cm="88" data-in="34.6">88</td>' +
+                    '<td data-cm="95" data-in="37.4">95</td>' +
+                    '<td data-cm="102" data-in="40.2">102</td>' +
+                    '<td data-cm="112" data-in="44.1">112</td>' +
+                '</tr>' +
+                '<tr data-part="cintura">' +
+                    '<td class="sticky-col">Cont. Cintura</td>' +
+                    '<td data-cm="80-82" data-in="31.5-32.3">80-82</td>' +
+                    '<td data-cm="84-88" data-in="33.1-34.6">84-88</td>' +
+                    '<td data-cm="89-91" data-in="35.0-35.8">89-91</td>' +
+                    '<td data-cm="93-95" data-in="36.6-37.4">93-95</td>' +
+                    '<td data-cm="104-106" data-in="40.9-41.7">104-106</td>' +
+                '</tr>' +
+                '<tr data-part="busto">' +
+                    '<td class="sticky-col">Cont. Busto</td>' +
+                    '<td data-cm="90-92" data-in="35.4-36.2">90-92</td>' +
+                    '<td data-cm="98-100" data-in="38.6-39.4">98-100</td>' +
+                    '<td data-cm="102-104" data-in="40.2-40.9">102-104</td>' +
+                    '<td data-cm="104-106" data-in="40.9-41.7">104-106</td>' +
+                    '<td data-cm="112-114" data-in="44.1-44.9">112-114</td>' +
+                '</tr>' +
+                '<tr data-part="prenda">' +
+                    '<td class="sticky-col">Largo de prenda</td>' +
+                    '<td data-cm="55" data-in="21.7">55</td>' +
+                    '<td data-cm="56" data-in="22.0">56</td>' +
+                    '<td data-cm="58" data-in="22.8">58</td>' +
+                    '<td data-cm="59" data-in="23.2">59</td>' +
+                    '<td data-cm="60" data-in="23.6">60</td>' +
+                '</tr>';
+        } else {
+            rowsHtml = '' +
+                '<tr data-part="mangas">' +
+                    '<td class="sticky-col">Mangas</td>' +
+                    '<td data-cm="66" data-in="26.0">66</td>' +
+                    '<td data-cm="67" data-in="26.4">67</td>' +
+                    '<td data-cm="68" data-in="26.8">68</td>' +
+                    '<td data-cm="69" data-in="27.2">69</td>' +
+                    '<td data-cm="70" data-in="27.6">70</td>' +
+                '</tr>' +
+                '<tr data-part="espalda">' +
+                    '<td class="sticky-col">Espalda</td>' +
+                    '<td data-cm="44" data-in="17.3">44</td>' +
+                    '<td data-cm="46" data-in="18.1">46</td>' +
+                    '<td data-cm="48" data-in="18.9">48</td>' +
+                    '<td data-cm="50" data-in="19.7">50</td>' +
+                    '<td data-cm="50" data-in="19.7">50</td>' +
+                '</tr>' +
+                '<tr data-part="cadera">' +
+                    '<td class="sticky-col">Cont. Cadera</td>' +
+                    '<td data-cm="96" data-in="37.8">96</td>' +
+                    '<td data-cm="100" data-in="39.4">100</td>' +
+                    '<td data-cm="104" data-in="40.9">104</td>' +
+                    '<td data-cm="110" data-in="43.3">110</td>' +
+                    '<td data-cm="117" data-in="46.1">117</td>' +
+                '</tr>' +
+                '<tr data-part="hombros">' +
+                    '<td class="sticky-col">Hombros</td>' +
+                    '<td data-cm="14" data-in="5.5">14</td>' +
+                    '<td data-cm="15" data-in="5.9">15</td>' +
+                    '<td data-cm="16" data-in="6.3">16</td>' +
+                    '<td data-cm="17" data-in="6.7">17</td>' +
+                    '<td data-cm="17" data-in="6.7">17</td>' +
+                '</tr>' +
+                '<tr data-part="prenda">' +
+                    '<td class="sticky-col">Largo de prenda</td>' +
+                    '<td data-cm="66" data-in="26.0">66</td>' +
+                    '<td data-cm="66" data-in="26.0">66</td>' +
+                    '<td data-cm="67" data-in="26.4">67</td>' +
+                    '<td data-cm="68" data-in="26.8">68</td>' +
+                    '<td data-cm="68" data-in="26.8">68</td>' +
+                '</tr>';
+        }
+
+        var tagsHtml = isRamona ?
+            '<span class="koux-sc-tag" data-part="busto">Contorno Busto</span>' +
+            '<span class="koux-sc-tag" data-part="cintura">Cont. Cintura</span>' +
+            '<span class="koux-sc-tag" data-part="cadera">Cont. Cadera</span>' +
+            '<span class="koux-sc-tag" data-part="espalda">Espalda</span>' +
+            '<span class="koux-sc-tag" data-part="mangas">Largo Manga</span>' +
+            '<span class="koux-sc-tag" data-part="prenda">Largo Prenda</span>'
+            :
+            '<span class="koux-sc-tag" data-part="hombros">Hombros</span>' +
+            '<span class="koux-sc-tag" data-part="espalda">Espalda</span>' +
+            '<span class="koux-sc-tag" data-part="mangas">Largo Mangas</span>' +
+            '<span class="koux-sc-tag" data-part="prenda">Largo Prenda</span>' +
+            '<span class="koux-sc-tag" data-part="cadera">Cont. Cadera</span>';
+
+        var diagramHtml = isRamona ?
+            '<div class="koux-sc-diagram-wrap">' +
+                '<svg class="koux-sc-svg-diagram" viewBox="0 0 450 300" xmlns="http://www.w3.org/2000/svg">' +
+                    '<!-- VISTA FRONTAL (Femenino - Modelo Ramona) -->' +
+                    '<g transform="translate(10, 0)">' +
+                        '<!-- Cuello Mao y Botón -->' +
+                        '<path class="sc-jacket-base" d="M70 36 C80 26, 110 26, 120 36 L118 52 C103 46, 87 46, 72 52 Z" />' +
+                        '<circle cx="102" cy="42" r="2.5" fill="#ffffff" stroke="none" />' +
+                        '<!-- Cierre Central -->' +
+                        '<line class="sc-jacket-detail" x1="95" y1="52" x2="95" y2="248" stroke-width="2" />' +
+                        '<!-- Bolsillos Pecho y Manos -->' +
+                        '<line class="sc-jacket-detail" x1="58" y1="105" x2="82" y2="105" stroke-width="2" />' +
+                        '<line class="sc-jacket-detail" x1="108" y1="105" x2="132" y2="105" stroke-width="2" />' +
+                        '<line class="sc-jacket-detail" x1="68" y1="175" x2="68" y2="225" stroke-width="2" />' +
+                        '<line class="sc-jacket-detail" x1="122" y1="175" x2="122" y2="225" stroke-width="2" />' +
+                        '<!-- Cuerpo Entallado -->' +
+                        '<path class="sc-jacket-base" d="M60 115 C72 155, 72 175, 58 248 L132 248 C118 175, 118 155, 130 115 Z" />' +
+
+                        '<!-- 1. BUSTO -->' +
+                        '<g class="sc-part-group" data-part="busto">' +
+                            '<path class="part-highlight-fill" d="M60 115 C70 95, 120 95, 130 115 C118 140, 72 140, 60 115 Z" />' +
+                            '<path class="part-highlight-stroke" d="M58 108 Q95 122 132 108" fill="none" stroke="#ef4444" stroke-width="3" />' +
+                            '<text x="95" y="98" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Contorno Busto</text>' +
+                        '</g>' +
+
+                        '<!-- 2. CINTURA -->' +
+                        '<g class="sc-part-group" data-part="cintura">' +
+                            '<path class="part-highlight-fill" d="M68 155 C74 148, 116 148, 122 155 C122 178, 68 178, 68 155 Z" />' +
+                            '<path class="part-highlight-stroke" d="M68 165 Q95 175 122 165" fill="none" stroke="#ef4444" stroke-width="3" />' +
+                            '<text x="95" y="160" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Cont. Cintura</text>' +
+                        '</g>' +
+
+                        '<!-- 3. CADERA -->' +
+                        '<g class="sc-part-group" data-part="cadera">' +
+                            '<path class="part-highlight-fill" d="M58 230 L58 248 L132 248 L132 230 Z" />' +
+                            '<path class="part-highlight-stroke" d="M58 248 Q95 258 132 248" fill="none" stroke="#ef4444" stroke-width="3" />' +
+                            '<text x="95" y="270" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Cont. Cadera</text>' +
+                        '</g>' +
+
+                        '<!-- 4. MANGAS (Front View) -->' +
+                        '<g class="sc-part-group" data-part="mangas">' +
+                            '<path class="part-highlight-fill part-highlight-stroke" d="M42 75 L10 235 L38 238 L60 115 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<path class="part-highlight-stroke" d="M26 150 L20 236" stroke="#ef4444" stroke-width="1.5" fill="none" />' +
+                            '<line class="part-highlight-stroke" x1="12" y1="220" x2="36" y2="223" stroke="#ef4444" stroke-width="2" />' +
+                            '<path class="part-highlight-fill part-highlight-stroke" d="M148 75 L180 235 L152 238 L130 115 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<path class="part-highlight-stroke" d="M164 150 L170 236" stroke="#ef4444" stroke-width="1.5" fill="none" />' +
+                            '<line class="part-highlight-stroke" x1="178" y1="220" x2="154" y2="223" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="188" y1="75" x2="198" y2="235" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="202" y="160" fill="#ef4444" font-size="10" font-weight="700">Largo Manga</text>' +
+                        '</g>' +
+                    '</g>' +
+
+                    '<!-- VISTA TRASERA (Femenino - Modelo Ramona) -->' +
+                    '<g transform="translate(240, 0)">' +
+                        '<!-- Cuello Espalda -->' +
+                        '<path class="sc-jacket-base" d="M70 36 C80 28, 110 28, 120 36 L118 50 C103 45, 87 45, 72 50 Z" />' +
+                        '<!-- Canesú Espalda -->' +
+                        '<path class="sc-jacket-detail" d="M42 75 C60 62, 130 62, 148 75" stroke-width="2" />' +
+                        '<!-- Pinzas Espalda -->' +
+                        '<path class="sc-jacket-detail" d="M78 115 C83 160, 83 180, 78 248 M112 115 C107 160, 107 180, 112 248" stroke-width="1.5" />' +
+                        '<!-- Silueta Espalda Entallada -->' +
+                        '<path class="sc-jacket-base" d="M60 115 C72 155, 72 175, 58 248 L132 248 C118 175, 118 155, 130 115 Z" />' +
+
+                        '<!-- 5. ESPALDA -->' +
+                        '<g class="sc-part-group" data-part="espalda">' +
+                            '<path class="part-highlight-fill" d="M42 75 L60 115 L130 115 L148 75 Z" />' +
+                            '<line class="part-highlight-stroke" x1="42" y1="75" x2="148" y2="75" stroke="#ef4444" stroke-width="3" />' +
+                            '<line class="part-indicator" x1="42" y1="68" x2="42" y2="82" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="148" y1="68" x2="148" y2="82" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="95" y="64" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Espalda</text>' +
+                        '</g>' +
+
+                        '<!-- 6. LARGO PRENDA -->' +
+                        '<g class="sc-part-group" data-part="prenda">' +
+                            '<line class="part-highlight-stroke part-indicator" x1="95" y1="36" x2="95" y2="248" stroke="#ef4444" stroke-width="3" />' +
+                            '<line class="part-indicator" x1="85" y1="36" x2="105" y2="36" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="85" y1="248" x2="105" y2="248" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="105" y="145" fill="#ef4444" font-size="10" font-weight="700">Largo Prenda</text>' +
+                        '</g>' +
+
+                        '<!-- Mangas Espalda -->' +
+                        '<path class="sc-jacket-base" d="M42 75 L10 235 L38 238 L60 115 Z M148 75 L180 235 L152 238 L130 115 Z" opacity="0.5" />' +
+                    '</g>' +
+                '</svg>' +
+            '</div>'
+            :
+            '<div class="koux-sc-diagram-wrap">' +
+                '<svg class="koux-sc-svg-diagram" viewBox="0 0 360 300" xmlns="http://www.w3.org/2000/svg">' +
+                    '<g transform="translate(10, 0)">' +
+                        '<!-- Non-interactive Base Garment Outline & Details (Jacket from uploaded PNG) -->' +
+                        '<!-- Stand-up Collar -->' +
+                        '<path class="sc-jacket-base" d="M145 36 C157 24, 193 24, 205 36 L202 54 C185 47, 165 47, 148 54 Z" />' +
+                        '<circle cx="184" cy="42" r="3" fill="#ffffff" stroke="none" />' +
+                        '<!-- Center Zipper -->' +
+                        '<line class="sc-jacket-detail" x1="175" y1="54" x2="175" y2="255" stroke-width="2" />' +
+                        '<!-- Chest Pockets -->' +
+                        '<line class="sc-jacket-detail" x1="126" y1="110" x2="158" y2="110" stroke-width="2.5" />' +
+                        '<line class="sc-jacket-detail" x1="192" y1="110" x2="224" y2="110" stroke-width="2.5" />' +
+                        '<!-- Hand Pockets -->' +
+                        '<line class="sc-jacket-detail" x1="134" y1="180" x2="134" y2="235" stroke-width="2.5" />' +
+                        '<line class="sc-jacket-detail" x1="216" y1="180" x2="216" y2="235" stroke-width="2.5" />' +
+                        '<!-- Body Silhouette -->' +
+                        '<path class="sc-jacket-base" d="M122 120 L120 255 L230 255 L228 120 Z" />' +
+
+                        '<!-- 1. HOMBROS / ESPALDA -->' +
+                        '<g class="sc-part-group" data-part="hombros">' +
+                            '<path class="part-highlight-fill" d="M148 54 C130 68, 108 76, 92 82 L122 120 L228 120 L258 82 C242 76, 220 68, 202 54 Z" />' +
+                            '<path class="part-highlight-stroke" d="M148 54 C130 68, 108 76, 92 82 M202 54 C220 68, 242 76, 258 82" fill="none" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<line class="part-indicator" x1="92" y1="72" x2="258" y2="72" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,3" />' +
+                            '<circle cx="92" cy="72" r="3" fill="#ef4444" />' +
+                            '<circle cx="258" cy="72" r="3" fill="#ef4444" />' +
+                            '<text x="175" y="66" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Hombros / Espalda</text>' +
+                        '</g>' +
+
+                        '<!-- 2. ESPALDA ALTERNATIVA (Línea de ancho de espalda) -->' +
+                        '<g class="sc-part-group" data-part="espalda">' +
+                            '<path class="part-highlight-fill" d="M122 120 L92 82 L258 82 L228 120 Z" />' +
+                            '<line class="part-highlight-stroke" x1="122" y1="120" x2="228" y2="120" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<line class="part-indicator" x1="122" y1="114" x2="122" y2="126" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="228" y1="114" x2="228" y2="126" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="175" y="116" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Espalda</text>' +
+                        '</g>' +
+
+                        '<!-- 3. MANGAS (Izquierda y Derecha) -->' +
+                        '<g class="sc-part-group" data-part="mangas">' +
+                            '<!-- Left Sleeve -->' +
+                            '<path class="part-highlight-fill part-highlight-stroke" d="M92 82 L42 242 L74 245 L122 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<path class="part-highlight-stroke" d="M66 160 L58 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
+                            '<line class="part-highlight-stroke" x1="44" y1="225" x2="72" y2="228" stroke="#ef4444" stroke-width="2" />' +
+                            '<!-- Right Sleeve -->' +
+                            '<path class="part-highlight-fill part-highlight-stroke" d="M258 82 L308 242 L276 245 L228 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<path class="part-highlight-stroke" d="M284 160 L292 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
+                            '<line class="part-highlight-stroke" x1="306" y1="225" x2="278" y2="228" stroke="#ef4444" stroke-width="2" />' +
+                            '<!-- Dimension Indicator -->' +
+                            '<path class="part-indicator" d="M315 82 L325 242" stroke="#ef4444" stroke-width="2" fill="none" />' +
+                            '<line class="part-indicator" x1="308" y1="82" x2="320" y2="82" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="318" y1="242" x2="330" y2="242" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="332" y="162" fill="#ef4444" font-size="10" font-weight="700">Largo Mangas</text>' +
+                        '</g>' +
+
+                        '<!-- 4. LARGO PRENDA -->' +
+                        '<g class="sc-part-group" data-part="prenda">' +
+                            '<line class="part-highlight-stroke part-indicator" x1="175" y1="36" x2="175" y2="255" stroke="#ef4444" stroke-width="3" />' +
+                            '<line class="part-indicator" x1="165" y1="36" x2="185" y2="36" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="165" y1="255" x2="185" y2="255" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="186" y="150" fill="#ef4444" font-size="10" font-weight="700">Largo Prenda</text>' +
+                        '</g>' +
+
+                        '<!-- 5. CONTORNO CADERA -->' +
+                        '<g class="sc-part-group" data-part="cadera">' +
+                            '<path class="part-highlight-fill part-highlight-stroke" d="M120 232 L120 255 L230 255 L230 232 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                            '<line class="part-indicator" x1="120" y1="266" x2="230" y2="266" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="120" y1="260" x2="120" y2="272" stroke="#ef4444" stroke-width="2" />' +
+                            '<line class="part-indicator" x1="230" y1="260" x2="230" y2="272" stroke="#ef4444" stroke-width="2" />' +
+                            '<text x="175" y="282" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Contorno Cadera</text>' +
+                        '</g>' +
+                    '</g>' +
+                '</svg>' +
+            '</div>';
+
+        return '' +
+            '<div class="koux-sc-wrapper">' +
+                '<div class="koux-sc-top-bar">' +
+                    '<div>' +
+                        '<div class="koux-sc-badge">GUÍA DE TALLES</div>' +
+                        '<h3 class="koux-sc-title">' + title + '</h3>' +
+                        '<div class="koux-sc-brand">' + brand + '</div>' +
+                    '</div>' +
+                    '<div class="koux-sc-unit-switch">' +
+                        '<button type="button" class="koux-sg-unit-btn active" data-unit="cm">CM</button>' +
+                        '<button type="button" class="koux-sg-unit-btn" data-unit="in">IN</button>' +
+                    '</div>' +
+                '</div>' +
+                
+                '<div class="koux-sc-info-note">' +
+                    '<span class="koux-sc-icon">📏</span> Todos los valores se encuentran expresados en <strong class="koux-sc-unit-label">centímetros (cm)</strong>' +
+                '</div>' +
+
+                diagramHtml +
+
+                '<div class="koux-sc-tags-bar">' + tagsHtml + '</div>' +
+
+                '<div class="koux-sc-table-container">' +
+                    '<table class="koux-size-table" data-current-unit="cm">' +
+                        '<thead>' +
+                            '<tr>' +
+                                '<th class="sticky-col">MEDIDA</th>' +
+                                '<th><span class="sc-size-pill">S</span></th>' +
+                                '<th><span class="sc-size-pill">M</span></th>' +
+                                '<th><span class="sc-size-pill">L</span></th>' +
+                                '<th><span class="sc-size-pill">XL</span></th>' +
+                                '<th><span class="sc-size-pill">XXL</span></th>' +
+                            '</tr>' +
+                        '</thead>' +
+                        '<tbody>' +
+                            rowsHtml +
+                        '</tbody>' +
+                    '</table>' +
+                '</div>' +
+
+                '<div class="koux-sc-footnote">' +
+                    '💡 Compare estos valores con una prenda, no con su cuerpo' +
+                '</div>' +
+            '</div>';
+    };
 
     window.openSizeChartModal = function(urlOrHtml) {
         var overlay = document.getElementById('koux-size-chart-overlay');
@@ -6174,8 +7071,8 @@ $gfont_query = implode('&family=', $gfont_queries);
             overlay.id = 'koux-size-chart-overlay';
             overlay.className = 'koux-sc-overlay';
             overlay.setAttribute('role', 'dialog');
-            overlay.innerHTML = '<div class="koux-sc-modal" style="background:rgba(14,14,14,0.92); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid rgba(255,255,255,0.12); border-radius:16px; padding:24px; max-width:550px; width:90%; color:#fff; position:relative; box-shadow:0 20px 50px rgba(0,0,0,0.8);">' +
-                '<button type="button" class="koux-sc-close" style="position:absolute; top:12px; right:12px; background:rgba(255,255,255,0.1); border:none; color:#fff; width:30px; height:30px; border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>' +
+            overlay.innerHTML = '<div class="koux-sc-modal">' +
+                '<button type="button" class="koux-sc-close" aria-label="Cerrar">&times;</button>' +
                 '<div id="koux-sc-body"></div>' +
             '</div>';
             document.body.appendChild(overlay);
@@ -6190,12 +7087,19 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         var body = overlay.querySelector('#koux-sc-body');
         if (body) {
-            if (urlOrHtml && (urlOrHtml.startsWith('http') || urlOrHtml.startsWith('/'))) {
-                body.innerHTML = '<img src="' + urlOrHtml + '" alt="Tabla de Talles" style="max-width:100%; border-radius:8px; display:block; margin:0 auto;">';
-            } else if (urlOrHtml) {
-                body.innerHTML = urlOrHtml;
+            var inputStr = String(urlOrHtml || '').trim();
+            var lowerStr = inputStr.toLowerCase();
+
+            if (lowerStr === 'html_masculino' || lowerStr === 'masculino' || lowerStr === 'hombre' || lowerStr.indexOf('tabladetallesmasculina') !== -1) {
+                body.innerHTML = window.getSizeChartPresetHTML('html_masculino');
+            } else if (lowerStr === 'html_ramona' || lowerStr === 'ramona' || lowerStr === 'femenino' || lowerStr === 'mujer' || lowerStr.indexOf('tabladetallesramona') !== -1) {
+                body.innerHTML = window.getSizeChartPresetHTML('html_ramona');
+            } else if (inputStr.startsWith('http://') || inputStr.startsWith('https://') || inputStr.startsWith('/')) {
+                body.innerHTML = '<img src="' + inputStr + '" alt="Tabla de Talles" style="max-width:100%; border-radius:12px; display:block; margin:0 auto; box-shadow:0 10px 30px rgba(0,0,0,0.5);">';
+            } else if (inputStr) {
+                body.innerHTML = inputStr;
             } else {
-                body.innerHTML = '<p style="text-align:center; opacity:0.7;">No hay tabla de talles disponible.</p>';
+                body.innerHTML = window.getSizeChartPresetHTML('html_masculino');
             }
         }
 
@@ -6207,12 +7111,13 @@ $gfont_query = implode('&family=', $gfont_queries);
                 var unit = this.dataset.unit;
                 overlay.querySelectorAll('.koux-sg-unit-btn').forEach(function(b) {
                     b.classList.remove('active');
-                    b.style.background = 'transparent';
-                    b.style.color = '#fff';
                 });
                 this.classList.add('active');
-                this.style.background = '#c9a84c';
-                this.style.color = '#000';
+
+                var label = overlay.querySelector('.koux-sc-unit-label');
+                if (label) {
+                    label.textContent = (unit === 'in') ? 'pulgadas (in)' : 'centímetros (cm)';
+                }
 
                 var table = overlay.querySelector('.koux-size-table');
                 if (table) {
@@ -6223,6 +7128,36 @@ $gfont_query = implode('&family=', $gfont_queries);
                 }
             });
         });
+
+        // Bidirectional Measurement Part Highlighting (SVG Diagram <-> Table <-> Tags)
+        (function bindPartEvents() {
+            var partGroups = overlay.querySelectorAll('.sc-part-group');
+            var tags = overlay.querySelectorAll('.koux-sc-tag[data-part]');
+            var rows = overlay.querySelectorAll('.koux-size-table tr[data-part]');
+
+            function setHighlight(part) {
+                if (!part) return;
+                partGroups.forEach(function(el) { el.classList.toggle('active', el.dataset.part === part); });
+                tags.forEach(function(el) { el.classList.toggle('active', el.dataset.part === part); });
+                rows.forEach(function(el) { el.classList.toggle('active', el.dataset.part === part); });
+            }
+
+            function clearHighlight() {
+                partGroups.forEach(function(el) { el.classList.remove('active'); });
+                tags.forEach(function(el) { el.classList.remove('active'); });
+                rows.forEach(function(el) { el.classList.remove('active'); });
+            }
+
+            [partGroups, tags, rows].forEach(function(list) {
+                list.forEach(function(item) {
+                    var p = item.dataset.part;
+                    item.addEventListener('mouseenter', function() { setHighlight(p); });
+                    item.addEventListener('mouseleave', clearHighlight);
+                    item.addEventListener('click', function() { setHighlight(p); });
+                    item.addEventListener('touchstart', function() { setHighlight(p); }, {passive: true});
+                });
+            });
+        })();
     };
 
     window.openImageZoom = function(src, srcset) {
@@ -6926,8 +7861,17 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         if (cartBtn) {
             cartBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                openSideCart();
+                var action = this.dataset.action || 'cart';
+                if (action === 'cart') {
+                    e.preventDefault();
+                    openSideCart();
+                } else if (action === 'page') {
+                    e.preventDefault();
+                    var pageUrl = this.dataset.pageUrl || HOME_URL;
+                    var label = this.dataset.label || '';
+                    if (typeof openSidePage === 'function') openSidePage(pageUrl);
+                    if (label && typeof showCategoryHUD === 'function') showCategoryHUD(label);
+                }
             });
         }
 

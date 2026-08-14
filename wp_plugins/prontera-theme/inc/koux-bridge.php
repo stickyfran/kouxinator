@@ -200,7 +200,8 @@ function prontera_render_koux_header() {
 
     // Detectar item activo
     $current_page_id = is_page() ? get_the_ID() : 0;
-    $current_cat     = is_product_category() ? get_queried_object_slug() : '';
+    $qo              = get_queried_object();
+    $current_cat     = (is_product_category() && $qo && isset($qo->slug)) ? $qo->slug : '';
 
     // ─── Logo ───
     $is_home = (is_front_page() || is_home());

@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Koux Flexible Link
+ * Plugin Name: Koux Flexible Link v1
  * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI) + Tabla de Talles por categoría.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Koux Argentina
  *
  * Funcionalidades:
@@ -34,6 +34,8 @@ require_once __DIR__ . '/includes/class-prompt-generator.php';
 require_once __DIR__ . '/includes/class-uruguay.php';
 
 class KouxFlexible_WC_Integration {
+    const VERSION       = '1.0.0';
+    const VERSION_TAG   = 'v1';
     const OPT_GROUP     = 'koux_wc_sync';
     const OPT_KEY       = 'koux_wc_sync_options';
     const SPA_OPT_GROUP = 'prontera_spa';
@@ -257,8 +259,8 @@ class KouxFlexible_WC_Integration {
     public static function admin_menu() {
         // 🏢 Koux Flexible (Sincronización & Negocio)
         add_menu_page(
-            'Koux Flexible Sync',
-            'Koux Flexible',
+            'Koux Flexible Sync v1',
+            'Koux Flexible v1',
             'manage_woocommerce',
             'koux-flexible-sync',
             [__CLASS__, 'render_page'],
@@ -474,9 +476,15 @@ class KouxFlexible_WC_Integration {
         if (is_array($raw_urls)) {
             foreach ($raw_urls as $cat_id => $url) {
                 $cat_id = intval($cat_id);
-                $clean_url = esc_url_raw(trim($url));
-                if ($cat_id > 0 && !empty($clean_url)) {
-                    $clean['size_chart_urls'][$cat_id] = $clean_url;
+                $val = trim($url);
+                if ($cat_id > 0 && !empty($val)) {
+                    if (in_array($val, ['html_masculino', 'html_ramona', 'masculino', 'ramona', 'femenino', 'none'], true)) {
+                        $clean['size_chart_urls'][$cat_id] = $val;
+                    } elseif (strpos($val, '<') !== false) {
+                        $clean['size_chart_urls'][$cat_id] = wp_kses_post($val);
+                    } else {
+                        $clean['size_chart_urls'][$cat_id] = esc_url_raw($val);
+                    }
                 }
             }
         }
@@ -2667,7 +2675,7 @@ class KouxFlexible_WC_Integration {
             <!-- Barra Superior de Módulos (para pestañas secundarias) -->
             <div class="koux-top-module-bar" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 20px; margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; margin-right:8px;">🎨 SPA & Apariencia:</span>
+                    <span style="font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; margin-right:8px; display:inline-flex; align-items:center; gap:6px;">🎨 Prontera SPA <span style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">v1</span></span>
                     <a href="?page=prontera-spa&tab=catalogo" style="background:#141424; color:#a0a0c0; border:1px solid rgba(255,255,255,0.08); padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                         <span>🛍️</span> Catálogo Beta (SPA)
                     </a>
@@ -2959,7 +2967,7 @@ class KouxFlexible_WC_Integration {
                     <tr>
                         <th scope="row"><label for="api_key">API Key</label></th>
                         <td><input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_key]" id="api_key"
-                                   value="<?php echo esc_attr($opts['api_key'] ?? ''); ?>" class="regular-text" /></td>
+                                   value="<?php echo esc_attr($opts['api_key'] ?? ''); ?>" class="regular-text" autocomplete="new-password" placeholder="ej: 73b004f0278357aaa8fa9acfae39c364" /></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="api_secret">API Secret</label></th>
@@ -2967,7 +2975,7 @@ class KouxFlexible_WC_Integration {
                             <div style="display:flex;gap:8px;align-items:center;">
                                 <input name="<?php echo esc_attr(self::OPT_KEY); ?>[api_secret]" id="api_secret"
                                        type="password" value="<?php echo esc_attr($opts['api_secret'] ?? ''); ?>"
-                                       class="regular-text" autocomplete="off" />
+                                       class="regular-text" autocomplete="new-password" placeholder="ej: 56a6feeb12d7d85bc91022dfeb213afe..." />
                                 <button type="button" class="button button-secondary" id="koux-toggle-secret"
                                         onclick="var el=document.getElementById('api_secret');el.type=el.type==='password'?'text':'password';this.textContent=el.type==='password'?'? Mostrar':'? Ocultar';">
                                     ? Mostrar
@@ -4944,7 +4952,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                             </tr>
                         </table>
 
-                        <h3 style="margin-top:30px;">📂 Imágenes por Categoría</h3>
+                        <h3 style="margin-top:30px;">📂 Tabla de Talles por Categoría</h3>
                         <?php if (is_wp_error($categories) || empty($categories)): ?>
                             <div class="notice notice-warning">
                                 <p>No se encontraron categorías de producto. Asegurate de que WooCommerce esté activo.</p>
@@ -4953,14 +4961,34 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                             <table class="widefat striped" style="border-radius:10px;overflow:hidden;margin-bottom:20px;">
                                 <thead>
                                     <tr>
-                                        <th>Categoría</th>
-                                        <th>URL de la Imagen (Tabla de Talles)</th>
+                                        <th style="width:35%;">Categoría</th>
+                                        <th>Tabla de Talles Asignada</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($categories as $cat):
                                         $cat_id = $cat->term_id;
                                         $current_url = $size_chart_urls[$cat_id] ?? '';
+                                        $preset_val = 'custom';
+                                        if ($current_url === 'none') {
+                                            $preset_val = 'none';
+                                        } elseif ($current_url === 'html_masculino' || strpos($current_url, 'Masculina') !== false) {
+                                            $preset_val = 'html_masculino';
+                                        } elseif ($current_url === 'html_ramona' || strpos($current_url, 'Ramona') !== false) {
+                                            $preset_val = 'html_ramona';
+                                        } elseif (empty($current_url)) {
+                                            $cat_name_lower = strtolower($cat->name);
+                                            if (strpos($cat_name_lower, 'hombre') !== false || strpos($cat_name_lower, 'masculin') !== false) {
+                                                $preset_val = 'html_masculino';
+                                                $current_url = 'html_masculino';
+                                            } elseif (strpos($cat_name_lower, 'ramona') !== false || strpos($cat_name_lower, 'femenin') !== false || strpos($cat_name_lower, 'mujer') !== false) {
+                                                $preset_val = 'html_ramona';
+                                                $current_url = 'html_ramona';
+                                            } else {
+                                                $preset_val = 'none';
+                                                $current_url = 'none';
+                                            }
+                                        }
                                     ?>
                                     <tr>
                                         <td>
@@ -4968,10 +4996,21 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                                             <br><small style="color:#64748b;">ID: <?php echo intval($cat_id); ?> | <?php echo intval($cat->count); ?> prods</small>
                                         </td>
                                         <td>
-                                            <input type="url"
+                                            <select style="margin-bottom:6px;width:100%;max-width:340px;background:#1e2238;color:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 10px;" onchange="
+                                                var input = document.getElementById('sc_input_<?php echo intval($cat_id); ?>');
+                                                if (this.value !== 'custom') { input.value = this.value; }
+                                            ">
+                                                <option value="html_masculino" <?php selected($preset_val, 'html_masculino'); ?>>👔 Masculino (Tabla HTML Elegante)</option>
+                                                <option value="html_ramona" <?php selected($preset_val, 'html_ramona'); ?>>👗 Femenino — Modelo Ramona (Tabla HTML Elegante)</option>
+                                                <option value="custom" <?php selected($preset_val, 'custom'); ?>>🖼️ URL de Imagen / HTML Personalizado</option>
+                                                <option value="none" <?php selected($preset_val, 'none'); ?>>🚫 Ninguna (Sin Tabla de Talles)</option>
+                                            </select>
+                                            <br>
+                                            <input type="text"
+                                                id="sc_input_<?php echo intval($cat_id); ?>"
                                                 name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_urls][<?php echo intval($cat_id); ?>]"
                                                 value="<?php echo esc_attr($current_url); ?>"
-                                                placeholder="https://..." />
+                                                placeholder="html_masculino, html_ramona o https://..." style="width:100%;max-width:340px;" />
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
@@ -5000,8 +5039,8 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
                             <div style="width:100%;height:140px;background:#1a1d30;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
                                 👕
                             </div>
-                            <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Remera Oversize Koux</div>
-                            <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 24.500 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
+                            <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Campera de Cuero Koux</div>
+                            <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 185.000 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
                             
                             <!-- Dynamic Live Size Chart Button -->
                             <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
@@ -5029,8 +5068,11 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         }
 
         $defaults = [
-            'femenina'  => 'https://koux.com.ar/wp-content/uploads/2024/04/TablaDeTallesRamona.webp',
-            'masculina' => 'https://koux.com.ar/wp-content/uploads/2024/04/TablaDeTallesMasculina.webp',
+            'femenina'  => 'html_ramona',
+            'ramona'    => 'html_ramona',
+            'mujer'     => 'html_ramona',
+            'masculina' => 'html_masculino',
+            'hombre'    => 'html_masculino',
         ];
 
         foreach ($defaults as $slug => $url) {
@@ -5081,7 +5123,7 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         ?>
         <div class="koux-size-chart-wrapper">
             <button type="button" class="koux-size-chart-btn"
-                    data-size-chart-url="<?php echo esc_url($image_url); ?>">
+                    data-size-chart-url="<?php echo esc_attr($image_url); ?>">
                 <?php echo esc_html($btn_text); ?>
             </button>
         </div>
@@ -5198,78 +5240,16 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
     public static function render_size_chart_modal() {
         if (!is_product()) return;
         ?>
-        <div id="koux-size-chart-overlay" class="koux-sc-overlay" role="dialog" aria-modal="true" aria-label="Tabla de Talles">
-            <div class="koux-sc-modal">
-                <button type="button" class="koux-sc-close" aria-label="Cerrar">&times;</button>
-                <img id="koux-size-chart-img" src="" alt="Tabla de Talles" style="display:block;" />
-                <div id="koux-sc-error" class="koux-sc-error" style="display:none;padding:40px;text-align:center;color:#666;font-size:16px;">
-                    ❌ No se pudo cargar la imagen de la tabla de talles.
-                </div>
-            </div>
-        </div>
-        <style>
-            .koux-sc-loading::after {
-                content: 'Cargando...';
-                display: block;
-                padding: 40px;
-                text-align: center;
-                color: #999;
-                font-size: 16px;
-            }
-        </style>
         <script>
         (function() {
-            var overlay = document.getElementById('koux-size-chart-overlay');
-            var img = document.getElementById('koux-size-chart-img');
-            var btn = document.querySelector('.koux-size-chart-btn');
-            var errDiv = document.getElementById('koux-sc-error');
-
-            if (!overlay || !img || !btn) return;
-
-            function closeModal() {
-                overlay.classList.remove('koux-sc-visible');
-                document.body.style.overflow = '';
-            }
-
-            btn.addEventListener('click', function() {
-                var url = btn.getAttribute('data-size-chart-url');
-                if (!url) return;
-
-                // Reset state
-                img.style.display = 'block';
-                errDiv.style.display = 'none';
-                overlay.classList.remove('koux-sc-loading');
-
-                // Set image source and show modal
-                img.src = url;
-                overlay.classList.add('koux-sc-visible');
-                document.body.style.overflow = 'hidden';
-            });
-
-            // Handle image load error
-            img.addEventListener('error', function() {
-                img.style.display = 'none';
-                errDiv.style.display = 'block';
-            });
-
-            // Close on overlay click (not modal content click)
-            overlay.addEventListener('click', function(e) {
-                if (e.target === overlay) {
-                    closeModal();
-                }
-            });
-
-            // Close on X button
-            var closeBtn = overlay.querySelector('.koux-sc-close');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', closeModal);
-            }
-
-            // Close on Escape key
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape' && overlay.classList.contains('koux-sc-visible')) {
-                    closeModal();
-                }
+            var btns = document.querySelectorAll('.koux-size-chart-btn');
+            btns.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var url = this.getAttribute('data-size-chart-url');
+                    if (url && typeof window.openSizeChartModal === 'function') {
+                        window.openSizeChartModal(url);
+                    }
+                });
             });
         })();
         </script>
@@ -5450,6 +5430,9 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
         self::cleanup_old_backups($backup_base, 5);
 
         wp_clean_plugins_cache();
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
         if (!function_exists('validate_plugin')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }

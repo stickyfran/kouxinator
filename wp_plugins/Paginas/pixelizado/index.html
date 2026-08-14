@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixelizado – Galería de Fotos y Videos</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Averia+Serif+Libre:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Scoped to #pixelizado-gallery-wrapper for WordPress compatibility */
+        #pixelizado-gallery-wrapper {
+            --px-bg: #0d0d0f;
+            --px-card-bg: #16161a;
+            --px-text-main: #ffffff;
+            --px-text-muted: rgba(255, 255, 255, 0.7);
+            --px-accent: #ffd3e0;
+            --px-font-heading: 'Averia Serif Libre', serif;
+            --px-font-body: 'Montserrat', sans-serif;
+            --px-gap: 20px;
+            --px-radius: 12px;
+
+            position: relative;
+            width: 100%;
+            min-height: 100vh;
+            background-color: var(--px-bg);
+            color: var(--px-text-main);
+            font-family: var(--px-font-body);
+            padding: 40px 20px;
+            box-sizing: border-box;
+            overflow-x: hidden;
+        }
+
+        #pixelizado-gallery-wrapper * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Header Title */
+        #pixelizado-gallery-wrapper .gallery-header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 0 15px;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-title {
+            font-family: var(--px-font-heading);
+            font-size: 2.8rem;
+            font-weight: 700;
+            color: var(--px-text-main);
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-subtitle {
+            font-size: 1rem;
+            color: var(--px-accent);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 500;
+        }
+
+        /* Masonry Grid Layout */
+        #pixelizado-gallery-wrapper .gallery-grid {
+            column-count: 3;
+            column-gap: var(--px-gap);
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 992px) {
+            #pixelizado-gallery-wrapper .gallery-grid {
+                column-count: 2;
+                column-gap: 16px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            #pixelizado-gallery-wrapper {
+                padding: 20px 10px;
+            }
+            #pixelizado-gallery-wrapper .gallery-header {
+                margin-bottom: 24px;
+            }
+            #pixelizado-gallery-wrapper .gallery-title {
+                font-size: 1.8rem;
+            }
+            #pixelizado-gallery-wrapper .gallery-subtitle {
+                font-size: 0.85rem;
+                letter-spacing: 2px;
+            }
+            #pixelizado-gallery-wrapper .gallery-grid {
+                column-count: 2;
+                column-gap: 10px;
+            }
+            #pixelizado-gallery-wrapper .gallery-item {
+                margin-bottom: 10px;
+                border-radius: 8px;
+            }
+            #pixelizado-gallery-wrapper .video-badge {
+                top: 10px;
+                right: 10px;
+                padding: 4px 8px;
+                font-size: 0.65rem;
+            }
+            #pixelizado-gallery-wrapper .video-badge svg {
+                width: 11px;
+                height: 11px;
+            }
+            #pixelizado-gallery-wrapper .item-overlay {
+                padding: 12px;
+            }
+            #pixelizado-gallery-wrapper .item-title {
+                font-size: 0.95rem;
+            }
+            #pixelizado-gallery-wrapper .item-desc {
+                font-size: 0.75rem;
+            }
+        }
+
+        /* Card Container */
+        #pixelizado-gallery-wrapper .gallery-item {
+            position: relative;
+            break-inside: avoid;
+            margin-bottom: var(--px-gap);
+            border-radius: var(--px-radius);
+            overflow: hidden;
+            background-color: var(--px-card-bg);
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            transform: translateZ(0);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Media Elements */
+        #pixelizado-gallery-wrapper .media-wrapper {
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            display: block;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-media {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), filter 0.6s ease;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover .gallery-media {
+            transform: scale(1.06);
+            filter: brightness(0.9);
+        }
+
+        /* Hover Overlay & Caption */
+        #pixelizado-gallery-wrapper .item-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.2) 60%, rgba(0, 0, 0, 0) 100%);
+            opacity: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 24px;
+            transition: opacity 0.4s ease;
+            z-index: 2;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover .item-overlay {
+            opacity: 1;
+        }
+
+        #pixelizado-gallery-wrapper .item-title {
+            font-family: var(--px-font-heading);
+            font-size: 1.3rem;
+            color: var(--px-text-main);
+            font-weight: 700;
+            transform: translateY(15px);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        #pixelizado-gallery-wrapper .item-desc {
+            font-size: 0.85rem;
+            color: var(--px-accent);
+            margin-top: 4px;
+            transform: translateY(15px);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1) 0.05s;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover .item-title,
+        #pixelizado-gallery-wrapper .gallery-item:hover .item-desc {
+            transform: translateY(0);
+        }
+
+        /* Video Badge / Play Indicator */
+        #pixelizado-gallery-wrapper .video-badge {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 3;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: #ffffff;
+            text-transform: uppercase;
+            transition: transform 0.3s ease, background 0.3s ease, color 0.3s ease;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover .video-badge {
+            transform: scale(1.08);
+            background: rgba(255, 211, 224, 0.95);
+            color: #000000;
+        }
+
+        #pixelizado-gallery-wrapper .video-badge svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            transition: fill 0.3s ease;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-video-hover-el {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        #pixelizado-gallery-wrapper .gallery-item:hover .gallery-video-hover-el {
+            opacity: 1;
+        }
+
+        /* Lightbox Modal */
+        #pixelizado-gallery-wrapper .lightbox-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(10, 10, 12, 0.95);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Lightbox Content Container */
+        #pixelizado-gallery-wrapper .lightbox-container {
+            position: relative;
+            width: 90vw;
+            height: 85vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-media-box {
+            position: relative;
+            max-width: 100%;
+            max-height: calc(85vh - 70px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-radius: 8px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-media-box img,
+        #pixelizado-gallery-wrapper .lightbox-media-box video {
+            max-width: 90vw;
+            max-height: calc(85vh - 70px);
+            object-fit: contain;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-media-box iframe {
+            width: 80vw;
+            height: 45vw;
+            max-width: 1100px;
+            max-height: calc(85vh - 70px);
+            border: none;
+            border-radius: 8px;
+        }
+
+        /* Lightbox Caption */
+        #pixelizado-gallery-wrapper .lightbox-caption {
+            margin-top: 16px;
+            text-align: center;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-title {
+            font-family: var(--px-font-heading);
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--px-text-main);
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-desc {
+            font-size: 0.9rem;
+            color: var(--px-accent);
+            margin-top: 4px;
+        }
+
+        /* Lightbox Controls */
+        #pixelizado-gallery-wrapper .lightbox-close {
+            position: absolute;
+            top: 25px;
+            right: 30px;
+            font-size: 36px;
+            color: var(--px-text-main);
+            cursor: pointer;
+            z-index: 100001;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            transition: background 0.3s ease, transform 0.3s ease;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-close:hover {
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.1);
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 56px;
+            height: 56px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            color: var(--px-text-main);
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 100001;
+            transition: background 0.3s ease, transform 0.3s ease;
+            user-select: none;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-nav:hover {
+            background: rgba(255, 211, 224, 0.9);
+            color: #000;
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-prev {
+            left: 25px;
+        }
+
+        #pixelizado-gallery-wrapper .lightbox-next {
+            right: 25px;
+        }
+
+        @media (max-width: 768px) {
+            #pixelizado-gallery-wrapper .lightbox-prev {
+                left: 10px;
+            }
+            #pixelizado-gallery-wrapper .lightbox-next {
+                right: 10px;
+            }
+            #pixelizado-gallery-wrapper .lightbox-close {
+                top: 15px;
+                right: 15px;
+            }
+        }
+
+        /* Lightbox Counter */
+        #pixelizado-gallery-wrapper .lightbox-counter {
+            position: absolute;
+            top: 30px;
+            left: 35px;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            color: var(--px-text-muted);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Wrapper for WordPress -->
+    <div id="pixelizado-gallery-wrapper">
+        
+        <div class="gallery-header">
+            <div class="gallery-subtitle">Pixel Produxiones</div>
+            <h1 class="gallery-title">Galería Civiles</h1>
+        </div>
+
+        <!-- Dynamic Grid -->
+        <div class="gallery-grid" id="pixelizado-grid">
+            <!-- Items injected by JavaScript -->
+        </div>
+
+        <!-- Lightbox Modal -->
+        <div class="lightbox-modal" id="pixelizado-modal">
+            <div class="lightbox-counter" id="modal-counter">01 / 10</div>
+            <div class="lightbox-close" id="modal-close">&times;</div>
+            <div class="lightbox-nav lightbox-prev" id="modal-prev">&#10094;</div>
+            <div class="lightbox-nav lightbox-next" id="modal-next">&#10095;</div>
+
+            <div class="lightbox-container">
+                <div class="lightbox-media-box" id="modal-media-box">
+                    <!-- Media inserted dynamically -->
+                </div>
+                <div class="lightbox-caption">
+                    <div class="lightbox-title" id="modal-title"></div>
+                    <div class="lightbox-desc" id="modal-desc"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        (function() {
+            // Data list (Photos + Videos)
+            // videoMode options: 'autoplay' (continuous looping) or 'hover' (plays on hover)
+            const GALLERY_ITEMS = [
+                {
+                    type: 'image',
+                    src: 'images/Civil_-_Anita___Facu_-_085_-_-292fb292.jpg',
+                    fullSrc: 'images/Civil_-_Anita___Facu_-_085_-_-292fb292.jpg',
+                    title: 'Anita & Facu',
+                    description: 'Registro de Bodas Civiles'
+                },
+                {
+                    type: 'video',
+                    videoMode: 'autoplay',
+                    src: 'https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm',
+                    poster: 'images/Civil_Sabri_y_Tincho-217-6321aa16.jpg',
+                    title: 'Resumen en Video - Sabri & Tincho (Autoplay)',
+                    description: 'Video Highlight Civil - Reprod. Continua'
+                },
+                {
+                    type: 'image',
+                    src: 'images/Civil_Celine_y_Mauro-270-ffadaaec.jpg',
+                    fullSrc: 'images/Civil_Celine_y_Mauro-270-ffadaaec.jpg',
+                    title: 'Celine & Mauro',
+                    description: 'Momentos Espontáneos'
+                },
+                {
+                    type: 'image',
+                    src: 'images/Civil_Sabri_y_Tincho-217-6321aa16.jpg',
+                    fullSrc: 'images/Civil_Sabri_y_Tincho-217-6321aa16.jpg',
+                    title: 'Sabri & Tincho',
+                    description: 'Retrato de Civil'
+                },
+                {
+                    type: 'video',
+                    videoMode: 'hover',
+                    src: 'https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm',
+                    poster: 'images/Civil_Vicky_y_Tom-184-98270e75.jpg',
+                    title: 'Cortometraje - Momentos Especiales (Play en Hover)',
+                    description: 'Pasa el cursor para previsualizar - Clic para ver completo'
+                },
+                {
+                    type: 'image',
+                    src: 'images/Civil_Vicky_y_Tom-184-98270e75.jpg',
+                    fullSrc: 'images/Civil_Vicky_y_Tom-184-98270e75.jpg',
+                    title: 'Vicky & Tom',
+                    description: 'Ceremonia Civil'
+                },
+                {
+                    type: 'image',
+                    src: 'images/DSC_085401-9cc93181.jpg',
+                    fullSrc: 'images/DSC_085401-9cc93181.jpg',
+                    title: 'Detalles & Emoción',
+                    description: 'Fotografía documental'
+                },
+                {
+                    type: 'image',
+                    src: 'images/DSC_180701-de143545.jpg',
+                    fullSrc: 'images/DSC_180701-de143545.jpg',
+                    title: 'Abrazos de Alegría',
+                    description: 'Pixel Produxiones'
+                },
+                {
+                    type: 'image',
+                    src: 'images/JMC_7464-d59bdc8d.jpg',
+                    fullSrc: 'images/JMC_7464-d59bdc8d.jpg',
+                    title: 'Celebración Exterior',
+                    description: 'Retratos de Pareja'
+                },
+                {
+                    type: 'image',
+                    src: 'images/JMC_7861-524e1b88.jpg',
+                    fullSrc: 'images/JMC_7861-524e1b88.jpg',
+                    title: 'Miradas & Sonrisas',
+                    description: 'Civil Session'
+                },
+                {
+                    type: 'image',
+                    src: 'images/Preview_Civil_-_Belu_y_Valen-17-4f4054e9.jpg',
+                    fullSrc: 'images/Preview_Civil_-_Belu_y_Valen-17-4f4054e9.jpg',
+                    title: 'Belu & Valen',
+                    description: 'Entrada Triunfal'
+                },
+                {
+                    type: 'image',
+                    src: 'images/Preview_Civil_-_Belu_y_Valen-23-c0449419.jpg',
+                    fullSrc: 'images/Preview_Civil_-_Belu_y_Valen-23-c0449419.jpg',
+                    title: 'Belu & Valen - Brindis',
+                    description: 'Festejo con Familiares'
+                }
+            ];
+
+            let activeIndex = 0;
+            const gridContainer = document.getElementById('pixelizado-grid');
+            const modal = document.getElementById('pixelizado-modal');
+            const modalMediaBox = document.getElementById('modal-media-box');
+            const modalTitle = document.getElementById('modal-title');
+            const modalDesc = document.getElementById('modal-desc');
+            const modalCounter = document.getElementById('modal-counter');
+
+            // Render Items into Masonry Grid
+            function renderGallery() {
+                gridContainer.innerHTML = '';
+                GALLERY_ITEMS.forEach((item, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'gallery-item';
+                    card.setAttribute('data-index', index);
+
+                    let mediaHTML = '';
+                    if (item.type === 'video') {
+                        const posterSrc = item.poster || '';
+                        const mode = item.videoMode || 'hover';
+
+                        const badgeHTML = `
+                            <div class="video-badge">
+                                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                <span>${mode === 'autoplay' ? 'Video Live' : 'Video'}</span>
+                            </div>`;
+
+                        if (mode === 'autoplay') {
+                            mediaHTML = `
+                                <div class="media-wrapper">
+                                    <video class="gallery-media" src="${item.src}" poster="${posterSrc}" autoplay loop muted playsinline></video>
+                                    ${badgeHTML}
+                                </div>`;
+                        } else {
+                            // mode === 'hover'
+                            mediaHTML = `
+                                <div class="media-wrapper">
+                                    <img class="gallery-media" src="${posterSrc || item.src}" alt="${item.title || 'Video'}" loading="lazy" />
+                                    <video class="gallery-video-hover-el" src="${item.src}" loop muted playsinline></video>
+                                    ${badgeHTML}
+                                </div>`;
+                        }
+                    } else {
+                        mediaHTML = `
+                            <div class="media-wrapper">
+                                <img class="gallery-media" src="${item.src}" alt="${item.title || 'Imagen'}" loading="lazy" />
+                            </div>`;
+                    }
+
+                    const overlayHTML = `
+                        <div class="item-overlay">
+                            ${item.title ? `<div class="item-title">${item.title}</div>` : ''}
+                            ${item.description ? `<div class="item-desc">${item.description}</div>` : ''}
+                        </div>`;
+
+                    card.innerHTML = mediaHTML + overlayHTML;
+
+                    // Hover video handling for mode === 'hover'
+                    if (item.type === 'video' && item.videoMode === 'hover') {
+                        const hoverVid = card.querySelector('.gallery-video-hover-el');
+                        if (hoverVid) {
+                            card.addEventListener('mouseenter', () => {
+                                hoverVid.play().catch(e => {});
+                            });
+                            card.addEventListener('mouseleave', () => {
+                                hoverVid.pause();
+                            });
+                        }
+                    }
+
+                    card.addEventListener('click', () => openLightbox(index));
+                    gridContainer.appendChild(card);
+                });
+            }
+
+            // Open Lightbox
+            function openLightbox(index) {
+                activeIndex = index;
+                const item = GALLERY_ITEMS[activeIndex];
+                if (!item) return;
+
+                updateLightboxContent(item);
+                modal.classList.add('active');
+            }
+
+            function updateLightboxContent(item) {
+                modalMediaBox.innerHTML = '';
+                
+                if (item.type === 'video') {
+                    if (item.src.includes('youtube.com') || item.src.includes('vimeo.com')) {
+                        modalMediaBox.innerHTML = `<iframe src="${item.src}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+                    } else {
+                        modalMediaBox.innerHTML = `<video src="${item.src}" controls autoplay playsinline></video>`;
+                    }
+                } else {
+                    const imgSrc = item.fullSrc || item.src;
+                    modalMediaBox.innerHTML = `<img src="${imgSrc}" alt="${item.title || ''}" />`;
+                }
+
+                modalTitle.textContent = item.title || '';
+                modalDesc.textContent = item.description || '';
+                modalCounter.textContent = `${String(activeIndex + 1).padStart(2, '0')} / ${String(GALLERY_ITEMS.length).padStart(2, '0')}`;
+            }
+
+            function closeLightbox() {
+                modal.classList.remove('active');
+                setTimeout(() => {
+                    modalMediaBox.innerHTML = '';
+                }, 400);
+            }
+
+            function prevItem() {
+                activeIndex = (activeIndex - 1 + GALLERY_ITEMS.length) % GALLERY_ITEMS.length;
+                updateLightboxContent(GALLERY_ITEMS[activeIndex]);
+            }
+
+            function nextItem() {
+                activeIndex = (activeIndex + 1) % GALLERY_ITEMS.length;
+                updateLightboxContent(GALLERY_ITEMS[activeIndex]);
+            }
+
+            // Event Listeners for Controls
+            document.getElementById('modal-close').addEventListener('click', closeLightbox);
+            document.getElementById('modal-prev').addEventListener('click', prevItem);
+            document.getElementById('modal-next').addEventListener('click', nextItem);
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeLightbox();
+            });
+
+            // Keyboard Navigation
+            window.addEventListener('keydown', (e) => {
+                if (!modal.classList.contains('active')) return;
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') prevItem();
+                if (e.key === 'ArrowRight') nextItem();
+            });
+
+            // Touch Swipe Gesture for Lightbox
+            let touchStartX = 0;
+            let touchStartY = 0;
+            modal.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            modal.addEventListener('touchend', (e) => {
+                if (!modal.classList.contains('active')) return;
+                const diffX = touchStartX - e.changedTouches[0].clientX;
+                const diffY = touchStartY - e.changedTouches[0].clientY;
+
+                if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY)) {
+                    if (diffX > 0) nextItem();
+                    else prevItem();
+                } else if (diffY < -100) {
+                    closeLightbox();
+                }
+            }, { passive: true });
+
+            // Initialize
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', renderGallery);
+            } else {
+                renderGallery();
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -646,7 +646,7 @@ html, body {
 
 /* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
 .kc-mobile-summary {
-    display: none;
+    display: none !important;
     background: var(--kc-sidebar);
     border-bottom: 1px solid var(--kc-border);
 }
@@ -876,8 +876,10 @@ html, body {
 }
 
 @media (min-width: 901px) {
-    .kc-step-nav { display: none; }
+    .kc-step-nav { display: none !important; }
     [data-step] { display: block !important; }
+    .kc-mobile-summary { display: none !important; }
+    .kc-stepper { display: none !important; }
 }
 </style>
 </head>
@@ -1243,19 +1245,6 @@ html, body {
                 <div class="kc-step-nav">
                     <button type="button" class="kc-step-btn kc-step-btn-back" data-goto="2">← Envío</button>
                 </div>
-
-                <!-- SUBMIT DESKTOP -->
-                <div class="kc-submit-wrap">
-                    <button type="submit" class="kc-submit-btn" id="kcSubmitBtn">
-                        <div class="kc-spinner"></div>
-                        <span class="kc-btn-text">
-                            🔒 Confirmar Pedido — <span id="kcSubmitTotal"><?php echo $totals['cash_total']; ?></span>
-                        </span>
-                    </button>
-                    <div style="text-align:center; font-size:11px; color:var(--kc-muted); margin-top:10px;">
-                        Al confirmar aceptás los <a href="/terminos-y-condiciones/" style="color:var(--kc-muted);">términos y condiciones</a>.
-                    </div>
-                </div>
             </div>
 
         </form>
@@ -1321,6 +1310,19 @@ html, body {
             </div>
         </div>
         <?php endif; ?>
+
+        <!-- SUBMIT DESKTOP -->
+        <div class="kc-submit-wrap" style="margin-top:20px;">
+            <button type="button" class="kc-submit-btn" id="kcSubmitBtn" onclick="submitCheckout();">
+                <div class="kc-spinner"></div>
+                <span class="kc-btn-text">
+                    🔒 Confirmar Pedido — <span id="kcSubmitTotal"><?php echo $totals['cash_total']; ?></span>
+                </span>
+            </button>
+            <div style="text-align:center; font-size:11px; color:var(--kc-muted); margin-top:10px;">
+                Al confirmar aceptás los <a href="/terminos-y-condiciones/" target="_blank" style="color:var(--kc-muted);">términos y condiciones</a>.
+            </div>
+        </div>
     </div><!-- /.kc-sidebar -->
 </div><!-- /.kc-main -->
 
