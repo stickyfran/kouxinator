@@ -115,7 +115,34 @@ class Koux_Catalogo_Beta {
 
     public static function catalogo_query_vars($vars) {
         $vars[] = self::QV_CATALOGO;
+        $vars[] = 'koux_wholesale';
         return $vars;
+    }
+
+    /**
+     * Detectar si la request actual está en modo mayorista.
+     */
+    public static function is_wholesale_mode(): bool {
+        if (!empty($_GET['koux_wholesale']) || !empty($_POST['is_wholesale'])) {
+            return true;
+        }
+        $val = get_query_var('koux_wholesale');
+        if ($val === '1' || $val === true || $val === 1) {
+            return true;
+        }
+        if (!empty($GLOBALS['wp']->query_vars['koux_wholesale'])) {
+            return true;
+        }
+        if (class_exists('Prontera_Plugin') && method_exists('Prontera_Plugin', 'is_wholesale_mode') && Prontera_Plugin::is_wholesale_mode()) {
+            return true;
+        }
+        $ws_opts = get_option('koux_wc_sync_options', []);
+        $ws_slug = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
+        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if ($uri && preg_match('#^/' . preg_quote($ws_slug, '#') . '(/.*)?$#', $uri)) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -133,6 +160,22 @@ class Koux_Catalogo_Beta {
 
         $request = trim($wp->request ?? '', '/');
         $mode = $opts['catalogo_beta_mode'] ?? 'production';
+
+        $ws_opts = get_option('koux_wc_sync_options', []);
+        $ws_slug = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
+
+        // Match wholesale routes (/mayorista/ y /mayorista/{categoria}/)
+        if ($request === $ws_slug || strpos($request, $ws_slug . '/') === 0) {
+            $wp->query_vars[self::QV_CATALOGO] = '1';
+            $wp->query_vars['koux_wholesale'] = '1';
+            if (preg_match('#^' . preg_quote($ws_slug, '#') . '/([^/]+)/?$#', $request, $matches)) {
+                $wp->query_vars['product_cat'] = sanitize_title($matches[1]);
+            }
+            if (!headers_sent()) {
+                header('X-Koux-Catalogo: matched_wholesale');
+            }
+            return;
+        }
 
         if ($mode === 'production') {
             if (
@@ -190,7 +233,7 @@ class Koux_Catalogo_Beta {
         }
 
         $should_load = false;
-        if (!empty($wp->query_vars[self::QV_CATALOGO])) {
+        if (!empty($wp->query_vars[self::QV_CATALOGO]) || self::is_wholesale_mode()) {
             $should_load = true;
         } elseif (!empty($opts['catalogo_beta_enabled']) && $mode === 'production') {
             if (
@@ -1359,17 +1402,17 @@ class Koux_Catalogo_Beta {
     // ═══════════════════════════════════════════════════════════
 
     /**
-     * Calcula precios y cuotas para un producto.
-     * Replica la lógica de KouxFlexible_WC_Integration::pricing_format_price_html()
-     * pero devuelve datos estructurados en lugar de HTML.
+     * Calcula precios y cuotas para un producto (soporta modo Minorista y Mayorista).
      *
      * @param  WC_Product $product
      * @param  array      $plugin_opts  Opciones del plugin principal.
-     * @return array { cash_price: string, mp_price: string, installment_amount: string, installments: int }
+     * @param  bool|null  $is_wholesale Modo mayorista forzado o auto-detectado.
+     * @return array
      */
-    public static function calculate_pricing($product, $plugin_opts) {
-        $factor       = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
-        $installments = intval($plugin_opts['pricing_installments'] ?? 6);
+    public static function calculate_pricing($product, $plugin_opts, $is_wholesale = null) {
+        if ($is_wholesale === null) {
+            $is_wholesale = self::is_wholesale_mode();
+        }
 
         // Precio base (efectivo) — para variables, tomamos el mínimo
         if ($product->is_type('variable')) {
@@ -1382,10 +1425,36 @@ class Koux_Catalogo_Beta {
             return null;
         }
 
+        if ($is_wholesale) {
+            $spa_opts  = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
+            $discount  = intval($plugin_opts['wholesale_discount_percent'] ?? ($spa_opts['wholesale_discount_percent'] ?? 20));
+            if ($discount <= 0 || $discount > 100) $discount = 20;
+            $ws_price  = round($price * (100 - $discount) / 100, 2);
+            $ws_label  = !empty($plugin_opts['wholesale_label']) ? $plugin_opts['wholesale_label'] : ($spa_opts['wholesale_label'] ?? 'Precio mayorista');
+            $ws_color  = !empty($plugin_opts['wholesale_price_color']) ? $plugin_opts['wholesale_price_color'] : ($spa_opts['wholesale_price_color'] ?? '#00d4aa');
+
+            return [
+                'is_wholesale'       => true,
+                'cash_price'         => number_format($ws_price, 0, ',', '.'),
+                'raw_price'          => $ws_price,
+                'original_price'     => number_format($price, 0, ',', '.'),
+                'wholesale_discount' => $discount,
+                'wholesale_label'    => $ws_label,
+                'wholesale_color'    => $ws_color,
+                'installments'       => 0,
+                'installment_amount' => '',
+                'mp_price'           => '',
+            ];
+        }
+
+        $factor       = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
+        $installments = intval($plugin_opts['pricing_installments'] ?? 6);
+
         $mp_price    = $price * $factor;
         $installment = $mp_price / max(1, $installments);
 
         return [
+            'is_wholesale'       => false,
             'cash_price'         => number_format($price, 0, ',', '.'),
             'mp_price'           => number_format($mp_price, 0, ',', '.'),
             'installment_amount' => number_format($installment, 0, ',', '.'),
@@ -1401,16 +1470,20 @@ class Koux_Catalogo_Beta {
      * @param WC_Product $product
      * @param array      $opts        Opciones del catálogo beta.
      * @param array      $plugin_opts Opciones generales del plugin.
+     * @param bool|null  $is_wholesale Modo mayorista.
      * @return string HTML de la card.
      */
-    public static function render_product_card($product, $opts, $plugin_opts) {
+    public static function render_product_card($product, $opts, $plugin_opts, $is_wholesale = null) {
+        if ($is_wholesale === null) {
+            $is_wholesale = self::is_wholesale_mode();
+        }
         $id          = $product->get_id();
         $name        = $product->get_name();
         $link        = get_permalink($id);
         $img_id      = $product->get_image_id();
         $img_url     = $img_id ? wp_get_attachment_image_url($img_id, 'woocommerce_single') : wc_placeholder_img_src('woocommerce_single');
         $img_srcset  = $img_id ? wp_get_attachment_image_srcset($img_id, 'woocommerce_single') : '';
-        $pricing     = self::calculate_pricing($product, $plugin_opts);
+        $pricing     = self::calculate_pricing($product, $plugin_opts, $is_wholesale);
         $show_inst   = !empty($opts['catalogo_beta_show_installments']);
         $design      = $opts['catalogo_beta_design'] ?? 'minimal';
         $radius      = intval($opts['catalogo_beta_border_radius'] ?? 10);
@@ -1432,7 +1505,7 @@ class Koux_Catalogo_Beta {
 
         ob_start();
         ?>
-        <article class="cb-card cb-card--<?php echo esc_attr($design); ?> cb-anim-<?php echo esc_attr($text_anim); ?> cb-gal-<?php echo esc_attr($gal_trans); ?> cb-hover-<?php echo esc_attr($hover_fx); ?><?php if ($img2_url) echo ' cb-card--has-gallery'; ?>" data-product-id="<?php echo esc_attr($id); ?>">
+        <article class="cb-card cb-card--<?php echo esc_attr($design); ?> cb-anim-<?php echo esc_attr($text_anim); ?> cb-gal-<?php echo esc_attr($gal_trans); ?> cb-hover-<?php echo esc_attr($hover_fx); ?><?php if ($img2_url) echo ' cb-card--has-gallery'; ?><?php if (!empty($pricing['is_wholesale'])) echo ' cb-card--wholesale'; ?>" data-product-id="<?php echo esc_attr($id); ?>">
             <a href="<?php echo esc_url($link); ?>" class="cb-card__link" aria-label="<?php echo esc_attr($name); ?>" data-product-id="<?php echo esc_attr($id); ?>">
                 <div class="cb-card__image-wrap">
                     <img
@@ -1459,12 +1532,16 @@ class Koux_Catalogo_Beta {
                     </div>
                     <?php endif; ?>
                     <?php endif; ?>
-                    <?php if ($design === 'brutalist' && $pricing): ?>
+                    <?php if (!empty($pricing['is_wholesale'])): ?>
+                    <div class="cb-card__wholesale-badge" style="position:absolute; top:8px; left:8px; background:<?php echo esc_attr($pricing['wholesale_color']); ?>; color:#0a0a0a; font-weight:800; font-size:10px; padding:3px 7px; border-radius:4px; z-index:4; letter-spacing:0.04em; text-transform:uppercase; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">
+                        <?php echo esc_html($pricing['wholesale_discount']); ?>% OFF MAYORISTA
+                    </div>
+                    <?php elseif ($design === 'brutalist' && $pricing): ?>
                     <div class="cb-card__price-badge">
                         <span class="cb-card__price-badge-cash">$<?php echo esc_html($pricing['cash_price']); ?></span>
                     </div>
                     <?php endif; ?>
-                    <?php if ($design === 'editorial' && $show_inst && $pricing): ?>
+                    <?php if (empty($pricing['is_wholesale']) && $design === 'editorial' && $show_inst && $pricing): ?>
                     <div class="cb-card__installment-badge">
                         <?php echo esc_html($pricing['installments']); ?>p de $<?php echo esc_html($pricing['installment_amount']); ?>
                     </div>
@@ -1478,7 +1555,17 @@ class Koux_Catalogo_Beta {
                         $fold_dir = $opts['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged';
                         $pb_class = ($fold_dir === 'merged_to_unmerged') ? 'cb-price-block cb-price-merged' : 'cb-price-block';
                         ?>
-                        <?php if ($design !== 'brutalist'): ?>
+                        <?php if (!empty($pricing['is_wholesale'])): ?>
+                        <div class="<?php echo $pb_class; ?> cb-price-block--wholesale">
+                            <div class="cb-price-row">
+                                <span class="cb-price-amount" style="color:<?php echo esc_attr($pricing['wholesale_color']); ?> !important;">$<?php echo esc_html($pricing['cash_price']); ?></span>
+                                <span class="cb-price-label" style="color:<?php echo esc_attr($pricing['wholesale_color']); ?> !important;"><?php echo esc_html($pricing['wholesale_label']); ?></span>
+                            </div>
+                            <div class="cb-inst-row cb-wholesale-orig-row" style="opacity:0.6; font-size:12px; margin-top:2px;">
+                                <span class="cb-inst-text" style="text-decoration:line-through;">Lista: $<?php echo esc_html($pricing['original_price']); ?></span>
+                            </div>
+                        </div>
+                        <?php elseif ($design !== 'brutalist'): ?>
                         <div class="<?php echo $pb_class; ?>">
                             <div class="cb-price-row">
                                 <span class="cb-price-amount">$<?php echo esc_html($pricing['cash_price']); ?></span>
@@ -1492,7 +1579,7 @@ class Koux_Catalogo_Beta {
                             <?php endif; ?>
                         </div>
                         <?php endif; ?>
-                        <?php if ($design === 'brutalist'): ?>
+                        <?php if (empty($pricing['is_wholesale']) && $design === 'brutalist'): ?>
                         <div class="<?php echo $pb_class; ?>">
                             <div class="cb-inst-row">
                                 <span class="cb-inst-text"><?php echo esc_html($pricing['installments']); ?>p · $<?php echo esc_html($pricing['installment_amount']); ?></span>
@@ -1515,8 +1602,9 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_load_more() {
-        $page     = max(1, intval($_POST['page'] ?? 1));
-        $cat_slug = sanitize_text_field($_POST['category'] ?? 'all');
+        $page         = max(1, intval($_POST['page'] ?? 1));
+        $cat_slug     = sanitize_text_field($_POST['category'] ?? 'all');
+        $is_wholesale = !empty($_POST['is_wholesale']) || self::is_wholesale_mode();
 
         $opts        = self::get_options();
         $plugin_opts = get_option('koux_wc_sync_options', []);
@@ -1527,7 +1615,7 @@ class Koux_Catalogo_Beta {
 
         $html = '';
         foreach ($products as $product) {
-            $html .= self::render_product_card($product, $opts, $plugin_opts);
+            $html .= self::render_product_card($product, $opts, $plugin_opts, $is_wholesale);
         }
 
         wp_send_json_success([
@@ -1563,6 +1651,16 @@ class Koux_Catalogo_Beta {
             $price = floatval($_product->get_price());
         }
 
+        if (self::is_wholesale_mode()) {
+            $plugin_opts = get_option('koux_wc_sync_options', []);
+            $spa_opts    = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
+            $discount    = intval($plugin_opts['wholesale_discount_percent'] ?? ($spa_opts['wholesale_discount_percent'] ?? 20));
+            if ($discount > 0 && $discount <= 100) {
+                $price = round($price * (100 - $discount) / 100, 2);
+            }
+            return $price;
+        }
+
         $plugin_opts = get_option('koux_wc_sync_options', []);
         $factor      = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
         if ($factor > 1.0 && $price > 0.0) {
@@ -1586,6 +1684,10 @@ class Koux_Catalogo_Beta {
         $subtotal = $cart ? $cart->get_cart_subtotal() : '$0';
         $checkout_url = function_exists('wc_get_checkout_url') ? wc_get_checkout_url() : home_url('/finalizar-compra/');
         $cart_url = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
+        $is_wholesale = self::is_wholesale_mode();
+        $ws_opts = get_option('koux_wc_sync_options', []);
+        $ws_color = !empty($ws_opts['wholesale_price_color']) ? $ws_opts['wholesale_price_color'] : '#00d4aa';
+        $ws_label = !empty($ws_opts['wholesale_label']) ? $ws_opts['wholesale_label'] : 'Precio mayorista';
         ?>
         <div class="cb-side-cart-header">
             <div class="cb-side-cart-title">
@@ -1593,7 +1695,7 @@ class Koux_Catalogo_Beta {
                     <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
                     <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
                 </svg>
-                <span>Tu Carrito</span>
+                <span>Tu Carrito<?php if ($is_wholesale) echo ' <small style="color:' . esc_attr($ws_color) . '; font-weight:700;">(Mayorista)</small>'; ?></span>
                 <span class="cb-side-cart-badge-count"><?php echo esc_html($cart_count); ?></span>
             </div>
             <button type="button" class="cb-side-cart-close" id="cb-side-cart-close" aria-label="Cerrar carrito">&times;</button>
@@ -1654,11 +1756,16 @@ class Koux_Catalogo_Beta {
                                         <button type="button" class="cb-cart-qty-btn cb-cart-qty-plus" data-key="<?php echo esc_attr($cart_item_key); ?>" data-qty="<?php echo $quantity + 1; ?>">+</button>
                                     </div>
                                     <div class="cb-side-cart-item-prices">
-                                        <div class="cb-side-cart-card-subtotal">
-                                            <span class="cb-side-cart-card-total"><?php echo esc_html($card_subtotal_str); ?></span>
-                                            <span class="cb-side-cart-inst-text"><?php echo esc_html($installments . ' ' . $inst_prefix . ' ' . $inst_amount_str); ?></span>
-                                        </div>
-                                        <div class="cb-side-cart-item-subtotal"><?php echo esc_html($line_subtotal_str); ?></div>
+                                        <?php if ($is_wholesale): ?>
+                                            <div class="cb-side-cart-item-subtotal" style="color:<?php echo esc_attr($ws_color); ?> !important; font-weight:700;"><?php echo esc_html($line_subtotal_str); ?></div>
+                                            <div style="font-size:11px; color:<?php echo esc_attr($ws_color); ?>; opacity:0.85;"><?php echo esc_html($ws_label); ?></div>
+                                        <?php else: ?>
+                                            <div class="cb-side-cart-card-subtotal">
+                                                <span class="cb-side-cart-card-total"><?php echo esc_html($card_subtotal_str); ?></span>
+                                                <span class="cb-side-cart-inst-text"><?php echo esc_html($installments . ' ' . $inst_prefix . ' ' . $inst_amount_str); ?></span>
+                                            </div>
+                                            <div class="cb-side-cart-item-subtotal"><?php echo esc_html($line_subtotal_str); ?></div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
@@ -1688,23 +1795,36 @@ class Koux_Catalogo_Beta {
             $installment_num = $mp_total_num / max(1, $installments);
             ?>
             <div class="cb-side-cart-footer">
-                <div class="cb-side-cart-totals-block">
-                    <div class="cb-side-cart-total-row cb-side-cart-total-row--transfer">
-                        <span class="cb-total-label">Total Pago Transferencia:</span>
-                        <span class="cb-total-amount">$<?php echo number_format($cash_total_num, 0, ',', '.'); ?></span>
+                <?php if ($is_wholesale): ?>
+                    <div class="cb-side-cart-totals-block">
+                        <div class="cb-side-cart-total-row cb-side-cart-total-row--transfer">
+                            <span class="cb-total-label" style="color:<?php echo esc_attr($ws_color); ?>;">Total Pedido Mayorista:</span>
+                            <span class="cb-total-amount" style="color:<?php echo esc_attr($ws_color); ?>;">$<?php echo number_format($cash_total_num, 0, ',', '.'); ?></span>
+                        </div>
                     </div>
-                    <div class="cb-side-cart-total-row cb-side-cart-total-row--card">
-                        <span class="cb-total-label">Total Pago Tarjeta:</span>
-                        <span class="cb-total-amount">
-                            <span class="cb-total-inst-breakdown"><?php echo esc_html($installments); ?> cuotas de $<?php echo number_format($installment_num, 0, ',', '.'); ?></span>
-                            <span class="cb-total-card-sub">($<?php echo number_format($mp_total_num, 0, ',', '.'); ?>)</span>
-                        </span>
+                    <div class="cb-side-cart-badge-promo" style="border-color:rgba(0,212,170,0.3); background:rgba(0,212,170,0.08); color:<?php echo esc_attr($ws_color); ?>;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span>Precios mayoristas aplicados directamente</span>
                     </div>
-                </div>
-                <div class="cb-side-cart-badge-promo">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    <span>Hasta <?php echo esc_html($installments); ?> cuotas fijas o 1 pago en transferencia</span>
-                </div>
+                <?php else: ?>
+                    <div class="cb-side-cart-totals-block">
+                        <div class="cb-side-cart-total-row cb-side-cart-total-row--transfer">
+                            <span class="cb-total-label">Total Pago Transferencia:</span>
+                            <span class="cb-total-amount">$<?php echo number_format($cash_total_num, 0, ',', '.'); ?></span>
+                        </div>
+                        <div class="cb-side-cart-total-row cb-side-cart-total-row--card">
+                            <span class="cb-total-label">Total Pago Tarjeta:</span>
+                            <span class="cb-total-amount">
+                                <span class="cb-total-inst-breakdown"><?php echo esc_html($installments); ?> cuotas de $<?php echo number_format($installment_num, 0, ',', '.'); ?></span>
+                                <span class="cb-total-card-sub">($<?php echo number_format($mp_total_num, 0, ',', '.'); ?>)</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="cb-side-cart-badge-promo">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span>Hasta <?php echo esc_html($installments); ?> cuotas fijas o 1 pago en transferencia</span>
+                    </div>
+                <?php endif; ?>
                 <a href="<?php echo esc_url($checkout_url); ?>" class="cb-side-cart-checkout-btn" onclick="if (window.openCheckoutView) { event.preventDefault(); window.openCheckoutView(); }">
                     <span>Finalizar Compra</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -1841,8 +1961,9 @@ class Koux_Catalogo_Beta {
             wp_send_json_error(['message' => 'Producto no encontrado']);
         }
 
-        $plugin_opts = get_option('koux_price_sync_options', []);
-        $pricing = self::calculate_pricing($product, $plugin_opts);
+        $is_wholesale = !empty($_POST['is_wholesale']) || !empty($_GET['is_wholesale']) || self::is_wholesale_mode();
+        $plugin_opts = get_option('koux_wc_sync_options', get_option('koux_price_sync_options', []));
+        $pricing = self::calculate_pricing($product, $plugin_opts, $is_wholesale);
 
         // Galería de imágenes
         $gallery = [];
@@ -1888,7 +2009,7 @@ class Koux_Catalogo_Beta {
             $get_variations = $product->get_available_variations();
             foreach ($get_variations as $var) {
                 $var_obj = wc_get_product($var['variation_id']);
-                $var_pricing = $var_obj ? self::calculate_pricing($var_obj, $plugin_opts) : $pricing;
+                $var_pricing = $var_obj ? self::calculate_pricing($var_obj, $plugin_opts, $is_wholesale) : $pricing;
                 $variations_json[] = [
                     'variation_id' => $var['variation_id'],
                     'attributes'   => $var['attributes'],

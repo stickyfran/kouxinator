@@ -2733,14 +2733,14 @@ def taller_config(request):
         num_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
         deuda_corte=Sum(
             Case(
-                When(cortes__pagado_corte=False, cortes__estado_produccion='STOCK', cortes__is_deleted=False, then='cortes__costo_corte_real'),
+                When(cortes__pagado_corte=False, cortes__estado_produccion__in=['CORTE_LISTO', 'CONFECCION', 'STOCK', 'VENDIDO', 'PERSONALIZADA'], cortes__is_deleted=False, then='cortes__costo_corte_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
         ),
         deuda_confeccion=Sum(
             Case(
-                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion='STOCK', confecciones__is_deleted=False, then='confecciones__costo_confeccion_real'),
+                When(confecciones__pagado_confeccion=False, confecciones__estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], confecciones__is_deleted=False, then='confecciones__costo_confeccion_real'),
                 default=Value(0),
                 output_field=DecimalField(),
             )
@@ -2782,7 +2782,7 @@ def taller_detail(request, pk):
     if taller.tipo in ('CONFECCION', 'AMBOS'):
         active_filter |= Q(taller_confeccion=taller) & (
             Q(estado_produccion='CONFECCION')
-            | Q(pagado_confeccion=False, estado_produccion='STOCK')
+            | Q(pagado_confeccion=False, estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'])
         )
 
     all_taller_units = list(
@@ -2820,7 +2820,7 @@ def taller_detail(request, pk):
 
     if taller.tipo in ('CONFECCION', 'AMBOS'):
         en_confeccion = [u for u in all_taller_units if u.taller_confeccion_id == taller.pk and u.estado_produccion == 'CONFECCION']
-        stock_confeccion_pendiente = [u for u in all_taller_units if u.taller_confeccion_id == taller.pk and u.estado_produccion == 'STOCK' and not u.pagado_confeccion]
+        stock_confeccion_pendiente = [u for u in all_taller_units if u.taller_confeccion_id == taller.pk and u.estado_produccion in ['STOCK', 'VENDIDO', 'PERSONALIZADA'] and not u.pagado_confeccion]
         stock_pendiente.extend(stock_confeccion_pendiente)
         completadas_q |= Q(taller_confeccion=taller) & ~Q(estado_produccion='CONFECCION')
 

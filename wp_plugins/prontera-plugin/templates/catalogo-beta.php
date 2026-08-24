@@ -341,14 +341,25 @@ $all_pages_map['prontera_nosotros'] = [
     'id' => 0, 'slug' => 'prontera_nosotros', 'page_slug' => 'prontera_nosotros', 'title' => 'Nosotros', 'url' => home_url('/prontera_nosotros')
 ];
 
-// Detección de Categoría Solicitada vía URL
+// Detección de Modo Mayorista y Categoría Solicitada vía URL
 global $wp;
+$is_wholesale = Koux_Catalogo_Beta::is_wholesale_mode();
+$ws_opts      = get_option('koux_wc_sync_options', []);
+$spa_opts     = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
+$ws_slug      = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
+$ws_discount  = intval($ws_opts['wholesale_discount_percent'] ?? ($spa_opts['wholesale_discount_percent'] ?? 20));
+if ($ws_discount <= 0 || $ws_discount > 100) $ws_discount = 20;
+$ws_label     = !empty($ws_opts['wholesale_label']) ? $ws_opts['wholesale_label'] : ($spa_opts['wholesale_label'] ?? 'Precio mayorista');
+$ws_color     = !empty($ws_opts['wholesale_price_color']) ? $ws_opts['wholesale_price_color'] : ($spa_opts['wholesale_price_color'] ?? '#00d4aa');
+
 $requested_cat_slug = '';
 $req_str = trim($wp->request ?? '', '/');
-$is_root_home = empty($req_str) || (function_exists('is_front_page') && is_front_page()) || (function_exists('is_home') && is_home());
+$is_root_home = !$is_wholesale && (empty($req_str) || (function_exists('is_front_page') && is_front_page()) || (function_exists('is_home') && is_home()));
 
 if (!$is_root_home) {
-    if (function_exists('is_product_category') && is_product_category()) {
+    if ($is_wholesale && preg_match('#^' . preg_quote($ws_slug, '#') . '/([^/]+)/?$#', $req_str, $wm)) {
+        $requested_cat_slug = sanitize_title($wm[1]);
+    } elseif (function_exists('is_product_category') && is_product_category()) {
         $queried_obj = get_queried_object();
         if ($queried_obj && !empty($queried_obj->slug)) {
             $requested_cat_slug = $queried_obj->slug;
@@ -5461,6 +5472,22 @@ while (ob_get_level() > 0) {
         <?php endif; ?>
     </header>
 
+    <?php if (!empty($is_wholesale)): ?>
+    <!-- ─── Banner Superior Modo Mayorista ──────────────────────────────── -->
+    <div class="cb-wholesale-top-strip" style="position: sticky; top: var(--cb-header-h, 50px); left: 0; right: 0; z-index: 85; background: rgba(10, 14, 20, 0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0, 212, 170, 0.35); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: <?php echo esc_attr($ws_color); ?>; color: #050505; font-size: 12px; font-weight: 800; box-shadow: 0 0 10px <?php echo esc_attr($ws_color); ?>;">%</span>
+            <div style="line-height: 1.2;">
+                <strong style="color: <?php echo esc_attr($ws_color); ?>; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Portal Mayorista KOUX</strong>
+                <span style="color: #ffffff; font-size: 11px; opacity: 0.85; margin-left: 6px;">Precios directos de fábrica &bull; <strong><?php echo esc_html($ws_discount); ?>% OFF</strong> aplicado</span>
+            </div>
+        </div>
+        <a href="https://wa.me/<?php echo esc_attr($wa_phone); ?>?text=<?php echo rawurlencode('¡Hola! Quisiera realizar una consulta o pedido mayorista en KOUX.'); ?>" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 100px; background: <?php echo esc_attr($ws_color); ?>; color: #000; font-size: 11px; font-weight: 700; text-decoration: none; letter-spacing: 0.03em; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,212,170,0.3);">
+            <span>💬 Asesor Mayorista</span>
+        </a>
+    </div>
+    <?php endif; ?>
+
     <?php if (($home_mode ?? 'native') === 'native'): ?>
     <!-- ─── Inicio SPA Nativa (Snap Scroll Diapositivas 100vh) ───────────── -->
     <?php 
@@ -5472,7 +5499,7 @@ while (ob_get_level() > 0) {
     $g_btn_htxt   = $cb_opts['catalogo_beta_home_btn_hover_text'] ?? '';
     $g_badge_bg   = $cb_opts['catalogo_beta_home_badge_bg'] ?? '';
     ?>
-    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home)) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
+    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($is_wholesale) || (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home))) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
         <?php
         $dots_display_class = '';
         if (($home_dots_display ?? 'all') === 'desktop') {
@@ -5672,7 +5699,7 @@ while (ob_get_level() > 0) {
         ?>
         <div class="cb-row<?php if ($row_idx === 0) echo ' cb-row--active snapped'; ?>" data-row="<?php echo esc_attr($row_idx); ?>">
             <?php foreach ($row_products as $product): ?>
-                <?php echo Koux_Catalogo_Beta::render_product_card($product, $cb_opts, $plugin_opts); ?>
+                <?php echo Koux_Catalogo_Beta::render_product_card($product, $cb_opts, $plugin_opts, $is_wholesale); ?>
             <?php endforeach; ?>
         </div>
         <?php endforeach; ?>
@@ -5797,6 +5824,15 @@ while (ob_get_level() > 0) {
     var INTRO_MODE_MB = <?php echo json_encode($intro_mode_mb); ?>;
     var HOME_URL      = <?php echo json_encode(wp_make_link_relative(home_url('/'))); ?>;
     var IS_ROOT_HOME  = <?php echo !empty($is_root_home) ? 'true' : 'false'; ?>;
+    var IS_WHOLESALE       = <?php echo !empty($is_wholesale) ? 'true' : 'false'; ?>;
+    var WHOLESALE_SLUG     = <?php echo json_encode($ws_slug); ?>;
+    var WHOLESALE_DISCOUNT = <?php echo intval($ws_discount); ?>;
+    var WHOLESALE_LABEL    = <?php echo json_encode($ws_label); ?>;
+    var WHOLESALE_COLOR    = <?php echo json_encode($ws_color); ?>;
+    var WHOLESALE_BASE_URL = <?php echo json_encode(wp_make_link_relative(home_url('/' . $ws_slug . '/'))); ?>;
+    window.IS_WHOLESALE    = IS_WHOLESALE;
+    window.WHOLESALE_SLUG  = WHOLESALE_SLUG;
+    window.WHOLESALE_BASE_URL = WHOLESALE_BASE_URL;
     var IS_CART_DISABLED = <?php echo (!empty($cart_disabled_val) || empty($cart_is_active)) ? 'true' : 'false'; ?>;
     window.IS_CART_DISABLED = IS_CART_DISABLED;
     var LOGO_ORDER    = <?php echo intval($logo_order); ?>;
@@ -6643,6 +6679,13 @@ while (ob_get_level() > 0) {
         state.hasMore = true;
         lastMergedRow = -1;
 
+        if (window.history && window.history.pushState) {
+            if (IS_WHOLESALE) {
+                var wsUrl = (slug === 'all' || !slug) ? WHOLESALE_BASE_URL : (WHOLESALE_BASE_URL + slug + '/');
+                window.history.pushState({ cbCategory: slug, isWholesale: true }, '', wsUrl);
+            }
+        }
+
         if (typeof window.KouxAnalytics === 'object') {
             window.KouxAnalytics.track('category_view', { category: slug });
         }
@@ -6812,10 +6855,11 @@ while (ob_get_level() > 0) {
         }
 
         var fd = new FormData();
-        fd.append('action',   'koux_catalogo_load_more');
-        fd.append('nonce',    NONCE);
-        fd.append('page',     state.page);
-        fd.append('category', state.currentCategory);
+        fd.append('action',       'koux_catalogo_load_more');
+        fd.append('nonce',        NONCE);
+        fd.append('page',         state.page);
+        fd.append('category',     state.currentCategory);
+        fd.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
 
         fetch(AJAX_URL, { method: 'POST', body: fd, signal: signal })
             .then(function(r) { return r.json(); })
@@ -7758,6 +7802,7 @@ while (ob_get_level() > 0) {
         var formData = new FormData();
         formData.append('action', 'koux_get_product_detail');
         formData.append('product_id', productId);
+        formData.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
 
         fetch(AJAX_URL, { method: 'POST', body: formData })
             .then(function(r) { return r.json(); })
@@ -7843,8 +7888,24 @@ while (ob_get_level() > 0) {
         }
 
         var pricing = data.pricing || {};
-        var priceCashHtml = pricing.cash_price ? '$' + pricing.cash_price : '';
-        var priceInstHtml = pricing.installment_amount ? pricing.installments + ' pagos de $' + pricing.installment_amount : '';
+        var isWs = pricing.is_wholesale || IS_WHOLESALE;
+        var priceCashHtml = '';
+        var priceInstHtml = '';
+        var priceLabelHtml = '';
+        var wsColor = pricing.wholesale_color || WHOLESALE_COLOR || '#00d4aa';
+        var wsLabel = pricing.wholesale_label || WHOLESALE_LABEL || 'Precio mayorista';
+        var wsDisc = pricing.wholesale_discount || WHOLESALE_DISCOUNT || 20;
+
+        if (isWs) {
+            var origPrice = pricing.original_price ? '$' + pricing.original_price : '';
+            priceCashHtml = '<span style="color:' + wsColor + ' !important;">$' + (pricing.cash_price || '') + '</span>';
+            priceLabelHtml = '<span class="cb-pv-price-cash-label" style="color:' + wsColor + ' !important;">' + wsLabel + '</span>';
+            priceInstHtml = origPrice ? '<div style="font-size:13px; opacity:0.75; margin-top:3px;"><span style="text-decoration:line-through;">Lista: ' + origPrice + '</span> <strong style="color:' + wsColor + '; margin-left:6px;">(' + wsDisc + '% OFF)</strong></div>' : '';
+        } else {
+            priceCashHtml = pricing.cash_price ? '$' + pricing.cash_price : '';
+            priceLabelHtml = '<span class="cb-pv-price-cash-label">en transferencia</span>';
+            priceInstHtml = pricing.installment_amount ? '<div class="cb-pv-price-inst">' + pricing.installments + ' pagos de $' + pricing.installment_amount + '</div>' : '';
+        }
 
         var attributesHtml = '';
         if (data.is_variable && data.attributes && data.attributes.length > 0) {
@@ -7917,8 +7978,8 @@ while (ob_get_level() > 0) {
                             '<h2 class="cb-pv-title-mini">' + data.name + '</h2>' +
                         '</div>' +
                         '<div class="cb-pv-hero-price-col">' +
-                            '<span class="cb-pv-price-cash-mini">' + priceCashHtml + '</span>' +
-                            (priceInstHtml ? '<span class="cb-pv-price-inst-mini">' + priceInstHtml + '</span>' : '') +
+                            '<span class="cb-pv-price-cash-mini">' + priceCashHtml + (isWs ? ' <small style="color:' + wsColor + '; font-weight:700; font-size:11px;">' + wsLabel + '</small>' : '') + '</span>' +
+                            (!isWs && pricing.installment_amount ? '<span class="cb-pv-price-inst-mini">' + pricing.installments + ' pagos de $' + pricing.installment_amount + '</span>' : '') +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -7940,8 +8001,8 @@ while (ob_get_level() > 0) {
                                 '<h1 class="cb-pv-title">' + data.name + '</h1>' +
                             '</div>' +
                             '<div class="cb-pv-price-card">' +
-                                '<div class="cb-pv-price-cash">' + priceCashHtml + ' <span class="cb-pv-price-cash-label">en transferencia</span></div>' +
-                                (priceInstHtml ? '<div class="cb-pv-price-inst">' + priceInstHtml + '</div>' : '') +
+                                '<div class="cb-pv-price-cash">' + priceCashHtml + ' ' + priceLabelHtml + '</div>' +
+                                priceInstHtml +
                             '</div>' +
                             (data.short_description ? '<div class="cb-pv-short-desc" style="font-size:14px; opacity:0.8; line-height:1.5;">' + data.short_description + '</div>' : '') +
                             attributesHtml +
