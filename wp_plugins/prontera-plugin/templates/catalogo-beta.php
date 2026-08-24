@@ -6940,7 +6940,7 @@ while (ob_get_level() > 0) {
                         return JSON.parse(text);
                     } catch(e) {
                         console.error('AJAX load_more parse error. Response was:', text);
-                        throw new Error('Parse error');
+                        throw new Error('Parse error: ' + text.substring(0, 100));
                     }
                 });
             })
@@ -7023,7 +7023,8 @@ while (ob_get_level() > 0) {
                     return;
                 }
                 console.error('Error in loadProducts:', err);
-                showToast('Error de conexión.');
+                var detail = (err && err.message) ? err.message : '';
+                showToast('Error de conexión. ' + detail);
             })
             .finally(function() {
                 state.loading = false;
