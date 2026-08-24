@@ -296,6 +296,13 @@ class Prontera_Plugin {
             'wholesale_banner_btn_text'  => 'Contactar Ventas Mayoristas',
             'wholesale_banner_btn_url'   => 'https://wa.me/5491123456789',
             'wholesale_banner_discount_text' => '20% OFF en Todo el Catálogo',
+            'wholesale_advisor_header_btn'   => true,
+            'wholesale_advisor_text'         => 'Asesor Mayorista',
+            'wholesale_advisor_display'      => 'icon_text',
+            'wholesale_advisor_icon'         => 'whatsapp',
+            'wholesale_advisor_url'          => 'https://wa.me/5491123456789?text=Hola%20quiero%20hacer%20un%20pedido%20mayorista',
+            'wholesale_advisor_bg_color'     => '#00d4aa',
+            'wholesale_advisor_text_color'   => '#0a0a0a',
             'size_chart_urls'              => [],
             'size_chart_button_text'       => '📐 Tabla de Talles',
             'size_chart_button_text_color'  => '#000000',
@@ -564,6 +571,13 @@ class Prontera_Plugin {
             $clean['wholesale_banner_btn_text']  = sanitize_text_field(trim($src['wholesale_banner_btn_text'] ?? 'Contactar Ventas Mayoristas'));
             $clean['wholesale_banner_btn_url']   = esc_url_raw(trim($src['wholesale_banner_btn_url'] ?? 'https://wa.me/5491123456789'));
             $clean['wholesale_banner_discount_text'] = sanitize_text_field(trim($src['wholesale_banner_discount_text'] ?? '20% OFF en Todo el Catálogo'));
+            $clean['wholesale_advisor_header_btn']   = !empty($src['wholesale_advisor_header_btn']);
+            $clean['wholesale_advisor_text']         = sanitize_text_field(trim($src['wholesale_advisor_text'] ?? 'Asesor Mayorista'));
+            $clean['wholesale_advisor_display']      = in_array($src['wholesale_advisor_display'] ?? '', ['icon_text', 'icon_only', 'text_only'], true) ? $src['wholesale_advisor_display'] : 'icon_text';
+            $clean['wholesale_advisor_icon']         = in_array($src['wholesale_advisor_icon'] ?? '', ['whatsapp', 'chat', 'support'], true) ? $src['wholesale_advisor_icon'] : 'whatsapp';
+            $clean['wholesale_advisor_url']          = esc_url_raw(trim($src['wholesale_advisor_url'] ?? 'https://wa.me/5491123456789'));
+            $clean['wholesale_advisor_bg_color']     = sanitize_hex_color($src['wholesale_advisor_bg_color'] ?? '#00d4aa') ?: '#00d4aa';
+            $clean['wholesale_advisor_text_color']   = sanitize_hex_color($src['wholesale_advisor_text_color'] ?? '#0a0a0a') ?: '#0a0a0a';
         }
 
         self::auto_sync_gallery_pages_and_header_nav($clean);
@@ -2538,6 +2552,13 @@ class Prontera_Plugin {
             'banner_btn_text'       => !empty($spa_opts['wholesale_banner_btn_text']) ? $spa_opts['wholesale_banner_btn_text'] : 'Contactar Ventas Mayoristas',
             'banner_btn_url'        => !empty($spa_opts['wholesale_banner_btn_url']) ? $spa_opts['wholesale_banner_btn_url'] : 'https://wa.me/5491123456789',
             'banner_discount_text'  => !empty($spa_opts['wholesale_banner_discount_text']) ? $spa_opts['wholesale_banner_discount_text'] : '20% OFF en Todo el Catálogo',
+            'advisor_header_btn'    => isset($spa_opts['wholesale_advisor_header_btn']) ? !empty($spa_opts['wholesale_advisor_header_btn']) : true,
+            'advisor_text'          => !empty($spa_opts['wholesale_advisor_text']) ? $spa_opts['wholesale_advisor_text'] : 'Asesor Mayorista',
+            'advisor_display'       => !empty($spa_opts['wholesale_advisor_display']) ? $spa_opts['wholesale_advisor_display'] : 'icon_text',
+            'advisor_icon'          => !empty($spa_opts['wholesale_advisor_icon']) ? $spa_opts['wholesale_advisor_icon'] : 'whatsapp',
+            'advisor_url'           => !empty($spa_opts['wholesale_advisor_url']) ? $spa_opts['wholesale_advisor_url'] : (!empty($spa_opts['wholesale_banner_btn_url']) ? $spa_opts['wholesale_banner_btn_url'] : 'https://wa.me/5491123456789'),
+            'advisor_bg_color'      => !empty($spa_opts['wholesale_advisor_bg_color']) ? $spa_opts['wholesale_advisor_bg_color'] : '#00d4aa',
+            'advisor_text_color'    => !empty($spa_opts['wholesale_advisor_text_color']) ? $spa_opts['wholesale_advisor_text_color'] : '#0a0a0a',
         ];
     }
 
@@ -2619,6 +2640,15 @@ class Prontera_Plugin {
         $b_btn_text  = $ws_opts['banner_btn_text'];
         $b_btn_url   = $ws_opts['banner_btn_url'];
         $b_disc_text = $ws_opts['banner_discount_text'];
+        
+        $adv_enabled = !empty($ws_opts['advisor_header_btn']);
+        $adv_text    = $ws_opts['advisor_text'];
+        $adv_display = $ws_opts['advisor_display'];
+        $adv_icon    = $ws_opts['advisor_icon'];
+        $adv_url     = $ws_opts['advisor_url'];
+        $adv_bg      = $ws_opts['advisor_bg_color'];
+        $adv_txt_col = $ws_opts['advisor_text_color'];
+
         $currency    = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
         $precio_ejemplo = 100000;
         $precio_ws = round($precio_ejemplo * (100 - $ws_discount) / 100);
@@ -2635,7 +2665,7 @@ class Prontera_Plugin {
                         </span>
                     </div>
                     <p style="color:#94a3b8; font-size:13px; margin-bottom:24px; line-height:1.6;">
-                        Controla de forma independiente los precios de venta por mayor, banner informativo exclusivo, descuentos automáticos y enlaces amigables del catálogo para clientes mayoristas.
+                        Controla de forma 100% personalizada los precios mayoristas, banner superior, reemplazo del carrito en header por botón de comunicación/asesor directo, y enlaces de catálogo.
                     </p>
 
                     <form id="prontera-wholesale-form" method="post" action="options.php">
@@ -2698,7 +2728,81 @@ class Prontera_Plugin {
                             </table>
                         </div>
 
-                        <!-- 📢 SECCIÓN 2: BANNER SUPERIOR EXCLUSIVO -->
+                        <!-- 💬 SECCIÓN 2: BOTÓN DE ASESOR / COMUNICARSE EN EL HEADER (REEMPLAZA AL CARRITO) -->
+                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(0,212,170,0.25); border-radius:12px; padding:18px; margin-bottom:20px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">
+                                <span>💬</span> Botón de Asesor en el Header (Reemplazo de Carrito en Mayorista)
+                            </h3>
+                            <p style="color:#94a3b8; font-size:12px; margin-top:-6px; margin-bottom:16px;">
+                                En modo mayorista, este botón sustituye al icono de carrito de compras en la barra superior fija, permitiendo que el cliente contacte directamente con tu asesor o canal de WhatsApp.
+                            </p>
+
+                            <table class="form-table" role="presentation" style="margin:0;">
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_header_btn">Mostrar Botón en Header</label></th>
+                                    <td style="padding:10px 0;">
+                                        <label class="pn-switch" style="display:inline-flex; align-items:center; gap:10px; cursor:pointer;">
+                                            <input type="hidden" name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_header_btn]" value="0" />
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_header_btn]" id="wholesale_advisor_header_btn" type="checkbox" value="1" <?php checked($adv_enabled); ?> onchange="updateWSPreview()" />
+                                            <span style="color:#cbd5e1; font-size:13px; font-weight:600;">Reemplazar carrito por botón de Asesor Mayorista</span>
+                                        </label>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_text">Texto del Botón</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_text]" id="wholesale_advisor_text" type="text" value="<?php echo esc_attr($adv_text); ?>" style="width:100%; max-width:320px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                        <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Ej: <code>Asesor Mayorista</code>, <code>Contactar Ventas</code>, o <code>WhatsApp</code></p>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_display">Modo de Visualización</label></th>
+                                    <td style="padding:10px 0;">
+                                        <select name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_display]" id="wholesale_advisor_display" style="background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" onchange="updateWSPreview()">
+                                            <option value="icon_text" <?php selected($adv_display, 'icon_text'); ?>>Icono + Texto (Recomendado)</option>
+                                            <option value="icon_only" <?php selected($adv_display, 'icon_only'); ?>>Solo Icono (Compacto)</option>
+                                            <option value="text_only" <?php selected($adv_display, 'text_only'); ?>>Solo Texto</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_icon">Icono de Comunicación</label></th>
+                                    <td style="padding:10px 0;">
+                                        <select name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_icon]" id="wholesale_advisor_icon" style="background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" onchange="updateWSPreview()">
+                                            <option value="whatsapp" <?php selected($adv_icon, 'whatsapp'); ?>>🟢 WhatsApp (Logo Oficial)</option>
+                                            <option value="chat" <?php selected($adv_icon, 'chat'); ?>>💬 Burbuja de Conversación</option>
+                                            <option value="support" <?php selected($adv_icon, 'support'); ?>>🎧 Soporte / Headset</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_url">Enlace Directo (WhatsApp / URL)</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_url]" id="wholesale_advisor_url" type="url" value="<?php echo esc_attr($adv_url); ?>" style="width:100%; max-width:420px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                        <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Ej: <code>https://wa.me/5491123456789?text=Hola%20quiero%20hacer%20un%20pedido%20mayorista</code></p>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_bg_color">Colores del Botón</label></th>
+                                    <td style="padding:10px 0;">
+                                        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <span style="font-size:12px; color:#cbd5e1;">Fondo:</span>
+                                                <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_bg_color]" id="wholesale_advisor_bg_color" type="color" value="<?php echo esc_attr($adv_bg); ?>" style="width:36px; height:32px; border:none; border-radius:6px; cursor:pointer; background:none;" oninput="updateWSPreview()" />
+                                                <input type="text" id="wholesale_advisor_bg_color_hex" value="<?php echo esc_attr($adv_bg); ?>" style="width:90px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:4px 8px; border-radius:6px; font-family:monospace; font-size:12px;" oninput="document.getElementById('wholesale_advisor_bg_color').value = this.value; updateWSPreview();" />
+                                            </div>
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <span style="font-size:12px; color:#cbd5e1;">Texto/Icono:</span>
+                                                <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_text_color]" id="wholesale_advisor_text_color" type="color" value="<?php echo esc_attr($adv_txt_col); ?>" style="width:36px; height:32px; border:none; border-radius:6px; cursor:pointer; background:none;" oninput="updateWSPreview()" />
+                                                <input type="text" id="wholesale_advisor_text_color_hex" value="<?php echo esc_attr($adv_txt_col); ?>" style="width:90px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:4px 8px; border-radius:6px; font-family:monospace; font-size:12px;" oninput="document.getElementById('wholesale_advisor_text_color').value = this.value; updateWSPreview();" />
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- 📢 SECCIÓN 3: BANNER SUPERIOR EXCLUSIVO -->
                         <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px; margin-bottom:20px;">
                             <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#a855f7; text-transform:uppercase; letter-spacing:0.5px;">
                                 📢 Banner Superior Mayorista
@@ -2742,7 +2846,7 @@ class Prontera_Plugin {
                             </table>
                         </div>
 
-                        <!-- 📋 SECCIÓN 3: MENÚ DE NAVEGACIÓN (OPCIONAL) -->
+                        <!-- 📋 SECCIÓN 4: MENÚ DE NAVEGACIÓN (OPCIONAL) -->
                         <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px;">
                             <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
                                 📋 Menú de Navegación Personalizado (Opcional)
@@ -2759,8 +2863,21 @@ class Prontera_Plugin {
             <!-- COLUMNA DERECHA: PREVISUALIZACIÓN Y RUTAS -->
             <div class="koux-preview-column">
                 <div class="koux-preview-card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px; position:sticky; top:20px;">
-                    <div class="koux-preview-badge" style="margin-bottom:12px; display:inline-flex; align-items:center; gap:6px; background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">
+                    <div class="koux-preview-badge" style="margin-bottom:14px; display:inline-flex; align-items:center; gap:6px; background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">
                         <span>👁️ Previsualización Mayorista en Tiempo Real</span>
+                    </div>
+
+                    <!-- Header Preview with Advisor Button -->
+                    <div style="background:#0a0c16; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;">
+                        <div style="font-size:12px; font-weight:900; letter-spacing:0.1em; color:#fff;">KOUX</div>
+                        <div id="ws-prev-header-btn-wrap">
+                            <a id="ws-prev-header-btn" href="javascript:void(0);" style="display:inline-flex; align-items:center; gap:6px; background:<?php echo esc_attr($adv_bg); ?>; color:<?php echo esc_attr($adv_txt_col); ?>; border-radius:100px; padding:5px 12px; font-size:11px; font-weight:700; text-decoration:none; box-shadow:0 2px 8px rgba(0,212,170,0.3);">
+                                <span id="ws-prev-header-icon">
+                                    <?php if ($adv_icon === 'chat'): ?>💬<?php elseif ($adv_icon === 'support'): ?>🎧<?php else: ?>🟢<?php endif; ?>
+                                </span>
+                                <span id="ws-prev-header-text" style="font-size:11px; font-weight:700; text-transform:uppercase;"><?php echo esc_html($adv_text); ?></span>
+                            </a>
+                        </div>
                     </div>
 
                     <!-- Mini Banner Preview -->
@@ -2871,6 +2988,41 @@ class Prontera_Plugin {
             if (prevBBtn && bBtnEl) {
                 prevBBtn.textContent = bBtnEl.value;
                 prevBBtn.style.backgroundColor = color;
+            }
+
+            // Advisor Header Button Preview
+            var advTextEl = document.getElementById('wholesale_advisor_text');
+            var advDispEl = document.getElementById('wholesale_advisor_display');
+            var advIconEl = document.getElementById('wholesale_advisor_icon');
+            var advBgEl   = document.getElementById('wholesale_advisor_bg_color');
+            var advTxtEl  = document.getElementById('wholesale_advisor_text_color');
+            var advBgHex  = document.getElementById('wholesale_advisor_bg_color_hex');
+            var advTxtHex = document.getElementById('wholesale_advisor_text_color_hex');
+
+            if (advBgHex && advBgEl) advBgHex.value = advBgEl.value;
+            if (advTxtHex && advTxtEl) advTxtHex.value = advTxtEl.value;
+
+            var prevHBtn = document.getElementById('ws-prev-header-btn');
+            var prevHText = document.getElementById('ws-prev-header-text');
+            var prevHIcon = document.getElementById('ws-prev-header-icon');
+
+            if (prevHBtn && advBgEl && advTxtEl) {
+                prevHBtn.style.backgroundColor = advBgEl.value;
+                prevHBtn.style.color = advTxtEl.value;
+            }
+            if (prevHText && advTextEl) {
+                prevHText.textContent = advTextEl.value || 'Asesor Mayorista';
+                prevHText.style.display = (advDispEl && advDispEl.value === 'icon_only') ? 'none' : 'inline';
+            }
+            if (prevHIcon && advIconEl) {
+                prevHIcon.style.display = (advDispEl && advDispEl.value === 'text_only') ? 'none' : 'inline';
+                if (advIconEl.value === 'chat') {
+                    prevHIcon.textContent = '💬';
+                } else if (advIconEl.value === 'support') {
+                    prevHIcon.textContent = '🎧';
+                } else {
+                    prevHIcon.textContent = '🟢';
+                }
             }
 
             var urlHome = document.getElementById('ws-prev-url-home');
