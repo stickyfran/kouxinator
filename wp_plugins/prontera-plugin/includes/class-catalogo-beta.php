@@ -123,7 +123,13 @@ class Koux_Catalogo_Beta {
      * Detectar si la request actual está en modo mayorista.
      */
     public static function is_wholesale_mode(): bool {
-        if (!empty($_GET['koux_wholesale']) || !empty($_POST['is_wholesale'])) {
+        if (isset($_POST['is_wholesale'])) {
+            return !empty($_POST['is_wholesale']) && $_POST['is_wholesale'] !== '0' && $_POST['is_wholesale'] !== 'false';
+        }
+        if (isset($_GET['is_wholesale'])) {
+            return !empty($_GET['is_wholesale']) && $_GET['is_wholesale'] !== '0' && $_GET['is_wholesale'] !== 'false';
+        }
+        if (!empty($_GET['koux_wholesale'])) {
             return true;
         }
         $val = get_query_var('koux_wholesale');
@@ -131,9 +137,6 @@ class Koux_Catalogo_Beta {
             return true;
         }
         if (!empty($GLOBALS['wp']->query_vars['koux_wholesale'])) {
-            return true;
-        }
-        if (class_exists('Prontera_Plugin') && method_exists('Prontera_Plugin', 'is_wholesale_mode') && Prontera_Plugin::is_wholesale_mode()) {
             return true;
         }
         $ws_opts = get_option('koux_wc_sync_options', []);
@@ -182,6 +185,8 @@ class Koux_Catalogo_Beta {
                 $request === '' ||
                 $request === self::PATH || $request === self::PATH . '/' ||
                 strpos($request, 'categoria-producto') === 0 ||
+                strpos($request, 'categoria/') === 0 ||
+                strpos($request, 'category/') === 0 ||
                 strpos($request, 'producto/') === 0 ||
                 $request === 'tienda' || $request === 'shop' ||
                 $request === 'carrito' || $request === 'cart' ||
@@ -190,6 +195,9 @@ class Koux_Catalogo_Beta {
                 (function_exists('is_product_category') && is_product_category())
             ) {
                 $wp->query_vars[self::QV_CATALOGO] = '1';
+                if (preg_match('#^(?:categoria-producto|categoria|category)/([^/]+)/?$#', $request, $matches)) {
+                    $wp->query_vars['product_cat'] = sanitize_title($matches[1]);
+                }
                 if (!headers_sent()) {
                     header('X-Koux-Catalogo: matched_production');
                 }
@@ -1448,16 +1456,18 @@ class Koux_Catalogo_Beta {
         }
 
         $factor       = floatval($plugin_opts['pricing_inflation_factor'] ?? 1.42857);
-        $installments = intval($plugin_opts['pricing_installments'] ?? 6);
+        if ($factor <= 0) $factor = 1.42857;
+        $installments = max(1, intval($plugin_opts['pricing_installments'] ?? 6));
 
         $mp_price    = $price * $factor;
-        $installment = $mp_price / max(1, $installments);
+        $installment = $mp_price / $installments;
 
         return [
             'is_wholesale'       => false,
             'cash_price'         => number_format($price, 0, ',', '.'),
             'mp_price'           => number_format($mp_price, 0, ',', '.'),
             'installment_amount' => number_format($installment, 0, ',', '.'),
+            'installment_total'  => number_format($mp_price, 0, ',', '.'),
             'installments'       => $installments,
             'raw_price'          => $price,
         ];
@@ -1574,7 +1584,7 @@ class Koux_Catalogo_Beta {
                             <?php if ($show_inst && $design !== 'editorial'): ?>
                             <div class="cb-inst-row">
                                 <span class="cb-inst-text"><?php echo esc_html($pricing['installments']); ?> pagos de $<?php echo esc_html($pricing['installment_amount']); ?></span>
-                                <span class="cb-inst-total">($<?php echo esc_html($pricing['installment_total'] ?? number_format(floatval(str_replace('.', '', $pricing['installment_amount'])) * intval($pricing['installments']), 0, ',', '.')); ?>)</span>
+                                <span class="cb-inst-total">($<?php echo esc_html($pricing['installment_total'] ?? number_format(floatval(str_replace('.', '', $pricing['installment_amount'] ?? '0')) * intval($pricing['installments'] ?? 1), 0, ',', '.')); ?>)</span>
                             </div>
                             <?php endif; ?>
                         </div>
@@ -1604,7 +1614,11 @@ class Koux_Catalogo_Beta {
     public static function ajax_load_more() {
         $page         = max(1, intval($_POST['page'] ?? 1));
         $cat_slug     = sanitize_text_field($_POST['category'] ?? 'all');
-        $is_wholesale = !empty($_POST['is_wholesale']) || self::is_wholesale_mode();
+        if (isset($_POST['is_wholesale'])) {
+            $is_wholesale = !empty($_POST['is_wholesale']) && $_POST['is_wholesale'] !== '0' && $_POST['is_wholesale'] !== 'false';
+        } else {
+            $is_wholesale = self::is_wholesale_mode();
+        }
 
         $opts        = self::get_options();
         $plugin_opts = get_option('koux_wc_sync_options', []);

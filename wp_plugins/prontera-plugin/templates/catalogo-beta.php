@@ -359,6 +359,8 @@ $is_root_home = !$is_wholesale && (empty($req_str) || (function_exists('is_front
 if (!$is_root_home) {
     if ($is_wholesale && preg_match('#^' . preg_quote($ws_slug, '#') . '/([^/]+)/?$#', $req_str, $wm)) {
         $requested_cat_slug = sanitize_title($wm[1]);
+    } elseif (preg_match('#^(?:categoria-producto|categoria|category)/([^/]+)/?$#', $req_str, $cm)) {
+        $requested_cat_slug = sanitize_title($cm[1]);
     } elseif (function_exists('is_product_category') && is_product_category()) {
         $queried_obj = get_queried_object();
         if ($queried_obj && !empty($queried_obj->slug)) {
@@ -6674,7 +6676,7 @@ while (ob_get_level() > 0) {
         pillEl.classList.add('active');
         pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
-        state.currentCategory = slug;
+        state.currentCategory = slug || 'all';
         state.page = 1;
         state.hasMore = true;
         lastMergedRow = -1;
@@ -6683,6 +6685,9 @@ while (ob_get_level() > 0) {
             if (IS_WHOLESALE) {
                 var wsUrl = (slug === 'all' || !slug) ? WHOLESALE_BASE_URL : (WHOLESALE_BASE_URL + slug + '/');
                 window.history.pushState({ cbCategory: slug, isWholesale: true }, '', wsUrl);
+            } else {
+                var normUrl = (slug === 'all' || !slug) ? HOME_URL : (HOME_URL.replace(/\/+$/, '') + '/categoria-producto/' + slug + '/');
+                window.history.pushState({ cbCategory: slug, isWholesale: false }, '', normUrl);
             }
         }
 
@@ -6854,15 +6859,25 @@ while (ob_get_level() > 0) {
             state.page++;
         }
 
+        var catToLoad = state.currentCategory || 'all';
         var fd = new FormData();
         fd.append('action',       'koux_catalogo_load_more');
         fd.append('nonce',        NONCE);
         fd.append('page',         state.page);
-        fd.append('category',     state.currentCategory);
+        fd.append('category',     catToLoad);
         fd.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
 
         fetch(AJAX_URL, { method: 'POST', body: fd, signal: signal })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                return r.text().then(function(text) {
+                    try {
+                        return JSON.parse(text);
+                    } catch(e) {
+                        console.error('AJAX load_more parse error. Response was:', text);
+                        throw e;
+                    }
+                });
+            })
             .then(function(res) {
                 if (!res.success) {
                     showToast('Error al cargar productos.');
