@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Prontera Plugin (Theme & Frontend Experience) v1
  * Description: Motor visual y de experiencia frontend para Prontera (Catálogo Beta Snap-Scroll, SPA Engine, KouxCheckout visual, Size Chart & Theme Wizard).
- * Version: 1.7.0
+ * Version: 1.8.0
  * Author: Prontera / Koux Argentina
  */
 
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/class-prontera-theme-wizard.php';
 require_once __DIR__ . '/includes/class-prontera-analytics.php';
 
 class Prontera_Plugin {
-    const VERSION       = '1.7.0';
+    const VERSION       = '1.8.0';
     const VERSION_TAG   = 'v1';
     const SPA_OPT_GROUP = 'prontera_spa';
     const SPA_OPT_KEY   = 'prontera_spa_options';

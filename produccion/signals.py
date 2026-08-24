@@ -98,5 +98,5 @@ def _on_unidad_fisica_changed(sender, instance, **kwargs):
     if instance.taller_confeccion_id:
         if not instance.pagado_confeccion:
             _remover_de_remito_automatico(instance, instance.taller_confeccion)
-        elif instance.estado_produccion != 'STOCK':
+        elif instance.estado_produccion not in ('STOCK', 'VENDIDO', 'PERSONALIZADA'):
             _remover_de_remito_automatico(instance, instance.taller_confeccion)

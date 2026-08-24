@@ -3475,7 +3475,7 @@ def taller_remito_create(request, pk):
             is_deleted=False,
             taller_confeccion=taller,
         ).filter(
-            Q(estado_produccion='CONFECCION') | Q(estado_produccion='STOCK', pagado_confeccion=False)
+            Q(estado_produccion='CONFECCION') | Q(estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], pagado_confeccion=False)
         ).select_related('modelo', 'pedido', 'pedido__cliente').order_by('estado_produccion', 'fecha_creacion')
     )
     prechecked_ids = [u.pk for u in unidades_no_pagadas if u.estado_produccion == 'CONFECCION']
@@ -3619,7 +3619,7 @@ def _remito_taller_pks_candidatas(taller, pks_ya_en_remito) -> set:
         )
         .filter(
             Q(estado_produccion='CONFECCION') |
-            Q(estado_produccion='STOCK', pagado_confeccion=False) |
+            Q(estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], pagado_confeccion=False) |
             Q(pk__in=pks_ya)
         )
         .values_list('pk', flat=True)
@@ -3662,7 +3662,7 @@ def _taller_remito_registrar_pago_confeccion(
                 taller_confeccion=taller,
             )
             .filter(
-                Q(estado_produccion='STOCK', pagado_confeccion=False) |
+                Q(estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], pagado_confeccion=False) |
                 Q(estado_produccion='CONFECCION', pagado_confeccion=False)
             )
             .filter(is_deleted=False)
@@ -3768,7 +3768,7 @@ def taller_remito_edit(request, pk):
             )
             .filter(
                 Q(estado_produccion='CONFECCION') |
-                Q(estado_produccion='STOCK', pagado_confeccion=False) |
+                Q(estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], pagado_confeccion=False) |
                 Q(pk__in=pks_ya)
             )
             .select_related('modelo')

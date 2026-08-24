@@ -67,7 +67,7 @@ def generar_remito_para_taller(taller, fecha_cierre=None):
         ).filter(
             Q(fecha_confeccion__range=(inicio_dia, fin_dia))
             | Q(pagado_confeccion=True, fecha_pago_confeccion__range=(inicio_dia, fin_dia))
-            | Q(estado_produccion='STOCK', fecha_stock__range=(inicio_dia, fin_dia))
+            | Q(estado_produccion__in=['STOCK', 'VENDIDO', 'PERSONALIZADA'], fecha_stock__range=(inicio_dia, fin_dia))
         )
         unidades_del_dia.update(qs_conf.values_list('pk', flat=True))
 
