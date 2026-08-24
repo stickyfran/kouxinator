@@ -6895,7 +6895,9 @@ while (ob_get_level() > 0) {
     // ─── Carga de productos (AJAX con AbortController) ────────────────────────
     function loadProducts(reset, direction) {
         if (reset && currentAbortController) {
-            currentAbortController.abort();
+            try {
+                currentAbortController.abort();
+            } catch(e) {}
             state.loading = false;
         }
 
@@ -6938,18 +6940,20 @@ while (ob_get_level() > 0) {
                         return JSON.parse(text);
                     } catch(e) {
                         console.error('AJAX load_more parse error. Response was:', text);
-                        throw e;
+                        throw new Error('Parse error');
                     }
                 });
             })
             .then(function(res) {
-                if (!res.success) {
-                    showToast('Error al cargar productos.');
+                if (!res || !res.success) {
+                    var errMsg = (res && res.data && res.data.message) ? res.data.message : 'Error al cargar productos.';
+                    console.warn('loadProducts unsuccessful response:', res);
+                    showToast(errMsg);
                     return;
                 }
 
                 var data = res.data;
-                state.hasMore = data.has_more;
+                state.hasMore = !!data.has_more;
 
                 if (reset) {
                     catalog.querySelectorAll('.cb-row').forEach(function(r) { r.remove(); });
@@ -6957,7 +6961,7 @@ while (ob_get_level() > 0) {
                 }
 
                 var tmpDiv = document.createElement('div');
-                tmpDiv.innerHTML = data.html;
+                tmpDiv.innerHTML = data.html || '';
                 var cards = Array.from(tmpDiv.children);
 
                 if (cards.length === 0) {
@@ -7010,7 +7014,14 @@ while (ob_get_level() > 0) {
                 }
             })
             .catch(function(err) {
-                if (err.name === 'AbortError' || (signal && signal.aborted)) return;
+                if (
+                    err.name === 'AbortError' ||
+                    err.code === 20 ||
+                    (signal && signal.aborted) ||
+                    (err.message && err.message.toLowerCase().indexOf('abort') !== -1)
+                ) {
+                    return;
+                }
                 console.error('Error in loadProducts:', err);
                 showToast('Error de conexión.');
             })

@@ -153,6 +153,9 @@ class Koux_Catalogo_Beta {
      * Detecta las URLs de catálogo según el modo de activación (Pruebas o Producción) y activa el query var.
      */
     public static function catalogo_redirect($wp) {
+        if ((defined('DOING_AJAX') && DOING_AJAX) || is_admin()) {
+            return;
+        }
         if (!empty($_GET['cb_raw_home']) || !empty($_GET['cb_legacy'])) {
             return;
         }
@@ -1420,15 +1423,25 @@ class Koux_Catalogo_Beta {
      * @return array
      */
     public static function calculate_pricing($product, $plugin_opts, $is_wholesale = null) {
+        if (!$product || !is_object($product)) {
+            return null;
+        }
+
         if ($is_wholesale === null) {
             $is_wholesale = self::is_wholesale_mode();
         }
 
-        // Precio base (efectivo) — para variables, tomamos el mínimo
-        if ($product->is_type('variable')) {
-            $price = floatval($product->get_variation_price('min', true));
+        // Precio base (efectivo / lista)
+        if (method_exists($product, 'is_type') && $product->is_type('variable')) {
+            $price = floatval($product->get_variation_regular_price('min', true) ?: $product->get_variation_price('min', true));
         } else {
-            $price = floatval($product->get_price());
+            $reg_p  = method_exists($product, 'get_regular_price') ? $product->get_regular_price() : '';
+            $meta_p = get_post_meta($product->get_id(), '_price', true);
+            $price  = floatval($reg_p ?: ($meta_p ?: (method_exists($product, 'get_price') ? $product->get_price() : 0)));
+        }
+
+        if ($price <= 0) {
+            $price = floatval(method_exists($product, 'get_price') ? $product->get_price() : 0);
         }
 
         if ($price <= 0) {
@@ -1615,36 +1628,46 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_load_more() {
-        $page         = max(1, intval($_POST['page'] ?? 1));
-        $cat_slug     = sanitize_text_field($_POST['category'] ?? 'all');
-        if (isset($_POST['is_wholesale'])) {
-            $is_wholesale = !empty($_POST['is_wholesale']) && $_POST['is_wholesale'] !== '0' && $_POST['is_wholesale'] !== 'false';
-        } else {
-            $is_wholesale = self::is_wholesale_mode();
+        try {
+            $page         = max(1, intval($_POST['page'] ?? 1));
+            $cat_slug     = sanitize_text_field($_POST['category'] ?? 'all');
+            if (isset($_POST['is_wholesale'])) {
+                $is_wholesale = !empty($_POST['is_wholesale']) && $_POST['is_wholesale'] !== '0' && $_POST['is_wholesale'] !== 'false';
+            } else {
+                $is_wholesale = self::is_wholesale_mode();
+            }
+
+            $opts        = self::get_options();
+            $plugin_opts = get_option('koux_wc_sync_options', []);
+            $per_page    = intval($opts['catalogo_beta_products_per_page'] ?? 24);
+
+            $result   = self::get_products($per_page, $page, $cat_slug);
+            $products = $result['products'] ?? [];
+
+            $html = '';
+            foreach ($products as $product) {
+                if (!$product || !is_object($product) || !is_a($product, 'WC_Product')) continue;
+                $html .= self::render_product_card($product, $opts, $plugin_opts, $is_wholesale);
+            }
+
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            wp_send_json_success([
+                'html'     => $html,
+                'has_more' => $result['has_more'] ?? false,
+                'total'    => $result['total'] ?? 0,
+                'page'     => $page,
+            ]);
+        } catch (\Throwable $e) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            wp_send_json_error([
+                'message' => $e->getMessage(),
+            ]);
         }
-
-        $opts        = self::get_options();
-        $plugin_opts = get_option('koux_wc_sync_options', []);
-        $per_page    = intval($opts['catalogo_beta_products_per_page'] ?? 24);
-
-        $result   = self::get_products($per_page, $page, $cat_slug);
-        $products = $result['products'];
-
-        $html = '';
-        foreach ($products as $product) {
-            $html .= self::render_product_card($product, $opts, $plugin_opts, $is_wholesale);
-        }
-
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-
-        wp_send_json_success([
-            'html'     => $html,
-            'has_more' => $result['has_more'],
-            'total'    => $result['total'],
-            'page'     => $page,
-        ]);
     }
 
     /**
