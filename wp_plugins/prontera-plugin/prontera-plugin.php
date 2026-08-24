@@ -2402,14 +2402,6 @@ class Prontera_Plugin {
         <?php
     }
 
-    public static function is_wholesale_mode() {
-        if (class_exists('KouxFlexible_WC_Integration') && is_callable(['KouxFlexible_WC_Integration', 'is_wholesale_mode'])) {
-            return KouxFlexible_WC_Integration::is_wholesale_mode();
-        }
-        $val = get_query_var('koux_wholesale');
-        return $val === '1' || $val === true || $val === 1;
-    }
-
     public static function pricing_format_price_html($price_html, $product) {
         if (self::is_wholesale_mode()) return $price_html;
         if (is_admin() || !$product || !$product->is_purchasable()) return $price_html;
