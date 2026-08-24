@@ -472,6 +472,9 @@ $has_more = $result['has_more'];
 // ─── Nonce AJAX ──────────────────────────────────────────────────────────────
 $ajax_nonce = wp_create_nonce('koux_catalogo_nonce');
 $ajax_url   = admin_url('admin-ajax.php');
+if (is_ssl() || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')) {
+    $ajax_url = set_url_scheme($ajax_url, 'https');
+}
 
 // ─── Google Font URL ──────────────────────────────────────────────────────────
 $swipe_font   = $cb_opts['catalogo_beta_swipe_font_family'] ?? 'Montserrat';
@@ -5790,7 +5793,13 @@ while (ob_get_level() > 0) {
 
     // ─── Config ──────────────────────────────────────────────────────────────
     window.CB_PAGES_MAP = <?php echo json_encode($all_pages_map, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?> || {};
-    var AJAX_URL    = <?php echo json_encode($ajax_url); ?>;
+    var AJAX_URL    = (function() {
+        var u = <?php echo json_encode($ajax_url); ?> || '/wp-admin/admin-ajax.php';
+        if (window.location.protocol === 'https:' && u.indexOf('http://') === 0) {
+            u = u.replace('http://', 'https://');
+        }
+        return u;
+    })();
     var NONCE       = <?php echo json_encode($ajax_nonce); ?>;
     var PER_PAGE    = <?php echo intval($per_page); ?>;
     var DESIGN        = <?php echo json_encode($design); ?>;
@@ -6946,7 +6955,8 @@ while (ob_get_level() > 0) {
                 }
             })
             .catch(function(err) {
-                if (err.name === 'AbortError') return;
+                if (err.name === 'AbortError' || (signal && signal.aborted)) return;
+                console.error('Error in loadProducts:', err);
                 showToast('Error de conexión.');
             })
             .finally(function() {

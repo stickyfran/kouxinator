@@ -1632,6 +1632,10 @@ class Koux_Catalogo_Beta {
             $html .= self::render_product_card($product, $opts, $plugin_opts, $is_wholesale);
         }
 
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
         wp_send_json_success([
             'html'     => $html,
             'has_more' => $result['has_more'],
@@ -1975,7 +1979,14 @@ class Koux_Catalogo_Beta {
             wp_send_json_error(['message' => 'Producto no encontrado']);
         }
 
-        $is_wholesale = !empty($_POST['is_wholesale']) || !empty($_GET['is_wholesale']) || self::is_wholesale_mode();
+        if (isset($_POST['is_wholesale'])) {
+            $is_wholesale = !empty($_POST['is_wholesale']) && $_POST['is_wholesale'] !== '0' && $_POST['is_wholesale'] !== 'false';
+        } elseif (isset($_GET['is_wholesale'])) {
+            $is_wholesale = !empty($_GET['is_wholesale']) && $_GET['is_wholesale'] !== '0' && $_GET['is_wholesale'] !== 'false';
+        } else {
+            $is_wholesale = self::is_wholesale_mode();
+        }
+
         $plugin_opts = get_option('koux_wc_sync_options', get_option('koux_price_sync_options', []));
         $pricing = self::calculate_pricing($product, $plugin_opts, $is_wholesale);
 
@@ -2028,24 +2039,41 @@ class Koux_Catalogo_Beta {
                     'variation_id' => $var['variation_id'],
                     'attributes'   => $var['attributes'],
                     'is_in_stock'  => $var['is_in_stock'],
-                    'image_url'    => $var['image']['url'] ?? '',
+                    'price_html'   => $var['price_html'],
                     'pricing'      => $var_pricing,
+                    'image'        => [
+                        'url'    => $var['image']['url'] ?? '',
+                        'thumb'  => $var['image']['thumb_src'] ?? ($var['image']['url'] ?? ''),
+                        'srcset' => $var['image']['srcset'] ?? '',
+                    ],
                 ];
             }
 
-            foreach ($product->get_variation_attributes() as $taxonomy => $options) {
-                $attr_name = wc_attribute_label($taxonomy, $product);
-                $attr_opts = [];
-                foreach ($options as $option) {
-                    $attr_opts[] = [
-                        'slug' => $option,
-                        'name' => esc_html($option),
-                    ];
+            $raw_attributes = $product->get_variation_attributes();
+            foreach ($raw_attributes as $attr_name => $options) {
+                $tax_obj = taxonomy_exists($attr_name) ? get_taxonomy($attr_name) : null;
+                $label = $tax_obj ? $tax_obj->labels->singular_name : wc_attribute_label($attr_name);
+                
+                $terms_data = [];
+                foreach ($options as $opt) {
+                    if (taxonomy_exists($attr_name)) {
+                        $t = get_term_by('slug', $opt, $attr_name);
+                        $terms_data[] = [
+                            'slug' => $opt,
+                            'name' => $t ? $t->name : $opt,
+                        ];
+                    } else {
+                        $terms_data[] = [
+                            'slug' => $opt,
+                            'name' => $opt,
+                        ];
+                    }
                 }
+                
                 $attributes[] = [
-                    'name'     => $attr_name,
-                    'taxonomy' => $taxonomy,
-                    'options'  => $attr_opts,
+                    'name'    => $attr_name,
+                    'label'   => $label,
+                    'options' => $terms_data,
                 ];
             }
         }
@@ -2083,11 +2111,20 @@ class Koux_Catalogo_Beta {
                     if ($term && !is_wp_error($term)) {
                         $slug = strtolower($term->slug);
                         $name = strtolower($term->name);
-                        if (strpos($slug, 'ramona') !== false || strpos($slug, 'femenin') !== false || strpos($slug, 'mujer') !== false || strpos($name, 'ramona') !== false || strpos($name, 'femenin') !== false || strpos($name, 'mujer') !== false) {
-                            $size_chart_url = 'html_ramona';
+                        if (strpos($slug, 'pantalon') !== false || strpos($name, 'pantalon') !== false ||
+                            strpos($slug, 'jean') !== false || strpos($name, 'jean') !== false ||
+                            strpos($slug, 'cargo') !== false || strpos($name, 'cargo') !== false ||
+                            strpos($slug, 'bermuda') !== false || strpos($name, 'bermuda') !== false ||
+                            strpos($slug, 'short') !== false || strpos($name, 'short') !== false) {
+                            $size_chart_url = 'pantalones';
                             break;
-                        } elseif (strpos($slug, 'masculin') !== false || strpos($slug, 'hombre') !== false || strpos($name, 'masculin') !== false || strpos($name, 'hombre') !== false) {
-                            $size_chart_url = 'html_masculino';
+                        } elseif (strpos($slug, 'remera') !== false || strpos($name, 'remera') !== false ||
+                                  strpos($slug, 'buzo') !== false || strpos($name, 'buzo') !== false ||
+                                  strpos($slug, 'campera') !== false || strpos($name, 'campera') !== false ||
+                                  strpos($slug, 'hoodie') !== false || strpos($name, 'hoodie') !== false ||
+                                  strpos($slug, 'sweater') !== false || strpos($name, 'sweater') !== false ||
+                                  strpos($slug, 'chomba') !== false || strpos($name, 'chomba') !== false) {
+                            $size_chart_url = 'remeras';
                             break;
                         }
                     }
