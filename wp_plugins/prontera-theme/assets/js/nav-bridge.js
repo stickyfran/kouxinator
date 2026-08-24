@@ -26,13 +26,21 @@
         }
     }
 
-    // Preload de páginas con prefetch (performance optimization)
+    // Preload inteligente de páginas bajo demanda (intent-based prefetching)
+    const prefetchedUrls = new Set();
+    const prefetchUrl = (url) => {
+        if (!url || prefetchedUrls.has(url)) return;
+        prefetchedUrls.add(url);
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = url;
+        document.head.appendChild(link);
+    };
+
     pills.forEach(pill => {
         if (pill.tagName === 'A' && pill.href) {
-            const link = document.createElement('link');
-            link.rel = 'prefetch';
-            link.href = pill.href;
-            document.head.appendChild(link);
+            pill.addEventListener('pointerenter', () => prefetchUrl(pill.href), { passive: true, once: true });
+            pill.addEventListener('touchstart', () => prefetchUrl(pill.href), { passive: true, once: true });
         }
     });
 })();

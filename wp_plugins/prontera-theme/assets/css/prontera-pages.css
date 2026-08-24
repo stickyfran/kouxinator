@@ -30,6 +30,7 @@
 .cb-page-section {
     scroll-snap-align: start;
     scroll-snap-stop: always;
+    min-height: calc(100vh - var(--cb-header-h, 52px));
     min-height: calc(100dvh - var(--cb-header-h, 52px));
     display: flex;
     flex-direction: column;
@@ -42,6 +43,7 @@
 
 @media (min-width: 641px) {
     .cb-page-section {
+        min-height: calc(100vh - var(--cb-header-h-dt, 140px));
         min-height: calc(100dvh - var(--cb-header-h-dt, 140px));
         padding: 4rem 3rem;
     }

@@ -5,13 +5,24 @@
  */
 if (!defined('ABSPATH')) { exit; }
 
-$order_id  = isset($_GET['key']) ? wc_get_order_id_by_order_key(wgc_clean($_GET['key'])) : 0;
+$order_id = 0;
+if (!empty($_GET['key']) && function_exists('wc_get_order_id_by_order_key')) {
+    $order_id = wc_get_order_id_by_order_key(wc_clean(wp_unslash($_GET['key'])));
+}
 if (!$order_id) {
     global $wp;
     $order_id = isset($wp->query_vars['order-received']) ? absint($wp->query_vars['order-received']) : 0;
 }
+if (!$order_id && !empty($_SERVER['REQUEST_URI'])) {
+    if (preg_match('#order-received/(\d+)#', $_SERVER['REQUEST_URI'], $matches)) {
+        $order_id = absint($matches[1]);
+    }
+}
+if (!$order_id && !empty($_GET['order_id'])) {
+    $order_id = absint($_GET['order_id']);
+}
 
-$order = $order_id ? wc_get_order($order_id) : null;
+$order = ($order_id && function_exists('wc_get_order')) ? wc_get_order($order_id) : null;
 if (!$order) {
     wp_redirect(home_url('/'));
     exit;
@@ -411,6 +422,11 @@ html, body {
 </div><!-- /.kc-ty-main -->
 
 <script>
+try {
+    localStorage.removeItem('koux_checkout_draft');
+    localStorage.removeItem('koux_pending_order_id');
+} catch(e) {}
+
 function copyToClipboard(text, el) {
     navigator.clipboard.writeText(text).then(function() {
         var btn = el.querySelector('.kc-copy-btn');
@@ -422,6 +438,73 @@ function copyToClipboard(text, el) {
     });
 }
 </script>
+
+<?php
+$an_opts = class_exists('Prontera_Analytics') ? Prontera_Analytics::get_options() : [];
+$an_enabled = !empty($an_opts['enabled']);
+if ($an_enabled && $order):
+    $items_data = [];
+    foreach ($order->get_items() as $item) {
+        $p = $item->get_product();
+        $items_data[] = [
+            'id'       => $p ? $p->get_id() : 0,
+            'name'     => $item->get_name(),
+            'quantity' => $item->get_quantity(),
+            'price'    => floatval($item->get_total()),
+        ];
+    }
+?>
+<script>
+(function() {
+    var orderData = {
+        order_id: <?php echo intval($order->get_id()); ?>,
+        order_number: <?php echo json_encode($order->get_order_number()); ?>,
+        value: <?php echo floatval($order->get_total()); ?>,
+        currency: <?php echo json_encode($order->get_currency()); ?>,
+        payment_method: <?php echo json_encode($order->get_payment_method_title()); ?>,
+        items: <?php echo json_encode($items_data, JSON_UNESCAPED_UNICODE); ?>
+    };
+
+    // Telemetría Propia
+    try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '<?php echo admin_url('admin-ajax.php?action=koux_spa_event'); ?>', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send(JSON.stringify({
+            event_type: 'purchase',
+            value_ars: orderData.value,
+            product_name: 'Pedido #' + orderData.order_number,
+            meta: orderData
+        }));
+    } catch(e) {}
+
+    // Google Analytics 4 Purchase
+    if (typeof window.gtag === 'function') {
+        try {
+            window.gtag('event', 'purchase', {
+                transaction_id: String(orderData.order_id),
+                value: orderData.value,
+                currency: orderData.currency,
+                items: orderData.items.map(function(it) {
+                    return { item_id: it.id, item_name: it.name, price: it.price, quantity: it.quantity };
+                })
+            });
+        } catch(e) {}
+    }
+
+    // Meta Pixel Purchase
+    if (typeof window.fbq === 'function') {
+        try {
+            window.fbq('track', 'Purchase', {
+                value: orderData.value,
+                currency: orderData.currency,
+                content_type: 'product'
+            });
+        } catch(e) {}
+    }
+})();
+</script>
+<?php endif; ?>
 
 <?php wp_footer(); ?>
 </body>

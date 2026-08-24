@@ -19,6 +19,8 @@ class Prontera_Videacao {
 
         add_shortcode('prontera_galeria', [__CLASS__, 'render_shortcode']);
         add_shortcode('prontera_videacao', [__CLASS__, 'render_shortcode']);
+
+        add_action('wp_ajax_prontera_import_videacao_instance', [__CLASS__, 'ajax_import_instance']);
     }
 
     public static function query_vars($vars) {
@@ -99,22 +101,25 @@ class Prontera_Videacao {
     }
 
     public static function get_instances() {
-        $opts = get_option(Prontera_Plugin::SPA_OPT_KEY, []);
+        $opts = Prontera_Plugin::get_spa_options();
         $instances = $opts['videacao_instances'] ?? [];
         if (!is_array($instances) || empty($instances)) {
-            $instances = [
-                'default' => [
-                    'id'     => 'default',
-                    'title'  => 'Galería de Videos',
-                    'slides' => $opts['videacao_slides'] ?? self::default_slides(),
-                ]
-            ];
-        } else {
-            if (!isset($instances['default'])) {
-                $instances['default'] = [
-                    'id'     => 'default',
-                    'title'  => 'Galería de Videos',
-                    'slides' => $opts['videacao_slides'] ?? self::default_slides(),
+            // Check legacy fallback
+            if (!empty($opts['videacao_slides'])) {
+                $instances = [
+                    'default' => [
+                        'id'     => 'default',
+                        'title'  => 'Galería de Videos Principal',
+                        'slides' => $opts['videacao_slides'] ?? self::default_slides(),
+                    ]
+                ];
+            } else {
+                $instances = [
+                    'default' => [
+                        'id'     => 'default',
+                        'title'  => 'Galería de Videos Principal',
+                        'slides' => $opts['videacao_slides'] ?? self::default_slides(),
+                    ]
                 ];
             }
         }
@@ -143,26 +148,37 @@ class Prontera_Videacao {
         });
 
         return [
-            'id'               => $inst['id'] ?? $instance_id,
-            'title'            => $inst['title'] ?? ($default_inst['title'] ?? 'Galería de Videos'),
-            'slides'           => !empty($slides) ? array_values($slides) : self::default_slides(),
-            'slider_height'    => $inst['slider_height'] ?? ($default_inst['slider_height'] ?? '100vh'),
-            'container_width'  => $inst['container_width'] ?? ($default_inst['container_width'] ?? 'full'),
-            'content_position' => $inst['content_position'] ?? ($default_inst['content_position'] ?? 'centered'),
-            'behind_header'    => isset($inst['behind_header']) ? !empty($inst['behind_header']) : (!empty($default_inst['behind_header']) || (($default_inst['content_position'] ?? '') === 'behind_header')),
-            'nav_style'        => $inst['nav_style'] ?? ($default_inst['nav_style'] ?? 'glass'),
-            'nav_color'        => $inst['nav_color'] ?? ($default_inst['nav_color'] ?? '#00d4aa'),
-            'nav_hover_color'  => $inst['nav_hover_color'] ?? ($default_inst['nav_hover_color'] ?? '#ffffff'),
-            'title_font'       => $inst['title_font'] ?? ($default_inst['title_font'] ?? 'Averia Serif Libre, serif'),
-            'title_size'       => $inst['title_size'] ?? ($default_inst['title_size'] ?? '48px'),
-            'label_font'       => $inst['label_font'] ?? ($default_inst['label_font'] ?? 'Montserrat, sans-serif'),
-            'label_size'       => $inst['label_size'] ?? ($default_inst['label_size'] ?? '12px'),
-            'cta_style'        => $inst['cta_style'] ?? ($default_inst['cta_style'] ?? 'solid'),
-            'cta_bg'           => $inst['cta_bg'] ?? ($default_inst['cta_bg'] ?? '#00d4aa'),
-            'cta_color'        => $inst['cta_color'] ?? ($default_inst['cta_color'] ?? '#0b0c18'),
-            'cta_hover_bg'     => $inst['cta_hover_bg'] ?? ($default_inst['cta_hover_bg'] ?? '#ffffff'),
-            'cta_hover_color'  => $inst['cta_hover_color'] ?? ($default_inst['cta_hover_color'] ?? '#0b0c18'),
-            'cta_radius'       => $inst['cta_radius'] ?? ($default_inst['cta_radius'] ?? '30px'),
+            'id'                  => $inst['id'] ?? $instance_id,
+            'title'               => $inst['title'] ?? ($default_inst['title'] ?? 'Galería de Videos'),
+            'slides'              => !empty($slides) ? array_values($slides) : self::default_slides(),
+            'slider_height'       => $inst['slider_height'] ?? ($default_inst['slider_height'] ?? '100vh'),
+            'container_width'     => $inst['container_width'] ?? ($default_inst['container_width'] ?? 'full'),
+            'content_position'    => $inst['content_position'] ?? ($default_inst['content_position'] ?? 'centered'),
+            'behind_header'       => isset($inst['behind_header']) ? !empty($inst['behind_header']) : (!empty($default_inst['behind_header']) || (($default_inst['content_position'] ?? '') === 'behind_header')),
+            'text_align'          => $inst['text_align'] ?? ($default_inst['text_align'] ?? 'left'),
+            'content_align_h'     => $inst['content_align_h'] ?? ($default_inst['content_align_h'] ?? 'left'),
+            'show_cta_button'     => !isset($inst['show_cta_button']) || !empty($inst['show_cta_button']),
+            'cta_align'           => $inst['cta_align'] ?? ($default_inst['cta_align'] ?? 'inherit'),
+            'cta_open_mode'       => $inst['cta_open_mode'] ?? ($default_inst['cta_open_mode'] ?? 'modal'),
+            'title_color'         => $inst['title_color'] ?? ($default_inst['title_color'] ?? '#ffffff'),
+            'show_counter'        => !isset($inst['show_counter']) || !empty($inst['show_counter']),
+            'show_next_arrow'     => !isset($inst['show_next_arrow']) || !empty($inst['show_next_arrow']),
+            'bg_overlay_opacity'  => intval($inst['bg_overlay_opacity'] ?? ($default_inst['bg_overlay_opacity'] ?? 35)),
+            'nav_style'           => $inst['nav_style'] ?? ($default_inst['nav_style'] ?? 'glass'),
+            'nav_color'           => $inst['nav_color'] ?? ($default_inst['nav_color'] ?? '#00d4aa'),
+            'nav_hover_color'     => $inst['nav_hover_color'] ?? ($default_inst['nav_hover_color'] ?? '#ffffff'),
+            'title_font'          => $inst['title_font'] ?? ($default_inst['title_font'] ?? "'Averia Serif Libre', serif"),
+            'title_size'          => $inst['title_size'] ?? ($default_inst['title_size'] ?? '48px'),
+            'label_font'          => $inst['label_font'] ?? ($default_inst['label_font'] ?? "'Montserrat', sans-serif"),
+            'label_size'          => $inst['label_size'] ?? ($default_inst['label_size'] ?? '12px'),
+            'info_font'           => $inst['info_font'] ?? ($default_inst['info_font'] ?? "'Montserrat', sans-serif"),
+            'cta_style'           => (!empty($inst['cta_style']) && $inst['cta_style'] !== 'solid') ? $inst['cta_style'] : ($default_inst['cta_style'] ?? 'solid_pill'),
+            'cta_bg'              => $inst['cta_bg'] ?? ($default_inst['cta_bg'] ?? '#00d4aa'),
+            'cta_color'           => $inst['cta_color'] ?? ($default_inst['cta_color'] ?? '#0b0c18'),
+            'cta_hover_bg'        => $inst['cta_hover_bg'] ?? ($default_inst['cta_hover_bg'] ?? '#ffffff'),
+            'cta_hover_color'     => $inst['cta_hover_color'] ?? ($default_inst['cta_hover_color'] ?? '#0b0c18'),
+            'cta_radius'          => $inst['cta_radius'] ?? ($default_inst['cta_radius'] ?? '30px'),
+            'text_animation'      => $inst['text_animation'] ?? ($default_inst['text_animation'] ?? 'typewriter'),
         ];
     }
 
@@ -201,7 +217,7 @@ class Prontera_Videacao {
             <title><?php echo esc_html(get_bloginfo('name') . ' — ' . $inst_title); ?></title>
             <link rel="preconnect" href="https://fonts.googleapis.com">
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&display=swap" rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@300;400;700&family=Bebas+Neue&family=Cinzel:wght@700;800&family=JetBrains+Mono:wght@500;700;800&family=Montserrat:wght@400;500;700;800;900&family=Playfair+Display:ital,wght@0,700;1,400&family=Plus+Jakarta+Sans:wght@500;700;800&family=Space+Grotesk:wght@700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
             <?php wp_head(); ?>
         </head>
         <body style="margin:0; padding:0; background:#0c0c0c; overflow:hidden;">
@@ -241,6 +257,36 @@ class Prontera_Videacao {
             $v_behind = true;
         }
 
+        $t_align = $cfg['text_align'] ?? 'left';
+        $h_pos = $cfg['content_align_h'] ?? $t_align;
+        if (empty($h_pos)) $h_pos = $t_align;
+
+        $justify_css = 'justify-content: flex-start;';
+        $content_margin = 'margin-right: auto; margin-left: 0;';
+        if ($t_align === 'center' || $h_pos === 'center') {
+            $justify_css = 'justify-content: center;';
+            $content_margin = 'margin: 0 auto;';
+        } elseif ($t_align === 'right' || $h_pos === 'right') {
+            $justify_css = 'justify-content: flex-end;';
+            $content_margin = 'margin-left: auto; margin-right: 0;';
+        }
+
+        $text_align_css = 'text-align: ' . esc_attr($t_align) . ';';
+
+        $show_btn = !empty($cfg['show_cta_button']);
+        $btn_align = $cfg['cta_align'] ?? 'inherit';
+        $btn_wrap_align = 'justify-content: flex-start;';
+        if ($btn_align === 'center' || ($btn_align === 'inherit' && $t_align === 'center')) {
+            $btn_wrap_align = 'justify-content: center; margin: 0 auto;';
+        } elseif ($btn_align === 'right' || ($btn_align === 'inherit' && $t_align === 'right')) {
+            $btn_wrap_align = 'justify-content: flex-end; margin-left: auto; margin-right: 0;';
+        } elseif ($btn_align === 'left') {
+            $btn_wrap_align = 'justify-content: flex-start; margin-right: auto; margin-left: 0;';
+        }
+
+        $overlay_alpha = floatval(($cfg['bg_overlay_opacity'] ?? 35) / 100);
+        $title_color = $cfg['title_color'] ?? '#ffffff';
+
         $behind_css = $v_behind ? 'position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; min-height: 100vh !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important;' : '';
         ?>
         <style>
@@ -272,16 +318,27 @@ class Prontera_Videacao {
             <?php endif; ?>
 
             #<?php echo $wrapper_id; ?> {
+                --cta-bg: <?php echo esc_html($cfg['cta_bg'] ?? '#00d4aa'); ?>;
+                <?php list($r,$g,$b) = sscanf($cfg['cta_bg'] ?? '#00d4aa', "#%02x%02x%02x"); ?>
+                --cta-bg-rgb: <?php echo "$r, $g, $b"; ?>;
                 --color-pink: <?php echo esc_html($cfg['cta_bg'] ?? '#00d4aa'); ?>;
+                --cta-col: <?php echo esc_html($cfg['cta_color'] ?? '#0b0c18'); ?>;
+                --cta-hover-bg: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?>;
+                <?php list($hr,$hg,$hb) = sscanf($cfg['cta_hover_bg'] ?? '#ffffff', "#%02x%02x%02x"); ?>
+                --cta-hover-bg-rgb: <?php echo "$hr, $hg, $hb"; ?>;
+                --cta-hover-col: <?php echo esc_html($cfg['cta_hover_color'] ?? '#0b0c18'); ?>;
+                --cta-rad: <?php echo esc_html($cfg['cta_radius'] ?? '30px'); ?>;
+                --title-color: <?php echo esc_html($cfg['title_color'] ?? '#ffffff'); ?>;
                 --color-white: #ffffff;
                 --color-bg: #0c0c0c;
                 --font-main: <?php echo esc_html($cfg['title_font'] ?? "'Averia Serif Libre', serif"); ?>;
                 --font-label: <?php echo esc_html($cfg['label_font'] ?? "'Montserrat', sans-serif"); ?>;
-                --title-size: <?php echo esc_html($cfg['title_size'] ?? '50px'); ?>;
+                --font-info: <?php echo esc_html($cfg['info_font'] ?? "'Montserrat', sans-serif"); ?>;
+                --title-size: <?php echo esc_html($cfg['title_size'] ?? '48px'); ?>;
                 --title-lh: 1.2;
-                --subtitle-size: <?php echo esc_html($cfg['title_size'] ?? '50px'); ?>;
+                --subtitle-size: <?php echo esc_html($cfg['title_size'] ?? '48px'); ?>;
                 --subtitle-lh: 1.2;
-                --info-size: <?php echo esc_html($cfg['label_size'] ?? '16px'); ?>;
+                --info-size: <?php echo esc_html($cfg['label_size'] ?? '12px'); ?>;
                 --btn-padding: 0 40px;
                 --btn-height: 50px;
 
@@ -333,7 +390,7 @@ class Prontera_Videacao {
                 opacity: 0; visibility: hidden;
                 transition: opacity 0.8s ease, visibility 0.8s ease;
                 z-index: 1;
-                display: flex; <?php echo $align_css; ?>
+                display: flex; <?php echo $align_css; ?> <?php echo $justify_css; ?>
             }
 
             #<?php echo $wrapper_id; ?> .slide.active {
@@ -347,7 +404,7 @@ class Prontera_Videacao {
 
             #<?php echo $wrapper_id; ?> .bg-video-container::after {
                 content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-                background: rgba(0,0,0,0.35);
+                background: rgba(0,0,0,<?php echo esc_attr($overlay_alpha); ?>);
             }
 
             #<?php echo $wrapper_id; ?> .bg-video {
@@ -360,6 +417,10 @@ class Prontera_Videacao {
             #<?php echo $wrapper_id; ?> .slide-content {
                 position: relative; z-index: 10;
                 padding: 0 8vw; max-width: 900px;
+                width: 100%;
+                box-sizing: border-box;
+                <?php echo $content_margin; ?>
+                <?php echo $text_align_css; ?>
             }
 
             #<?php echo $wrapper_id; ?> .label {
@@ -369,24 +430,34 @@ class Prontera_Videacao {
                 color: var(--color-pink); margin-bottom: 8px;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
+                <?php echo ($t_align === 'center') ? 'margin-left:auto; margin-right:auto; display:table;' : (($t_align === 'right') ? 'margin-left:auto; margin-right:0; display:table;' : 'margin-right:auto; margin-left:0; display:table;'); ?>
             }
 
             #<?php echo $wrapper_id; ?> .title {
                 font-family: var(--font-main);
                 font-size: var(--title-size); font-weight: 700; line-height: var(--title-lh);
-                color: #ffffff; letter-spacing: -1px; margin-bottom: 12px;
+                color: <?php echo esc_html($title_color); ?>; letter-spacing: -1px; margin-bottom: 12px;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
                 transition-delay: 0.1s;
+                text-align: <?php echo esc_attr($t_align); ?>;
             }
 
             #<?php echo $wrapper_id; ?> .info {
-                font-family: var(--font-label);
+                font-family: var(--font-info, var(--font-label));
                 font-size: var(--info-size); font-weight: 400; letter-spacing: 0;
                 margin-top: 10px; margin-bottom: 25px; opacity: 0.85;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
                 transition-delay: 0.2s;
+                text-align: <?php echo esc_attr($t_align); ?>;
+            }
+
+            #<?php echo $wrapper_id; ?> .btn-view-wrap {
+                display: flex;
+                width: 100%;
+                <?php echo $btn_wrap_align; ?>
+                margin-top: 15px;
             }
 
             #<?php echo $wrapper_id; ?> .btn-view {
@@ -403,6 +474,156 @@ class Prontera_Videacao {
                 transition-delay: 0.3s;
             }
 
+
+            /* ══════ 🔘 ESTILOS DE BOTÓN CTA DE ALTO IMPACTO ══════ */
+            
+            /* 1. Píldora Sólida */
+            #<?php echo $wrapper_id; ?>.v-btn-style-solid_pill .btn-view,
+            .v-btn-style-solid_pill .btn-view {
+                background: var(--cta-bg, #00d4aa) !important;
+                color: var(--cta-col, #0b0c18) !important;
+                border-radius: var(--cta-rad, 30px) !important;
+                border: 1px solid var(--cta-bg, #00d4aa) !important;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.35) !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-solid_pill .btn-view:hover,
+            .v-btn-style-solid_pill .btn-view:hover {
+                background: var(--cta-hover-bg, #ffffff) !important;
+                color: var(--cta-hover-col, #0b0c18) !important;
+                border-color: var(--cta-hover-bg, #ffffff) !important;
+                box-shadow: 0 6px 20px rgba(0,0,0,0.5) !important;
+            }
+
+            /* 2. Glassmorphism Cristal */
+            #<?php echo $wrapper_id; ?>.v-btn-style-glassmorphism .btn-view,
+            .v-btn-style-glassmorphism .btn-view {
+                background: rgba(var(--cta-bg-rgb, 255, 255, 255), 0.18) !important;
+                color: var(--cta-col, #ffffff) !important;
+                backdrop-filter: blur(14px) !important;
+                -webkit-backdrop-filter: blur(14px) !important;
+                border: 1.5px solid var(--cta-bg, rgba(255, 255, 255, 0.4)) !important;
+                border-radius: var(--cta-rad, 30px) !important;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.4) !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-glassmorphism .btn-view:hover,
+            .v-btn-style-glassmorphism .btn-view:hover {
+                background: var(--cta-hover-bg, rgba(255, 255, 255, 0.3)) !important;
+                color: var(--cta-hover-col, #ffffff) !important;
+                border-color: var(--cta-hover-bg, #ffffff) !important;
+                box-shadow: 0 10px 30px rgba(var(--cta-bg-rgb, 0, 212, 170), 0.5) !important;
+            }
+
+            /* 3. Neón Cyberpunk */
+            #<?php echo $wrapper_id; ?>.v-btn-style-neon_glow .btn-view,
+            .v-btn-style-neon_glow .btn-view {
+                background: rgba(11, 12, 24, 0.95) !important;
+                color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
+                border: 2px solid var(--cta-bg, #00d4aa) !important;
+                border-radius: var(--cta-rad, 30px) !important;
+                box-shadow: 0 0 20px var(--cta-bg, #00d4aa), inset 0 0 12px rgba(var(--cta-bg-rgb, 0, 212, 170), 0.25) !important;
+                text-shadow: 0 0 8px var(--cta-bg, #00d4aa) !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-neon_glow .btn-view:hover,
+            .v-btn-style-neon_glow .btn-view:hover {
+                background: var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
+                color: var(--cta-hover-col, #0b0c18) !important;
+                border-color: var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
+                box-shadow: 0 0 32px var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
+                text-shadow: none !important;
+            }
+
+            /* 4. Brutalist Sharp Tech */
+            #<?php echo $wrapper_id; ?>.v-btn-style-brutalist_tech .btn-view,
+            .v-btn-style-brutalist_tech .btn-view {
+                background: var(--cta-bg, #ffffff) !important;
+                color: var(--cta-col, #000000) !important;
+                border: 2.5px solid var(--cta-col, #000000) !important;
+                border-radius: 0px !important;
+                box-shadow: 5px 5px 0px var(--cta-hover-bg, #00d4aa) !important;
+                font-family: monospace, sans-serif !important;
+                font-weight: 900 !important;
+                letter-spacing: 1px !important;
+                transform: none !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-brutalist_tech .btn-view:hover,
+            .v-btn-style-brutalist_tech .btn-view:hover {
+                background: var(--cta-hover-bg, #00d4aa) !important;
+                color: var(--cta-hover-col, #000000) !important;
+                border-color: var(--cta-hover-col, #000000) !important;
+                box-shadow: 2px 2px 0px var(--cta-col, #000000) !important;
+                transform: translate(3px, 3px) !important;
+            }
+
+            /* 5. Minimal Ghost Outline */
+            #<?php echo $wrapper_id; ?>.v-btn-style-minimal_outline .btn-view,
+            .v-btn-style-minimal_outline .btn-view {
+                background: transparent !important;
+                color: var(--cta-col, #ffffff) !important;
+                border: 1.5px solid var(--cta-bg, rgba(255, 255, 255, 0.7)) !important;
+                border-radius: var(--cta-rad, 30px) !important;
+                box-shadow: none !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-minimal_outline .btn-view:hover,
+            .v-btn-style-minimal_outline .btn-view:hover {
+                background: var(--cta-hover-bg, #ffffff) !important;
+                color: var(--cta-hover-col, #000000) !important;
+                border-color: var(--cta-hover-bg, #ffffff) !important;
+            }
+
+            /* 6. Luxury Gold Satin */
+            #<?php echo $wrapper_id; ?>.v-btn-style-gold_luxury .btn-view,
+            .v-btn-style-gold_luxury .btn-view {
+                background: linear-gradient(135deg, rgba(var(--cta-bg-rgb, 201, 168, 76), 0.25) 0%, #151006 100%) !important;
+                color: var(--cta-col, #fef08a) !important;
+                border: 1.5px solid var(--cta-bg, #c9a84c) !important;
+                border-radius: var(--cta-rad, 6px) !important;
+                box-shadow: 0 8px 24px rgba(var(--cta-bg-rgb, 201, 168, 76), 0.35), inset 0 1px 0 rgba(254, 240, 138, 0.4) !important;
+                font-family: 'Playfair Display', Georgia, serif !important;
+                font-style: italic !important;
+                letter-spacing: 1px !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-gold_luxury .btn-view:hover,
+            .v-btn-style-gold_luxury .btn-view:hover {
+                background: var(--cta-hover-bg, #c9a84c) !important;
+                color: var(--cta-hover-col, #000000) !important;
+                border-color: var(--cta-hover-bg, #c9a84c) !important;
+                box-shadow: 0 10px 30px rgba(var(--cta-bg-rgb, 201, 168, 76), 0.6) !important;
+            }
+
+            /* 7. Magnetic Gradient Sunset */
+            #<?php echo $wrapper_id; ?>.v-btn-style-magnetic_gradient .btn-view,
+            .v-btn-style-magnetic_gradient .btn-view {
+                background: linear-gradient(135deg, var(--cta-bg, #00d4aa) 0%, var(--cta-hover-bg, #3b82f6) 100%) !important;
+                color: var(--cta-col, #ffffff) !important;
+                border: none !important;
+                border-radius: var(--cta-rad, 30px) !important;
+                box-shadow: 0 8px 25px rgba(var(--cta-bg-rgb, 0, 212, 170), 0.45) !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-magnetic_gradient .btn-view:hover,
+            .v-btn-style-magnetic_gradient .btn-view:hover {
+                background: linear-gradient(135deg, var(--cta-hover-bg, #3b82f6) 0%, var(--cta-bg, #00d4aa) 100%) !important;
+                color: var(--cta-hover-col, #ffffff) !important;
+                box-shadow: 0 10px 30px rgba(var(--cta-hover-bg-rgb, 59, 130, 246), 0.6) !important;
+            }
+
+            /* 8. Terminal Command Tag */
+            #<?php echo $wrapper_id; ?>.v-btn-style-terminal_tag .btn-view,
+            .v-btn-style-terminal_tag .btn-view {
+                background: #090a14 !important;
+                color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
+                border: 1.5px solid var(--cta-bg, #00d4aa) !important;
+                border-radius: 4px !important;
+                font-family: monospace !important;
+                letter-spacing: 2px !important;
+                box-shadow: 0 0 12px rgba(var(--cta-bg-rgb, 0,212,170), 0.25) !important;
+            }
+            #<?php echo $wrapper_id; ?>.v-btn-style-terminal_tag .btn-view:hover,
+            .v-btn-style-terminal_tag .btn-view:hover {
+                background: var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
+                color: var(--cta-hover-col, #000000) !important;
+                border-color: var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
+            }
+            
             #<?php echo $wrapper_id; ?> .btn-view:hover {
                 background: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?>;
                 color: <?php echo esc_html($cfg['cta_hover_color'] ?? '#0b0c18'); ?>;
@@ -416,29 +637,148 @@ class Prontera_Videacao {
                 transform: translateY(0); opacity: 1;
             }
 
+
+            /* ══════ 🎬 ANIMACIONES DE CARGA DE TEXTO EN PORTADA ══════ */
+            .tw-cursor {
+                display: inline-block;
+                color: var(--cta-bg, #00d4aa);
+                font-weight: 300;
+                margin-left: 2px;
+                animation: v-tw-blink 0.8s infinite;
+            }
+            @keyframes v-tw-blink {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0; }
+            }
+
+            /* 1. Fade Up */
+            .v-anim-fade_up .slide.active .label { transform: translateY(0); opacity: 1; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease; transition-delay: 0.1s; }
+            .v-anim-fade_up .slide.active .title { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.25s; }
+            .v-anim-fade_up .slide.active .info { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.4s; }
+            .v-anim-fade_up .slide.active .btn-view { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.55s; }
+
+            /* 2. Blur Reveal */
+            .v-anim-blur_in .label, .v-anim-blur_in .title, .v-anim-blur_in .info, .v-anim-blur_in .btn-view { filter: blur(14px); opacity: 0; transform: scale(0.97); }
+            .v-anim-blur_in .slide.active .label { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.6s ease, opacity 0.6s ease, transform 0.6s ease; transition-delay: 0.1s; }
+            .v-anim-blur_in .slide.active .title { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.25s; }
+            .v-anim-blur_in .slide.active .info { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.4s; }
+            .v-anim-blur_in .slide.active .btn-view { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.55s; }
+
+            /* 3. Letter Spacing Cinematic Expansion */
+            .v-anim-letter_spacing .title { letter-spacing: -6px; opacity: 0; }
+            .v-anim-letter_spacing .slide.active .label { opacity: 1; transform: translateY(0); transition: opacity 0.5s ease; }
+            .v-anim-letter_spacing .slide.active .title { letter-spacing: -1px; opacity: 1; transform: translateY(0); transition: letter-spacing 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s ease; transition-delay: 0.15s; }
+            .v-anim-letter_spacing .slide.active .info { opacity: 0.85; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.45s; }
+            .v-anim-letter_spacing .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.6s; }
+
+            /* 4. Mask Wipe */
+            .v-anim-mask_wipe .title, .v-anim-mask_wipe .label, .v-anim-mask_wipe .info { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); opacity: 0; }
+            .v-anim-mask_wipe .slide.active .label { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.1s; }
+            .v-anim-mask_wipe .slide.active .title { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.25s; }
+            .v-anim-mask_wipe .slide.active .info { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.45s; }
+            .v-anim-mask_wipe .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.6s ease; transition-delay: 0.6s; }
+
             #<?php echo $wrapper_id; ?> .counter-wrapper {
-                position: absolute; bottom: 40px; right: 40px; z-index: 20;
-                font-size: 14px; letter-spacing: 2px; display: flex; align-items: center; gap: 10px; opacity: 0.8;
+                position: absolute; bottom: 32px; right: 32px; z-index: 20;
+                font-size: 13px; letter-spacing: 2px; display: flex; align-items: center; gap: 8px; opacity: 0.85;
                 font-family: var(--font-label);
+                background: rgba(14, 15, 26, 0.65); backdrop-filter: blur(10px);
+                padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
             }
 
-            #<?php echo $wrapper_id; ?> .next-arrow {
-                position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
-                z-index: 9999 !important; pointer-events: auto !important; cursor: pointer !important; width: 44px; height: 44px;
-                border-radius: 50%; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px);
-                border: 1px solid rgba(255,255,255,0.2);
-                display: flex; justify-content: center; align-items: center; opacity: 0.85;
-                transition: opacity 0.3s, background 0.3s; animation: v-bounce 2s infinite;
+            /* Botón de Swype / Scroll Vertical Unificado con Prontera SPA */
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator {
+                position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+                z-index: 9999 !important; pointer-events: auto !important; cursor: pointer !important;
+                display: flex; align-items: center; gap: 7px;
+                padding: 8px 16px; border-radius: 24px;
+                background: rgba(14, 15, 26, 0.78);
+                backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+                border: 1px solid rgba(255, 255, 255, 0.15);
+                color: #ffffff;
+                font-family: var(--font-label, sans-serif);
+                font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+                user-select: none;
+                transition: opacity 0.35s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s, border-color 0.25s, color 0.25s;
+                animation: v-indicator-bounce 2s infinite ease-in-out;
+                box-shadow: 0 4px 20px rgba(0,0,0,0.4);
             }
-            #<?php echo $wrapper_id; ?> .next-arrow * { pointer-events: none !important; }
-            #<?php echo $wrapper_id; ?> .next-arrow:hover { opacity: 1; background: var(--color-pink); }
-            #<?php echo $wrapper_id; ?> .next-arrow:hover svg { fill: #000; }
-            #<?php echo $wrapper_id; ?> .next-arrow svg { width: 20px; height: 20px; fill: white; transition: fill 0.3s; }
-
-            @keyframes v-bounce {
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator svg {
+                width: 13px; height: 13px; stroke: currentColor;
+                transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            }
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator:hover {
+                background: rgba(0, 212, 170, 0.18);
+                border-color: var(--color-pink, #00d4aa);
+                color: var(--color-pink, #00d4aa);
+                box-shadow: 0 0 20px rgba(0,212,170,0.35);
+                transform: translateX(-50%) scale(1.04);
+            }
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator:hover svg {
+                transform: scaleY(1.35) translateY(1px);
+            }
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator.cb-scroll-stretching svg {
+                transform: scaleY(1.42) scaleX(0.9) translateY(2px);
+            }
+            @keyframes v-indicator-bounce {
                 0%, 20%, 50%, 80%, 100% { transform: translateX(-50%) translateY(0); }
-                40% { transform: translateX(-50%) translateY(-10px); }
-                60% { transform: translateX(-50%) translateY(-5px); }
+                40% { transform: translateX(-50%) translateY(-6px); }
+                60% { transform: translateX(-50%) translateY(-3px); }
+            }
+            @media (max-width: 640px) {
+                #<?php echo $wrapper_id; ?> .v-scroll-indicator {
+                    bottom: 20px;
+                    padding: 7px 13px;
+                    font-size: 10px;
+                }
+                #<?php echo $wrapper_id; ?> .v-scroll-indicator svg {
+                    width: 11px; height: 11px;
+                }
+    
+            /* ══════ 🎬 ANIMACIONES DE CARGA DE TEXTO EN PORTADA ══════ */
+            .tw-cursor {
+                display: inline-block;
+                color: var(--cta-bg, #00d4aa);
+                font-weight: 300;
+                margin-left: 2px;
+                animation: v-tw-blink 0.8s infinite;
+            }
+            @keyframes v-tw-blink {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0; }
+            }
+
+            /* 1. Fade Up */
+            .v-anim-fade_up .slide.active .label { transform: translateY(0); opacity: 1; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease; transition-delay: 0.1s; }
+            .v-anim-fade_up .slide.active .title { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.25s; }
+            .v-anim-fade_up .slide.active .info { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.4s; }
+            .v-anim-fade_up .slide.active .btn-view { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.55s; }
+
+            /* 2. Blur Reveal */
+            .v-anim-blur_in .label, .v-anim-blur_in .title, .v-anim-blur_in .info, .v-anim-blur_in .btn-view { filter: blur(14px); opacity: 0; transform: scale(0.97); }
+            .v-anim-blur_in .slide.active .label { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.6s ease, opacity 0.6s ease, transform 0.6s ease; transition-delay: 0.1s; }
+            .v-anim-blur_in .slide.active .title { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.25s; }
+            .v-anim-blur_in .slide.active .info { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.4s; }
+            .v-anim-blur_in .slide.active .btn-view { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.55s; }
+
+            /* 3. Letter Spacing Cinematic Expansion */
+            .v-anim-letter_spacing .title { letter-spacing: -6px; opacity: 0; }
+            .v-anim-letter_spacing .slide.active .label { opacity: 1; transform: translateY(0); transition: opacity 0.5s ease; }
+            .v-anim-letter_spacing .slide.active .title { letter-spacing: -1px; opacity: 1; transform: translateY(0); transition: letter-spacing 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s ease; transition-delay: 0.15s; }
+            .v-anim-letter_spacing .slide.active .info { opacity: 0.85; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.45s; }
+            .v-anim-letter_spacing .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.6s; }
+
+            /* 4. Mask Wipe */
+            .v-anim-mask_wipe .title, .v-anim-mask_wipe .label, .v-anim-mask_wipe .info { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); opacity: 0; }
+            .v-anim-mask_wipe .slide.active .label { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.1s; }
+            .v-anim-mask_wipe .slide.active .title { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.25s; }
+            .v-anim-mask_wipe .slide.active .info { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.45s; }
+            .v-anim-mask_wipe .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.6s ease; transition-delay: 0.6s; }
+
+            #<?php echo $wrapper_id; ?> .counter-wrapper {
+                    bottom: 20px; right: 16px;
+                    font-size: 11px; padding: 4px 10px;
+                }
             }
 
             /* Modal Video Lightbox */
@@ -459,9 +799,21 @@ class Prontera_Videacao {
                 border: none; font-size: 28px; cursor: pointer; opacity: 0.8; transition: opacity 0.2s;
             }
             #<?php echo $wrapper_id; ?>-modal .v-modal-close:hover { opacity: 1; }
+
+            /* Si está embebido en Prontera SPA o ya existe el botón del header/SPA, ocultar el botón interno para evitar duplicados */
+            body.is-embedded #<?php echo $wrapper_id; ?> .v-scroll-indicator,
+            body.is-embedded #<?php echo $wrapper_id; ?> .next-arrow,
+            .cb-spa-active #<?php echo $wrapper_id; ?> .v-scroll-indicator,
+            .cb-spa-active #<?php echo $wrapper_id; ?> .next-arrow {
+                display: none !important;
+            }
         </style>
 
-        <div id="<?php echo $wrapper_id; ?>">
+        <?php 
+        $cta_style_cls = 'v-btn-style-' . esc_attr((!empty($cfg['cta_style']) && $cfg['cta_style'] !== 'solid') ? $cfg['cta_style'] : 'solid_pill');
+        $text_anim_cls = 'v-anim-' . esc_attr($cfg['text_animation'] ?? 'typewriter');
+        ?>
+        <div id="<?php echo $wrapper_id; ?>" class="prontera-videacao-slider <?php echo $cta_style_cls; ?> <?php echo $text_anim_cls; ?>" data-text-anim="<?php echo esc_attr($cfg['text_animation'] ?? 'typewriter'); ?>">
             <div class="slider-container">
                 <?php foreach ($slides as $i => $slide): ?>
                 <div class="slide <?php echo $i === 0 ? 'active' : ''; ?>" data-index="<?php echo $i; ?>">
@@ -484,22 +836,35 @@ class Prontera_Videacao {
                         <?php if (!empty($slide['info'])): ?>
                             <div class="info"><?php echo esc_html($slide['info']); ?></div>
                         <?php endif; ?>
-                        <?php if (!empty($slide['fullVideo'])): ?>
-                            <button type="button" class="btn-view open-v-modal" data-url="<?php echo esc_url($slide['fullVideo']); ?>">
-                                <?php echo esc_html($slide['button_text'] ?? 'Ver Completo'); ?>
-                            </button>
+                        <?php if ($show_btn && !empty($slide['fullVideo'])): ?>
+                            <div class="btn-view-wrap">
+                                <?php if (($cfg['cta_open_mode'] ?? 'modal') === 'direct_link'): ?>
+                                    <a href="<?php echo esc_url($slide['fullVideo']); ?>" target="_blank" rel="noopener" class="btn-view">
+                                        <?php echo esc_html($slide['button_text'] ?? 'Ver Completo'); ?>
+                                    </a>
+                                <?php else: ?>
+                                    <button type="button" class="btn-view open-v-modal" data-url="<?php echo esc_url($slide['fullVideo']); ?>">
+                                        <?php echo esc_html($slide['button_text'] ?? 'Ver Completo'); ?>
+                                    </button>
+                                <?php endif; ?>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
 
+                <?php if (!empty($cfg['show_counter'])): ?>
                 <div class="counter-wrapper">
                     <span class="v-current">01</span> / <span class="v-total"><?php echo str_pad(count($slides), 2, '0', STR_PAD_LEFT); ?></span>
                 </div>
+                <?php endif; ?>
 
-                <div class="next-arrow" title="Siguiente Diapositiva">
-                    <svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+                <?php if (!empty($cfg['show_next_arrow'])): ?>
+                <div class="v-scroll-indicator cb-scroll-indicator cb-scroll-indicator--pill next-arrow" role="button" aria-label="Deslizar a la siguiente diapositiva" title="Deslizar para explorar">
+                    <span>Deslizá para explorar</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
                 </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -520,8 +885,18 @@ class Prontera_Videacao {
             var total = slides.length;
             var currentIdx = 0;
             var currentEl = wrapper.querySelector('.v-current');
-            var arrow = wrapper.querySelector('.next-arrow');
+            var arrow = wrapper.querySelector('.v-scroll-indicator') || wrapper.querySelector('.next-arrow');
             var isScrolling = false;
+
+            // Si se ejecuta dentro de un iframe en Prontera SPA, ocultar el botón interno para que solo mande el botón unificado de Prontera SPA
+            var isEmbedded = false;
+            try {
+                if (window.parent && window.parent !== window) {
+                    isEmbedded = true;
+                    document.body.classList.add('is-embedded');
+                    if (arrow) arrow.style.display = 'none';
+                }
+            } catch(e) {}
 
             function goToSlide(idx) {
                 if (total <= 1) return;
@@ -531,11 +906,23 @@ class Prontera_Videacao {
                 if (currentEl) {
                     currentEl.textContent = String(currentIdx + 1).padStart(2, '0');
                 }
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(35); } catch(e){}
+                }
             }
+
+            // Exponer funciones globales para que el botón de Prontera SPA controle la navegación vertical de Videacao
+            window.pronteraNextSlide = function() {
+                goToSlide(currentIdx + 1);
+            };
+            window.pronteraPrevSlide = function() {
+                goToSlide(currentIdx - 1);
+            };
 
             if (arrow) {
                 arrow.addEventListener('click', function(e) {
                     e.stopPropagation();
+                    e.preventDefault();
                     goToSlide(currentIdx + 1);
                 });
             }
@@ -552,23 +939,63 @@ class Prontera_Videacao {
                     } else {
                         goToSlide(currentIdx - 1);
                     }
-                    setTimeout(function() { isScrolling = false; }, 700);
+                    setTimeout(function() { isScrolling = false; }, 600);
                 }
             }, { passive: false });
 
-            // Touch Swipe Navigation (Mobile)
+            // Touch Swipe Navigation (Mobile) - Soporte Horizontal & Vertical Unificado
+            var touchStartX = 0;
             var touchStartY = 0;
+            var touchIsDragging = false;
+
             wrapper.addEventListener('touchstart', function(e) {
                 if (e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
                     touchStartY = e.touches[0].clientY;
+                    touchIsDragging = true;
+                }
+            }, { passive: true });
+
+            wrapper.addEventListener('touchmove', function(e) {
+                if (modal && modal.classList.contains('active')) return;
+                if (touchIsDragging && e.touches.length === 1) {
+                    var curX = e.touches[0].clientX;
+                    var curY = e.touches[0].clientY;
+                    var diffX = curX - touchStartX;
+                    var diffY = touchStartY - curY;
+
+                    if (Math.abs(diffY) > 8 && Math.abs(diffY) > Math.abs(diffX)) {
+                        if (arrow) arrow.classList.add('cb-scroll-stretching');
+                    }
                 }
             }, { passive: true });
 
             wrapper.addEventListener('touchend', function(e) {
+                touchIsDragging = false;
+                if (arrow) arrow.classList.remove('cb-scroll-stretching');
                 if (modal && modal.classList.contains('active')) return;
                 if (e.changedTouches.length === 1 && !isScrolling) {
+                    var touchEndX = e.changedTouches[0].clientX;
                     var touchEndY = e.changedTouches[0].clientY;
+                    var diffX = touchEndX - touchStartX;
                     var diffY = touchStartY - touchEndY;
+
+                    // Swipe Horizontal: Navegar entre pestañas/páginas del Catálogo padre
+                    if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY) * 1.1) {
+                        try {
+                            var pWin = (window.parent && window.parent !== window) ? window.parent : window;
+                            if (diffX < 0) { // Deslizar hacia la izquierda (Next)
+                                var nextBtn = pWin.document.getElementById('cb-edge-next');
+                                if (nextBtn) nextBtn.click();
+                            } else { // Deslizar hacia la derecha (Prev)
+                                var prevBtn = pWin.document.getElementById('cb-edge-prev');
+                                if (prevBtn) prevBtn.click();
+                            }
+                            return;
+                        } catch(err){}
+                    }
+
+                    // Swipe Vertical: Navegar slides de videos
                     if (Math.abs(diffY) > 35) {
                         isScrolling = true;
                         if (diffY > 0) {
@@ -576,7 +1003,7 @@ class Prontera_Videacao {
                         } else {
                             goToSlide(currentIdx - 1);
                         }
-                        setTimeout(function() { isScrolling = false; }, 700);
+                        setTimeout(function() { isScrolling = false; }, 600);
                     }
                 }
             }, { passive: true });
@@ -611,7 +1038,7 @@ class Prontera_Videacao {
                     }
                     return;
                 }
-                var btnArrow = e.target.closest('.next-arrow');
+                var btnArrow = e.target.closest('.v-scroll-indicator') || e.target.closest('.next-arrow');
                 if (btnArrow) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -658,6 +1085,67 @@ class Prontera_Videacao {
         })();
         </script>
         <?php
+    }
+
+    public static function ajax_import_instance() {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Permisos insuficientes']);
+        }
+        check_ajax_referer('prontera_videacao_import_nonce', 'nonce');
+
+        $raw_json = stripslashes($_POST['json_data'] ?? '');
+        if (empty($raw_json)) {
+            wp_send_json_error(['message' => 'El código JSON está vacío.']);
+        }
+
+        $decoded = json_decode($raw_json, true);
+        if (!$decoded || !is_array($decoded)) {
+            wp_send_json_error(['message' => 'Formato JSON inválido. Verificá la sintaxis.']);
+        }
+
+        $target_instance = sanitize_key($_POST['instance_id'] ?? '');
+        $instances = self::get_instances();
+        $default_inst = $instances['default'] ?? [];
+
+        if (isset($decoded[0]) && is_array($decoded[0])) {
+            // Es un array plano de diapositivas
+            $slides = $decoded;
+            $title  = !empty($_POST['new_title']) ? sanitize_text_field($_POST['new_title']) : ('Slider ' . ($target_instance ?: 'Nuevo'));
+            $cfg    = $default_inst;
+            $cfg['slides'] = $slides;
+            $cfg['title']  = $title;
+        } else {
+            // Es un objeto completo de configuración
+            $cfg    = $decoded;
+            $slides = $decoded['slides'] ?? self::default_slides();
+            $title  = $decoded['title'] ?? (!empty($_POST['new_title']) ? sanitize_text_field($_POST['new_title']) : 'Slider Videacao');
+            $cfg['slides'] = $slides;
+            $cfg['title']  = $title;
+            if (empty($target_instance) && !empty($decoded['id'])) {
+                $target_instance = sanitize_key($decoded['id']);
+            }
+        }
+
+        if (empty($target_instance)) {
+            $target_instance = !empty($cfg['id']) ? sanitize_key($cfg['id']) : sanitize_title($title);
+        }
+        if (empty($target_instance)) {
+            $target_instance = 'slider_' . time();
+        }
+
+        $cfg['id'] = $target_instance;
+        $instances[$target_instance] = array_merge($default_inst, $cfg);
+
+        $opts = Prontera_Plugin::get_spa_options();
+        $opts['videacao_instances'] = $instances;
+        update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
+
+        wp_send_json_success([
+            'instance_id' => $target_instance,
+            'title'       => $title,
+            'slides_count'=> count($slides),
+            'message'     => 'Slider "' . esc_html($title) . '" importado con éxito (' . count($slides) . ' diapositivas).'
+        ]);
     }
 
     public static function render_admin_tab($opts) {
@@ -712,6 +1200,17 @@ class Prontera_Videacao {
         $v_sheight  = $active_cfg['slider_height'] ?? '100vh';
         $v_cwidth   = $active_cfg['container_width'] ?? 'full';
         $v_cpos     = $active_cfg['content_position'] ?? 'centered';
+        $v_talign   = $active_cfg['text_align'] ?? 'left';
+        $v_hpos     = $active_cfg['content_align_h'] ?? 'left';
+        $v_showbtn  = !empty($active_cfg['show_cta_button']);
+        $v_btnalign = $active_cfg['cta_align'] ?? 'inherit';
+        $v_btnmode  = $active_cfg['cta_open_mode'] ?? 'modal';
+        $v_tcolor   = $active_cfg['title_color'] ?? '#ffffff';
+        $v_showcnt  = !empty($active_cfg['show_counter']);
+        $v_showarr  = !empty($active_cfg['show_next_arrow']);
+        $v_overlay  = intval($active_cfg['bg_overlay_opacity'] ?? 35);
+        $v_behind   = !empty($active_cfg['behind_header']);
+
         $v_tfont    = $active_cfg['title_font'] ?? 'Averia Serif Libre, serif';
         $v_tsize    = $active_cfg['title_size'] ?? '48px';
         $v_lfont    = $active_cfg['label_font'] ?? 'Montserrat, sans-serif';
@@ -722,50 +1221,267 @@ class Prontera_Videacao {
         $v_ctahcol  = $active_cfg['cta_hover_color'] ?? '#0b0c18';
         $v_ctarad   = $active_cfg['cta_radius'] ?? '30px';
         ?>
-        <div class="card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px; color:#fff; width:100%; max-width:100%; box-sizing:border-box;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:16px;">
+        <style>
+            .v-admin-container {
+                background: #121424;
+                border: 1px solid rgba(255,255,255,0.08);
+                border-radius: 14px;
+                padding: 22px;
+                color: #fff;
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                font-family: inherit;
+            }
+            .v-admin-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin-bottom: 18px;
+                border-bottom: 1px solid rgba(255,255,255,0.08);
+                padding-bottom: 16px;
+            }
+            .v-nav-bar {
+                background: #0b0c18;
+                padding: 12px 16px;
+                border-radius: 12px;
+                border: 1px solid rgba(0,212,170,0.25);
+                margin-bottom: 20px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .v-split-layout {
+                display: grid;
+                grid-template-columns: 1fr 440px;
+                gap: 22px;
+                align-items: start;
+            }
+            @media (max-width: 1200px) {
+                .v-split-layout { grid-template-columns: 1fr; }
+            }
+            .v-subtabs-nav {
+                display: flex;
+                gap: 8px;
+                margin-bottom: 16px;
+                border-bottom: 1px solid rgba(255,255,255,0.08);
+                padding-bottom: 10px;
+            }
+            .v-subtab-btn {
+                background: #14162a;
+                color: #94a3b8;
+                border: 1px solid rgba(255,255,255,0.1);
+                border-radius: 20px;
+                padding: 7px 16px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                transition: all 0.2s ease;
+            }
+            .v-subtab-btn:hover {
+                color: #fff;
+                border-color: rgba(0,212,170,0.5);
+            }
+            .v-subtab-btn.active {
+                background: #00d4aa;
+                color: #0b0c18;
+                border-color: #00d4aa;
+                font-weight: 800;
+                box-shadow: 0 0 12px rgba(0,212,170,0.35);
+            }
+            .v-subtab-panel {
+                display: none;
+            }
+            .v-subtab-panel.active {
+                display: block;
+            }
+            .v-panel-card {
+                background: #0b0c18;
+                border: 1px solid rgba(255,255,255,0.08);
+                border-radius: 12px;
+                padding: 16px 18px;
+                margin-bottom: 16px;
+            }
+            .v-panel-card-title {
+                margin: 0 0 12px 0;
+                color: #00d4aa;
+                font-size: 13px;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                font-weight: 800;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .v-pill-group {
+                display: inline-flex;
+                background: #14162a;
+                border: 1px solid rgba(255,255,255,0.12);
+                border-radius: 8px;
+                padding: 3px;
+                gap: 3px;
+            }
+            .v-pill-btn {
+                background: transparent;
+                color: #94a3b8;
+                border: none;
+                border-radius: 6px;
+                padding: 6px 12px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: all 0.15s ease;
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .v-pill-btn:hover {
+                color: #fff;
+                background: rgba(255,255,255,0.05);
+            }
+            .v-pill-btn.active {
+                background: #00d4aa;
+                color: #0b0c18;
+                font-weight: 800;
+                box-shadow: 0 2px 8px rgba(0,212,170,0.3);
+            }
+            .v-toggle-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 8px 12px;
+                background: #14162a;
+                border: 1px solid rgba(255,255,255,0.06);
+                border-radius: 8px;
+                margin-bottom: 8px;
+            }
+            .v-toggle-row label {
+                font-size: 12px;
+                font-weight: 600;
+                color: #e2e8f0;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .v-field-label {
+                display: block;
+                font-size: 11px;
+                font-weight: 700;
+                color: #94a3b8;
+                text-transform: uppercase;
+                margin-bottom: 5px;
+            }
+            .v-input-text {
+                width: 100%;
+                background: #14162a;
+                border: 1px solid rgba(255,255,255,0.15);
+                color: #fff;
+                padding: 8px 12px;
+                border-radius: 6px;
+                font-size: 13px;
+                box-sizing: border-box;
+            }
+            .v-input-color {
+                width: 100%;
+                height: 38px;
+                background: #14162a;
+                border: 1px solid rgba(255,255,255,0.15);
+                border-radius: 6px;
+                cursor: pointer;
+                box-sizing: border-box;
+                padding: 2px;
+            }
+            #v-live-preview-box {
+                position: sticky;
+                top: 32px;
+                background: #090a14;
+                border: 1px solid rgba(0, 212, 170, 0.4);
+                border-radius: 16px;
+                padding: 16px;
+                box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+            }
+            .v-slide-card {
+                background: #0b0c18;
+                border: 1px solid rgba(255,255,255,0.1);
+                border-radius: 10px;
+                margin-bottom: 12px;
+                overflow: hidden;
+                transition: border-color 0.2s ease;
+            }
+            .v-slide-card:hover {
+                border-color: rgba(0,212,170,0.4);
+            }
+            .v-slide-card-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 14px;
+                background: #14162a;
+                cursor: pointer;
+                user-select: none;
+            }
+            .v-slide-card-body {
+                padding: 14px;
+                display: block;
+                border-top: 1px solid rgba(255,255,255,0.06);
+            }
+            .v-slide-card.collapsed .v-slide-card-body {
+                display: none;
+            }
+        </style>
+
+        <div class="v-admin-container">
+            <!-- Header -->
+            <div class="v-admin-header">
                 <div>
                     <h2 style="margin:0; color:#00d4aa; font-size:20px; display:flex; align-items:center; gap:10px;">
-                        <span>🎬</span> Módulo Videacao — Sliders de Videos Fullscreen & Teasers
+                        <span>🎬</span> Módulo Videacao — Sliders de Videos & Teasers
                     </h2>
                     <p style="margin:4px 0 0 0; color:#94a3b8; font-size:13px;">
-                        Ruta virtual activa: <code style="background:#090a14; color:#00d4aa; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                        Ruta virtual: <code style="background:#090a14; color:#00d4aa; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
                     </p>
                 </div>
-                <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:8px 16px; border-radius:20px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                    <span>🔗</span> Ver Slider Activo en Vivo
-                </a>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:8px 16px; border-radius:20px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>🔗</span> Ver Slider en Vivo
+                    </a>
+                </div>
             </div>
 
-            <!-- Sleek Full-Width Instance Tab Navigator -->
-            <div style="background:#0b0c18; padding:14px 18px; border-radius:12px; border:1px solid rgba(0,212,170,0.3); margin-bottom:24px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:11px; font-weight:800; color:#00d4aa; text-transform:uppercase; margin-right:6px;">📂 Sliders Disponibles:</span>
-                        <?php foreach ($instances as $inst_key => $inst_data): 
-                            $is_act = ($active_id === $inst_key);
-                            $cnt = count($inst_data['slides'] ?? []);
-                        ?>
-                            <a href="admin.php?page=prontera-spa&tab=videacao&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:13px; font-weight:700; text-decoration:none; transition:all 0.2s ease; <?php echo $is_act ? 'background:#00d4aa; color:#0b0c18; box-shadow:0 0 12px rgba(0,212,170,0.4);' : 'background:#14162a; color:#a0a0c0; border:1px solid rgba(255,255,255,0.15);'; ?>">
-                                🎬 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                                <span style="background:<?php echo $is_act ? '#0b0c18' : '#1e293b'; ?>; color:<?php echo $is_act ? '#00d4aa' : '#fff'; ?>; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:800;"><?php echo $cnt; ?></span>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
+            <!-- Instance Selector Bar -->
+            <div class="v-nav-bar">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:11px; font-weight:800; color:#00d4aa; text-transform:uppercase; margin-right:4px;">📂 Sliders:</span>
+                    <?php foreach ($instances as $inst_key => $inst_data): 
+                        $is_act = ($active_id === $inst_key);
+                        $cnt = count($inst_data['slides'] ?? []);
+                    ?>
+                        <a href="admin.php?page=prontera-spa&tab=videacao&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; transition:all 0.2s ease; <?php echo $is_act ? 'background:#00d4aa; color:#0b0c18; box-shadow:0 0 12px rgba(0,212,170,0.4);' : 'background:#14162a; color:#a0a0c0; border:1px solid rgba(255,255,255,0.15);'; ?>">
+                            🎬 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
+                            <span style="background:<?php echo $is_act ? '#0b0c18' : '#1e293b'; ?>; color:<?php echo $is_act ? '#00d4aa' : '#fff'; ?>; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:800;"><?php echo $cnt; ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
 
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <button type="button" onclick="vCreateNewInstance()" style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; border:none; border-radius:8px; padding:8px 16px; font-weight:800; font-size:12px; cursor:pointer;">
-                            ➕ Crear Nuevo Slider
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" onclick="vCreateNewInstance()" style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; border:none; border-radius:8px; padding:7px 14px; font-weight:800; font-size:12px; cursor:pointer;">
+                        ➕ Nuevo Slider
+                    </button>
+                    <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
+                        📋 Shortcode
+                    </button>
+                    <?php if ($active_id !== 'default'): ?>
+                        <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
+                            🗑️ Eliminar
                         </button>
-                        <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12px; cursor:pointer;">
-                            📋 Shortcode: <code style="color:#fff;">[prontera_galeria<?php echo $active_id !== 'default' ? ' id="' . esc_html($active_id) . '"' : ''; ?>]</code>
-                        </button>
-                        <?php if ($active_id !== 'default'): ?>
-                            <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12px; cursor:pointer;">
-                                🗑️ Eliminar este Slider
-                            </button>
-                        <?php endif; ?>
-                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -792,7 +1508,8 @@ class Prontera_Videacao {
                 var sc = '[prontera_galeria' + (instId !== 'default' ? ' id="' + instId + '"' : '') + ']';
                 if (navigator.clipboard) {
                     navigator.clipboard.writeText(sc).then(function() {
-                        alert('Shortcode copiado al portapapeles: ' + sc);
+                        if (typeof showPronteraToast === 'function') showPronteraToast('Shortcode copiado: ' + sc, 'success');
+                        else alert('Shortcode copiado al portapapeles: ' + sc);
                     });
                 } else {
                     prompt('Copiá tu shortcode:', sc);
@@ -800,216 +1517,605 @@ class Prontera_Videacao {
             }
             </script>
 
-            <style>
-            .v-split-layout {
-                display: grid;
-                grid-template-columns: 1fr 440px;
-                gap: 24px;
-                align-items: start;
-            }
-            @media (max-width: 1200px) {
-                .v-split-layout { grid-template-columns: 1fr; }
-            }
-            #v-live-preview-box {
-                position: sticky;
-                top: 32px;
-                background: #090a14;
-                border: 1px solid rgba(0, 212, 170, 0.4);
-                border-radius: 16px;
-                padding: 16px;
-                box-shadow: 0 12px 35px rgba(0,0,0,0.6);
-            }
-            </style>
-
             <form method="post" action="options.php" id="v-admin-form">
                 <?php settings_fields(Prontera_Plugin::SPA_OPT_GROUP); ?>
                 <input type="hidden" name="prontera_spa_options[tab_context]" value="videacao">
                 <input type="hidden" name="prontera_spa_options[active_videacao_instance]" value="<?php echo esc_attr($active_id); ?>">
                 <input type="hidden" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][id]" value="<?php echo esc_attr($active_id); ?>">
 
-                <!-- SPLIT VIEW CONTAINER (CONTROLS LEFT | STICKY LIVE PREVIEW RIGHT) -->
+                <!-- SPLIT VIEW: CONTROLS LEFT | STICKY PREVIEW RIGHT -->
                 <div class="v-split-layout">
-                    <!-- LEFT COLUMN: CONTROLS & SLIDE CARDS -->
+                    <!-- LEFT COLUMN -->
                     <div>
-                        <!-- Slider Name & Dimensions -->
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:20px; background:#0b0c18; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.08);">
-                            <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; margin-bottom:6px;">Título del Slider de Videos</label>
-                                <input type="text" id="v-title-input-global" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($v_title); ?>" placeholder="ej: Galería de Videos Principal" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:14px; font-weight:700;">
-                            </div>
-                            <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Alto del Slider (Height)</label>
-                                <select id="v-sheight-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slider_height]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                    <option value="100vh" <?php selected($v_sheight, '100vh'); ?>>🖥️ 100vh Fullscreen (Toda la Pantalla)</option>
-                                    <option value="700px" <?php selected($v_sheight, '700px'); ?>>📐 700px Alto Destacado</option>
-                                    <option value="600px" <?php selected($v_sheight, '600px'); ?>>📐 600px Alto Estándar</option>
-                                    <option value="16-9" <?php selected($v_sheight, '16-9'); ?>>🎬 16:9 Aspecto Cinema</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Ancho del Contenedor (Body Width)</label>
-                                <select id="v-cwidth-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][container_width]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                    <option value="full" <?php selected($v_cwidth, 'full'); ?>>↔️ 100% Ancho Completo Body (Edge-to-Edge)</option>
-                                    <option value="boxed_large" <?php selected($v_cwidth, 'boxed_large'); ?>>🔳 Ancho Máximo 1400px</option>
-                                    <option value="boxed" <?php selected($v_cwidth, 'boxed'); ?>>📦 Ancho Contenido 1200px</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Posición Vertical del Contenido</label>
-                                <select id="v-cpos-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][content_position]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                    <option value="centered" <?php selected($v_cpos, 'centered'); ?>>🎯 Centro Vertical (Overlay Centrado)</option>
-                                    <option value="behind_header" <?php selected($v_cpos, 'behind_header'); ?>>✨ Por Detrás del Header (Header Overlay Full Bleed)</option>
-                                    <option value="below_header" <?php selected($v_cpos, 'below_header'); ?>>⬇️ Debajo del Header Top (Top Spaced)</option>
-                                    <option value="bottom" <?php selected($v_cpos, 'bottom'); ?>>⏬ Parte Inferior (Bottom Spaced)</option>
-                                </select>
-                            </div>
+                        <!-- Sub-Tabs Navigation -->
+                        <div class="v-subtabs-nav">
+                            <button type="button" class="v-subtab-btn active" data-tab="layout">🎛️ 1. Disposición & Botones</button>
+                            <button type="button" class="v-subtab-btn" data-tab="style">🎨 2. Colores & Tipografía</button>
+                            <button type="button" class="v-subtab-btn" data-tab="slides">🎬 3. Diapositivas (<span id="v-slides-count"><?php echo count($slides); ?></span>)</button>
                         </div>
 
-                        <!-- 💡 Opción de Superposición por Detrás del Header -->
-                        <div style="margin-bottom:20px; background:#0b0c18; padding:14px 18px; border-radius:10px; border:1px solid rgba(0,212,170,0.2); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                            <div>
-                                <strong style="color:#00d4aa; font-size:13px; display:block; text-transform:uppercase; letter-spacing:0.05em;">✨ Extender Slider por Detrás del Header (Header Overlay)</strong>
-                                <span style="color:#aaa; font-size:11px;">El slider se extenderá hasta el borde superior de la pantalla por debajo del header transparente.</span>
+                        <!-- ─── SUB-TAB 1: DISPOSICIÓN & BOTONES ─── -->
+                        <div id="v-tab-layout" class="v-subtab-panel active">
+                            <!-- Título Global -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🏷️ Nombre del Slider</div>
+                                <input type="text" id="v-title-input-global" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($v_title); ?>" placeholder="ej: Galería de Videos Principal" class="v-input-text" style="font-weight:700;">
                             </div>
-                            <label class="cb-toggle">
-                                <input type="checkbox" id="v-behind-header-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][behind_header]" value="1" <?php checked(!empty($active_cfg['behind_header']) || $v_cpos === 'behind_header'); ?> onchange="updateVLivePreview()">
-                                <span class="cb-toggle-slider"></span>
-                            </label>
-                        </div>
 
-                        <!-- Advanced Typography & Button Styles -->
-                        <div style="background:#0b0c18; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.08); margin-bottom:24px;">
-                            <h4 style="margin:0 0 14px 0; color:#00d4aa; font-size:14px; text-transform:uppercase; font-weight:800; display:flex; align-items:center; gap:8px;">
-                                🔤 Tipografía y Estilos del Botón CTA Popup
-                            </h4>
-                            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Familia Fuente Título</label>
-                                    <input type="text" id="v-tfont-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($v_tfont); ?>" placeholder="'Averia Serif Libre', serif" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Tamaño Fuente Título</label>
-                                    <input type="text" id="v-tsize-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_size]" value="<?php echo esc_attr($v_tsize); ?>" placeholder="48px" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Fondo Botón CTA</label>
-                                    <input type="color" id="v-ctabg-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_bg]" value="<?php echo esc_attr($v_ctabg); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Texto Botón CTA</label>
-                                    <input type="color" id="v-ctacol-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_color]" value="<?php echo esc_attr($v_ctacol); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Hover Fondo CTA</label>
-                                    <input type="color" id="v-ctahbg-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_hover_bg]" value="<?php echo esc_attr($v_ctahbg); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Hover Texto CTA</label>
-                                    <input type="color" id="v-ctahcol-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_hover_color]" value="<?php echo esc_attr($v_ctahcol); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Borde Redondeado CTA</label>
-                                    <input type="text" id="v-ctarad-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_radius]" value="<?php echo esc_attr($v_ctarad); ?>" placeholder="30px" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
-                            <h3 style="margin:0; color:#fff; font-size:18px; display:flex; align-items:center; gap:8px;">
-                                🎬 Diapositivas de Videacao
-                            </h3>
-                            <div style="display:flex; align-items:center; gap:10px;">
-                                <button type="button" class="v-quick-add-btn" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">➕ Agregar Diapositiva</button>
-                                <button type="button" class="v-quick-batch-btn" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">📸 Medios WP (Múltiples)</button>
-                            </div>
-                        </div>
-
-                        <div id="v-slides-list" style="display:flex; flex-direction:column; gap:16px;">
-                            <?php foreach ($slides as $idx => $slide): ?>
-                            <div class="v-slide-card" draggable="true" style="background:#0b0c18; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:18px; position:relative; cursor:move;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px;">
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
-                                        <div class="v-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                            <?php if (!empty($slide['bgVideo'])): ?>
-                                                <img src="<?php echo esc_url($slide['bgVideo']); ?>" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none'">
-                                            <?php else: ?>
-                                                <span class="v-thumb-ph" style="font-size:18px;">🎬</span>
-                                            <?php endif; ?>
-                                        </div>
-                                        <strong style="color:#00d4aa; font-size:14px;">Diapositiva #<span class="v-slide-index"><?php echo $idx + 1; ?></span></strong>
+                            <!-- Alineación de Títulos y Textos -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🔤 Alineación de Título & Textos</div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                                    <span style="font-size:12px; color:#94a3b8;">Alineación del bloque textual (Marca, Título, Info):</span>
+                                    <div class="v-pill-group" data-target="v-text-align-input">
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'left' ? 'active' : ''; ?>" data-val="left">⬅️ Izquierda</button>
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'center' ? 'active' : ''; ?>" data-val="center">↔️ Centro</button>
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'right' ? 'active' : ''; ?>" data-val="right">➡️ Derecha</button>
                                     </div>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
-                                            <button type="button" class="v-move-up" title="Subir diapositiva" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
-                                            <button type="button" class="v-move-down" title="Bajar diapositiva" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                                    <input type="hidden" id="v-text-align-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][text_align]" value="<?php echo esc_attr($v_talign); ?>">
+                                </div>
+                            </div>
+
+                            <!-- Botón de Acción CTA -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🔘 Botón de Acción CTA ("Ver Completo")</div>
+                                
+                                <div class="v-toggle-row" style="margin-bottom:12px;">
+                                    <label>
+                                        <span>Mostrar Botón CTA en Diapositivas</span>
+                                    </label>
+                                    <label class="cb-toggle">
+                                        <input type="checkbox" id="v-show-cta-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][show_cta_button]" value="1" <?php checked($v_showbtn); ?> onchange="updateVLivePreview()">
+                                        <span class="cb-toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                                    <div>
+                                        <label class="v-field-label">Alineación del Botón</label>
+                                        <div class="v-pill-group" data-target="v-btn-align-input" style="width:100%; display:flex;">
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'inherit' ? 'active' : ''; ?>" data-val="inherit" style="flex:1;">🔄 Auto</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'left' ? 'active' : ''; ?>" data-val="left" style="flex:1;">⬅️ Izq</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'center' ? 'active' : ''; ?>" data-val="center" style="flex:1;">↔️ Cen</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'right' ? 'active' : ''; ?>" data-val="right" style="flex:1;">➡️ Der</button>
                                         </div>
-                                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#a0a0c0; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
-                                            <input type="checkbox" class="v-active-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!isset($slide['active']) || !empty($slide['active'])); ?>> Activa
+                                        <input type="hidden" id="v-btn-align-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_align]" value="<?php echo esc_attr($v_btnalign); ?>">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Modo de Apertura</label>
+                                        <div class="v-pill-group" data-target="v-cta-open-mode-input" style="width:100%; display:flex;">
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnmode === 'modal' ? 'active' : ''; ?>" data-val="modal" style="flex:1;">🎬 Modal Popup</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnmode === 'direct_link' ? 'active' : ''; ?>" data-val="direct_link" style="flex:1;">🔗 Link Nueva Pestaña</button>
+                                        </div>
+                                        <input type="hidden" id="v-cta-open-mode-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_open_mode]" value="<?php echo esc_attr($v_btnmode); ?>">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Posición & Dimensiones -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">📐 Dimensiones & Posición en Pantalla</div>
+                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:12px;">
+                                    <div>
+                                        <label class="v-field-label">Alto del Slider</label>
+                                        <select id="v-sheight-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slider_height]" class="v-input-text">
+                                            <option value="100vh" <?php selected($v_sheight, '100vh'); ?>>🖥️ 100vh Fullscreen</option>
+                                            <option value="700px" <?php selected($v_sheight, '700px'); ?>>📐 700px Destacado</option>
+                                            <option value="600px" <?php selected($v_sheight, '600px'); ?>>📐 600px Estándar</option>
+                                            <option value="16-9" <?php selected($v_sheight, '16-9'); ?>>🎬 16:9 Cinema</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Ancho Contenedor</label>
+                                        <select id="v-cwidth-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][container_width]" class="v-input-text">
+                                            <option value="full" <?php selected($v_cwidth, 'full'); ?>>↔️ 100% Ancho Completo</option>
+                                            <option value="boxed_large" <?php selected($v_cwidth, 'boxed_large'); ?>>🔳 Boxed 1400px</option>
+                                            <option value="boxed" <?php selected($v_cwidth, 'boxed'); ?>>📦 Boxed 1200px</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Posición Vertical</label>
+                                        <select id="v-cpos-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][content_position]" class="v-input-text">
+                                            <option value="centered" <?php selected($v_cpos, 'centered'); ?>>🎯 Centro Vertical</option>
+                                            <option value="behind_header" <?php selected($v_cpos, 'behind_header'); ?>>✨ Por Detrás del Header</option>
+                                            <option value="below_header" <?php selected($v_cpos, 'below_header'); ?>>⬇️ Debajo del Header</option>
+                                            <option value="bottom" <?php selected($v_cpos, 'bottom'); ?>>⏬ Parte Inferior</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Oscurecimiento de Fondo -->
+                                <div style="margin-top:10px;">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                                        <label class="v-field-label" style="margin:0;">🌑 Oscurecimiento de Fondo (Overlay Opacity)</label>
+                                        <span id="v-overlay-badge" style="font-size:11px; font-weight:800; color:#00d4aa; background:#14162a; padding:2px 8px; border-radius:10px;"><?php echo $v_overlay; ?>%</span>
+                                    </div>
+                                    <input type="range" id="v-overlay-slider" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][bg_overlay_opacity]" min="0" max="90" step="5" value="<?php echo esc_attr($v_overlay); ?>" style="width:100%; accent-color:#00d4aa; cursor:pointer;" oninput="document.getElementById('v-overlay-badge').textContent=this.value+'%'; updateVLivePreview();">
+                                </div>
+                            </div>
+
+                            <!-- Controles de Interfaz & Header -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🕹️ Controles de Interfaz & Superposición</div>
+                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                                    <div class="v-toggle-row">
+                                        <label><span>✨ Detrás del Header (Full Bleed)</span></label>
+                                        <label class="cb-toggle">
+                                            <input type="checkbox" id="v-behind-header-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][behind_header]" value="1" <?php checked($v_behind || $v_cpos === 'behind_header'); ?> onchange="updateVLivePreview()">
+                                            <span class="cb-toggle-slider"></span>
                                         </label>
-                                        <button type="button" class="v-delete-slide" title="Remover diapositiva rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
                                     </div>
-                                </div>
-
-                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
-                                    <div>
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Etiqueta / Marca (Label)</label>
-                                        <input type="text" class="v-label-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][label]" value="<?php echo esc_attr($slide['label'] ?? ''); ?>" placeholder="ej: Salado Cine" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                    <div class="v-toggle-row">
+                                        <label><span>🔢 Contador (01 / 03)</span></label>
+                                        <label class="cb-toggle">
+                                            <input type="checkbox" id="v-show-counter-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][show_counter]" value="1" <?php checked($v_showcnt); ?> onchange="updateVLivePreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
                                     </div>
-
-                                    <div>
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Título del Proyecto</label>
-                                        <input type="text" class="v-title-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($slide['title'] ?? ''); ?>" placeholder="ej: La noche de 12 años" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                    </div>
-
-                                    <div>
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Año / Info / Director</label>
-                                        <input type="text" class="v-info-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][info]" value="<?php echo esc_attr($slide['info'] ?? ''); ?>" placeholder="ej: 2018 - ALVARO BRECHNER" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                    </div>
-
-                                    <div>
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Texto del Botón CTA</label>
-                                        <input type="text" class="v-btntext-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? 'Ver Completo'); ?>" placeholder="ej: Ver Completo" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                    </div>
-
-                                    <div style="grid-column: span 2;">
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Video / Imagen de Fondo (Video Loop .webm / .mp4)</label>
-                                        <div style="display:flex; gap:8px;">
-                                            <input type="text" class="v-bgvideo-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][bgVideo]" value="<?php echo esc_attr($slide['bgVideo'] ?? ''); ?>" placeholder="https://.../video.webm" style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
-                                        </div>
-                                    </div>
-
-                                    <div style="grid-column: span 2;">
-                                        <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Video Completo (Modal Popup / Youtube / Vimeo / .mp4)</label>
-                                        <div style="display:flex; gap:8px;">
-                                            <input type="text" class="v-fullvideo-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][fullVideo]" value="<?php echo esc_attr($slide['fullVideo'] ?? ''); ?>" placeholder="https://.../full.mp4" style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <button type="button" class="v-pick-media-full" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🎬 Medios</button>
-                                        </div>
+                                    <div class="v-toggle-row">
+                                        <label><span>⬇️ Flecha Siguiente Slide</span></label>
+                                        <label class="cb-toggle">
+                                            <input type="checkbox" id="v-show-arrow-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][show_next_arrow]" value="1" <?php checked($v_showarr); ?> onchange="updateVLivePreview()">
+                                            <span class="cb-toggle-slider"></span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
-                            <?php endforeach; ?>
                         </div>
 
-                        <div style="margin-top:20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-                            <button type="button" id="v-add-slide" style="background:#1e293b; color:#00d4aa; border:1px dashed #00d4aa; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer;">
-                                ➕ Agregar Diapositiva Vacía
-                            </button>
-                            <button type="button" id="v-batch-media" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                                📸 Elegir / Cargar Múltiples de Galería de Medios
-                            </button>
-                            <?php submit_button('💾 Guardar Cambios en Slider (' . esc_html($active_id) . ')', 'primary', 'submit', false); ?>
+                        <!-- ─── SUB-TAB 2: ESTILOS DE BOTÓN, COLORES & TIPOGRAFÍAS ─── -->
+                        <div id="v-tab-style" class="v-subtab-panel">
+                            
+                            <!-- 🔘 1. ESTILOS DE BOTÓN CTA (EN HORIZONTAL CON PREVIEW DEBAJO) -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🔘 Estilos Visuales del Botón CTA ("Ver Completo")</div>
+                                <p style="font-size:12px; color:#94a3b8; margin-top:-6px; margin-bottom:14px;">Elegí el acabado y personalidad gráfica del botón de acción.</p>
+                                
+                                <div class="cb-vgrid cb-vgrid--4col">
+                                    <?php
+                                    $cta_styles = [
+                                        'solid_pill' => [
+                                            'name' => 'Píldora Sólida',
+                                            'sub' => 'Clásico moderno relleno con sombra',
+                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#00d4aa; color:#0b0c18; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; box-shadow:0 4px 10px rgba(0,0,0,0.4);">VER COMPLETO</div></div>'
+                                        ],
+                                        'glassmorphism' => [
+                                            'name' => 'Glassmorphism',
+                                            'sub' => 'Cristal translúcido con desenfoque',
+                                            'demo' => '<div style="background:linear-gradient(135deg,#181a30,#0d0e1c); padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:rgba(255,255,255,0.12); color:#fff; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; border:1px solid rgba(255,255,255,0.35); box-shadow:0 4px 12px rgba(0,0,0,0.3);">VER COMPLETO</div></div>'
+                                        ],
+                                        'neon_glow' => [
+                                            'name' => 'Neón Cyberpunk',
+                                            'sub' => 'Aura electromagnética brillante',
+                                            'demo' => '<div style="background:#05060b; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#0b0c18; color:#00d4aa; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; border:1.5px solid #00d4aa; box-shadow:0 0 12px #00d4aa; text-shadow:0 0 6px #00d4aa;">VER COMPLETO</div></div>'
+                                        ],
+                                        'brutalist_tech' => [
+                                            'name' => 'Brutalist Tech',
+                                            'sub' => 'Bordes rectos y sombra sólida',
+                                            'demo' => '<div style="background:#000; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#fff; color:#000; font-size:10px; font-weight:900; font-family:monospace; padding:5px 12px; border-radius:0px; box-shadow:3px 3px 0px #00d4aa;">VER COMPLETO</div></div>'
+                                        ],
+                                        'minimal_outline' => [
+                                            'name' => 'Minimal Ghost',
+                                            'sub' => 'Contorno ultra sobrio y elegante',
+                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:transparent; color:#fff; font-size:10px; font-weight:700; padding:5px 14px; border-radius:20px; border:1px solid rgba(255,255,255,0.6);">VER COMPLETO</div></div>'
+                                        ],
+                                        'gold_luxury' => [
+                                            'name' => 'Gold Luxury',
+                                            'sub' => 'Acento satinado dorado de cine',
+                                            'demo' => '<div style="background:#0c0a06; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:linear-gradient(135deg,#2a2010,#151006); color:#fef08a; font-size:10px; font-weight:700; font-family:serif; font-style:italic; padding:6px 14px; border-radius:4px; border:1px solid #c9a84c; box-shadow:0 4px 12px rgba(201,168,76,0.3);">VER COMPLETO</div></div>'
+                                        ],
+                                        'magnetic_gradient' => [
+                                            'name' => 'Magnetic Sunset',
+                                            'sub' => 'Gradiente dinámico en 45 grados',
+                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:linear-gradient(135deg,#00d4aa,#3b82f6); color:#fff; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; box-shadow:0 4px 14px rgba(59,130,246,0.4);">VER COMPLETO</div></div>'
+                                        ],
+                                        'terminal_tag' => [
+                                            'name' => 'Terminal Hacker',
+                                            'sub' => 'Estilo prompt [ > VER COMPLETO ]',
+                                            'demo' => '<div style="background:#000; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#090a14; color:#00d4aa; font-size:10px; font-weight:700; font-family:monospace; padding:5px 10px; border-radius:3px; border:1px solid #00d4aa;">[ > VER COMPLETO ]</div></div>'
+                                        ]
+                                    ];
+                                    $curr_btn_style = $active_cfg['cta_style'] ?? 'solid_pill';
+                                    foreach ($cta_styles as $bk => $bv):
+                                        $is_sel = ($curr_btn_style === $bk);
+                                    ?>
+                                    <label class="cb-vcard <?php echo $is_sel ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                        <input type="radio" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_style]" value="<?php echo esc_attr($bk); ?>" <?php checked($curr_btn_style, $bk); ?> onchange="updateVLivePreview()">
+                                        <div class="cb-vcard-title" style="font-size:12px; margin-bottom:2px;"><?php echo esc_html($bv['name']); ?></div>
+                                        <div style="font-size:10px; color:#888; margin-bottom:8px; line-height:1.2;"><?php echo esc_html($bv['sub']); ?></div>
+                                        <?php echo $bv['demo']; ?>
+                                    </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+
+                            <!-- 🔤 2. TIPOGRAFÍA DEL TÍTULO PRINCIPAL (EN HORIZONTAL CON DEMO TIPOGRÁFICA DEBAJO) -->
+                            <div class="v-panel-card">
+                                <div class="v-panel-card-title">🔤 Tipografía del Título Principal (Display & Headline)</div>
+                                <p style="font-size:12px; color:#94a3b8; margin-top:-6px; margin-bottom:14px;">Seleccioná la fuente protagonista para el título del slider.</p>
+                                
+                                <div class="cb-vgrid cb-vgrid--4col">
+                                    <?php
+                                    $title_fonts = [
+                                        "'Averia Serif Libre', serif" => [
+                                            'name' => 'Averia Serif Libre',
+                                            'sub' => 'Display cine & editorial cálido',
+                                            'sample' => 'LA NOCHE DE 12 AÑOS',
+                                            'font_style' => "font-family:'Averia Serif Libre', serif; font-weight:700;"
+                                        ],
+                                        "'Syne', sans-serif" => [
+                                            'name' => 'Syne Bold',
+                                            'sub' => 'Vanguardista hiper-geométrico',
+                                            'sample' => 'CINEMA PARADISO',
+                                            'font_style' => "font-family:'Syne', sans-serif; font-weight:800; letter-spacing:-1px;"
+                                        ],
+                                        "'Cinzel', serif" => [
+                                            'name' => 'Cinzel Monumental',
+                                            'sub' => 'Inscripción romana de lujo',
+                                            'sample' => 'LEICA 100 YEARS',
+                                            'font_style' => "font-family:'Cinzel', serif; font-weight:700; letter-spacing:1px;"
+                                        ],
+                                        "'Playfair Display', serif" => [
+                                            'name' => 'Playfair Display',
+                                            'sub' => 'Alta gama editorial & moda',
+                                            'sample' => 'THE MASTERPIECE',
+                                            'font_style' => "font-family:'Playfair Display', serif; font-weight:700;"
+                                        ],
+                                        "'Bebas Neue', sans-serif" => [
+                                            'name' => 'Bebas Neue',
+                                            'sub' => 'Display condensado gigante',
+                                            'sample' => 'BLOCKBUSTER FILM',
+                                            'font_style' => "font-family:'Bebas Neue', sans-serif; font-size:18px; letter-spacing:1px;"
+                                        ],
+                                        "'Space Grotesk', sans-serif" => [
+                                            'name' => 'Space Grotesk',
+                                            'sub' => 'Neo-grotesca tech contemporánea',
+                                            'sample' => 'CYBER MOTION 2026',
+                                            'font_style' => "font-family:'Space Grotesk', sans-serif; font-weight:700;"
+                                        ],
+                                        "'Montserrat', sans-serif" => [
+                                            'name' => 'Montserrat Bold',
+                                            'sub' => 'Sans moderna y nítida',
+                                            'sample' => 'DOCUMENTARY REEL',
+                                            'font_style' => "font-family:'Montserrat', sans-serif; font-weight:800;"
+                                        ],
+                                        "'JetBrains Mono', monospace" => [
+                                            'name' => 'JetBrains Mono',
+                                            'sub' => 'Monospace técnica de autor',
+                                            'sample' => 'DIRECTOR_CUT.RAW',
+                                            'font_style' => "font-family:'JetBrains Mono', monospace; font-weight:700; font-size:11px;"
+                                        ]
+                                    ];
+                                    $curr_tfont = $active_cfg['title_font'] ?? "'Averia Serif Libre', serif";
+                                    foreach ($title_fonts as $fk => $fv):
+                                        $is_sel = ($curr_tfont === $fk || stripslashes($curr_tfont) === stripslashes($fk));
+                                    ?>
+                                    <label class="cb-vcard <?php echo $is_sel ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                        <input type="radio" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($fk); ?>" <?php checked($is_sel); ?> onchange="document.getElementById('v-tfont-input').value=this.value; updateVLivePreview();">
+                                        <div class="cb-vcard-title" style="font-size:12px; margin-bottom:2px;"><?php echo esc_html($fv['name']); ?></div>
+                                        <div style="font-size:10px; color:#888; margin-bottom:8px; line-height:1.2;"><?php echo esc_html($fv['sub']); ?></div>
+                                        <div style="background:#090a14; border:1px solid rgba(255,255,255,0.1); border-radius:6px; padding:10px 8px; height:46px; display:flex; align-items:center; justify-content:center; text-align:center; box-sizing:border-box;">
+                                            <span style="<?php echo esc_attr($fv['font_style']); ?> color:#fff; font-size:13px; line-height:1.1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo esc_html($fv['sample']); ?></span>
+                                        </div>
+                                    </label>
+                                    <?php endforeach; ?>
+                                </div>
+                                <input type="hidden" id="v-tfont-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($curr_tfont); ?>">
+                            </div>
+
+                            <!-- 🏷️ 3. TIPOGRAFÍAS DE ETIQUETA / MARCA & INFORMACIÓN -->
+                            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px; margin-bottom:14px;">
+                                
+                                <!-- Fuente de Etiqueta / Marca -->
+                                <div class="v-panel-card">
+                                    <div class="v-panel-card-title">🏷️ Tipografía de Etiqueta / Marca</div>
+                                    <div class="cb-vgrid cb-vgrid--2col">
+                                        <?php
+                                        $label_fonts = [
+                                            "'Montserrat', sans-serif" => [
+                                                'name' => 'Montserrat Tracking',
+                                                'sub' => 'Clásica de marca universal',
+                                                'sample' => 'SALADO CINE',
+                                                'style' => "font-family:'Montserrat', sans-serif; font-weight:800; letter-spacing:2px; color:#00d4aa;"
+                                            ],
+                                            "'Space Mono', monospace" => [
+                                                'name' => 'Space Mono',
+                                                'sub' => 'Ficha técnica contemporánea',
+                                                'sample' => 'PRODUCCIÓN_01',
+                                                'style' => "font-family:'Space Mono', monospace; font-weight:700; letter-spacing:1px; color:#00d4aa;"
+                                            ],
+                                            "'Cinzel', serif" => [
+                                                'name' => 'Cinzel Mayúsculas',
+                                                'sub' => 'Elegancia y prestigio',
+                                                'sample' => 'PREMIERE 2026',
+                                                'style' => "font-family:'Cinzel', serif; font-weight:700; letter-spacing:2px; color:#00d4aa;"
+                                            ],
+                                            "'Plus Jakarta Sans', sans-serif" => [
+                                                'name' => 'Plus Jakarta Sans',
+                                                'sub' => 'Moderna ultra nítida',
+                                                'sample' => 'STUDIO REEL',
+                                                'style' => "font-family:'Plus Jakarta Sans', sans-serif; font-weight:800; letter-spacing:1.5px; color:#00d4aa;"
+                                            ]
+                                        ];
+                                        $curr_lfont = $active_cfg['label_font'] ?? "'Montserrat', sans-serif";
+                                        foreach ($label_fonts as $lk => $lv):
+                                            $is_sel = ($curr_lfont === $lk || stripslashes($curr_lfont) === stripslashes($lk));
+                                        ?>
+                                        <label class="cb-vcard <?php echo $is_sel ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                            <input type="radio" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][label_font]" value="<?php echo esc_attr($lk); ?>" <?php checked($is_sel); ?> onchange="document.getElementById('v-lfont-input').value=this.value; updateVLivePreview();">
+                                            <div class="cb-vcard-title" style="font-size:11px;"><?php echo esc_html($lv['name']); ?></div>
+                                            <div style="font-size:9px; color:#888; margin-bottom:6px;"><?php echo esc_html($lv['sub']); ?></div>
+                                            <div style="background:#090a14; border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:6px; display:flex; align-items:center; justify-content:center;">
+                                                <span style="<?php echo esc_attr($lv['style']); ?> font-size:10px;"><?php echo esc_html($lv['sample']); ?></span>
+                                            </div>
+                                        </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <input type="hidden" id="v-lfont-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][label_font]" value="<?php echo esc_attr($curr_lfont); ?>">
+                                </div>
+
+                                <!-- Fuente de Info / Año / Director -->
+                                <div class="v-panel-card">
+                                    <div class="v-panel-card-title">ℹ️ Tipografía de Info / Director / Año</div>
+                                    <div class="cb-vgrid cb-vgrid--2col">
+                                        <?php
+                                        $info_fonts = [
+                                            "'Montserrat', sans-serif" => [
+                                                'name' => 'Montserrat Regular',
+                                                'sub' => 'Lectura clara y limpia',
+                                                'sample' => '2018 — ÁLVARO BRECHNER',
+                                                'style' => "font-family:'Montserrat', sans-serif; font-weight:400; color:#e2e8f0;"
+                                            ],
+                                            "'Playfair Display', serif" => [
+                                                'name' => 'Playfair Italic',
+                                                'sub' => 'Cursiva de autor y cine',
+                                                'sample' => '2018 — Dir. Álvaro Brechner',
+                                                'style' => "font-family:'Playfair Display', serif; font-style:italic; color:#e2e8f0;"
+                                            ],
+                                            "'JetBrains Mono', monospace" => [
+                                                'name' => 'JetBrains Mono',
+                                                'sub' => 'Ficha técnica / Raw info',
+                                                'sample' => 'YEAR: 2018 // DIR: BRECHNER',
+                                                'style' => "font-family:'JetBrains Mono', monospace; font-size:9px; color:#cbd5e1;"
+                                            ],
+                                            "'Plus Jakarta Sans', sans-serif" => [
+                                                'name' => 'Plus Jakarta Sans',
+                                                'sub' => 'UI refinada contemporánea',
+                                                'sample' => '2018 • Álvaro Brechner',
+                                                'style' => "font-family:'Plus Jakarta Sans', sans-serif; font-weight:500; color:#e2e8f0;"
+                                            ]
+                                        ];
+                                        $curr_ifont = $active_cfg['info_font'] ?? "'Montserrat', sans-serif";
+                                        foreach ($info_fonts as $ik => $iv):
+                                            $is_sel = ($curr_ifont === $ik || stripslashes($curr_ifont) === stripslashes($ik));
+                                        ?>
+                                        <label class="cb-vcard <?php echo $is_sel ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                            <input type="radio" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][info_font]" value="<?php echo esc_attr($ik); ?>" <?php checked($is_sel); ?> onchange="document.getElementById('v-ifont-input').value=this.value; updateVLivePreview();">
+                                            <div class="cb-vcard-title" style="font-size:11px;"><?php echo esc_html($iv['name']); ?></div>
+                                            <div style="font-size:9px; color:#888; margin-bottom:6px;"><?php echo esc_html($iv['sub']); ?></div>
+                                            <div style="background:#090a14; border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:6px; display:flex; align-items:center; justify-content:center;">
+                                                <span style="<?php echo esc_attr($iv['style']); ?> font-size:10px;"><?php echo esc_html($iv['sample']); ?></span>
+                                            </div>
+                                        </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <input type="hidden" id="v-ifont-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][info_font]" value="<?php echo esc_attr($curr_ifont); ?>">
+                                </div>
+                            </div>
+
+                            <!-- 🎨 4. COLORES & TAMAÑOS AVANZADOS -->
+                            <div class="v-panel-card">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                                    <div class="v-panel-card-title" style="margin-bottom:0;">🎨 Ajustes Detallados de Color & Tamaño</div>
+                                    <button type="button" id="v-reset-colors-btn" onclick="vResetColorsToDefault()" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s ease;" title="Restaurar todos los colores y tamaños a los valores predeterminados">
+                                        <span>🔄</span> Volver a Predeterminado
+                                    </button>
+                                </div>
+                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:12px;">
+                                    <div>
+                                        <label class="v-field-label">Color Título</label>
+                                        <input type="color" id="v-tcolor-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_color]" value="<?php echo esc_attr($v_tcolor); ?>" class="v-input-color">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Fondo Botón</label>
+                                        <input type="color" id="v-ctabg-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_bg]" value="<?php echo esc_attr($v_ctabg); ?>" class="v-input-color">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Texto Botón</label>
+                                        <input type="color" id="v-ctacol-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_color]" value="<?php echo esc_attr($v_ctacol); ?>" class="v-input-color">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Fondo Hover</label>
+                                        <input type="color" id="v-ctahbg-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_hover_bg]" value="<?php echo esc_attr($v_ctahbg); ?>" class="v-input-color">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Texto Hover</label>
+                                        <input type="color" id="v-ctahcol-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_hover_color]" value="<?php echo esc_attr($v_ctahcol); ?>" class="v-input-color">
+                                    </div>
+                                </div>
+                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+                                    <div>
+                                        <label class="v-field-label">Tamaño Título Principal</label>
+                                        <input type="text" id="v-tsize-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_size]" value="<?php echo esc_attr($v_tsize); ?>" placeholder="48px" class="v-input-text">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Tamaño Etiqueta / Marca</label>
+                                        <input type="text" id="v-lsize-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][label_size]" value="<?php echo esc_attr($v_lsize); ?>" placeholder="12px" class="v-input-text">
+                                    </div>
+                                    <div>
+                                        <label class="v-field-label">Radio Redondez Botón</label>
+                                        <input type="text" id="v-ctarad-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_radius]" value="<?php echo esc_attr($v_ctarad); ?>" placeholder="30px" class="v-input-text">
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- ─── SUB-TAB 3: DIAPOSITIVAS ─── -->
+                        <div id="v-tab-slides" class="v-subtab-panel">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+                                <span style="font-size:13px; font-weight:700; color:#94a3b8;">Lista de Diapositivas (Arrastrá para ordenar)</span>
+                                <div style="display:flex; gap:8px;">
+                                    <button type="button" class="v-quick-add-btn" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:6px 14px; font-weight:700; font-size:12px; cursor:pointer;">➕ Agregar</button>
+                                    <button type="button" class="v-quick-batch-btn" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:6px 14px; font-weight:700; font-size:12px; cursor:pointer;">📸 Medios WP</button>
+                                </div>
+                            </div>
+
+                            <div id="v-slides-list">
+                                <?php foreach ($slides as $idx => $slide): ?>
+                                <div class="v-slide-card" draggable="true">
+                                    <div class="v-slide-card-header">
+                                        <div style="display:flex; align-items:center; gap:10px;">
+                                            <span class="drag-handle" style="cursor:grab; font-size:16px; color:#00d4aa; user-select:none;">⣿</span>
+                                            <div class="v-thumb-box" style="width:36px; height:36px; border-radius:6px; background:#090a14; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                                <?php if (!empty($slide['bgVideo'])): ?>
+                                                    <img src="<?php echo esc_url($slide['bgVideo']); ?>" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none'">
+                                                <?php else: ?>
+                                                    <span class="v-thumb-ph" style="font-size:16px;">🎬</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <strong style="color:#fff; font-size:13px;">#<span class="v-slide-index"><?php echo $idx + 1; ?></span> <span class="v-card-title-preview" style="color:#00d4aa; margin-left:4px;"><?php echo esc_html($slide['title'] ?: 'Sin Título'); ?></span></strong>
+                                        </div>
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <div style="display:flex; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; overflow:hidden;">
+                                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆️</button>
+                                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇️</button>
+                                            </div>
+                                            <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:#a0a0c0; cursor:pointer; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px;">
+                                                <input type="checkbox" class="v-active-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!isset($slide['active']) || !empty($slide['active'])); ?>> Activa
+                                            </label>
+                                            <button type="button" class="v-toggle-collapse" title="Expandir/Colapsar detalles" style="background:#090a14; color:#94a3b8; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">▼</button>
+                                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="v-slide-card-body">
+                                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:10px;">
+                                            <div>
+                                                <label class="v-field-label">Etiqueta / Marca</label>
+                                                <input type="text" class="v-label-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][label]" value="<?php echo esc_attr($slide['label'] ?? ''); ?>" placeholder="ej: Salado Cine">
+                                            </div>
+                                            <div>
+                                                <label class="v-field-label">Título del Proyecto</label>
+                                                <input type="text" class="v-title-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($slide['title'] ?? ''); ?>" placeholder="ej: La noche de 12 años">
+                                            </div>
+                                            <div>
+                                                <label class="v-field-label">Año / Info / Director</label>
+                                                <input type="text" class="v-info-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][info]" value="<?php echo esc_attr($slide['info'] ?? ''); ?>" placeholder="ej: 2018 - ALVARO BRECHNER">
+                                            </div>
+                                            <div>
+                                                <label class="v-field-label">Texto del Botón CTA</label>
+                                                <input type="text" class="v-btntext-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][button_text]" value="<?php echo esc_attr($slide['button_text'] ?? 'Ver Completo'); ?>" placeholder="ej: Ver Completo">
+                                            </div>
+                                        </div>
+
+                                        <div style="display:grid; grid-template-columns: 1fr; gap:10px;">
+                                            <div>
+                                                <label class="v-field-label">Video / Imagen de Fondo (Loop .webm / .mp4)</label>
+                                                <div style="display:flex; gap:6px;">
+                                                    <input type="text" class="v-bgvideo-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][bgVideo]" value="<?php echo esc_attr($slide['bgVideo'] ?? ''); ?>" placeholder="https://.../video.webm" style="flex:1;">
+                                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="v-field-label v-fullvideo-label"><?php echo ($v_btnmode === 'direct_link') ? '🔗 Enlace de Destino (Nueva Pestaña / URL / Link)' : '🎬 Video Completo Popup (.mp4 / Vimeo / YouTube)'; ?></label>
+                                                <div style="display:flex; gap:6px;">
+                                                    <input type="text" class="v-fullvideo-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][fullVideo]" value="<?php echo esc_attr($slide['fullVideo'] ?? ''); ?>" placeholder="<?php echo ($v_btnmode === 'direct_link') ? 'https://ejemplo.com o /mi-pagina' : 'https://.../full.mp4'; ?>" style="flex:1;">
+                                                    <button type="button" class="v-btn-prompt-url" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;" title="Ingresar enlace URL directamente">🔗 URL</button>
+                                                    <button type="button" class="v-pick-media-full" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;" title="Elegir archivo de la biblioteca de medios">🎬 Medios</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <div style="margin-top:14px; display:flex; gap:10px;">
+                                <button type="button" id="v-add-slide" style="background:#1e293b; color:#00d4aa; border:1px dashed #00d4aa; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">
+                                    ➕ Agregar Diapositiva Vacía
+                                </button>
+                                <button type="button" id="v-batch-media" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                    📸 Cargar Múltiples de Medios
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- RIGHT COLUMN: STICKY LIVE CANVAS PREVIEW -->
+                    <!-- RIGHT COLUMN: STICKY INTERACTIVE PREVIEW -->
                     <div>
                         <div id="v-live-preview-box">
                             <!-- Rendered by JS updateVLivePreview() -->
                         </div>
                     </div>
                 </div>
+
+                <!-- ─── SECCIÓN INFERIOR: IMPORTAR / EXPORTAR JSON ─── -->
+                <div class="v-json-tools-card" style="margin-top: 24px; background: #0c0d18; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 18px;">📦</span>
+                            <div>
+                                <strong style="color: #fff; font-size: 14px;">Importar / Exportar Slider Videacao (JSON)</strong>
+                                <div style="font-size: 11px; color: #94a3b8;">Exportá la configuración y diapositivas de este slider para respaldo, o pegá un JSON para importar diapositivas en bloque.</div>
+                            </div>
+                        </div>
+                        <span style="font-size: 11px; background: rgba(0, 212, 170, 0.15); color: #00d4aa; border: 1px solid rgba(0, 212, 170, 0.3); padding: 3px 10px; border-radius: 12px; font-weight: 700;">
+                            Slider Activo: <?php echo esc_html($active_id); ?>
+                        </span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;">
+                        
+                        <!-- EXPORTAR -->
+                        <div style="background: #14162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <span style="font-weight: 700; color: #00d4aa; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                                    <span>📤</span> Exportar Slider Actual
+                                </span>
+                                <span style="font-size: 11px; color: #888;">(JSON completo)</span>
+                            </div>
+                            <textarea id="v-export-json-text" readonly style="width: 100%; height: 180px; font-family: monospace; font-size: 11px; background: #090a14; color: #a0a0c0; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px; resize: vertical; box-sizing: border-box; margin-bottom: 12px;"><?php echo esc_textarea(json_encode($active_cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?></textarea>
+                            
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button type="button" id="v-copy-export-json-btn" style="background: #00d4aa; color: #0b0c18; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span>📋</span> Copiar JSON al Portapapeles
+                                </button>
+                                <button type="button" id="v-download-export-json-btn" style="background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span>💾</span> Descargar .json
+                                </button>
+                                <button type="button" id="v-refresh-export-json-btn" title="Actualizar JSON con los cambios actuales del formulario" style="background: #1e293b; color: #94a3b8; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer;">
+                                    🔄
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- IMPORTAR -->
+                        <div style="background: #14162a; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span style="font-weight: 700; color: #38bdf8; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                                    <span>📥</span> Importar JSON
+                                </span>
+                                <label style="font-size: 11px; color: #38bdf8; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 8px; border-radius: 4px;">
+                                    📂 Cargar Archivo .json
+                                    <input type="file" id="v-import-file-input" accept=".json" style="display: none;">
+                                </label>
+                            </div>
+                            <textarea id="v-import-json-text" placeholder="Pegá aquí el JSON del slider (formato objeto completo { id, title, slides: [...] } o array plano de diapositivas [ ... ] )..." style="width: 100%; height: 180px; font-family: monospace; font-size: 11px; background: #090a14; color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; padding: 10px; resize: vertical; box-sizing: border-box; margin-bottom: 12px;"></textarea>
+                            
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button type="button" id="v-apply-import-json-btn" style="background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span>⚡</span> Aplicar al Slider Actual ("<?php echo esc_html($active_id); ?>")
+                                </button>
+                                <button type="button" id="v-create-import-json-btn" style="background: #1e293b; color: #38bdf8; border: 1px solid rgba(56,189,248,0.4); border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span>➕</span> Importar como Nuevo Slider
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
             </form>
         </div>
 
@@ -1022,16 +2128,64 @@ class Prontera_Videacao {
             var activeSlideIdx = 0;
             if (!container) return;
 
+            // Sub-Tab Switching
+            document.querySelectorAll('.v-subtab-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var tabKey = this.getAttribute('data-tab');
+                    document.querySelectorAll('.v-subtab-btn').forEach(function(b){ b.classList.remove('active'); });
+                    document.querySelectorAll('.v-subtab-panel').forEach(function(p){ p.classList.remove('active'); });
+                    this.classList.add('active');
+                    var panel = document.getElementById('v-tab-' + tabKey);
+                    if (panel) panel.classList.add('active');
+                });
+            });
+
+            // Segmented Pill Buttons
+            document.querySelectorAll('.v-pill-group').forEach(function(grp) {
+                var targetId = grp.getAttribute('data-target');
+                var hiddenInput = document.getElementById(targetId);
+                grp.querySelectorAll('.v-pill-btn').forEach(function(pBtn) {
+                    pBtn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        grp.querySelectorAll('.v-pill-btn').forEach(function(b){ b.classList.remove('active'); });
+                        this.classList.add('active');
+                        var val = this.getAttribute('data-val');
+                        if (hiddenInput) {
+                            hiddenInput.value = val;
+                            if (targetId === 'v-cta-open-mode-input') {
+                                var isDirect = (val === 'direct_link');
+                                document.querySelectorAll('.v-fullvideo-label').forEach(function(lbl) {
+                                    lbl.textContent = isDirect ? '🔗 Enlace de Destino (Nueva Pestaña / URL / Link)' : '🎬 Video Completo Popup (.mp4 / Vimeo / YouTube)';
+                                });
+                                document.querySelectorAll('.v-fullvideo-input').forEach(function(inp) {
+                                    inp.placeholder = isDirect ? 'https://ejemplo.com o /mi-pagina' : 'https://.../full.mp4';
+                                });
+                            }
+                            updateVLivePreview();
+                        }
+                    });
+                });
+            });
+
             function updateCardThumb(card) {
                 var bgInp = card.querySelector('.v-bgvideo-input');
                 var thumbBox = card.querySelector('.v-thumb-box');
+                var titleInp = card.querySelector('.v-title-input');
+                var titlePrev = card.querySelector('.v-card-title-preview');
+                if (titleInp && titlePrev) {
+                    titlePrev.textContent = titleInp.value || 'Sin Título';
+                }
                 if (!bgInp || !thumbBox) return;
                 var url = bgInp.value.trim();
-                thumbBox.innerHTML = url ? '<img src="' + url + '" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">' : '<span class="v-thumb-ph" style="font-size:18px;">🎬</span>';
+                thumbBox.innerHTML = url ? '<img src="' + url + '" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">' : '<span class="v-thumb-ph" style="font-size:16px;">🎬</span>';
             }
 
             function reindex() {
-                container.querySelectorAll('.v-slide-card').forEach(function(card, idx) {
+                var cards = container.querySelectorAll('.v-slide-card');
+                var countBadge = document.getElementById('v-slides-count');
+                if (countBadge) countBadge.textContent = cards.length;
+
+                cards.forEach(function(card, idx) {
                     var num = card.querySelector('.v-slide-index');
                     if (num) num.textContent = idx + 1;
                     card.querySelectorAll('input, select').forEach(function(inp) {
@@ -1047,11 +2201,28 @@ class Prontera_Videacao {
                 var height = (document.getElementById('v-sheight-select') || {}).value || '100vh';
                 var width = (document.getElementById('v-cwidth-select') || {}).value || 'full';
                 var pos = (document.getElementById('v-cpos-select') || {}).value || 'centered';
-                var tfont = (document.getElementById('v-tfont-input') || {}).value || 'Averia Serif Libre, serif';
+                var tfont = (document.getElementById('v-tfont-input') || {}).value || "'Averia Serif Libre', serif";
+                var lfont = (document.getElementById('v-lfont-input') || {}).value || "'Montserrat', sans-serif";
+                var ifont = (document.getElementById('v-ifont-input') || {}).value || "'Montserrat', sans-serif";
+                var ctaStyleRadio = document.querySelector('input[name="prontera_spa_options[videacao_instances][' + activeInstId + '][cta_style]"]:checked');
+                var ctaStyle = ctaStyleRadio ? ctaStyleRadio.value : 'solid_pill';
+                var animRadio = document.querySelector('input[name="prontera_spa_options[videacao_instances][' + activeInstId + '][text_animation]"]:checked');
+                var textAnim = animRadio ? animRadio.value : 'typewriter';
                 var tsize = (document.getElementById('v-tsize-input') || {}).value || '48px';
+                var lsize = (document.getElementById('v-lsize-input') || {}).value || '12px';
+                var tcolor = (document.getElementById('v-tcolor-input') || {}).value || '#ffffff';
                 var ctabg = (document.getElementById('v-ctabg-input') || {}).value || '#00d4aa';
                 var ctacol = (document.getElementById('v-ctacol-input') || {}).value || '#0b0c18';
+                var ctahbg = (document.getElementById('v-ctahbg-input') || {}).value || '#ffffff';
+                var ctahcol = (document.getElementById('v-ctahcol-input') || {}).value || '#0b0c18';
                 var ctarad = (document.getElementById('v-ctarad-input') || {}).value || '30px';
+
+                var talign = (document.getElementById('v-text-align-input') || {}).value || 'left';
+                var btnalign = (document.getElementById('v-btn-align-input') || {}).value || 'inherit';
+                var showBtn = (document.getElementById('v-show-cta-check') || {}).checked !== false;
+                var showCounter = (document.getElementById('v-show-counter-check') || {}).checked !== false;
+                var showArrow = (document.getElementById('v-show-arrow-check') || {}).checked !== false;
+                var overlay = parseInt((document.getElementById('v-overlay-slider') || {}).value || 35, 10);
 
                 var cards = container.querySelectorAll('.v-slide-card');
                 var slides = [];
@@ -1078,10 +2249,49 @@ class Prontera_Videacao {
 
                 return {
                     title: title, slider_height: height, container_width: width, content_position: pos,
-                    title_font: tfont, title_size: tsize, cta_bg: ctabg, cta_color: ctacol, cta_radius: ctarad,
+                    title_font: tfont, title_size: tsize, title_color: tcolor, label_font: lfont, label_size: lsize, info_font: ifont,
+                    cta_style: ctaStyle, text_animation: textAnim, cta_bg: ctabg, cta_color: ctacol, cta_hover_bg: ctahbg, cta_hover_color: ctahcol, cta_radius: ctarad,
+                    text_align: talign, cta_align: btnalign, show_cta_button: showBtn, show_counter: showCounter,
+                    show_next_arrow: showArrow, bg_overlay_opacity: overlay,
                     slides: slides
                 };
             }
+
+            function hexToRgb(hex) {
+                if (!hex) return '0, 212, 170';
+                hex = hex.replace('#', '');
+                if (hex.length === 3) hex = hex[0]+hex[0] + hex[1]+hex[1] + hex[2]+hex[2];
+                if (hex.length !== 6) return '0, 212, 170';
+                var r = parseInt(hex.substring(0, 2), 16) || 0;
+                var g = parseInt(hex.substring(2, 4), 16) || 0;
+                var b = parseInt(hex.substring(4, 6), 16) || 0;
+                return r + ', ' + g + ', ' + b;
+            }
+
+            window.vResetColorsToDefault = function() {
+                var tcolor = document.getElementById('v-tcolor-input');
+                var ctabg = document.getElementById('v-ctabg-input');
+                var ctacol = document.getElementById('v-ctacol-input');
+                var ctahbg = document.getElementById('v-ctahbg-input');
+                var ctahcol = document.getElementById('v-ctahcol-input');
+                var tsize = document.getElementById('v-tsize-input');
+                var lsize = document.getElementById('v-lsize-input');
+                var ctarad = document.getElementById('v-ctarad-input');
+
+                if (tcolor) tcolor.value = '#ffffff';
+                if (ctabg) ctabg.value = '#00d4aa';
+                if (ctacol) ctacol.value = '#0b0c18';
+                if (ctahbg) ctahbg.value = '#ffffff';
+                if (ctahcol) ctahcol.value = '#0b0c18';
+                if (tsize) tsize.value = '48px';
+                if (lsize) lsize.value = '12px';
+                if (ctarad) ctarad.value = '30px';
+
+                updateVLivePreview();
+                if (typeof showPronteraToast === 'function') {
+                    showPronteraToast('Colores y tamaños restaurados a predeterminado', 'success');
+                }
+            };
 
             function updateVLivePreview() {
                 if (!previewBox) return;
@@ -1099,21 +2309,39 @@ class Prontera_Videacao {
 
                 var currentSlide = activeSlides[activeSlideIdx] || activeSlides[0] || null;
 
-                var alignCss = 'align-items: center; justify-content: center;';
-                var posLabel = 'Centro Vertical (Overlay)';
+                var alignCss = 'align-items: center;';
                 if (data.content_position === 'below_header') {
-                    alignCss = 'align-items: flex-start; padding-top: 50px;';
-                    posLabel = 'Debajo del Header Top';
+                    alignCss = 'align-items: flex-start; padding-top: 45px;';
                 } else if (data.content_position === 'bottom') {
-                    alignCss = 'align-items: flex-end; padding-bottom: 40px;';
-                    posLabel = 'Parte Inferior';
+                    alignCss = 'align-items: flex-end; padding-bottom: 35px;';
+                }
+
+                var tAlign = data.text_align || 'left';
+                var hJustify = 'flex-start';
+                var contentMargin = 'margin-right: auto; margin-left: 0;';
+                if (tAlign === 'center') {
+                    hJustify = 'center';
+                    contentMargin = 'margin: 0 auto;';
+                } else if (tAlign === 'right') {
+                    hJustify = 'flex-end';
+                    contentMargin = 'margin-left: auto; margin-right: 0;';
+                }
+
+                var btnAlign = data.cta_align || 'inherit';
+                var btnJustify = 'flex-start';
+                if (btnAlign === 'center' || (btnAlign === 'inherit' && tAlign === 'center')) {
+                    btnJustify = 'center';
+                } else if (btnAlign === 'right' || (btnAlign === 'inherit' && tAlign === 'right')) {
+                    btnJustify = 'flex-end';
+                } else if (btnAlign === 'left') {
+                    btnJustify = 'flex-start';
                 }
 
                 var navTabsHTML = '';
                 activeSlides.forEach(function(s, idx) {
                     var isCurrent = (idx === activeSlideIdx);
                     navTabsHTML += `
-                        <div class="v-pv-tab ${isCurrent ? 'active' : ''}" draggable="true" data-slide-index="${idx}" data-raw-index="${s.rawIndex}" title="Hacé clic para previsualizar o arrastrá para reordenar">
+                        <div class="v-pv-tab ${isCurrent ? 'active' : ''}" draggable="true" data-slide-index="${idx}" data-raw-index="${s.rawIndex}" title="Hacé clic para previsualizar">
                             ⣿ ${escapeHTML(s.title || 'Diapositiva ' + (idx + 1))}
                         </div>
                     `;
@@ -1128,37 +2356,68 @@ class Prontera_Videacao {
                         mediaHTML = `<img class="v-pv-bg-media" src="${bgUrl}" onerror="this.style.display='none'" />`;
                     }
                 } else {
-                    mediaHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#475569; font-size:14px; font-weight:700;">🎬 Sin Video de Fondo</div>`;
+                    mediaHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#475569; font-size:13px; font-weight:700;">🎬 Sin Video de Fondo</div>`;
+                }
+
+                var btnHTML = '';
+                if (data.show_cta_button && currentSlide) {
+                    btnHTML = `
+                        <div class="v-pv-btn-wrap" style="display:flex; justify-content:${btnJustify}; margin-top:14px;">
+                            <span class="v-pv-btn v-pv-btn-${data.cta_style} v-pv-editable" contenteditable="true" data-v-edit="button_text" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar el texto del botón">${escapeHTML(currentSlide.button_text || 'Ver Completo')}</span>
+                        </div>
+                    `;
                 }
 
                 var slideContentHTML = '';
                 if (currentSlide) {
                     slideContentHTML = `
-                        <div class="v-pv-slide-content">
+                        <div class="v-pv-slide-content" style="text-align:${tAlign};">
                             <div class="v-pv-label v-pv-editable" contenteditable="true" data-v-edit="label" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar la etiqueta in situ">${escapeHTML(currentSlide.label || 'Marca / Label...')}</div>
-                            <h2 class="v-pv-title v-pv-editable" contenteditable="true" data-v-edit="title" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar el título in situ">${escapeHTML(currentSlide.title || 'Título Película...')}</h2>
+                            <h2 class="v-pv-title v-pv-editable" contenteditable="true" data-v-edit="title" data-card-index="${currentSlide.rawIndex}" style="color:${data.title_color};" title="✏️ Hacé clic para editar el título in situ">${escapeHTML(currentSlide.title || 'Título Película...')}</h2>
                             <div class="v-pv-info v-pv-editable" contenteditable="true" data-v-edit="info" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar la información in situ">${escapeHTML(currentSlide.info || 'Año - Director...')}</div>
-                            <div style="margin-top: 14px;">
-                                <span class="v-pv-btn v-pv-editable" contenteditable="true" data-v-edit="button_text" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar el botón in situ">${escapeHTML(currentSlide.button_text || 'Ver Completo')}</span>
-                            </div>
+                            ${btnHTML}
                         </div>
                     `;
                 }
 
+                var isDirectLink = (data.cta_open_mode === 'direct_link');
+                var fullDisplay = currentSlide ? (currentSlide.fullVideo ? (isDirectLink ? currentSlide.fullVideo : currentSlide.fullVideo.split('/').pop()) : (isDirectLink ? 'Ingresar URL...' : 'Elegir Video...')) : '';
                 var mediaPickersHTML = currentSlide ? `
                     <div class="v-pv-media-bar">
-                        <button type="button" class="v-pv-media-btn" data-v-pick="bgVideo" data-card-index="${currentSlide.rawIndex}">🎥 Video Fondo: <strong>${escapeHTML(currentSlide.bgVideo.split('/').pop() || 'Elegir...')}</strong></button>
-                        <button type="button" class="v-pv-media-btn" data-v-pick="fullVideo" data-card-index="${currentSlide.rawIndex}">🎬 Video Popup: <strong>${escapeHTML(currentSlide.fullVideo.split('/').pop() || 'Elegir...')}</strong></button>
+                        <button type="button" class="v-pv-media-btn" data-v-pick="bgVideo" data-card-index="${currentSlide.rawIndex}">🎥 Fondo: <strong>${escapeHTML(currentSlide.bgVideo.split('/').pop() || 'Elegir...')}</strong></button>
+                        <button type="button" class="v-pv-media-btn" data-v-pick="fullVideo" data-card-index="${currentSlide.rawIndex}">${isDirectLink ? '🔗 Enlace URL' : '🎬 Video Popup'}: <strong>${escapeHTML(fullDisplay)}</strong></button>
                     </div>
                 ` : '';
+
+                var arrowHTML = data.show_next_arrow ? `
+                    <div class="v-pv-next-arrow" title="Siguiente Diapositiva">
+                        <span>Deslizá</span>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                    </div>
+                ` : '';
+
+                var counterHTML = data.show_counter ? `
+                    <div class="v-pv-counter">
+                        ${String(activeSlideIdx + 1).padStart(2, '0')} / ${String(activeSlides.length).padStart(2, '0')}
+                    </div>
+                ` : '';
+
+                var overlayAlpha = (data.bg_overlay_opacity / 100).toFixed(2);
 
                 var html = `
                     <style>
                         .v-pv-wrapper {
                             --cta-bg: ${data.cta_bg};
                             --cta-col: ${data.cta_color};
+                            --cta-hover-bg: ${data.cta_hover_bg};
+                            --cta-hover-col: ${data.cta_hover_color};
                             --cta-rad: ${data.cta_radius};
                             --title-font: ${data.title_font};
+                            --title-color: ${data.title_color};
+                            --title-size: ${data.title_size};
+                            --label-size: ${data.label_size};
+                            --cta-bg-rgb: ${hexToRgb(data.cta_bg)};
+                            --cta-hover-bg-rgb: ${hexToRgb(data.cta_hover_bg)};
                             background: #000000;
                             color: #ffffff;
                             border-radius: 12px;
@@ -1168,76 +2427,123 @@ class Prontera_Videacao {
                         }
                         .v-pv-badge-bar {
                             background: #14162a; border: 1px solid rgba(0,212,170,0.3); border-radius: 8px;
-                            padding: 6px 12px; margin-bottom: 12px; font-size: 11px; font-weight: 700; color: #00d4aa;
+                            padding: 6px 12px; margin-bottom: 10px; font-size: 11px; font-weight: 700; color: #00d4aa;
                             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
                         }
                         .v-pv-tabs-bar {
-                            display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px;
+                            display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
                         }
                         .v-pv-tab {
                             background: #14162a; color: #94a3b8; border: 1px solid rgba(255,255,255,0.15);
-                            border-radius: 16px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+                            border-radius: 14px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
                             white-space: nowrap; transition: all 0.2s ease;
                         }
                         .v-pv-tab.active { background: #00d4aa; color: #0b0c18; border-color: #00d4aa; font-weight: 800; }
-                        .v-pv-tab.pv-dragging { opacity: 0.3; transform: scale(0.95); }
-                        .v-pv-tab.pv-drag-over { border-left: 3px solid #00d4aa !important; }
                         .v-pv-stage {
                             position: relative; width: 100%; height: 260px; border-radius: 10px; overflow: hidden;
-                            background: #050505; display: flex; ${alignCss} padding: 20px; box-sizing: border-box;
+                            background: #050505; display: flex; ${alignCss} justify-content: ${hJustify}; padding: 18px; box-sizing: border-box;
+                        }
+                        .v-pv-stage::after {
+                            content: ''; position: absolute; inset: 0; background: rgba(0,0,0,${overlayAlpha}); z-index: 2;
                         }
                         .v-pv-bg-media {
-                            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; opacity: 0.65;
+                            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1;
                         }
                         .v-pv-slide-content {
-                            position: relative; z-index: 5; text-align: left; width: 100%; max-width: 360px;
+                            position: relative; z-index: 5; width: 100%; max-width: 600px; text-align: ${tAlign}; ${contentMargin}
                         }
                         .v-pv-label {
-                            color: var(--cta-bg); font-size: 10px; font-weight: 800; text-transform: uppercase;
-                            letter-spacing: 2px; margin-bottom: 4px; display: inline-block;
+                            font-family: ${data.label_font}; color: var(--cta-bg); font-size: 10px; font-weight: 800; text-transform: uppercase;
+                            letter-spacing: 2px; margin-bottom: 4px; display: table;
+                            ${tAlign === 'center' ? 'margin-left:auto; margin-right:auto;' : (tAlign === 'right' ? 'margin-left:auto; margin-right:0;' : 'margin-right:auto; margin-left:0;')}
                         }
                         .v-pv-title {
-                            font-family: var(--title-font); font-size: 24px; font-weight: 700; color: #fff;
-                            line-height: 1.2; margin-bottom: 6px; display: block;
+                            font-family: ${data.title_font}; font-size: 22px; font-weight: 700;
+                            line-height: 1.2; margin-bottom: 6px; display: block; text-align: ${tAlign};
                         }
                         .v-pv-info {
-                            font-size: 11px; color: rgba(255,255,255,0.8); display: block;
+                            font-family: ${data.info_font}; font-size: 11px; color: rgba(255,255,255,0.8); display: block; text-align: ${tAlign};
                         }
                         .v-pv-btn {
-                            display: inline-block; background: var(--cta-bg); color: var(--cta-col);
-                            font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 8px 18px;
-                            border-radius: var(--cta-rad); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                            display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 7px 18px;
+                            cursor: pointer; transition: all 0.2s ease;
                         }
-                        .v-pv-editable {
-                            outline: 1px dashed rgba(0, 212, 170, 0.4); border-radius: 4px; padding: 2px 4px;
-                            transition: outline-color 0.2s, background 0.2s; cursor: text;
+                        /* Live preview button style variations (High contrast & distinct styles) */
+                        .v-pv-btn {
+                            display: inline-flex; align-items: center; justify-content: center;
+                            font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 8px 20px;
+                            cursor: pointer; transition: all 0.2s ease; user-select: none;
                         }
-                        .v-pv-editable:hover, .v-pv-editable:focus {
-                            outline: 2px solid #00d4aa !important; background: rgba(0, 212, 170, 0.18);
-                            box-shadow: 0 0 10px rgba(0,212,170,0.3);
+                        .v-pv-btn-solid_pill {
+                            background: var(--cta-bg, #00d4aa) !important;
+                            color: var(--cta-col, #0b0c18) !important;
+                            border-radius: var(--cta-rad, 24px) !important;
+                            border: 1px solid var(--cta-bg, #00d4aa) !important;
+                            box-shadow: 0 4px 14px rgba(0,0,0,0.4) !important;
                         }
-                        .v-pv-media-bar {
-                            display: flex; gap: 8px; margin-top: 10px;
+                        .v-pv-btn-glassmorphism {
+                            background: rgba(var(--cta-bg-rgb, 255, 255, 255), 0.18) !important;
+                            color: var(--cta-col, #ffffff) !important;
+                            border-radius: var(--cta-rad, 24px) !important;
+                            border: 1.5px solid var(--cta-bg, rgba(255,255,255,0.45)) !important;
+                            backdrop-filter: blur(12px) !important;
+                            box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4) !important;
                         }
-                        .v-pv-media-btn {
-                            flex: 1; background: #14162a; color: #00d4aa; border: 1px solid rgba(0,212,170,0.4);
-                            border-radius: 6px; padding: 6px 8px; font-size: 10px; font-weight: 700; cursor: pointer;
-                            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                        .v-pv-btn-neon_glow {
+                            background: #090a14 !important;
+                            color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
+                            border-radius: var(--cta-rad, 24px) !important;
+                            border: 2px solid var(--cta-bg, #00d4aa) !important;
+                            box-shadow: 0 0 16px var(--cta-bg, #00d4aa), inset 0 0 8px rgba(var(--cta-bg-rgb, 0,212,170),0.3) !important;
+                            text-shadow: 0 0 6px var(--cta-bg, #00d4aa) !important;
                         }
-                        .v-pv-media-btn:hover { background: #00d4aa; color: #0b0c18; }
-                        .v-pv-next-arrow {
-                            position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
-                            z-index: 20; cursor: pointer; width: 32px; height: 32px; border-radius: 50%;
-                            background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.25);
-                            display: flex; justify-content: center; align-items: center; transition: all 0.2s ease;
+                        .v-pv-btn-brutalist_tech {
+                            background: var(--cta-bg, #ffffff) !important;
+                            color: var(--cta-col, #000000) !important;
+                            border-radius: 0px !important;
+                            border: 2.5px solid var(--cta-col, #000000) !important;
+                            box-shadow: 4px 4px 0px var(--cta-hover-bg, #00d4aa) !important;
+                            font-family: monospace, sans-serif !important;
+                            font-weight: 900 !important;
+                            letter-spacing: 1px !important;
                         }
-                        .v-pv-next-arrow:hover { background: #00d4aa; border-color: #00d4aa; }
-                        .v-pv-next-arrow:hover svg { fill: #0b0c18 !important; }
-                    </style>
+                        .v-pv-btn-minimal_outline {
+                            background: transparent !important;
+                            color: var(--cta-col, #ffffff) !important;
+                            border-radius: var(--cta-rad, 24px) !important;
+                            border: 1.5px solid var(--cta-bg, rgba(255,255,255,0.7)) !important;
+                            box-shadow: none !important;
+                        }
+                        .v-pv-btn-gold_luxury {
+                            background: linear-gradient(135deg, rgba(var(--cta-bg-rgb, 201, 168, 76), 0.25), #151006) !important;
+                            color: var(--cta-col, #fef08a) !important;
+                            border-radius: var(--cta-rad, 6px) !important;
+                            border: 1.5px solid var(--cta-bg, #c9a84c) !important;
+                            box-shadow: 0 6px 18px rgba(var(--cta-bg-rgb, 201, 168, 76), 0.35), inset 0 1px 0 rgba(254,240,138,0.4) !important;
+                            font-family: 'Playfair Display', serif !important;
+                            font-style: italic !important;
+                            letter-spacing: 1px !important;
+                        }
+                        .v-pv-btn-magnetic_gradient {
+                            background: linear-gradient(135deg, var(--cta-bg, #00d4aa), var(--cta-hover-bg, #3b82f6)) !important;
+                            color: var(--cta-col, #ffffff) !important;
+                            border-radius: var(--cta-rad, 24px) !important;
+                            border: none !important;
+                            box-shadow: 0 6px 18px rgba(var(--cta-bg-rgb, 0, 212, 170), 0.45) !important;
+                        }
+                        .v-pv-btn-terminal_tag {
+                            background: #090a14 !important;
+                            color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
+                            border-radius: 3px !important;
+                            border: 1.5px solid var(--cta-bg, #00d4aa) !important;
+                            font-family: monospace !important;
+                            letter-spacing: 1.5px !important;
+                            box-shadow: 0 0 10px rgba(var(--cta-bg-rgb, 0,212,170), 0.2) !important;
+                        }</style>
                     <div class="v-pv-wrapper">
                         <div class="v-pv-badge-bar">
                             <span>🎬 <strong>${escapeHTML(data.title)}</strong></span>
-                            <span>Posición: <strong>${posLabel}</strong></span>
+                            <span>Alineación: <strong>${tAlign.toUpperCase()}</strong></span>
                         </div>
                         <div class="v-pv-tabs-bar">
                             ${navTabsHTML}
@@ -1245,9 +2551,8 @@ class Prontera_Videacao {
                         <div class="v-pv-stage">
                             ${mediaHTML}
                             ${slideContentHTML}
-                            <div class="v-pv-next-arrow" title="Siguiente Diapositiva (Previsualización)">
-                                <svg viewBox="0 0 24 24" style="width:16px; height:16px; fill:#ffffff; pointer-events:none;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
-                            </div>
+                            ${arrowHTML}
+                            ${counterHTML}
                         </div>
                         ${mediaPickersHTML}
                     </div>
@@ -1329,6 +2634,8 @@ class Prontera_Videacao {
                 } else if (editType === 'title') {
                     var inp = card.querySelector('.v-title-input');
                     if (inp) inp.value = newText;
+                    var titlePrev = card.querySelector('.v-card-title-preview');
+                    if (titlePrev) titlePrev.textContent = newText || 'Sin Título';
                 } else if (editType === 'info') {
                     var inp = card.querySelector('.v-info-input');
                     if (inp) inp.value = newText;
@@ -1369,6 +2676,16 @@ class Prontera_Videacao {
 
                     var selector = (fieldType === 'fullVideo') ? '.v-fullvideo-input' : '.v-bgvideo-input';
                     var targetInput = card.querySelector(selector);
+                    var currentMode = (document.getElementById('v-cta-open-mode-input') || {}).value;
+
+                    if (fieldType === 'fullVideo' && currentMode === 'direct_link') {
+                        var newUrl = prompt("Ingresá la URL o Enlace de destino (ej: https://ejemplo.com o /contacto):", targetInput ? targetInput.value : '');
+                        if (newUrl !== null && targetInput) {
+                            targetInput.value = newUrl.trim();
+                            updateVLivePreview();
+                        }
+                        return;
+                    }
 
                     if (typeof wp !== 'undefined' && wp.media) {
                         var frame = wp.media({ title: 'Seleccionar Video / Imagen para ' + fieldType, multiple: false });
@@ -1380,9 +2697,9 @@ class Prontera_Videacao {
                         });
                         frame.open();
                     } else {
-                        var newUrl = prompt("Ingresá la URL del medio para " + fieldType + ":", targetInput ? targetInput.value : '');
+                        var newUrl = prompt("Ingresá la URL para " + fieldType + ":", targetInput ? targetInput.value : '');
                         if (newUrl !== null && targetInput) {
-                            targetInput.value = newUrl;
+                            targetInput.value = newUrl.trim();
                             if (fieldType === 'bgVideo') updateCardThumb(card);
                             updateVLivePreview();
                         }
@@ -1396,7 +2713,6 @@ class Prontera_Videacao {
                 var div = document.createElement('div');
                 div.className = 'v-slide-card';
                 div.setAttribute('draggable', 'true');
-                div.style.cssText = 'background:#0b0c18; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:18px; position:relative; cursor:move;';
 
                 var bgVal = data.bgVideo || data.url || '';
                 var fullVal = data.fullVideo || bgVal || '';
@@ -1406,60 +2722,61 @@ class Prontera_Videacao {
                 var btnTxtVal = data.button_text || 'Ver Completo';
 
                 div.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px;">
+                    <div class="v-slide-card-header">
                         <div style="display:flex; align-items:center; gap:10px;">
-                            <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
-                            <div class="v-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                ${bgVal ? '<img src="' + bgVal + '" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">' : '<span class="v-thumb-ph" style="font-size:18px;">🎬</span>'}
+                            <span class="drag-handle" style="cursor:grab; font-size:16px; color:#00d4aa; user-select:none;">⣿</span>
+                            <div class="v-thumb-box" style="width:36px; height:36px; border-radius:6px; background:#090a14; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                ${bgVal ? '<img src="' + bgVal + '" class="v-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">' : '<span class="v-thumb-ph" style="font-size:16px;">🎬</span>'}
                             </div>
-                            <strong style="color:#00d4aa; font-size:14px;">Diapositiva #<span class="v-slide-index">${idx + 1}</span></strong>
+                            <strong style="color:#fff; font-size:13px;">#<span class="v-slide-index">${idx + 1}</span> <span class="v-card-title-preview" style="color:#00d4aa; margin-left:4px;">${escapeHTML(titleVal || 'Nueva Diapositiva')}</span></strong>
                         </div>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
-                                <button type="button" class="v-move-up" title="Subir diapositiva" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
-                                <button type="button" class="v-move-down" title="Bajar diapositiva" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <div style="display:flex; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; overflow:hidden;">
+                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆️</button>
+                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇️</button>
                             </div>
-                            <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#a0a0c0; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
+                            <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:#a0a0c0; cursor:pointer; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px;">
                                 <input type="checkbox" class="v-active-check" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][active]" value="1" checked> Activa
                             </label>
-                            <button type="button" class="v-delete-slide" title="Remover diapositiva rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
+                            <button type="button" class="v-toggle-collapse" title="Expandir/Colapsar detalles" style="background:#090a14; color:#94a3b8; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">▼</button>
+                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️</button>
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
-                        <div>
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Etiqueta / Marca (Label)</label>
-                            <input type="text" class="v-label-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][label]" value="${labelVal}" placeholder="ej: Salado Cine" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Título del Proyecto</label>
-                            <input type="text" class="v-title-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][title]" value="${titleVal}" placeholder="ej: La noche de 12 años" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Año / Info / Director</label>
-                            <input type="text" class="v-info-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][info]" value="${infoVal}" placeholder="ej: 2018 - ALVARO BRECHNER" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Texto del Botón CTA</label>
-                            <input type="text" class="v-btntext-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][button_text]" value="${btnTxtVal}" placeholder="ej: Ver Completo" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                        </div>
-
-                        <div style="grid-column: span 2;">
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Video / Imagen de Fondo (Video Loop .webm / .mp4)</label>
-                            <div style="display:flex; gap:8px;">
-                                <input type="text" class="v-bgvideo-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][bgVideo]" value="${bgVal}" placeholder="https://.../video.webm" style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                    <div class="v-slide-card-body">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:10px;">
+                            <div>
+                                <label class="v-field-label">Etiqueta / Marca</label>
+                                <input type="text" class="v-label-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][label]" value="${labelVal}" placeholder="ej: Salado Cine">
+                            </div>
+                            <div>
+                                <label class="v-field-label">Título del Proyecto</label>
+                                <input type="text" class="v-title-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][title]" value="${titleVal}" placeholder="ej: La noche de 12 años">
+                            </div>
+                            <div>
+                                <label class="v-field-label">Año / Info / Director</label>
+                                <input type="text" class="v-info-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][info]" value="${infoVal}" placeholder="ej: 2018 - ALVARO BRECHNER">
+                            </div>
+                            <div>
+                                <label class="v-field-label">Texto del Botón CTA</label>
+                                <input type="text" class="v-btntext-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][button_text]" value="${btnTxtVal}" placeholder="ej: Ver Completo">
                             </div>
                         </div>
 
-                        <div style="grid-column: span 2;">
-                            <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Video Completo (Modal Popup / Youtube / Vimeo / .mp4)</label>
-                            <div style="display:flex; gap:8px;">
-                                <input type="text" class="v-fullvideo-input" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][fullVideo]" value="${fullVal}" placeholder="https://.../full.mp4" style="flex:1; background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">
-                                <button type="button" class="v-pick-media-full" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🎬 Medios</button>
+                        <div style="display:grid; grid-template-columns: 1fr; gap:10px;">
+                            <div>
+                                <label class="v-field-label">Video / Imagen de Fondo (Loop .webm / .mp4)</label>
+                                <div style="display:flex; gap:6px;">
+                                    <input type="text" class="v-bgvideo-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][bgVideo]" value="${bgVal}" placeholder="https://.../video.webm" style="flex:1;">
+                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="v-field-label">Video Completo Popup / Enlace Externo (.mp4 / Youtube / Vimeo / Link)</label>
+                                <div style="display:flex; gap:6px;">
+                                    <input type="text" class="v-fullvideo-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][fullVideo]" value="${fullVal}" placeholder="https://.../full.mp4" style="flex:1;">
+                                    <button type="button" class="v-pick-media-full" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🎬 Medios</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1472,10 +2789,39 @@ class Prontera_Videacao {
                 var btn = e.target.closest('button');
                 if (!btn) return;
                 var card = btn.closest('.v-slide-card');
-                if (btn.classList.contains('v-pick-media-bg') || btn.classList.contains('v-pick-media-full')) {
+                if (!card) return;
+
+                if (btn.classList.contains('v-toggle-collapse')) {
+                    card.classList.toggle('collapsed');
+                    btn.textContent = card.classList.contains('collapsed') ? '▲' : '▼';
+                } else if (btn.classList.contains('v-btn-prompt-url')) {
+                    var inp = card.querySelector('.v-fullvideo-input');
+                    var currentMode = (document.getElementById('v-cta-open-mode-input') || {}).value;
+                    var promptTitle = (currentMode === 'direct_link') ? "Ingresá la URL o Link de destino (ej: https://ejemplo.com o /contacto):" : "Ingresá la URL del video completo (.mp4 / Vimeo / YouTube):";
+                    var newUrl = prompt(promptTitle, inp ? inp.value : '');
+                    if (newUrl !== null && inp) {
+                        inp.value = newUrl.trim();
+                        updateVLivePreview();
+                    }
+                } else if (btn.classList.contains('v-pick-media-bg') || btn.classList.contains('v-pick-media-full')) {
                     var isFull = btn.classList.contains('v-pick-media-full');
+                    var currentMode = (document.getElementById('v-cta-open-mode-input') || {}).value;
+                    
+                    if (isFull && currentMode === 'direct_link') {
+                        var inp = card.querySelector('.v-fullvideo-input');
+                        var choice = confirm("¿Deseas ingresar una URL / Link externo? Presiona 'Aceptar' para escribir el link, o 'Cancelar' para buscar un archivo de la biblioteca de medios.");
+                        if (choice) {
+                            var newUrl = prompt("Ingresá la URL o enlace de destino para la nueva pestaña (ej: https://...):", inp ? inp.value : '');
+                            if (newUrl !== null && inp) {
+                                inp.value = newUrl.trim();
+                                updateVLivePreview();
+                            }
+                            return;
+                        }
+                    }
+
                     if (typeof wp !== 'undefined' && wp.media) {
-                        var frame = wp.media({ title: isFull ? 'Seleccionar Video Completo / Imagen' : 'Seleccionar Video / Imagen de Fondo', multiple: false });
+                        var frame = wp.media({ title: isFull ? 'Seleccionar Video Completo / Archivo' : 'Seleccionar Video / Imagen de Fondo', multiple: false });
                         frame.on('select', function() {
                             var att = frame.state().get('selection').first().toJSON();
                             var inp = card.querySelector(isFull ? '.v-fullvideo-input' : '.v-bgvideo-input');
@@ -1486,15 +2832,15 @@ class Prontera_Videacao {
                         frame.open();
                     } else {
                         var inp = card.querySelector(isFull ? '.v-fullvideo-input' : '.v-bgvideo-input');
-                        var newUrl = prompt("Ingresá la URL del medio para " + (isFull ? "Video Completo" : "Video de Fondo") + ":", inp ? inp.value : '');
+                        var newUrl = prompt("Ingresá la URL del medio para " + (isFull ? "Video Completo / Link" : "Video de Fondo") + ":", inp ? inp.value : '');
                         if (newUrl !== null && inp) {
-                            inp.value = newUrl;
+                            inp.value = newUrl.trim();
                             if (!isFull) updateCardThumb(card);
                             updateVLivePreview();
                         }
                     }
                 } else if (btn.classList.contains('v-delete-slide')) {
-                    if (confirm('¿Eliminar?')) { card.remove(); reindex(); }
+                    if (confirm('¿Eliminar esta diapositiva?')) { card.remove(); reindex(); }
                 } else if (btn.classList.contains('v-move-up') && card.previousElementSibling) {
                     container.insertBefore(card, card.previousElementSibling); reindex();
                 } else if (btn.classList.contains('v-move-down') && card.nextElementSibling) {
@@ -1529,7 +2875,9 @@ class Prontera_Videacao {
             // Listeners for Real-time Live Preview Updates from Left Column Controls
             if (form) {
                 form.addEventListener('input', function(e) {
-                    if (e.target.classList.contains('v-bgvideo-input')) updateCardThumb(e.target.closest('.v-slide-card'));
+                    if (e.target.classList.contains('v-bgvideo-input') || e.target.classList.contains('v-title-input')) {
+                        updateCardThumb(e.target.closest('.v-slide-card'));
+                    }
                     updateVLivePreview();
                 });
                 form.addEventListener('change', updateVLivePreview);
@@ -1539,6 +2887,327 @@ class Prontera_Videacao {
             function escapeHTML(str) {
                 if (!str) return '';
                 return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            // ─── Import / Export JSON Handlers ───
+            var exportTextarea = document.getElementById('v-export-json-text');
+            var importTextarea = document.getElementById('v-import-json-text');
+            var copyExportBtn = document.getElementById('v-copy-export-json-btn');
+            var downloadExportBtn = document.getElementById('v-download-export-json-btn');
+            var refreshExportBtn = document.getElementById('v-refresh-export-json-btn');
+            var importFileInput = document.getElementById('v-import-file-input');
+            var applyImportBtn = document.getElementById('v-apply-import-json-btn');
+            var createImportBtn = document.getElementById('v-create-import-json-btn');
+            var importNonce = "<?php echo esc_js(wp_create_nonce('prontera_videacao_import_nonce')); ?>";
+
+            function buildCurrentInstanceJSON() {
+                var slides = [];
+                container.querySelectorAll('.v-slide-card').forEach(function(card, idx) {
+                    var bg = card.querySelector('.v-bgvideo-input') ? card.querySelector('.v-bgvideo-input').value : '';
+                    var full = card.querySelector('.v-fullvideo-input') ? card.querySelector('.v-fullvideo-input').value : '';
+                    var lbl = card.querySelector('.v-label-input') ? card.querySelector('.v-label-input').value : '';
+                    var tit = card.querySelector('.v-title-input') ? card.querySelector('.v-title-input').value : '';
+                    var inf = card.querySelector('.v-info-input') ? card.querySelector('.v-info-input').value : '';
+                    var btn = card.querySelector('.v-btntext-input') ? card.querySelector('.v-btntext-input').value : 'Ver Completo';
+                    var act = card.querySelector('.v-active-check') ? card.querySelector('.v-active-check').checked : true;
+                    slides.push({
+                        id: idx + 1,
+                        active: act,
+                        label: lbl,
+                        title: tit,
+                        info: inf,
+                        bgVideo: bg,
+                        fullVideo: full,
+                        button_text: btn
+                    });
+                });
+
+                var titleInput = document.getElementById('v-title-input-global');
+                var sHeight = document.getElementById('v-sheight-select');
+                var cWidth = document.getElementById('v-cwidth-select');
+                var cPos = document.getElementById('v-cpos-select');
+                var tAlign = document.getElementById('v-text-align-input');
+                var showBtn = document.getElementById('v-show-cta-check');
+                var btnAlign = document.getElementById('v-btn-align-input');
+                var btnMode = document.getElementById('v-cta-open-mode-input');
+                var overlay = document.getElementById('v-overlay-slider');
+                var behind = document.getElementById('v-behind-header-check');
+                var showCnt = document.getElementById('v-show-counter-check');
+                var showArr = document.getElementById('v-show-arrow-check');
+                var tFont = document.getElementById('v-tfont-input');
+                var tSize = document.getElementById('v-tsize-input');
+                var tColor = document.getElementById('v-tcolor-input');
+                var lFont = document.getElementById('v-lfont-input');
+                var lSize = document.getElementById('v-lsize-input');
+                var ctaStyle = document.getElementById('v-cta-style-select');
+                var ctaBg = document.getElementById('v-ctabg-input');
+                var ctaColor = document.getElementById('v-ctacol-input');
+                var ctaHoverBg = document.getElementById('v-ctahbg-input');
+                var ctaHoverCol = document.getElementById('v-ctahcol-input');
+                var ctaRad = document.getElementById('v-ctarad-input');
+
+                return {
+                    id: activeInstId,
+                    title: titleInput ? titleInput.value : 'Slider Videacao',
+                    slider_height: sHeight ? sHeight.value : '100vh',
+                    container_width: cWidth ? cWidth.value : 'full',
+                    content_position: cPos ? cPos.value : 'centered',
+                    behind_header: behind ? behind.checked : true,
+                    text_align: tAlign ? tAlign.value : 'left',
+                    content_align_h: tAlign ? tAlign.value : 'left',
+                    show_cta_button: showBtn ? showBtn.checked : true,
+                    cta_align: btnAlign ? btnAlign.value : 'inherit',
+                    cta_open_mode: btnMode ? btnMode.value : 'modal',
+                    title_color: tColor ? tColor.value : '#ffffff',
+                    show_counter: showCnt ? showCnt.checked : true,
+                    show_next_arrow: showArr ? showArr.checked : true,
+                    bg_overlay_opacity: overlay ? parseInt(overlay.value, 10) : 35,
+                    title_font: tFont ? tFont.value : 'Averia Serif Libre, serif',
+                    title_size: tSize ? tSize.value : '48px',
+                    label_font: lFont ? lFont.value : 'Montserrat, sans-serif',
+                    label_size: lSize ? lSize.value : '12px',
+                    cta_style: ctaStyle ? ctaStyle.value : 'solid',
+                    cta_bg: ctaBg ? ctaBg.value : '#00d4aa',
+                    cta_color: ctaColor ? ctaColor.value : '#0b0c18',
+                    cta_hover_bg: ctaHoverBg ? ctaHoverBg.value : '#ffffff',
+                    cta_hover_color: ctaHoverCol ? ctaHoverCol.value : '#0b0c18',
+                    cta_radius: ctaRad ? ctaRad.value : '30px',
+                    slides: slides
+                };
+            }
+
+            function updateExportTextarea() {
+                if (!exportTextarea) return;
+                var obj = buildCurrentInstanceJSON();
+                exportTextarea.value = JSON.stringify(obj, null, 2);
+            }
+
+            if (refreshExportBtn) {
+                refreshExportBtn.addEventListener('click', function() {
+                    updateExportTextarea();
+                    if (typeof showPronteraToast === 'function') showPronteraToast('JSON actualizado con los cambios actuales', 'success');
+                });
+            }
+
+            if (copyExportBtn && exportTextarea) {
+                copyExportBtn.addEventListener('click', function() {
+                    updateExportTextarea();
+                    if (navigator.clipboard) {
+                        navigator.clipboard.writeText(exportTextarea.value).then(function() {
+                            copyExportBtn.textContent = '✅ ¡Copiado!';
+                            setTimeout(function() { copyExportBtn.innerHTML = '<span>📋</span> Copiar JSON al Portapapeles'; }, 2000);
+                            if (typeof showPronteraToast === 'function') showPronteraToast('JSON copiado al portapapeles con éxito', 'success');
+                        });
+                    } else {
+                        exportTextarea.select();
+                        document.execCommand('copy');
+                        alert('JSON copiado al portapapeles');
+                    }
+                });
+            }
+
+            if (downloadExportBtn && exportTextarea) {
+                downloadExportBtn.addEventListener('click', function() {
+                    updateExportTextarea();
+                    var blob = new Blob([exportTextarea.value], { type: 'application/json' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = (activeInstId || 'videacao') + '-slider.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                });
+            }
+
+            if (importFileInput && importTextarea) {
+                importFileInput.addEventListener('change', function(e) {
+                    var file = e.target.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function(evt) {
+                        importTextarea.value = evt.target.result;
+                        if (typeof showPronteraToast === 'function') showPronteraToast('Archivo JSON cargado en el editor', 'success');
+                    };
+                    reader.readAsText(file);
+                });
+            }
+
+            if (applyImportBtn && importTextarea) {
+                applyImportBtn.addEventListener('click', function() {
+                    var raw = importTextarea.value.trim();
+                    if (!raw) {
+                        alert('Por favor pegá un código JSON o seleccioná un archivo .json.');
+                        return;
+                    }
+                    try {
+                        var parsed = JSON.parse(raw);
+                        var slidesToLoad = [];
+                        var isFullObj = false;
+
+                        if (Array.isArray(parsed)) {
+                            slidesToLoad = parsed;
+                        } else if (parsed && typeof parsed === 'object') {
+                            isFullObj = true;
+                            slidesToLoad = parsed.slides || [];
+                        } else {
+                            throw new Error('Formato no reconocido');
+                        }
+
+                        if (!slidesToLoad.length) {
+                            if (!confirm('El JSON no contiene diapositivas en "slides". ¿Deseas continuar igualmente?')) return;
+                        }
+
+                        // Apply fields if full object
+                        if (isFullObj) {
+                            if (parsed.title && document.getElementById('v-title-input-global')) {
+                                document.getElementById('v-title-input-global').value = parsed.title;
+                            }
+                            if (parsed.slider_height && document.getElementById('v-sheight-select')) {
+                                document.getElementById('v-sheight-select').value = parsed.slider_height;
+                            }
+                            if (parsed.container_width && document.getElementById('v-cwidth-select')) {
+                                document.getElementById('v-cwidth-select').value = parsed.container_width;
+                            }
+                            if (parsed.content_position && document.getElementById('v-cpos-select')) {
+                                document.getElementById('v-cpos-select').value = parsed.content_position;
+                            }
+                            if (typeof parsed.behind_header !== 'undefined' && document.getElementById('v-behind-header-check')) {
+                                document.getElementById('v-behind-header-check').checked = !!parsed.behind_header;
+                            }
+                            if (parsed.text_align && document.getElementById('v-text-align-input')) {
+                                document.getElementById('v-text-align-input').value = parsed.text_align;
+                                var grp = document.querySelector('.v-pill-group[data-target="v-text-align-input"]');
+                                if (grp) {
+                                    grp.querySelectorAll('.v-pill-btn').forEach(function(b) {
+                                        b.classList.toggle('active', b.getAttribute('data-val') === parsed.text_align);
+                                    });
+                                }
+                            }
+                            if (typeof parsed.show_cta_button !== 'undefined' && document.getElementById('v-show-cta-check')) {
+                                document.getElementById('v-show-cta-check').checked = !!parsed.show_cta_button;
+                            }
+                            if (parsed.cta_align && document.getElementById('v-btn-align-input')) {
+                                document.getElementById('v-btn-align-input').value = parsed.cta_align;
+                                var grp2 = document.querySelector('.v-pill-group[data-target="v-btn-align-input"]');
+                                if (grp2) {
+                                    grp2.querySelectorAll('.v-pill-btn').forEach(function(b) {
+                                        b.classList.toggle('active', b.getAttribute('data-val') === parsed.cta_align);
+                                    });
+                                }
+                            }
+                            if (parsed.cta_open_mode && document.getElementById('v-cta-open-mode-input')) {
+                                document.getElementById('v-cta-open-mode-input').value = parsed.cta_open_mode;
+                                var grp3 = document.querySelector('.v-pill-group[data-target="v-cta-open-mode-input"]');
+                                if (grp3) {
+                                    grp3.querySelectorAll('.v-pill-btn').forEach(function(b) {
+                                        b.classList.toggle('active', b.getAttribute('data-val') === parsed.cta_open_mode);
+                                    });
+                                }
+                            }
+                            if (typeof parsed.bg_overlay_opacity !== 'undefined' && document.getElementById('v-overlay-slider')) {
+                                document.getElementById('v-overlay-slider').value = parsed.bg_overlay_opacity;
+                                if (document.getElementById('v-overlay-badge')) document.getElementById('v-overlay-badge').textContent = parsed.bg_overlay_opacity + '%';
+                            }
+                            if (typeof parsed.show_counter !== 'undefined' && document.getElementById('v-show-counter-check')) {
+                                document.getElementById('v-show-counter-check').checked = !!parsed.show_counter;
+                            }
+                            if (typeof parsed.show_next_arrow !== 'undefined' && document.getElementById('v-show-arrow-check')) {
+                                document.getElementById('v-show-arrow-check').checked = !!parsed.show_next_arrow;
+                            }
+                            if (parsed.title_font && document.getElementById('v-tfont-input')) document.getElementById('v-tfont-input').value = parsed.title_font;
+                            if (parsed.title_size && document.getElementById('v-tsize-input')) document.getElementById('v-tsize-input').value = parsed.title_size;
+                            if (parsed.title_color && document.getElementById('v-tcolor-input')) document.getElementById('v-tcolor-input').value = parsed.title_color;
+                            if (parsed.label_font && document.getElementById('v-lfont-input')) document.getElementById('v-lfont-input').value = parsed.label_font;
+                            if (parsed.label_size && document.getElementById('v-lsize-input')) document.getElementById('v-lsize-input').value = parsed.label_size;
+                            if (parsed.cta_style && document.getElementById('v-cta-style-select')) document.getElementById('v-cta-style-select').value = parsed.cta_style;
+                            if (parsed.cta_bg && document.getElementById('v-ctabg-input')) document.getElementById('v-ctabg-input').value = parsed.cta_bg;
+                            if (parsed.cta_color && document.getElementById('v-ctacol-input')) document.getElementById('v-ctacol-input').value = parsed.cta_color;
+                            if (parsed.cta_hover_bg && document.getElementById('v-ctahbg-input')) document.getElementById('v-ctahbg-input').value = parsed.cta_hover_bg;
+                            if (parsed.cta_hover_color && document.getElementById('v-ctahcol-input')) document.getElementById('v-ctahcol-input').value = parsed.cta_hover_color;
+                            if (parsed.cta_radius && document.getElementById('v-ctarad-input')) document.getElementById('v-ctarad-input').value = parsed.cta_radius;
+                        }
+
+                        // Reemplazar diapositivas
+                        container.innerHTML = '';
+                        slidesToLoad.forEach(function(s) {
+                            createCard(s);
+                        });
+                        reindex();
+                        updateVLivePreview();
+                        updateExportTextarea();
+
+                        // Switch to slides subtab
+                        var slidesTabBtn = document.querySelector('.v-subtab-btn[data-tab="slides"]');
+                        if (slidesTabBtn) slidesTabBtn.click();
+
+                        var msg = '¡JSON aplicado al slider actual (' + slidesToLoad.length + ' diapositivas)! Hacé clic en "Guardar Cambios" para persistir.';
+                        if (typeof showPronteraToast === 'function') showPronteraToast(msg, 'success');
+                        else alert(msg);
+
+                    } catch(err) {
+                        alert('Error al parsear el JSON: ' + err.message);
+                    }
+                });
+            }
+
+            if (createImportBtn && importTextarea) {
+                createImportBtn.addEventListener('click', function() {
+                    var raw = importTextarea.value.trim();
+                    if (!raw) {
+                        alert('Por favor pegá un código JSON o seleccioná un archivo .json.');
+                        return;
+                    }
+                    try {
+                        var parsed = JSON.parse(raw);
+                        var defaultSlug = (parsed && parsed.id) ? parsed.id : '';
+                        var defaultTitle = (parsed && parsed.title) ? parsed.title : '';
+
+                        var slug = prompt("Ingresá el identificador único (Slug/ID) para el nuevo slider de videos:\n(ej: films, tvshows, commercials, others, etc.)", defaultSlug);
+                        if (!slug) return;
+                        slug = slug.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+
+                        var title = prompt("Ingresá el título para el nuevo slider:", defaultTitle || ('Slider ' + slug));
+                        if (!title) title = 'Slider ' + slug;
+
+                        createImportBtn.disabled = true;
+                        createImportBtn.textContent = '⏳ Creando e importando...';
+
+                        var formData = new FormData();
+                        formData.append('action', 'prontera_import_videacao_instance');
+                        formData.append('nonce', importNonce);
+                        formData.append('instance_id', slug);
+                        formData.append('new_title', title);
+                        formData.append('json_data', raw);
+
+                        fetch(ajaxurl, {
+                            method: 'POST',
+                            body: formData
+                        })
+                        .then(function(res) { return res.json(); })
+                        .then(function(data) {
+                            if (data.success) {
+                                if (typeof showPronteraToast === 'function') showPronteraToast(data.data.message || 'Slider creado con éxito', 'success');
+                                setTimeout(function() {
+                                    window.location.href = 'admin.php?page=prontera-spa&tab=videacao&instance=' + encodeURIComponent(data.data.instance_id || slug);
+                                }, 600);
+                            } else {
+                                alert('Error al importar: ' + (data.data ? data.data.message : 'Error desconocido'));
+                                createImportBtn.disabled = false;
+                                createImportBtn.innerHTML = '<span>➕</span> Importar como Nuevo Slider';
+                            }
+                        })
+                        .catch(function(e) {
+                            alert('Error de conexión al importar: ' + e.message);
+                            createImportBtn.disabled = false;
+                            createImportBtn.innerHTML = '<span>➕</span> Importar como Nuevo Slider';
+                        });
+
+                    } catch(err) {
+                        alert('Error al parsear el JSON: ' + err.message);
+                    }
+                });
             }
 
             // Initial render

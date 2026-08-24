@@ -1,0 +1,49 @@
+{
+  "id": "others",
+  "title": "Others & Special Projects",
+  "slider_height": "100vh",
+  "container_width": "full",
+  "content_position": "centered",
+  "behind_header": true,
+  "text_align": "left",
+  "content_align_h": "left",
+  "show_cta_button": true,
+  "cta_align": "inherit",
+  "cta_open_mode": "modal",
+  "title_color": "#ffffff",
+  "show_counter": true,
+  "show_next_arrow": true,
+  "bg_overlay_opacity": 35,
+  "title_font": "Averia Serif Libre, serif",
+  "title_size": "48px",
+  "label_font": "Montserrat, sans-serif",
+  "label_size": "12px",
+  "cta_style": "solid",
+  "cta_bg": "#00d4aa",
+  "cta_color": "#0b0c18",
+  "cta_hover_bg": "#ffffff",
+  "cta_hover_color": "#0b0c18",
+  "cta_radius": "30px",
+  "slides": [
+    {
+      "id": 1,
+      "active": true,
+      "label": "Teatro Solis",
+      "title": "Don Giovanni",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/others/Don-Giovanni-Credito_Difusion-Teatro-Solis-Santiago-Bouzas_T7A0759-scaled-1.webp",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/others/Don-Giovanni-Credito_Difusion-Teatro-Solis-Santiago-Bouzas_T7A0759-scaled-1.webp",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 2,
+      "active": true,
+      "label": "",
+      "title": "Ghierra Intendente",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/others/Ghierra.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductortv/GhierraLow.webm",
+      "button_text": "Ver Completo"
+    }
+  ]
+}

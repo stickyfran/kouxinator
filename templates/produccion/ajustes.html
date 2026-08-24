@@ -537,6 +537,37 @@
         </div>
     </div>
 
+    <!-- ═══════════════════════════ MODO PRIVACIDAD & DEMO (TEXTO ILEGIBLE) ═══════════════════════════ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
+        <div class="px-6 py-3 border-b border-amber-200 bg-amber-50 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-user-secret text-amber-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-amber-800 uppercase tracking-wide">Modo Privacidad & Demo (Textos Ilegibles)</h2>
+            </div>
+            <span id="koux-privacy-status-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                Inactivo
+            </span>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 mb-3">
+                Vuelve todos los textos, números, tablas, precios, descripciones y nombres de la aplicación <strong>completamente ilegibles</strong> (difuminados con filtro de privacidad) para realizar grabaciones de video, demostraciones animadas o capturas para banners sin exponer datos privados de clientes ni facturación.
+            </p>
+            <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl mb-4 text-xs text-amber-800 flex items-start gap-2.5">
+                <i class="fas fa-shield-halved text-amber-500 text-sm mt-0.5"></i>
+                <div>
+                    <strong>Protección con confirmación:</strong> Al hacer clic en el botón, se solicitará que escribas la palabra <strong>Confirmar</strong> para evitar activaciones o desactivaciones accidentales.
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button type="button" id="btn-toggle-privacy-mode" onclick="openPrivacyConfirmationModal()"
+                        class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
+                    <i class="fas fa-eye-slash"></i> <span id="privacy-btn-label">Activar Modo Texto Ilegible</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ═══════════════════════════ DANGER ZONE ═══════════════════════════ -->
     <div class="bg-white rounded-2xl shadow-sm border border-red-200 overflow-hidden">
         <div class="px-6 py-3 border-b border-red-200 bg-red-50 flex items-center gap-2">

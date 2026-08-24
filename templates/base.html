@@ -25,6 +25,10 @@
             if (localStorage.getItem('koux-sidebar-collapsed') === '1') {
                 html.classList.add('sidebar-collapsed-pending');
             }
+            // Restaurar modo texto ilegible / privacidad demo antes del paint
+            if (localStorage.getItem('koux-illegible-mode') === '1') {
+                html.classList.add('koux-privacy-mode');
+            }
         } catch(e) {}
     })();
     </script>
@@ -239,6 +243,222 @@
         visibility: visible;
         transform: scale(1) translateY(0);
         pointer-events: auto;
+      }
+
+      /* ─── Modo Texto Ilegible / Privacidad Demo ─── */
+      /* 1. Blur de imágenes (Logos, camperas, fotos de modelos, thumbnails, avatars) */
+      html.koux-privacy-mode img:not(.koux-privacy-exempt),
+      html.koux-privacy-mode #sidebar img,
+      html.koux-privacy-mode .app-logo,
+      html.koux-privacy-mode [style*="background-image"]:not(#sidebar):not(nav):not(button):not(.btn) {
+        filter: blur(8.5px) !important;
+        transition: filter 0.2s ease;
+      }
+
+      /* 2. Textos de contenido sensibles generales: Ilegibles (Censurados / Difuminados) */
+      html.koux-privacy-mode p:not(.koux-privacy-exempt):not(button *):not(.btn *),
+      html.koux-privacy-mode td:not(.koux-privacy-exempt),
+      html.koux-privacy-mode td *:not(.btn):not(button):not(.fas):not(.far):not(.fab):not(.fa):not(svg):not(.koux-privacy-exempt),
+      html.koux-privacy-mode input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="color"]):not(.koux-privacy-exempt),
+      html.koux-privacy-mode textarea:not(.koux-privacy-exempt),
+      html.koux-privacy-mode select:not(.koux-privacy-exempt),
+      html.koux-privacy-mode .koux-sensitive-text,
+      html.koux-privacy-mode .stat-value,
+      html.koux-privacy-mode .card-body p,
+      html.koux-privacy-mode .card-body span:not(.badge):not(.koux-privacy-exempt):not(.fas):not(.far):not(.fab):not(.fa) {
+        color: transparent !important;
+        text-shadow: 0 0 6.5px rgba(100, 116, 139, 0.75) !important;
+        user-select: none !important;
+      }
+
+      html.dark.koux-privacy-mode p:not(.koux-privacy-exempt):not(button *):not(.btn *),
+      html.dark.koux-privacy-mode td:not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode td *:not(.btn):not(button):not(.fas):not(.far):not(.fab):not(.fa):not(svg):not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="color"]):not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode textarea:not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode select:not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode .koux-sensitive-text,
+      html.dark.koux-privacy-mode .stat-value,
+      html.dark.koux-privacy-mode .card-body p,
+      html.dark.koux-privacy-mode .card-body span:not(.badge):not(.koux-privacy-exempt):not(.fas):not(.far):not(.fab):not(.fa) {
+        color: transparent !important;
+        text-shadow: 0 0 7px rgba(148, 163, 184, 0.7) !important;
+      }
+
+      /* 3. Elementos que SÍ deben ser LEGIBLES y VISIBLES:
+            - Categorías principales del Menú (Ventas, Modelos, Talleres, Depósitos, Pedidos, Fiscal, Insumos, Reportes, Ajustes)
+            - Botones de acción ("Nueva Venta", "Confección", botones de guardado, filtros principales)
+            - Encabezados de tablas (thead, th, nombres de columnas)
+            - Íconos FontAwesome y SVGs
+      */
+      html.koux-privacy-mode #sidebar nav > div > a,
+      html.koux-privacy-mode #sidebar nav > div > a > span,
+      html.koux-privacy-mode #sidebar nav > div > div > a > span,
+      html.koux-privacy-mode #sidebar nav > p,
+      html.koux-privacy-mode #bottom-nav,
+      html.koux-privacy-mode #bottom-nav *,
+      html.koux-privacy-mode thead,
+      html.koux-privacy-mode thead *,
+      html.koux-privacy-mode th,
+      html.koux-privacy-mode th *,
+      html.koux-privacy-mode .btn,
+      html.koux-privacy-mode .btn *,
+      html.koux-privacy-mode [class*="btn-action-"],
+      html.koux-privacy-mode [class*="btn-action-"] *,
+      html.koux-privacy-mode a[href*="nueva"],
+      html.koux-privacy-mode a[href*="nuevo"],
+      html.koux-privacy-mode a[href*="crear"],
+      html.koux-privacy-mode a[href*="confeccion"],
+      html.koux-privacy-mode [role="tab"],
+      html.koux-privacy-mode [role="tab"] *,
+      html.koux-privacy-mode .fas,
+      html.koux-privacy-mode .far,
+      html.koux-privacy-mode .fab,
+      html.koux-privacy-mode .fa,
+      html.koux-privacy-mode svg,
+      html.koux-privacy-mode .koux-privacy-exempt,
+      html.koux-privacy-mode .koux-privacy-exempt * {
+        color: inherit !important;
+        text-shadow: none !important;
+        user-select: auto !important;
+      }
+
+      /* 4. Elementos ESPECÍFICOS que DEBEN estar DIFUMINADOS / BLURREADOS:
+            - Nombre App en Sidebar ("Koux Flexible")
+            - Submenú de Talleres ("Antonio", "Edgardo", "Hector", "Jorge", etc.)
+            - Usuario y Rol en el footer ("Koux", "Admin")
+            - Canales / Badges del Header ("124 Local", "12 Mercadolibre", "6 Web", "1 Mayorista", "0 Uruguay", etc.)
+            - Datos fiscales del contribuyente / CUIT / Razón social ("Muscro Bruno Federico")
+            - Nombres de Modelos / Camperas (títulos, links de unidades, cards de modelos, descripciones)
+      */
+      html.koux-privacy-mode #sidebar-app-name,
+      html.koux-privacy-mode .sidebar-sub,
+      html.koux-privacy-mode .sidebar-sub a,
+      html.koux-privacy-mode .sidebar-sub a span,
+      html.koux-privacy-mode .sidebar-footer-info,
+      html.koux-privacy-mode .sidebar-footer-info p,
+      html.koux-privacy-mode .sidebar-footer-info span,
+      html.koux-privacy-mode a[href*="canal="],
+      html.koux-privacy-mode a[href*="canal="] *,
+      html.koux-privacy-mode a[href*="canal_filter="],
+      html.koux-privacy-mode a[href*="canal_filter="] *,
+      html.koux-privacy-mode #ml-header-btn,
+      html.koux-privacy-mode #ml-header-btn *,
+      html.koux-privacy-mode #woo-header-btn,
+      html.koux-privacy-mode #woo-header-btn *,
+      html.koux-privacy-mode header a[href*="canal"],
+      html.koux-privacy-mode header a[href*="canal"] *,
+      html.koux-privacy-mode .badge-tint,
+      html.koux-privacy-mode .badge-tint *,
+      html.koux-privacy-mode #dropdownVentas button span,
+      html.koux-privacy-mode a[href*="fiscal"] span.font-bold,
+      html.koux-privacy-mode a[href*="fiscal"] p,
+      html.koux-privacy-mode a[href*="fiscal/configuracion"] *,
+      html.koux-privacy-mode .taxpayer-name,
+      html.koux-privacy-mode [data-taxpayer],
+      html.koux-privacy-mode header span.text-slate-500.font-medium,
+      html.koux-privacy-mode .font-bold.text-slate-700,
+      html.koux-privacy-mode .font-bold.text-violet-800,
+      html.koux-privacy-mode .font-semibold.text-slate-800,
+      html.koux-privacy-mode a[href*="modelo_unidades"],
+      html.koux-privacy-mode a[href*="modelo_unidades"] *,
+      html.koux-privacy-mode a[href*="modelo_edit"],
+      html.koux-privacy-mode a[href*="modelo_edit"] *,
+      html.koux-privacy-mode a[href*="modelo_detail"],
+      html.koux-privacy-mode a[href*="modelo_detail"] *,
+      html.koux-privacy-mode a[href*="modelos/unidades"],
+      html.koux-privacy-mode a[href*="modelos/unidades"] *,
+      html.koux-privacy-mode a[href*="modelos/"]:not([title="Modelos"]),
+      html.koux-privacy-mode a[href*="modelos/"]:not([title="Modelos"]) *,
+      html.koux-privacy-mode a[href*="modelo"]:not([title="Modelos"]),
+      html.koux-privacy-mode a[href*="modelo"]:not([title="Modelos"]) *,
+      html.koux-privacy-mode [title*="unidades de"],
+      html.koux-privacy-mode [title*="unidades de"] *,
+      html.koux-privacy-mode a[title*="Ver todas las unidades"],
+      html.koux-privacy-mode a[title*="Ver todas las unidades"] *,
+      html.koux-privacy-mode .modelo-nombre,
+      html.koux-privacy-mode .model-name,
+      html.koux-privacy-mode .product-title,
+      html.koux-privacy-mode .art-nombre,
+      html.koux-privacy-mode h1:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.koux-privacy-mode h2:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.koux-privacy-mode h3:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.koux-privacy-mode .text-base.font-bold.text-slate-800,
+      html.koux-privacy-mode .text-lg.font-bold.text-slate-900,
+      html.koux-privacy-mode span.font-semibold.text-slate-700,
+      html.koux-privacy-mode span.font-semibold.text-slate-900 {
+        color: transparent !important;
+        text-shadow: 0 0 6.5px rgba(100, 116, 139, 0.8) !important;
+        user-select: none !important;
+      }
+
+      html.dark.koux-privacy-mode #sidebar-app-name,
+      html.dark.koux-privacy-mode .sidebar-sub,
+      html.dark.koux-privacy-mode .sidebar-sub a,
+      html.dark.koux-privacy-mode .sidebar-sub a span,
+      html.dark.koux-privacy-mode .sidebar-footer-info,
+      html.dark.koux-privacy-mode .sidebar-footer-info p,
+      html.dark.koux-privacy-mode .sidebar-footer-info span,
+      html.dark.koux-privacy-mode a[href*="canal="],
+      html.dark.koux-privacy-mode a[href*="canal="] *,
+      html.dark.koux-privacy-mode a[href*="canal_filter="],
+      html.dark.koux-privacy-mode a[href*="canal_filter="] *,
+      html.dark.koux-privacy-mode #ml-header-btn,
+      html.dark.koux-privacy-mode #ml-header-btn *,
+      html.dark.koux-privacy-mode #woo-header-btn,
+      html.dark.koux-privacy-mode #woo-header-btn *,
+      html.dark.koux-privacy-mode header a[href*="canal"],
+      html.dark.koux-privacy-mode header a[href*="canal"] *,
+      html.dark.koux-privacy-mode .badge-tint,
+      html.dark.koux-privacy-mode .badge-tint *,
+      html.dark.koux-privacy-mode #dropdownVentas button span,
+      html.dark.koux-privacy-mode a[href*="fiscal"] span.font-bold,
+      html.dark.koux-privacy-mode a[href*="fiscal"] p,
+      html.dark.koux-privacy-mode a[href*="fiscal/configuracion"] *,
+      html.dark.koux-privacy-mode .taxpayer-name,
+      html.dark.koux-privacy-mode [data-taxpayer],
+      html.dark.koux-privacy-mode header span.text-slate-500.font-medium,
+      html.dark.koux-privacy-mode .font-bold.text-slate-700,
+      html.dark.koux-privacy-mode .font-bold.text-violet-800,
+      html.dark.koux-privacy-mode .font-semibold.text-slate-800,
+      html.dark.koux-privacy-mode a[href*="modelo_unidades"],
+      html.dark.koux-privacy-mode a[href*="modelo_unidades"] *,
+      html.dark.koux-privacy-mode a[href*="modelo_edit"],
+      html.dark.koux-privacy-mode a[href*="modelo_edit"] *,
+      html.dark.koux-privacy-mode a[href*="modelo_detail"],
+      html.dark.koux-privacy-mode a[href*="modelo_detail"] *,
+      html.dark.koux-privacy-mode a[href*="modelos/unidades"],
+      html.dark.koux-privacy-mode a[href*="modelos/unidades"] *,
+      html.dark.koux-privacy-mode a[href*="modelos/"]:not([title="Modelos"]),
+      html.dark.koux-privacy-mode a[href*="modelos/"]:not([title="Modelos"]) *,
+      html.dark.koux-privacy-mode a[href*="modelo"]:not([title="Modelos"]),
+      html.dark.koux-privacy-mode a[href*="modelo"]:not([title="Modelos"]) *,
+      html.dark.koux-privacy-mode [title*="unidades de"],
+      html.dark.koux-privacy-mode [title*="unidades de"] *,
+      html.dark.koux-privacy-mode a[title*="Ver todas las unidades"],
+      html.dark.koux-privacy-mode a[title*="Ver todas las unidades"] *,
+      html.dark.koux-privacy-mode .modelo-nombre,
+      html.dark.koux-privacy-mode .model-name,
+      html.dark.koux-privacy-mode .product-title,
+      html.dark.koux-privacy-mode .art-nombre,
+      html.dark.koux-privacy-mode h1:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode h2:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode h3:not(#sidebar *):not(header *):not(.koux-privacy-exempt),
+      html.dark.koux-privacy-mode .text-base.font-bold.text-slate-800,
+      html.dark.koux-privacy-mode .text-lg.font-bold.text-slate-900,
+      html.dark.koux-privacy-mode span.font-semibold.text-slate-700,
+      html.dark.koux-privacy-mode span.font-semibold.text-slate-900 {
+        color: transparent !important;
+        text-shadow: 0 0 7px rgba(148, 163, 184, 0.75) !important;
+        user-select: none !important;
+      }
+      html.dark.koux-privacy-mode [data-taxpayer],
+      html.dark.koux-privacy-mode header span.text-slate-500.font-medium,
+      html.dark.koux-privacy-mode .font-bold.text-slate-700,
+      html.dark.koux-privacy-mode .font-bold.text-violet-800,
+      html.dark.koux-privacy-mode .font-semibold.text-slate-800 {
+        color: transparent !important;
+        text-shadow: 0 0 7px rgba(148, 163, 184, 0.75) !important;
       }
    </style>
     <script>
@@ -1447,6 +1667,165 @@
             }
         });
     })();
+    </script>
+
+    <!-- ─── Modal de Confirmación de Texto para Modo Privacidad / Demo ─── -->
+    <div id="koux-privacy-modal" class="koux-privacy-exempt fixed inset-0 z-[99999] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                    <i class="fas fa-shield-halved text-lg"></i>
+                </div>
+                <div>
+                    <h3 id="koux-privacy-modal-title" class="text-base font-bold text-slate-800 dark:text-slate-100">Activar Modo Texto Ilegible</h3>
+                    <p class="text-xs text-slate-500">Privacidad y Modo Demostración</p>
+                </div>
+            </div>
+            
+            <p id="koux-privacy-modal-desc" class="text-sm text-slate-600 dark:text-slate-300">
+                Esta acción volverá todos los textos de la aplicación ilegibles para grabar videos o tomar capturas sin exponer datos reales ni sensibles.
+            </p>
+
+            <div class="bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Escribí <span class="text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-700">Confirmar</span> para proceder:
+                </label>
+                <input type="text" id="koux-privacy-confirm-input" placeholder="Escribí Confirmar..."
+                       autocomplete="off"
+                       class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 outline-none">
+                <p id="koux-privacy-input-error" class="text-xs text-red-500 font-medium hidden">
+                    ⚠️ Debes escribir exactamente "Confirmar".
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closePrivacyConfirmationModal()"
+                        class="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" id="koux-privacy-submit-btn" onclick="submitPrivacyConfirmation()"
+                        class="px-5 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition shadow-sm cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Indicador Flotante (Visible únicamente cuando está activo el Modo Demo) ─── -->
+    <div id="koux-privacy-floating-pill" class="koux-privacy-exempt fixed bottom-4 right-4 z-50 bg-amber-600/90 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-lg backdrop-blur-md border border-amber-400/40 flex items-center gap-2 cursor-pointer transition" onclick="openPrivacyConfirmationModal()" style="display: none;">
+        <i class="fas fa-user-secret"></i>
+        <span>Modo Demo Activo</span>
+        <span class="bg-amber-800/80 px-1.5 py-0.5 rounded text-[10px]">Desactivar</span>
+    </div>
+
+    <script>
+    function updatePrivacyUIState() {
+        var isActive = localStorage.getItem('koux-illegible-mode') === '1';
+        var html = document.documentElement;
+        if (isActive) {
+            html.classList.add('koux-privacy-mode');
+        } else {
+            html.classList.remove('koux-privacy-mode');
+        }
+        
+        var badge = document.getElementById('koux-privacy-status-badge');
+        var btnLabel = document.getElementById('privacy-btn-label');
+        var btn = document.getElementById('btn-toggle-privacy-mode');
+        var floatingPill = document.getElementById('koux-privacy-floating-pill');
+        
+        if (badge) {
+            if (isActive) {
+                badge.textContent = 'Activo';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+            } else {
+                badge.textContent = 'Inactivo';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
+            }
+        }
+        if (btnLabel && btn) {
+            if (isActive) {
+                btnLabel.textContent = 'Desactivar Modo Texto Ilegible';
+                btn.className = 'inline-flex items-center gap-2 bg-slate-700 hover:bg-slate-800 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer';
+            } else {
+                btnLabel.textContent = 'Activar Modo Texto Ilegible';
+                btn.className = 'inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer';
+            }
+        }
+        if (floatingPill) {
+            floatingPill.style.display = isActive ? 'flex' : 'none';
+        }
+    }
+
+    function openPrivacyConfirmationModal() {
+        var modal = document.getElementById('koux-privacy-modal');
+        var input = document.getElementById('koux-privacy-confirm-input');
+        var error = document.getElementById('koux-privacy-input-error');
+        var title = document.getElementById('koux-privacy-modal-title');
+        var desc = document.getElementById('koux-privacy-modal-desc');
+        var isActive = localStorage.getItem('koux-illegible-mode') === '1';
+
+        if (title) title.textContent = isActive ? 'Desactivar Modo Texto Ilegible' : 'Activar Modo Texto Ilegible';
+        if (desc) desc.textContent = isActive ? 'Esta acción restaurará la visibilidad normal de todos los textos de la aplicación.' : 'Esta acción volverá todos los textos de la aplicación ilegibles para grabar videos o tomar capturas sin exponer datos.';
+        if (input) {
+            input.value = '';
+            input.classList.remove('border-red-500');
+        }
+        if (error) error.classList.add('hidden');
+        if (modal) {
+            modal.classList.remove('hidden');
+            setTimeout(function(){ if (input) input.focus(); }, 60);
+        }
+    }
+
+    function closePrivacyConfirmationModal() {
+        var modal = document.getElementById('koux-privacy-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function submitPrivacyConfirmation() {
+        var input = document.getElementById('koux-privacy-confirm-input');
+        var error = document.getElementById('koux-privacy-input-error');
+        var val = input ? input.value.trim() : '';
+
+        if (val.toLowerCase() !== 'confirmar') {
+            if (error) error.classList.remove('hidden');
+            if (input) {
+                input.classList.add('border-red-500');
+                input.focus();
+            }
+            return;
+        }
+
+        var isActive = localStorage.getItem('koux-illegible-mode') === '1';
+        var newState = !isActive;
+        if (newState) {
+            localStorage.setItem('koux-illegible-mode', '1');
+        } else {
+            localStorage.removeItem('koux-illegible-mode');
+        }
+
+        closePrivacyConfirmationModal();
+        updatePrivacyUIState();
+
+        if (window.showGlobalToast) {
+            showGlobalToast(newState ? '🔒 Modo Texto Ilegible activado' : '🔓 Modo Texto Ilegible desactivado');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        updatePrivacyUIState();
+        var input = document.getElementById('koux-privacy-confirm-input');
+        if (input) {
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitPrivacyConfirmation();
+                } else if (e.key === 'Escape') {
+                    closePrivacyConfirmationModal();
+                }
+            });
+        }
+    });
     </script>
 
     {% block extra_js %}{% endblock %}

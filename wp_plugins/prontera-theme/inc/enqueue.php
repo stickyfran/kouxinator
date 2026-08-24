@@ -26,11 +26,20 @@ function prontera_inline_critical_css() {
     }
 
     $css_path = PRONTERA_DIR . '/assets/css/prontera-base.css';
-    if (file_exists($css_path)) {
-        echo '<style id="prontera-critical">' . "\n";
-        echo file_get_contents($css_path);
-        echo "\n" . '</style>' . "\n";
+    if (!file_exists($css_path)) {
+        return;
     }
+
+    $mtime     = filemtime($css_path) ?: 1;
+    $cache_key = 'pn_crit_css_' . $mtime;
+    $css       = get_transient($cache_key);
+
+    if ($css === false || !is_string($css)) {
+        $css = file_get_contents($css_path);
+        set_transient($cache_key, $css, 30 * DAY_IN_SECONDS);
+    }
+
+    echo '<style id="prontera-critical">' . "\n" . $css . "\n" . '</style>' . "\n";
 }
 
 /**

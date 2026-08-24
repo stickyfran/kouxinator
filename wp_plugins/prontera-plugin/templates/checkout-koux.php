@@ -990,6 +990,7 @@ html, body {
             <input type="hidden" name="payment_method" id="kcPaymentMethod" value="<?php echo esc_attr($has_bacs ? 'bacs' : $mp_gateway_id); ?>">
             <input type="hidden" name="ship_to_different_address" value="0">
             <input type="hidden" name="_wc_order" value="">
+            <input type="hidden" name="koux_previous_order_id" id="kcPreviousOrderId" value="">
 
             <!-- ══ PASO 1: DATOS DE CONTACTO ══════════════════ -->
             <div class="kc-section" data-step="1" id="kcStep1">
@@ -1419,22 +1420,50 @@ document.addEventListener('click', function(e) {
 });
 
 // ─── VALIDATION ─────────────────────────────────────────────
+function validateSingleField(field) {
+    if (field.offsetParent === null && field.type !== 'hidden') {
+        return true;
+    }
+    var wrapper = field.closest('.kc-field');
+    var errorEl = wrapper ? wrapper.querySelector('.kc-error-msg') : null;
+    var val = field.value ? field.value.trim() : '';
+    var isErr = false;
+    var errText = 'Requerido *';
+
+    if (field.required && !val) {
+        isErr = true;
+        errText = 'Requerido *';
+    } else if (field.type === 'email' && val) {
+        var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailPattern.test(val)) {
+            isErr = true;
+            errText = 'Email inválido *';
+        }
+    }
+
+    if (isErr) {
+        if (wrapper) {
+            wrapper.classList.add('has-error');
+            wrapper.classList.remove('is-valid');
+            if (errorEl) errorEl.textContent = errText;
+        }
+        return false;
+    } else {
+        if (wrapper) {
+            wrapper.classList.remove('has-error');
+            if (val) wrapper.classList.add('is-valid');
+        }
+        return true;
+    }
+}
+
 function validateStep(step) {
     var section = document.getElementById('kcStep' + step);
     if (!section) return true;
-    var required = section.querySelectorAll('[required]');
+    var required = section.querySelectorAll('[required], input[type="email"]');
     var valid = true;
     required.forEach(function(field) {
-        var wrapper = field.closest('.kc-field');
-        if (!field.value.trim()) {
-            if (wrapper) wrapper.classList.add('has-error');
-            valid = false;
-        } else {
-            if (wrapper) {
-                wrapper.classList.remove('has-error');
-                wrapper.classList.add('is-valid');
-            }
-        }
+        if (!validateSingleField(field)) valid = false;
     });
     return valid;
 }
@@ -1447,24 +1476,55 @@ function validateAll() {
     return valid;
 }
 
+function syncAllCheckoutFields() {
+    var osmInput = document.getElementById('kc_osm_search');
+    var addr1 = document.getElementById('billing_address_1');
+    if (osmInput && addr1) {
+        addr1.value = (addr1.value && addr1.value.trim()) ? addr1.value.trim() : (osmInput.value.trim() || 'Dirección de Envío');
+    }
+    var cityInput = document.getElementById('billing_city');
+    if (cityInput && (!cityInput.value || cityInput.value.trim() === '')) {
+        cityInput.value = 'Ciudad';
+    }
+    var postInput = document.getElementById('billing_postcode');
+    if (postInput && (!postInput.value || postInput.value.trim() === '')) {
+        postInput.value = '0000';
+    }
+    var stateSelect = document.getElementById('billing_state');
+    if (stateSelect && (!stateSelect.value || stateSelect.value === '')) {
+        if (stateSelect.options && stateSelect.options.length > 1) {
+            stateSelect.selectedIndex = 1;
+        } else {
+            stateSelect.value = 'C';
+        }
+    }
+    var fnInput = document.getElementById('billing_first_name');
+    var lnInput = document.getElementById('billing_last_name');
+    if (fnInput && lnInput) {
+        var val = fnInput.value.trim();
+        var parts = val.split(/\s+/);
+        if (parts.length > 1) {
+            lnInput.value = parts.slice(1).join(' ');
+        } else {
+            lnInput.value = parts[0] || '.';
+        }
+    }
+    var selectedRadio = document.querySelector('input[name="koux_payment_choice"]:checked');
+    var methodField = document.getElementById('kcPaymentMethod');
+    if (selectedRadio && methodField) {
+        methodField.value = selectedRadio.value;
+    }
+}
+
 // Inline validation on blur
 document.querySelectorAll('.kc-field input, .kc-field select').forEach(function(field) {
     field.addEventListener('blur', function() {
-        var wrapper = this.closest('.kc-field');
-        if (!wrapper) return;
-        if (this.required && !this.value.trim()) {
-            wrapper.classList.add('has-error');
-            wrapper.classList.remove('is-valid');
-        } else {
-            wrapper.classList.remove('has-error');
-            if (this.value.trim()) wrapper.classList.add('is-valid');
-        }
+        validateSingleField(this);
     });
     field.addEventListener('input', function() {
         var wrapper = this.closest('.kc-field');
-        if (wrapper && wrapper.classList.contains('has-error') && this.value.trim()) {
-            wrapper.classList.remove('has-error');
-            wrapper.classList.add('is-valid');
+        if (wrapper && wrapper.classList.contains('has-error')) {
+            validateSingleField(this);
         }
     });
 });
@@ -1577,7 +1637,12 @@ if (summaryToggle) {
 }
 
 // ─── FORM SUBMIT ─────────────────────────────────────────────
+var isSubmittingCheckout = false;
+
 function submitCheckout() {
+    if (isSubmittingCheckout) return;
+    syncAllCheckoutFields();
+
     if (!validateAll()) {
         // Show first invalid step on mobile
         if (window.innerWidth <= 900) {
@@ -1585,9 +1650,15 @@ function submitCheckout() {
                 if (!validateStep(i)) { showStep(i); break; }
             }
         }
+        var firstError = document.querySelector('.kc-field.has-error input, .kc-field.has-error select');
+        if (firstError) {
+            firstError.focus();
+            firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         return;
     }
 
+    isSubmittingCheckout = true;
     var submitBtn   = document.getElementById('kcSubmitBtn');
     var mobileSubmit = document.getElementById('kcMobileSubmit');
     if (submitBtn) submitBtn.classList.add('is-loading');
@@ -1597,20 +1668,33 @@ function submitCheckout() {
     var form = document.getElementById('kcCheckoutForm');
     var formData = new FormData(form);
 
+    var ajaxCheckoutUrl = (window.wc_checkout_params && window.wc_checkout_params.checkout_url) 
+        ? window.wc_checkout_params.checkout_url 
+        : '/?wc-ajax=checkout';
+
     // WooCommerce AJAX checkout
-    fetch('/?wc-ajax=checkout', {
+    fetch(ajaxCheckoutUrl, {
         method: 'POST',
         body: formData,
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {
         if (data.result === 'success') {
+            var orderIdMatch = (data.redirect && typeof data.redirect === 'string') ? data.redirect.match(/order-received\/(\d+)/) : null;
+            var newOrderId = data.order_id || (orderIdMatch ? orderIdMatch[1] : '');
+            if (newOrderId) {
+                try { localStorage.setItem('koux_pending_order_id', newOrderId); } catch(e) {}
+            }
+            if (typeof saveDraft === 'function') {
+                saveDraft();
+            }
             if (window.top && window.top !== window) {
                 window.top.location.href = data.redirect;
             } else {
                 window.location.href = data.redirect;
             }
         } else {
+            isSubmittingCheckout = false;
             // Show errors
             var errContainer = document.getElementById('kcErrors');
             if (errContainer) {
@@ -1619,11 +1703,21 @@ function submitCheckout() {
                     var parser = new DOMParser();
                     var doc = parser.parseFromString(data.messages, 'text/html');
                     var errors = doc.querySelectorAll('li');
-                    errors.forEach(function(err) {
+                    if (errors.length > 0) {
+                        errors.forEach(function(err) {
+                            var li = document.createElement('li');
+                            li.textContent = err.textContent;
+                            errContainer.appendChild(li);
+                        });
+                    } else {
                         var li = document.createElement('li');
-                        li.textContent = err.textContent;
+                        li.innerHTML = data.messages;
                         errContainer.appendChild(li);
-                    });
+                    }
+                } else if (data.message) {
+                    var li = document.createElement('li');
+                    li.textContent = data.message;
+                    errContainer.appendChild(li);
                 }
                 errContainer.classList.add('is-visible');
                 errContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1635,11 +1729,19 @@ function submitCheckout() {
     })
     .catch(function(err) {
         console.error('Checkout error:', err);
+        isSubmittingCheckout = false;
+        var errContainer = document.getElementById('kcErrors');
+        if (errContainer) {
+            errContainer.innerHTML = '<li>Ocurrió un error al procesar el pedido. Por favor intentá nuevamente.</li>';
+            errContainer.classList.add('is-visible');
+        }
         if (submitBtn) submitBtn.classList.remove('is-loading');
         if (submitBtn) submitBtn.disabled = false;
         if (mobileSubmit) mobileSubmit.disabled = false;
     });
 }
+
+window.submitCheckout = submitCheckout;
 
 var form = document.getElementById('kcCheckoutForm');
 if (form) {
@@ -1649,9 +1751,18 @@ if (form) {
     });
 }
 
+var submitBtn = document.getElementById('kcSubmitBtn');
+if (submitBtn) {
+    submitBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        submitCheckout();
+    });
+}
+
 var mobileSubmitBtn = document.getElementById('kcMobileSubmit');
 if (mobileSubmitBtn) {
-    mobileSubmitBtn.addEventListener('click', function() {
+    mobileSubmitBtn.addEventListener('click', function(e) {
+        e.preventDefault();
         if (currentStep < totalSteps) {
             if (validateStep(currentStep)) {
                 showStep(currentStep + 1);
@@ -1661,6 +1772,105 @@ if (mobileSubmitBtn) {
         }
     });
 }
+
+/* ─── DRAFT AUTO-SAVE & AUTO-RESTORE (LOCAL STORAGE) ───────────── */
+var DRAFT_KEY = 'koux_checkout_draft';
+var LAST_ORDER_KEY = 'koux_pending_order_id';
+
+function saveDraft() {
+    var selectedPay = document.querySelector('input[name="koux_payment_choice"]:checked');
+    var selectedShip = document.querySelector('input[name^="shipping_method"]:checked');
+    var prevId = localStorage.getItem(LAST_ORDER_KEY) || (document.getElementById('kcPreviousOrderId') ? document.getElementById('kcPreviousOrderId').value : '');
+
+    var draft = {
+        email: document.getElementById('billing_email')?.value || '',
+        firstName: document.getElementById('billing_first_name')?.value || '',
+        lastName: document.getElementById('billing_last_name')?.value || '',
+        phone: document.getElementById('billing_phone')?.value || '',
+        documento: document.getElementById('billing_documento')?.value || '',
+        osmSearch: document.getElementById('kc_osm_search')?.value || '',
+        address1: document.getElementById('billing_address_1')?.value || '',
+        address2: document.getElementById('billing_address_2')?.value || '',
+        city: document.getElementById('billing_city')?.value || '',
+        state: document.getElementById('billing_state')?.value || '',
+        postcode: document.getElementById('billing_postcode')?.value || '',
+        comments: document.getElementById('order_comments')?.value || '',
+        paymentChoice: selectedPay ? selectedPay.value : '',
+        shippingChoice: selectedShip ? selectedShip.value : '',
+        pendingOrderId: prevId
+    };
+    try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (e) {}
+}
+
+window.saveDraft = saveDraft;
+
+function restoreDraft() {
+    try {
+        var raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return;
+        var draft = JSON.parse(raw);
+        if (!draft) return;
+
+        var setVal = function(id, val) {
+            var el = document.getElementById(id);
+            if (el && val) {
+                el.value = val;
+            }
+        };
+
+        setVal('billing_email', draft.email);
+        setVal('billing_first_name', draft.firstName);
+        setVal('billing_last_name', draft.lastName);
+        setVal('billing_phone', draft.phone);
+        setVal('billing_documento', draft.documento);
+        setVal('kc_osm_search', draft.osmSearch);
+        setVal('billing_address_1', draft.address1);
+        setVal('billing_address_2', draft.address2);
+        setVal('billing_city', draft.city);
+        setVal('billing_state', draft.state);
+        setVal('billing_postcode', draft.postcode);
+        setVal('order_comments', draft.comments);
+
+        var prevEl = document.getElementById('kcPreviousOrderId');
+        var storedPending = draft.pendingOrderId || localStorage.getItem(LAST_ORDER_KEY);
+        if (prevEl && storedPending) {
+            prevEl.value = storedPending;
+        }
+
+        if (draft.paymentChoice && typeof selectPaymentMethod === 'function') {
+            var radio = document.querySelector('input[name="koux_payment_choice"][value="' + draft.paymentChoice + '"]');
+            if (radio) {
+                radio.checked = true;
+                selectPaymentMethod(draft.paymentChoice);
+            }
+        }
+
+        if (draft.shippingChoice) {
+            var sRadio = document.querySelector('input[name^="shipping_method"][value="' + draft.shippingChoice + '"]');
+            if (sRadio) {
+                sRadio.checked = true;
+                var card = sRadio.closest('.kc-radio-card');
+                if (card) {
+                    document.querySelectorAll('.kc-radio-card').forEach(function(c) {
+                        if (c.querySelector('input[name^="shipping_method"]')) c.classList.remove('is-selected');
+                    });
+                    card.classList.add('is-selected');
+                }
+            }
+        }
+    } catch (e) {}
+}
+
+var formEl = document.getElementById('kcCheckoutForm');
+if (formEl) {
+    formEl.addEventListener('input', saveDraft);
+    formEl.addEventListener('change', saveDraft);
+}
+
+setTimeout(restoreDraft, 50);
+setTimeout(restoreDraft, 200);
 
 // ─── INIT ────────────────────────────────────────────────────
 // Set initial payment selection state

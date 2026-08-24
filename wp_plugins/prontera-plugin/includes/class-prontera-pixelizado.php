@@ -558,6 +558,75 @@ class Prontera_Pixelizado {
                 updateContent(ITEMS[activeIndex]);
             }
 
+            // Exponer API para que el botón de swipe de Prontera SPA controle la Galería de Fotos
+            window.pronteraNextSlide = function() {
+                if (modal && modal.classList.contains('active')) {
+                    nextItem();
+                } else {
+                    var scrollStep = window.innerHeight * 0.75;
+                    var maxScroll = (document.documentElement.scrollHeight || document.body.scrollHeight) - window.innerHeight;
+                    if (window.scrollY >= maxScroll - 30) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else {
+                        window.scrollBy({ top: scrollStep, behavior: 'smooth' });
+                    }
+                }
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(35); } catch(e){}
+                }
+            };
+
+            window.pronteraPrevSlide = function() {
+                if (modal && modal.classList.contains('active')) {
+                    prevItem();
+                } else {
+                    window.scrollBy({ top: -window.innerHeight * 0.75, behavior: 'smooth' });
+                }
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(35); } catch(e){}
+                }
+            };
+
+            // Soporte de gestos táctiles (Swipe horizontal hacia pestañas padre y vertical en lightbox)
+            var touchStartX = 0;
+            var touchStartY = 0;
+            window.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            window.addEventListener('touchend', function(e) {
+                if (e.changedTouches.length === 1) {
+                    var diffX = e.changedTouches[0].clientX - touchStartX;
+                    var diffY = touchStartY - e.changedTouches[0].clientY;
+
+                    // Si modal lightbox está abierto, swipe horizontal cambia de foto
+                    if (modal && modal.classList.contains('active')) {
+                        if (Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY)) {
+                            if (diffX < 0) nextItem();
+                            else prevItem();
+                        }
+                        return;
+                    }
+
+                    // Swipe horizontal para navegar pestañas / swypes del catálogo padre
+                    if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY) * 1.1) {
+                        try {
+                            var pWin = (window.parent && window.parent !== window) ? window.parent : window;
+                            if (diffX < 0) {
+                                var nextBtn = pWin.document.getElementById('cb-edge-next');
+                                if (nextBtn) nextBtn.click();
+                            } else {
+                                var prevBtn = pWin.document.getElementById('cb-edge-prev');
+                                if (prevBtn) prevBtn.click();
+                            }
+                        } catch(err){}
+                    }
+                }
+            }, { passive: true });
+
             window.addEventListener('keydown', function(e) {
                 if (!modal || !modal.classList.contains('active')) return;
                 if (e.key === 'Escape') closeLightbox();
@@ -942,7 +1011,6 @@ class Prontera_Pixelizado {
                             <button type="button" id="px-batch-media" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                                 📸 Elegir / Cargar Múltiples de Galería de Medios
                             </button>
-                            <?php submit_button('💾 Guardar Cambios en Galería (' . esc_html($active_id) . ')', 'primary', 'submit', false); ?>
                         </div>
                     </div>
 

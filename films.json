@@ -1,0 +1,99 @@
+{
+  "id": "films",
+  "title": "Films & Feature Movies",
+  "slider_height": "100vh",
+  "container_width": "full",
+  "content_position": "centered",
+  "behind_header": true,
+  "text_align": "left",
+  "content_align_h": "left",
+  "show_cta_button": true,
+  "cta_align": "inherit",
+  "cta_open_mode": "modal",
+  "title_color": "#ffffff",
+  "show_counter": true,
+  "show_next_arrow": true,
+  "bg_overlay_opacity": 35,
+  "title_font": "Averia Serif Libre, serif",
+  "title_size": "48px",
+  "label_font": "Montserrat, sans-serif",
+  "label_size": "12px",
+  "cta_style": "solid",
+  "cta_bg": "#00d4aa",
+  "cta_color": "#0b0c18",
+  "cta_hover_bg": "#ffffff",
+  "cta_hover_color": "#0b0c18",
+  "cta_radius": "30px",
+  "slides": [
+    {
+      "id": 1,
+      "active": true,
+      "label": "SALADO CINE",
+      "title": "La noche de 12 años",
+      "info": "2018 - ALVARO BRECHNER",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Filmelier-MX-La-noche-de-12-anos-Trailer-HD.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 2,
+      "active": true,
+      "label": "U FILMS",
+      "title": "9",
+      "info": "2020 - M. BARRENECHEA - N. BRANCA",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 3,
+      "active": true,
+      "label": "SALADO CINE",
+      "title": "Mr. Kaplan",
+      "info": "2014 - ALVARO BRECHNER",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/mrkaplanbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Festival_de_Huelva_Cine_Iberoamericano_MR_KAPLAN_Trailer_Oficial.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 4,
+      "active": true,
+      "label": "Leica",
+      "title": "100 años",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/4.-LEICA_100_anos__Short_film.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 5,
+      "active": true,
+      "label": "Amazon Prime",
+      "title": "El Presidente",
+      "info": "2020 - A. BO - D. REZENDE -  A. BRECHNER - D. THOMAS",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/presidentebg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/elpresidentetrailer.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 6,
+      "active": true,
+      "label": "LA POBLADORA CINE",
+      "title": "CHICO VENTANA TAMBIEN QUISIERA TENER UN SUBMARINO",
+      "info": "2020 - M. BARRENECHEA - N. BRANCA",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/chicoventana.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/chico_ventana_-_official_trailer-1080p.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 7,
+      "active": true,
+      "label": "PELICANO CINE",
+      "title": "No llores por mi Inglaterra",
+      "info": "2018 - NESTOR MONTALBANO",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/films/Proyecto-sin-titulo.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/2.-NO-LLORES-POR-MI-INGLATERRA-Trailer-oficial.webm",
+      "button_text": "Ver Completo"
+    }
+  ]
+}

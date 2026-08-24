@@ -106,7 +106,9 @@ function prontera_bridge_css_variables() {
 
     echo '<style id="prontera-vars">' . "\n" . ':root {' . "\n";
     foreach ($vars as $prop => $val) {
-        echo "  {$prop}: {$val};\n";
+        $safe_prop = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string)$prop);
+        $safe_val  = esc_attr(wp_strip_all_tags((string)$val));
+        echo "  {$safe_prop}: {$safe_val};\n";
     }
     echo "}\n</style>\n";
 }
@@ -214,7 +216,14 @@ function prontera_render_koux_header() {
         <a href="<?php echo esc_url(home_url('/')); ?>" title="<?php echo esc_attr(get_bloginfo('name')); ?>">
             <span class="cb-logo-text"><?php bloginfo('name'); ?></span>
             <?php if ($logo_merge): ?>
-            <img class="cb-logo-icon" src="https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png" alt="<?php echo esc_attr(get_bloginfo('name')); ?> Logo">
+                <?php
+                $custom_logo_id = get_theme_mod('custom_logo');
+                $logo_src = $custom_logo_id ? wp_get_attachment_image_url($custom_logo_id, 'full') : (function_exists('get_site_icon_url') && get_site_icon_url() ? get_site_icon_url() : '');
+                if (empty($logo_src)) {
+                    $logo_src = get_template_directory_uri() . '/assets/img/logo.png';
+                }
+                ?>
+                <img class="cb-logo-icon" src="<?php echo esc_url($logo_src); ?>" alt="<?php echo esc_attr(get_bloginfo('name')); ?> Logo">
             <?php endif; ?>
         </a>
     </div>

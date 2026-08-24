@@ -32,10 +32,19 @@ function prontera_auto_snap_sections($content) {
         return $content;
     }
 
+    $post_id   = get_the_ID();
+    $post_mod  = get_the_modified_time('U') ?: '0';
+    $cache_key = 'pn_snap_' . $post_id . '_' . $post_mod;
+    $cached    = get_transient($cache_key);
+    if ($cached !== false && is_string($cached)) {
+        return $cached;
+    }
+
+    $output = '';
+
     // ─── Modo 1: Separadores <!-- cb-snap --> ───
     if (strpos($content, '<!-- cb-snap -->') !== false) {
         $sections = preg_split('/<!--\s*cb-snap\s*-->/', $content);
-        $output = '';
         foreach ($sections as $i => $section) {
             $section = trim($section);
             if (empty($section)) continue;
@@ -43,22 +52,25 @@ function prontera_auto_snap_sections($content) {
                      . '<div class="cb-page-content">' . $section . '</div>'
                      . '</section>';
         }
+        set_transient($cache_key, $output, 7 * DAY_IN_SECONDS);
         return $output;
     }
 
     // ─── Modo 2: Auto-detección de bloques de nivel superior ───
     // Si hay bloques Group con la clase cb-page-section, el usuario ya los definió
     if (strpos($content, 'cb-page-section') !== false) {
-        // Asegurar que cada .cb-page-section sea hijo directo de #cb-catalog
-        // wrappear contenido que NO está en una sección en una sección default
-        return prontera_ensure_sections($content);
+        $output = prontera_ensure_sections($content);
+        set_transient($cache_key, $output, 7 * DAY_IN_SECONDS);
+        return $output;
     }
 
     // ─── Modo 3: Wrappear todo en una sola sección ───
     // Si no hay separadores ni secciones explícitas, crear una sola sección
-    return '<section class="cb-row cb-page-section" data-section="0">'
-         . '<div class="cb-page-content">' . $content . '</div>'
-         . '</section>';
+    $output = '<section class="cb-row cb-page-section" data-section="0">'
+            . '<div class="cb-page-content">' . $content . '</div>'
+            . '</section>';
+    set_transient($cache_key, $output, 7 * DAY_IN_SECONDS);
+    return $output;
 }
 
 /**
@@ -71,8 +83,9 @@ function prontera_ensure_sections($content) {
     $doc = new DOMDocument();
     // Suprimir warnings de HTML5
     libxml_use_internal_errors(true);
+    $encoded = function_exists('mb_convert_encoding') ? mb_convert_encoding($content, 'HTML-ENTITIES', 'UTF-8') : $content;
     $doc->loadHTML(
-        '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' . $content . '</body></html>',
+        '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>' . $encoded . '</body></html>',
         LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
     );
     libxml_clear_errors();

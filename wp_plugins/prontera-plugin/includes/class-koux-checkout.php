@@ -22,18 +22,15 @@ class Koux_Checkout {
     public static function init() {
         $opts = get_option(self::OPT_KEY, []);
 
-        if (empty($opts['koux_checkout_enabled'])) {
-            return;
-        }
-
-        // Interceptar templates
-        add_filter('template_include', [__CLASS__, 'checkout_template'], 103);
+        // Interceptar templates (prioridad alta para tener precedencia en thank you)
+        add_filter('template_include', [__CLASS__, 'checkout_template'], 99);
 
         // Eliminar assets nativos WC en checkout
         add_action('wp_enqueue_scripts', [__CLASS__, 'dequeue_checkout_assets'], 9999);
 
-        // Campos personalizados en WooCommerce
+        // Campos personalizados en WooCommerce y metadatos de orden
         add_filter('woocommerce_checkout_fields', [__CLASS__, 'add_custom_fields']);
+        add_action('woocommerce_checkout_create_order', [__CLASS__, 'on_checkout_create_order'], 10, 2);
         add_action('woocommerce_checkout_update_order_meta', [__CLASS__, 'save_custom_fields']);
         add_action('woocommerce_admin_order_data_after_billing_address', [__CLASS__, 'display_custom_field_in_admin'], 10, 1);
 
@@ -56,20 +53,23 @@ class Koux_Checkout {
             return $template;
         }
 
-        if (is_checkout() && !is_order_received_page() && !is_wc_endpoint_url('order-pay')) {
+        $is_order_received = (function_exists('is_order_received_page') && is_order_received_page())
+            || (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received'))
+            || (!empty($_SERVER['REQUEST_URI']) && strpos($_SERVER['REQUEST_URI'], 'order-received') !== false)
+            || !empty($_GET['key']);
+
+        if ($is_order_received) {
+            $tpl = __DIR__ . '/../templates/thankyou-koux.php';
+            if (file_exists($tpl)) return $tpl;
+        }
+
+        if (function_exists('is_checkout') && is_checkout() && !$is_order_received && (!function_exists('is_wc_endpoint_url') || !is_wc_endpoint_url('order-pay'))) {
             $cat_tpl = __DIR__ . '/../templates/catalogo-beta.php';
             if (file_exists($cat_tpl)) {
                 return $cat_tpl;
             }
             $tpl = __DIR__ . '/../templates/checkout-koux.php';
             if (file_exists($tpl)) return $tpl;
-        }
-
-        if (is_order_received_page()) {
-            if (!empty($opts['koux_checkout_thankyou'])) {
-                $tpl = __DIR__ . '/../templates/thankyou-koux.php';
-                if (file_exists($tpl)) return $tpl;
-            }
         }
 
         return $template;
@@ -150,6 +150,44 @@ class Koux_Checkout {
         return $fields;
     }
 
+    public static function on_checkout_create_order($order, $data) {
+        if (!$order) return;
+        $opts = get_option(self::OPT_KEY, []);
+
+        // Definir origen de orden explícito
+        $order->set_created_via('checkout');
+
+        // Guardar documento / DNI
+        if (!empty($_POST['billing_documento'])) {
+            $order->update_meta_data('_billing_documento', sanitize_text_field($_POST['billing_documento']));
+        }
+
+        // Manejar pedidos pendientes previos si el cliente regresó de pasarela para cambiar de medio de pago
+        $prev_order_id = !empty($_POST['koux_previous_order_id']) ? absint($_POST['koux_previous_order_id']) : (WC()->session ? absint(WC()->session->get('order_awaiting_payment')) : 0);
+        if ($prev_order_id && $prev_order_id !== $order->get_id()) {
+            $prev_order = wc_get_order($prev_order_id);
+            if ($prev_order && $prev_order->has_status(['pending', 'failed', 'on-hold'])) {
+                $order->update_meta_data('_koux_replaces_order', $prev_order_id);
+                $prev_order->update_meta_data('_koux_replaced_by', $order->get_id());
+                $prev_order->update_status('cancelled', sprintf(__('Cancelado automáticamente: Reemplazado por pedido #%d al cambiar método de pago.', 'koux'), $order->get_id()));
+                $order->add_order_note(sprintf(__('🔄 [KouxCheckout] Reemplaza al pedido pendiente #%d (Cliente regresó a la tienda y cambió su forma de pago).', 'koux'), $prev_order_id));
+            }
+        }
+
+        // Asegurar título descriptivo y metadatos del método de pago
+        $method = $order->get_payment_method();
+        if ($method === 'bacs') {
+            $label = !empty($opts['koux_checkout_transfer_label']) ? $opts['koux_checkout_transfer_label'] : 'Transferencia Bancaria';
+            $order->set_payment_method_title($label);
+            $order->update_meta_data('_koux_checkout_state', 'transfer_confirmed');
+        } elseif (strpos($method, 'mercado') !== false || strpos($method, 'mp') !== false) {
+            $label = !empty($opts['koux_checkout_mp_label']) ? $opts['koux_checkout_mp_label'] : 'Mercado Pago (Tarjetas)';
+            $order->set_payment_method_title($label);
+            $order->update_meta_data('_koux_checkout_state', 'pending_gateway');
+            $order->add_order_note(__('⚡ [KouxCheckout] Pedido generado para pago con Mercado Pago. Esperando confirmación de pasarela.', 'koux'));
+        }
+    }
+
     public static function save_custom_fields($order_id) {
         if (!empty($_POST['billing_documento'])) {
             update_post_meta($order_id, '_billing_documento', sanitize_text_field($_POST['billing_documento']));
@@ -160,6 +198,28 @@ class Koux_Checkout {
         $doc = get_post_meta($order->get_id(), '_billing_documento', true);
         if ($doc) {
             echo '<p><strong>Documento / Pasaporte:</strong> ' . esc_html($doc) . '</p>';
+        }
+
+        // Indicador de recuperación de venta
+        $method = $order->get_payment_method();
+        $status = $order->get_status();
+        if ($status === 'pending' && (strpos($method, 'mercado') !== false || strpos($method, 'mp') !== false)) {
+            echo '<div style="background:#fff3cd; color:#856404; padding:8px 12px; border-radius:6px; border:1px solid #ffeeba; margin:8px 0; font-size:12px;">';
+            echo '<strong>⚠️ Pago pendiente en Mercado Pago:</strong> El cliente inició la compra pero aún no finalizó el pago en la pasarela.';
+            echo '</div>';
+        }
+
+        $phone = preg_replace('/[^0-9]/', '', $order->get_billing_phone());
+        if ($phone) {
+            if (substr($phone, 0, 2) === '15' && strlen($phone) === 10) {
+                $phone = '54911' . substr($phone, 2);
+            } elseif (substr($phone, 0, 3) !== '549' && strlen($phone) <= 11) {
+                $phone = '549' . ltrim($phone, '0');
+            }
+            $client_name = trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name());
+            $wa_msg = rawurlencode("Hola " . ($client_name ?: 'amigo') . ", te escribimos de Koux por tu pedido #" . $order->get_order_number() . ". ¿Pudiste completar el pago o necesitás ayuda con algún otro medio de pago?");
+            $wa_url = "https://wa.me/{$phone}?text={$wa_msg}";
+            echo '<p style="margin-top:6px;"><a href="' . esc_url($wa_url) . '" target="_blank" class="button button-small" style="background:#25D366; color:#fff; border:none; display:inline-flex; align-items:center; gap:4px; font-weight:600;">💬 Asistir al cliente por WhatsApp</a></p>';
         }
     }
 
@@ -203,6 +263,9 @@ class Koux_Checkout {
     }
 
     public static function ajax_get_checkout_html() {
+        if (class_exists('Koux_Catalogo_Beta')) {
+            Koux_Catalogo_Beta::ensure_wc_session();
+        }
         ob_start();
         include __DIR__ . '/../templates/checkout-koux-inner.php';
         $html = ob_get_clean();
@@ -315,18 +378,30 @@ class Koux_Checkout {
                 <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">🎨 Tema & Colores</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
-                        <th>Tema</th>
+                        <th>Tema del Checkout</th>
                         <td>
-                            <label style="margin-right:16px;">
-                                <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="dark"
-                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'dark'); ?>>
-                                🌑 Oscuro (igual al catálogo)
-                            </label>
-                            <label>
-                                <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="light"
-                                       <?php checked($d['koux_checkout_theme'] ?? 'dark', 'light'); ?>>
-                                ☀️ Claro
-                            </label>
+                            <div class="cb-vgrid cb-vgrid--2col" style="max-width:400px;">
+                                <?php
+                                $c_theme = $d['koux_checkout_theme'] ?? 'dark';
+                                ?>
+                                <label class="cb-vcard <?php echo $c_theme === 'dark' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="dark" <?php checked($c_theme, 'dark'); ?>>
+                                    <div style="background:#1a1a2e; border:1px solid #333; border-radius:6px; height:60px; display:flex; flex-direction:column; padding:6px; margin-bottom:6px;">
+                                        <div style="height:8px; width:40%; background:#333; border-radius:4px; margin-bottom:6px;"></div>
+                                        <div style="flex:1; background:#0f0f1a; border-radius:4px; border:1px solid #2d2d48;"></div>
+                                    </div>
+                                    <div class="cb-vcard-title">🌑 Oscuro (Recomendado)</div>
+                                </label>
+
+                                <label class="cb-vcard <?php echo $c_theme === 'light' ? 'active' : ''; ?>" onclick="selectVCard(this)">
+                                    <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="light" <?php checked($c_theme, 'light'); ?>>
+                                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; height:60px; display:flex; flex-direction:column; padding:6px; margin-bottom:6px;">
+                                        <div style="height:8px; width:40%; background:#e2e8f0; border-radius:4px; margin-bottom:6px;"></div>
+                                        <div style="flex:1; background:#f8fafc; border-radius:4px; border:1px solid #e2e8f0;"></div>
+                                    </div>
+                                    <div class="cb-vcard-title" style="color:#333;">☀️ Claro</div>
+                                </label>
+                            </div>
                         </td>
                     </tr>
                     <tr>
@@ -385,8 +460,6 @@ class Koux_Checkout {
                         </td>
                     </tr>
                 </table>
-
-                <?php submit_button('💾 Guardar Apariencia de Checkout'); ?>
             </form>
         </div>
         <?php
@@ -503,8 +576,6 @@ class Koux_Checkout {
                         </td>
                     </tr>
                 </table>
-
-                <?php submit_button('💾 Guardar Configuración de Checkout'); ?>
             </form>
         </div>
         <?php

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Prontera Plugin (Theme & Frontend Experience) v1
- * Description: Motor visual y de experiencia frontend para Prontera (Catálogo Beta Snap-Scroll, SPA Engine, KouxCheckout visual & Size Chart).
- * Version: 1.2.0
+ * Description: Motor visual y de experiencia frontend para Prontera (Catálogo Beta Snap-Scroll, SPA Engine, KouxCheckout visual, Size Chart & Theme Wizard).
+ * Version: 1.7.0
  * Author: Prontera / Koux Argentina
  */
 
@@ -13,9 +13,12 @@ require_once __DIR__ . '/includes/class-catalogo-beta.php';
 require_once __DIR__ . '/includes/class-koux-checkout.php';
 require_once __DIR__ . '/includes/class-prontera-videacao.php';
 require_once __DIR__ . '/includes/class-prontera-pixelizado.php';
+require_once __DIR__ . '/includes/class-prontera-nosotros.php';
+require_once __DIR__ . '/includes/class-prontera-theme-wizard.php';
+require_once __DIR__ . '/includes/class-prontera-analytics.php';
 
 class Prontera_Plugin {
-    const VERSION       = '1.2.0';
+    const VERSION       = '1.7.0';
     const VERSION_TAG   = 'v1';
     const SPA_OPT_GROUP = 'prontera_spa';
     const SPA_OPT_KEY   = 'prontera_spa_options';
@@ -42,11 +45,27 @@ class Prontera_Plugin {
             add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
         }
 
+        // Direct cache purge handler
+        add_action('init', function() {
+            if (isset($_GET['koux_force_purge'])) {
+                self::purge_all_cache();
+                echo "PURGED_COMPLETELY";
+                exit;
+            }
+        }, 1);
+
+        // Cache purge AJAX & direct hook (LiteSpeed, Hostinger CDN, WP Cache) - Protected (Admin only)
+        add_action('wp_ajax_prontera_purge_cache', [__CLASS__, 'ajax_purge_cache']);
+        add_action('init', [__CLASS__, 'handle_direct_cache_purge'], 1);
+
         // Initialize sub-modules
         Koux_Catalogo_Beta::init();
         Koux_Checkout::init();
         Prontera_Videacao::init();
         Prontera_Pixelizado::init();
+        Prontera_Nosotros::init();
+        Prontera_Theme_Wizard::init();
+        Prontera_Analytics::init();
     }
 
     public static function plugin_activate() {
@@ -63,10 +82,162 @@ class Prontera_Plugin {
             'dashicons-admin-appearance',
             29
         );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Catálogo SPA',
+            '🛍️ Catálogo SPA',
+            'manage_woocommerce',
+            'prontera-spa',
+            [__CLASS__, 'render_spa_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Editor de Categorías y Páginas del Header',
+            '🏷️ Editor Categorías & Páginas',
+            'manage_woocommerce',
+            'prontera-spa-categories',
+            [__CLASS__, 'render_spa_categories_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Logos y Marca (Desktop y Móvil)',
+            '🖼️ Logos & Marca',
+            'manage_woocommerce',
+            'prontera-spa-logo',
+            [__CLASS__, 'render_spa_logo_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Checkout Koux',
+            '🛒 Checkout',
+            'manage_woocommerce',
+            'prontera-spa-checkout',
+            [__CLASS__, 'render_spa_checkout_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Tabla de Talles',
+            '📐 Talles',
+            'manage_woocommerce',
+            'prontera-spa-sizechart',
+            [__CLASS__, 'render_spa_sizechart_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Precios y Cuotas',
+            '💳 Precios',
+            'manage_woocommerce',
+            'prontera-spa-pricing',
+            [__CLASS__, 'render_spa_pricing_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Videacao (Videos)',
+            '🎥 Videos',
+            'manage_woocommerce',
+            'prontera-spa-videacao',
+            [__CLASS__, 'render_spa_videacao_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Pixelizado (Fotos)',
+            '📸 Fotos',
+            'manage_woocommerce',
+            'prontera-spa-pixelizado',
+            [__CLASS__, 'render_spa_pixelizado_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Nosotros & Equipo',
+            '👥 Nosotros',
+            'manage_woocommerce',
+            'prontera-spa-nosotros',
+            [__CLASS__, 'render_spa_nosotros_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Temas y Wizard',
+            '🪄 Temas & Wizard',
+            'manage_woocommerce',
+            'prontera-spa-themewizard',
+            [__CLASS__, 'render_spa_themewizard_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Telemetría & Analytics',
+            '📊 Analytics',
+            'manage_woocommerce',
+            'prontera-spa-analytics',
+            [__CLASS__, 'render_spa_analytics_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
+            'Backups y Resguardos',
+            '💾 Backups',
+            'manage_woocommerce',
+            'prontera-spa-backup',
+            [__CLASS__, 'render_spa_backup_page']
+        );
+    }
+
+    public static function render_spa_analytics_page() {
+        self::render_spa_page('analytics');
+    }
+
+    public static function render_spa_categories_page() {
+        self::render_spa_page('catalogo', 'categories');
+    }
+
+    public static function render_spa_logo_page() {
+        self::render_spa_page('catalogo', 'logo');
+    }
+
+    public static function render_spa_checkout_page() {
+        self::render_spa_page('checkout');
+    }
+
+    public static function render_spa_sizechart_page() {
+        self::render_spa_page('sizechart');
+    }
+
+    public static function render_spa_pricing_page() {
+        self::render_spa_page('pricing');
+    }
+
+    public static function render_spa_videacao_page() {
+        self::render_spa_page('videacao');
+    }
+
+    public static function render_spa_pixelizado_page() {
+        self::render_spa_page('pixelizado');
+    }
+
+    public static function render_spa_nosotros_page() {
+        self::render_spa_page('nosotros');
+    }
+
+    public static function render_spa_themewizard_page() {
+        self::render_spa_page('themewizard');
+    }
+
+    public static function render_spa_backup_page() {
+        self::render_spa_page('backup');
     }
 
     public static function enqueue_admin_media($hook) {
-        if (is_admin() && function_exists('wp_enqueue_media')) {
+        if (is_admin() && is_string($hook) && strpos($hook, 'prontera-spa') !== false && function_exists('wp_enqueue_media')) {
             wp_enqueue_media();
         }
     }
@@ -115,11 +286,10 @@ class Prontera_Plugin {
     }
 
     public static function sanitize_spa_options($input) {
-        $merged_input = array_merge(
-            is_array($_POST['koux_wc_sync_options'] ?? null) ? $_POST['koux_wc_sync_options'] : [],
-            is_array($_POST['prontera_spa_options'] ?? null) ? $_POST['prontera_spa_options'] : [],
-            is_array($input) ? $input : []
-        );
+        $merged_input = is_array($input) ? $input : [];
+        if (empty($merged_input) && isset($_POST['prontera_spa_options']) && is_array($_POST['prontera_spa_options'])) {
+            $merged_input = wp_unslash($_POST['prontera_spa_options']);
+        }
 
         $existing = self::get_spa_options();
         $clean    = $existing;
@@ -152,6 +322,9 @@ class Prontera_Plugin {
         if (class_exists('Koux_Checkout') && method_exists('Koux_Checkout', 'sanitize_into')) {
             Koux_Checkout::sanitize_into($clean, $merged_input);
         }
+        if (class_exists('Prontera_Nosotros') && method_exists('Prontera_Nosotros', 'sanitize_into')) {
+            Prontera_Nosotros::sanitize_into($clean, $merged_input);
+        }
 
         if (isset($merged_input['videacao_instances']) && is_array($merged_input['videacao_instances'])) {
             $existing_v_inst = $existing['videacao_instances'] ?? [];
@@ -179,26 +352,37 @@ class Prontera_Plugin {
                 }
 
                 $existing_v_inst[$inst_id] = [
-                    'id'               => $inst_id,
-                    'title'            => $v_title,
-                    'slides'           => $slides,
-                    'slider_height'    => sanitize_text_field($inst_data['slider_height'] ?? '100vh'),
-                    'container_width'  => sanitize_text_field($inst_data['container_width'] ?? 'full'),
-                    'content_position' => sanitize_text_field($inst_data['content_position'] ?? 'centered'),
-                    'behind_header'    => !empty($inst_data['behind_header']) || (($inst_data['content_position'] ?? '') === 'behind_header'),
-                    'nav_style'        => sanitize_text_field($inst_data['nav_style'] ?? 'glass'),
-                    'nav_color'        => sanitize_hex_color($inst_data['nav_color'] ?? '#00d4aa') ?: '#00d4aa',
-                    'nav_hover_color'  => sanitize_hex_color($inst_data['nav_hover_color'] ?? '#ffffff') ?: '#ffffff',
-                    'title_font'       => sanitize_text_field($inst_data['title_font'] ?? 'Averia Serif Libre, serif'),
-                    'title_size'       => sanitize_text_field($inst_data['title_size'] ?? '48px'),
-                    'label_font'       => sanitize_text_field($inst_data['label_font'] ?? 'Montserrat, sans-serif'),
-                    'label_size'       => sanitize_text_field($inst_data['label_size'] ?? '12px'),
-                    'cta_style'        => sanitize_text_field($inst_data['cta_style'] ?? 'solid'),
-                    'cta_bg'           => sanitize_hex_color($inst_data['cta_bg'] ?? '#00d4aa') ?: '#00d4aa',
-                    'cta_color'        => sanitize_hex_color($inst_data['cta_color'] ?? '#0b0c18') ?: '#0b0c18',
-                    'cta_hover_bg'     => sanitize_hex_color($inst_data['cta_hover_bg'] ?? '#ffffff') ?: '#ffffff',
-                    'cta_hover_color'  => sanitize_hex_color($inst_data['cta_hover_color'] ?? '#0b0c18') ?: '#0b0c18',
-                    'cta_radius'       => sanitize_text_field($inst_data['cta_radius'] ?? '30px'),
+                    'id'                  => $inst_id,
+                    'title'               => $v_title,
+                    'slides'              => $slides,
+                    'slider_height'       => sanitize_text_field($inst_data['slider_height'] ?? '100vh'),
+                    'container_width'     => sanitize_text_field($inst_data['container_width'] ?? 'full'),
+                    'content_position'    => sanitize_text_field($inst_data['content_position'] ?? 'centered'),
+                    'behind_header'       => !empty($inst_data['behind_header']) || (($inst_data['content_position'] ?? '') === 'behind_header'),
+                    'text_align'          => sanitize_text_field($inst_data['text_align'] ?? 'left'),
+                    'content_align_h'     => sanitize_text_field($inst_data['content_align_h'] ?? 'left'),
+                    'show_cta_button'     => !empty($inst_data['show_cta_button']),
+                    'cta_align'           => sanitize_text_field($inst_data['cta_align'] ?? 'inherit'),
+                    'cta_open_mode'       => sanitize_text_field($inst_data['cta_open_mode'] ?? 'modal'),
+                    'title_color'         => sanitize_hex_color($inst_data['title_color'] ?? '#ffffff') ?: '#ffffff',
+                    'show_counter'        => !empty($inst_data['show_counter']),
+                    'show_next_arrow'     => !empty($inst_data['show_next_arrow']),
+                    'bg_overlay_opacity'  => intval($inst_data['bg_overlay_opacity'] ?? 35),
+                    'nav_style'           => sanitize_text_field($inst_data['nav_style'] ?? 'glass'),
+                    'nav_color'           => sanitize_hex_color($inst_data['nav_color'] ?? '#00d4aa') ?: '#00d4aa',
+                    'nav_hover_color'     => sanitize_hex_color($inst_data['nav_hover_color'] ?? '#ffffff') ?: '#ffffff',
+                    'title_font'          => sanitize_text_field($inst_data['title_font'] ?? 'Averia Serif Libre, serif'),
+                    'title_size'          => sanitize_text_field($inst_data['title_size'] ?? '48px'),
+                    'label_font'          => sanitize_text_field($inst_data['label_font'] ?? "'Montserrat', sans-serif"),
+                    'label_size'          => sanitize_text_field($inst_data['label_size'] ?? '12px'),
+                    'info_font'           => sanitize_text_field($inst_data['info_font'] ?? "'Montserrat', sans-serif"),
+                    'cta_style'           => sanitize_text_field($inst_data['cta_style'] ?? 'solid_pill'),
+                    'cta_bg'              => sanitize_hex_color($inst_data['cta_bg'] ?? '#00d4aa') ?: '#00d4aa',
+                    'cta_color'           => sanitize_hex_color($inst_data['cta_color'] ?? '#0b0c18') ?: '#0b0c18',
+                    'cta_hover_bg'        => sanitize_hex_color($inst_data['cta_hover_bg'] ?? '#ffffff') ?: '#ffffff',
+                    'cta_hover_color'     => sanitize_hex_color($inst_data['cta_hover_color'] ?? '#0b0c18') ?: '#0b0c18',
+                    'cta_radius'          => sanitize_text_field($inst_data['cta_radius'] ?? '30px'),
+                    'text_animation'      => sanitize_text_field($inst_data['text_animation'] ?? 'typewriter'),
                 ];
 
                 if ($inst_id === 'default') {
@@ -301,6 +485,10 @@ class Prontera_Plugin {
             }
         }
 
+        if (class_exists('Prontera_Nosotros') && method_exists('Prontera_Nosotros', 'sanitize_into')) {
+            Prontera_Nosotros::sanitize_into($clean, $merged_input);
+        }
+
         if (isset($input['pricing_cash_label'])) {
             $clean['pricing_cash_label']         = sanitize_text_field($input['pricing_cash_label']);
             $clean['pricing_installment_prefix'] = sanitize_text_field($input['pricing_installment_prefix'] ?? 'pagos de');
@@ -392,6 +580,29 @@ class Prontera_Plugin {
             }
         }
 
+        // 3. Nosotros instances (ONLY custom instances get auto WP pages; 'default' uses virtual 'prontera_nosotros')
+        $n_insts = $clean['nosotros_instances'] ?? [];
+        if (is_array($n_insts)) {
+            foreach ($n_insts as $id => $n_data) {
+                if (empty($id) || $id === 'default') continue;
+                $title = !empty($n_data['title']) ? $n_data['title'] : ('Nosotros ' . ucfirst($id));
+
+                $slug = 'nosotros-' . $id;
+                $page_id = self::ensure_gallery_page($title, $slug, '[prontera_nosotros id="' . esc_attr($id) . '"]');
+
+                if ($page_id) {
+                    $pslug = 'page_' . $page_id;
+                    if (!isset($cat_cfg[$pslug])) {
+                        $cat_cfg[$pslug] = [
+                            'enabled' => 1,
+                            'label'   => $title,
+                            'order'   => 58,
+                        ];
+                    }
+                }
+            }
+        }
+
         // Default virtual modules: ONLY set if not present at all. NEVER overwrite user's enabled toggle!
         if (!isset($cat_cfg['prontera_galeria'])) {
             $cat_cfg['prontera_galeria'] = ['enabled' => 1, 'label' => '🎥 Galería Videos', 'order' => 90];
@@ -399,6 +610,14 @@ class Prontera_Plugin {
 
         if (!isset($cat_cfg['prontera_fotos'])) {
             $cat_cfg['prontera_fotos'] = ['enabled' => 1, 'label' => '📸 Galería Fotos', 'order' => 91];
+        }
+
+        if (!isset($cat_cfg['prontera_nosotros'])) {
+            $cat_cfg['prontera_nosotros'] = ['enabled' => 0, 'label' => 'Nosotros', 'order' => 92];
+        } else {
+            if (isset($cat_cfg['prontera_nosotros']['label'])) {
+                $cat_cfg['prontera_nosotros']['label'] = trim(str_replace(['👥', '  '], ['', ' '], $cat_cfg['prontera_nosotros']['label']));
+            }
         }
 
         $clean['catalogo_beta_category_config'] = $cat_cfg;
@@ -437,7 +656,7 @@ class Prontera_Plugin {
         return is_wp_error($page_id) ? 0 : $page_id;
     }
 
-    public static function render_spa_page() {
+    public static function render_spa_page($tab = null, $subtab = null) {
         if (!current_user_can('manage_woocommerce')) {
             wp_die('No autorizado.');
         }
@@ -502,61 +721,217 @@ class Prontera_Plugin {
                     $import_message = 'Error al procesar el JSON: Formato o sintaxis inválida.';
                     $import_status  = 'error';
                 }
-            } else {
-                $import_message = 'Por favor, ingresá o cargá un JSON de backup válido.';
-                $import_status  = 'error';
             }
         }
 
-        $spa_opts   = self::get_spa_options();
-        $active_tab = sanitize_text_field($_GET['tab'] ?? 'catalogo');
+        // Handle Restore Snapshot Action
+        if (!empty($_POST['prontera_restore_snapshot_action']) && check_admin_referer('prontera_restore_snapshot_nonce')) {
+            $snap_id = sanitize_key($_POST['prontera_restore_snapshot_id'] ?? '');
+            if (!empty($snap_id)) {
+                $history = get_option('prontera_spa_backups_history', []);
+                $target_snap = null;
+                if (is_array($history)) {
+                    foreach ($history as $s) {
+                        if (isset($s['id']) && $s['id'] === $snap_id) {
+                            $target_snap = $s;
+                            break;
+                        }
+                    }
+                }
+
+                if ($target_snap && !empty($target_snap['spa_options'])) {
+                    $restored_opts = $target_snap['spa_options'];
+                    $existing_opts = get_option(self::SPA_OPT_KEY, []);
+                    if (!empty($existing_opts['api_key'])) {
+                        $restored_opts['api_key'] = $existing_opts['api_key'];
+                    }
+                    if (!empty($existing_opts['api_secret'])) {
+                        $restored_opts['api_secret'] = $existing_opts['api_secret'];
+                    }
+
+                    update_option(self::SPA_OPT_KEY, $restored_opts);
+                    $import_message = '¡Punto de restauración del ' . esc_html($target_snap['time_str'] ?? '') . ' aplicado con éxito!';
+                    $import_status  = 'success';
+                } else {
+                    $import_message = 'No se encontró la versión solicitada para restaurar.';
+                    $import_status  = 'error';
+                }
+            }
+        }
+
+        // Handle Delete Snapshot Action
+        if (!empty($_GET['action']) && $_GET['action'] === 'delete_snapshot' && !empty($_GET['snap_id']) && check_admin_referer('delete_snap_' . $_GET['snap_id'])) {
+            $del_snap_id = sanitize_key($_GET['snap_id']);
+            $history = get_option('prontera_spa_backups_history', []);
+            if (is_array($history)) {
+                $history = array_filter($history, function($s) use ($del_snap_id) {
+                    return isset($s['id']) && $s['id'] !== $del_snap_id;
+                });
+                update_option('prontera_spa_backups_history', array_values($history));
+                $import_message = 'Punto de restauración eliminado del historial.';
+                $import_status  = 'success';
+            }
+        }
+
+        // Handle Rename Snapshot Action
+        if (!empty($_POST['prontera_rename_snapshot_action']) && check_admin_referer('prontera_rename_snapshot_nonce')) {
+            $snap_id = sanitize_key($_POST['prontera_rename_snapshot_id'] ?? '');
+            $new_name = sanitize_text_field($_POST['prontera_rename_snapshot_name'] ?? '');
+            if (!empty($snap_id) && !empty($new_name)) {
+                $history = get_option('prontera_spa_backups_history', []);
+                if (is_array($history)) {
+                    foreach ($history as &$s) {
+                        if (isset($s['id']) && $s['id'] === $snap_id) {
+                            $s['note'] = $new_name;
+                            break;
+                        }
+                    }
+                    unset($s);
+                    update_option('prontera_spa_backups_history', $history);
+                    $import_message = '¡Backup renombrado exitosamente a "' . esc_html($new_name) . '"!';
+                    $import_status  = 'success';
+                }
+            }
+        }
+
+        // Handle Manual Snapshot Action
+        if (!empty($_POST['prontera_create_manual_snapshot']) && check_admin_referer('prontera_manual_snap_nonce')) {
+            $custom_name = sanitize_text_field($_POST['manual_snapshot_name'] ?? '');
+            if (empty($custom_name)) {
+                $custom_name = 'Punto de Restauración Manual';
+            }
+            $current_opts = get_option(self::SPA_OPT_KEY, self::default_spa_options());
+            self::create_snapshot($current_opts, $custom_name);
+            $import_message = '¡Punto de restauración manual "' . esc_html($custom_name) . '" creado con éxito!';
+            $import_status  = 'success';
+        }
+
+        $spa_opts      = self::get_spa_options();
+        $active_tab    = $tab ?? sanitize_text_field($_GET['tab'] ?? 'catalogo');
+        $active_subtab = $subtab ?? sanitize_text_field($_GET['subtab'] ?? '');
         ?>
         <div class="wrap koux-admin-wrap">
             <?php self::render_admin_dark_styles(); ?>
 
             <div class="koux-top-module-bar" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 20px; margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; margin-right:8px; display:inline-flex; align-items:center; gap:6px;">🎨 Prontera SPA <span style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">v1</span></span>
-                    <a href="?page=prontera-spa&tab=catalogo" style="background:<?php echo ($active_tab === 'catalogo' || empty($active_tab)) ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo ($active_tab === 'catalogo' || empty($active_tab)) ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo ($active_tab === 'catalogo' || empty($active_tab)) ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🛍️</span> Catálogo Beta (SPA)
-                    </a>
-                    <a href="?page=prontera-spa&tab=videacao" style="background:<?php echo $active_tab === 'videacao' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'videacao' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'videacao' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🎥</span> Videos (prontera_galeria)
-                    </a>
-                    <a href="?page=prontera-spa&tab=pixelizado" style="background:<?php echo $active_tab === 'pixelizado' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'pixelizado' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pixelizado' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>📸</span> Fotos (prontera_fotos)
-                    </a>
-                    <a href="?page=prontera-spa&tab=checkout" style="background:<?php echo $active_tab === 'checkout' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'checkout' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'checkout' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🛒</span> Checkout SPA
-                    </a>
-                    <a href="?page=prontera-spa&tab=sizechart" style="background:<?php echo $active_tab === 'sizechart' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'sizechart' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'sizechart' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>📐</span> Tabla de Talles
-                    </a>
-                    <a href="?page=prontera-spa&tab=pricing" style="background:<?php echo $active_tab === 'pricing' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'pricing' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pricing' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🎨</span> Precios
-                    </a>
-                    <a href="?page=prontera-spa&tab=backup" style="background:<?php echo $active_tab === 'backup' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%)' : '#141424'; ?>; color:<?php echo $active_tab === 'backup' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'backup' ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>💾</span> Backups
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <span style="font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; display:inline-flex; align-items:center; gap:6px; margin-right:4px;">🎨 Prontera SPA <span style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">v1</span></span>
+
+                    <!-- Pilar 1: Conversión & Catálogo SPA -->
+                    <div style="display:flex; align-items:center; gap:4px; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <span style="font-size:10px; font-weight:800; color:#00d4aa; text-transform:uppercase; padding:0 6px;">Conversión:</span>
+                        <a href="?page=prontera-spa&tab=catalogo" style="background:<?php echo ($active_tab === 'catalogo' && empty($active_subtab)) ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.25) 0%, rgba(59, 130, 246, 0.25) 100%)' : 'transparent'; ?>; color:<?php echo ($active_tab === 'catalogo' && empty($active_subtab)) ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo ($active_tab === 'catalogo' && empty($active_subtab)) ? '#00d4aa' : 'transparent'; ?>; padding:5px 14px; border-radius:18px; font-size:12px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <span>🛍️</span> Catálogo SPA
+                        </a>
+                        <a href="?page=prontera-spa&tab=catalogo&subtab=categories" style="background:<?php echo ($active_tab === 'catalogo' && $active_subtab === 'categories') ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo ($active_tab === 'catalogo' && $active_subtab === 'categories') ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo ($active_tab === 'catalogo' && $active_subtab === 'categories') ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🏷️</span> Categorías & Header
+                        </a>
+                        <a href="?page=prontera-spa&tab=catalogo&subtab=logo" style="background:<?php echo ($active_tab === 'catalogo' && $active_subtab === 'logo') ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo ($active_tab === 'catalogo' && $active_subtab === 'logo') ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo ($active_tab === 'catalogo' && $active_subtab === 'logo') ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🖼️</span> Logos & Marca
+                        </a>
+                        <a href="?page=prontera-spa&tab=checkout" style="background:<?php echo $active_tab === 'checkout' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'checkout' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'checkout' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🛒</span> Checkout
+                        </a>
+                        <a href="?page=prontera-spa&tab=sizechart" style="background:<?php echo $active_tab === 'sizechart' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'sizechart' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'sizechart' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>📐</span> Talles
+                        </a>
+                        <a href="?page=prontera-spa&tab=pricing" style="background:<?php echo $active_tab === 'pricing' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'pricing' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pricing' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>💳</span> Precios
+                        </a>
+                    </div>
+
+                    <!-- Pilar 2: Galerías Visuales -->
+                    <div style="display:flex; align-items:center; gap:4px; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <span style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; padding:0 6px;">Galerías:</span>
+                        <a href="?page=prontera-spa&tab=videacao" style="background:<?php echo $active_tab === 'videacao' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'videacao' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'videacao' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🎥</span> Videos
+                        </a>
+                        <a href="?page=prontera-spa&tab=pixelizado" style="background:<?php echo $active_tab === 'pixelizado' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'pixelizado' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pixelizado' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>📸</span> Fotos
+                        </a>
+                    </div>
+
+                    <!-- Pilar 3: Institucional & Nosotros (Luego de Galerías) -->
+                    <div style="display:flex; align-items:center; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <a href="?page=prontera-spa&tab=nosotros" style="background:<?php echo $active_tab === 'nosotros' ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.25) 0%, rgba(59, 130, 246, 0.25) 100%)' : 'transparent'; ?>; color:<?php echo $active_tab === 'nosotros' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'nosotros' ? '#00d4aa' : 'transparent'; ?>; padding:5px 14px; border-radius:18px; font-size:11px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <span>👥</span> Nosotros & Equipo
+                        </a>
+                    </div>
+
+                    <!-- Pilar 4: Estilo & Temas -->
+                    <div style="display:flex; align-items:center; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <a href="?page=prontera-spa&tab=themewizard" style="background:<?php echo $active_tab === 'themewizard' ? 'linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(99, 102, 241, 0.3) 100%)' : 'transparent'; ?>; color:<?php echo $active_tab === 'themewizard' ? '#c084fc' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'themewizard' ? '#a855f7' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🪄</span> Temas & Wizard
+                        </a>
+                    </div>
+
+                    <!-- Pilar 5: Sistema & Resguardos -->
+                    <div style="display:flex; align-items:center; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <a href="?page=prontera-spa&tab=backup" style="background:<?php echo $active_tab === 'backup' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'backup' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'backup' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>💾</span> Backups
+                        </a>
+                    </div>
+
+                    <!-- Pilar 6: Telemetría & Analytics -->
+                    <div style="display:flex; align-items:center; background:#0c0d18; padding:3px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08);">
+                        <a href="?page=prontera-spa&tab=analytics" style="background:<?php echo $active_tab === 'analytics' ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.25) 0%, rgba(239, 68, 68, 0.25) 100%)' : 'transparent'; ?>; color:<?php echo $active_tab === 'analytics' ? '#fbbf24' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'analytics' ? '#f59e0b' : 'transparent'; ?>; padding:5px 14px; border-radius:18px; font-size:11px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <span>📊</span> Telemetría & Analytics
+                        </a>
+                    </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" id="pn-purge-cache-btn" onclick="pronteraPurgeGlobalCache(this)" style="background:rgba(239, 68, 68, 0.15); color:#f87171; border:1px solid rgba(239, 68, 68, 0.4); padding:6px 14px; border-radius:18px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s ease;">
+                        <span>🧹</span> Purgar Caché Global
+                    </button>
+                    <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" style="background:#0c0d18; color:#00d4aa; border:1px solid rgba(0,212,170,0.3); padding:6px 14px; border-radius:18px; font-size:11px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span>↗</span> Ver Tienda en Vivo
                     </a>
                 </div>
             </div>
 
             <div class="koux-dashboard-content" style="width:100% !important; max-width:100% !important;">
-                <?php if ($active_tab === 'checkout'): ?>
+                <?php if ($active_tab === 'analytics'): ?>
+                    <?php Prontera_Analytics::render_dashboard(); ?>
+                <?php elseif ($active_tab === 'checkout'): ?>
                     <?php Koux_Checkout::render_spa_settings_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'videacao'): ?>
                     <?php Prontera_Videacao::render_admin_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'pixelizado'): ?>
                     <?php Prontera_Pixelizado::render_admin_tab($spa_opts); ?>
+                <?php elseif ($active_tab === 'nosotros'): ?>
+                    <?php Prontera_Nosotros::render_admin_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'sizechart'): ?>
                     <?php self::render_size_chart_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'pricing'): ?>
                     <?php self::render_pricing_visual_tab($spa_opts); ?>
+                <?php elseif ($active_tab === 'themewizard'): ?>
+                    <?php Prontera_Theme_Wizard::render_admin_tab($spa_opts, $import_message, $import_status); ?>
                 <?php elseif ($active_tab === 'backup'): ?>
                     <?php self::render_backup_tab($spa_opts, $import_message, $import_status); ?>
                 <?php else: ?>
                     <?php Koux_Catalogo_Beta::render_settings_tab($spa_opts); ?>
                 <?php endif; ?>
+            </div>
+
+            <!-- Botón Flotante Global de Guardar Cambios -->
+            <div id="prontera-floating-save-container" class="pn-floating-save-wrap">
+                <button type="button" id="prontera-global-save-btn" class="pn-floating-save-btn" onclick="pronteraGlobalAjaxSave(event)">
+                    <span class="pn-save-icon">💾</span>
+                    <span class="pn-save-spinner" style="display:none;">⏳</span>
+                    <span class="pn-save-text">Guardar Cambios</span>
+                    <span class="pn-save-kbd">Ctrl+S</span>
+                </button>
+            </div>
+
+            <!-- Notificación Flotante Toast -->
+            <div id="prontera-floating-toast" class="pn-toast" style="display:none;">
+                <div class="pn-toast-icon">✓</div>
+                <div class="pn-toast-content">
+                    <div class="pn-toast-title">¡Cambios Guardados Exitosamente!</div>
+                    <div class="pn-toast-msg">Se actualizaron todos los ajustes sin recargar la página.</div>
+                </div>
+                <button type="button" class="pn-toast-close" onclick="closePronteraToast()">×</button>
             </div>
         </div>
         <?php
@@ -657,9 +1032,130 @@ class Prontera_Plugin {
                         </div>
 
                     </div>
+
+                    <!-- Sección de Historial de Versiones Automáticas (Snapshots) -->
+                    <?php
+                    $history = get_option('prontera_spa_backups_history', []);
+                    if (!is_array($history)) $history = [];
+                    self::purge_old_snapshots($history);
+                    ?>
+                    <div style="margin-top: 30px; background: #14162a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                            <div>
+                                <h3 style="margin: 0; color: #a855f7; font-size: 16px; display: flex; align-items: center; gap: 8px;">
+                                    <span>📜</span> Historial de Versiones Automáticas (Puntos de Restauración)
+                                </h3>
+                                <p style="color: #94a3b8; font-size: 12px; margin: 4px 0 0 0;">
+                                    Cada cambio realizado crea una versión automática. Se conservan <strong>todas las versiones de hoy</strong> y <strong>al menos 1 versión por día</strong> de días anteriores (purga intradía automática).
+                                </p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <form method="post" action="?page=prontera-spa&tab=backup" style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <?php wp_nonce_field('prontera_manual_snap_nonce'); ?>
+                                    <input type="hidden" name="prontera_create_manual_snapshot" value="1">
+                                    <input type="text" name="manual_snapshot_name" placeholder="Nombre del backup (opcional)..." style="background: #0c0d18; border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 20px; padding: 6px 14px; font-size: 11px; width: 220px;">
+                                    <button type="submit" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                                        ➕ Crear Backup
+                                    </button>
+                                </form>
+                                <span style="background: #0c0d18; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700;">
+                                    <?php echo count($history); ?> Versiones
+                                </span>
+                            </div>
+                        </div>
+
+                        <?php if (empty($history)): ?>
+                            <div style="background: #0c0d18; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px; padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">
+                                ℹ️ Aún no hay versiones automáticas registradas. Se creará una versión automáticamente la próxima vez que guardes o modifiques alguna opción.
+                            </div>
+                        <?php else: ?>
+                            <div style="overflow-x: auto;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
+                                    <thead>
+                                        <tr style="background: #0c0d18; color: #94a3b8; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
+                                            <th style="padding: 10px 14px; border-radius: 6px 0 0 6px;">📅 Fecha y Hora</th>
+                                            <th style="padding: 10px 14px;">📝 Nombre / Nota de Backup</th>
+                                            <th style="padding: 10px 14px;">🏷️ Retención</th>
+                                            <th style="padding: 10px 14px; text-align: right; border-radius: 0 6px 6px 0;">⚡ Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php 
+                                        $today = date('Y-m-d');
+                                        foreach ($history as $snap):
+                                            $is_today = ($snap['date_str'] ?? '') === $today;
+                                            $snap_payload = [
+                                                '_meta' => [
+                                                    'app' => 'Prontera SPA (Snapshot)',
+                                                    'timestamp' => $snap['timestamp'],
+                                                    'exported_at' => $snap['time_str'],
+                                                ],
+                                                'prontera_spa_options' => $snap['spa_options'],
+                                            ];
+                                            $snap_json = json_encode($snap_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                                        ?>
+                                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+                                                <td style="padding: 12px 14px; font-family: monospace; font-weight: 700; color: #fff;">
+                                                    <?php echo esc_html($snap['time_str'] ?? ''); ?>
+                                                </td>
+                                                <td style="padding: 12px 14px; color: #e2e8f0; font-weight: 600;">
+                                                    <?php echo esc_html($snap['note'] ?? 'Modificación'); ?>
+                                                </td>
+                                                <td style="padding: 12px 14px;">
+                                                    <?php if ($is_today): ?>
+                                                        <span style="background: rgba(0, 212, 170, 0.15); color: #00d4aa; border: 1px solid rgba(0, 212, 170, 0.3); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700;">
+                                                            ✨ Hoy (Intradía)
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700;">
+                                                            📌 Resumen Diario (1/día)
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td style="padding: 12px 14px; text-align: right;">
+                                                    <div style="display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end;">
+                                                        <form method="post" action="?page=prontera-spa&tab=backup" style="margin:0;" onsubmit="return confirm('¿Estás seguro de que deseas restaurar la configuración al punto: <?php echo esc_js($snap['time_str']); ?>?');">
+                                                            <?php wp_nonce_field('prontera_restore_snapshot_nonce'); ?>
+                                                            <input type="hidden" name="prontera_restore_snapshot_action" value="1">
+                                                            <input type="hidden" name="prontera_restore_snapshot_id" value="<?php echo esc_attr($snap['id']); ?>">
+                                                            <button type="submit" style="background: #a855f7; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                                                🔄 Restaurar
+                                                            </button>
+                                                        </form>
+                                                        <button type="button" onclick="promptRenameSnap('<?php echo esc_js($snap['id']); ?>', '<?php echo esc_js($snap['note'] ?? ''); ?>')" style="background: #1a1d30; color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Renombrar este backup">
+                                                            ✏️ Renombrar
+                                                        </button>
+                                                        <button type="button" onclick="downloadSingleSnap('<?php echo esc_js($snap['id']); ?>')" style="background: #1e293b; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                                            📥 JSON
+                                                        </button>
+                                                        <a href="<?php echo esc_url(wp_nonce_url('?page=prontera-spa&tab=backup&action=delete_snapshot&snap_id=' . $snap['id'], 'delete_snap_' . $snap['id'])); ?>" onclick="return confirm('¿Eliminar este snapshot del historial?');" style="background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 6px 8px; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center;">
+                                                            🗑️
+                                                        </a>
+                                                    </div>
+                                                    <script>
+                                                        if (!window.snapData) window.snapData = {};
+                                                        window.snapData['<?php echo esc_js($snap['id']); ?>'] = <?php echo $snap_json; ?>;
+                                                    </script>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
                 </div>
             </div>
         </div>
+
+        <!-- Form Oculto para Renombrar Snapshot -->
+        <form id="prontera-rename-snap-form" method="post" action="?page=prontera-spa&tab=backup" style="display: none;">
+            <?php wp_nonce_field('prontera_rename_snapshot_nonce'); ?>
+            <input type="hidden" name="prontera_rename_snapshot_action" value="1">
+            <input type="hidden" id="prontera_rename_snap_id" name="prontera_rename_snapshot_id" value="">
+            <input type="hidden" id="prontera_rename_snap_name" name="prontera_rename_snapshot_name" value="">
+        </form>
 
         <script>
         function copyPronteraExportJson() {
@@ -688,6 +1184,29 @@ class Prontera_Plugin {
             URL.revokeObjectURL(url);
         }
 
+        function downloadSingleSnap(id) {
+            if (!window.snapData || !window.snapData[id]) return;
+            var payload = JSON.stringify(window.snapData[id], null, 2);
+            var blob = new Blob([payload], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'prontera-snapshot-' + id + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function promptRenameSnap(id, currentName) {
+            var newName = prompt('Ingresá el nuevo nombre para este punto de backup:', currentName);
+            if (newName !== null && newName.trim() !== '') {
+                document.getElementById('prontera_rename_snap_id').value = id;
+                document.getElementById('prontera_rename_snap_name').value = newName.trim();
+                document.getElementById('prontera-rename-snap-form').submit();
+            }
+        }
+
         function loadBackupFile(evt) {
             var file = evt.target.files[0];
             if (!file) return;
@@ -699,6 +1218,211 @@ class Prontera_Plugin {
         }
         </script>
         <?php
+    }
+
+    public static function on_spa_options_updated($old_val, $value, $option_name) {
+        if (empty($value) || !is_array($value) || $old_val === $value) return;
+
+        $tab = sanitize_key($_GET['tab'] ?? 'catalogo');
+        $tab_names = [
+            'catalogo'   => 'Catálogo Beta',
+            'videacao'   => 'Módulo Videación',
+            'pixelizado' => 'Módulo Pixelizado',
+            'checkout'   => 'Checkout SPA',
+            'sizechart'  => 'Tabla de Talles',
+            'pricing'    => 'Precios',
+            'backup'     => 'Restauración Manual',
+        ];
+        $note = 'Modificación en ' . ($tab_names[$tab] ?? 'Configuración');
+
+        if (!empty($_POST['prontera_restore_snapshot_action'])) {
+            $note = 'Restauración desde Historial de Versiones';
+        } elseif (!empty($_POST['prontera_spa_import_action'])) {
+            $note = 'Importación de Backup JSON';
+        }
+
+        self::create_snapshot($value, $note);
+        self::purge_all_cache();
+    }
+
+    public static function handle_direct_cache_purge() {
+        if (!empty($_GET['prontera_purge_cache'])) {
+            if (!current_user_can('manage_woocommerce')) {
+                wp_die('Acceso denegado. Se requieren permisos de administrador para purgar caché.', 'Error de Permisos', ['response' => 403]);
+            }
+            if (!check_admin_referer('prontera_direct_purge_nonce')) {
+                wp_die('Enlace de purga expirado o inválido.', 'Error de Seguridad', ['response' => 403]);
+            }
+            $opts = get_option(self::SPA_OPT_KEY, []);
+            if (isset($opts['catalogo_beta_category_config']['prontera_nosotros'])) {
+                $p_nos = $opts['catalogo_beta_category_config']['prontera_nosotros'];
+                $p_nos['label'] = trim(str_replace(['👥', '  '], ['', ' '], $p_nos['label'] ?? 'Nosotros')) ?: 'Nosotros';
+                if (!empty($_GET['prontera_disable_nosotros']) || strpos($p_nos['label'], '👥') !== false || $p_nos['label'] === 'Nosotros') {
+                    $p_nos['enabled'] = false;
+                }
+                $opts['catalogo_beta_category_config']['prontera_nosotros'] = $p_nos;
+                update_option(self::SPA_OPT_KEY, $opts);
+            }
+            self::purge_all_cache();
+            if (!empty($_GET['prontera_diag'])) {
+                header('Content-Type: application/json');
+                $opts = get_option(self::SPA_OPT_KEY, []);
+                $cat_cfg = $opts['catalogo_beta_category_config'] ?? [];
+                $custom_pages = Koux_Catalogo_Beta::get_custom_pages();
+                $diag = [
+                    'category_config' => $cat_cfg,
+                    'custom_pages' => $custom_pages,
+                    'time' => date('Y-m-d H:i:s'),
+                ];
+                echo json_encode($diag, JSON_PRETTY_PRINT);
+                exit;
+            }
+            if (!empty($_GET['prontera_direct_redirect'])) {
+                wp_redirect(admin_url('admin.php?page=prontera-spa'));
+                exit;
+            }
+        }
+    }
+
+    public static function ajax_purge_cache() {
+        check_ajax_referer('prontera_purge_cache_nonce', 'nonce');
+        if (!current_user_can('manage_woocommerce')) {
+            wp_send_json_error(['message' => 'No autorizado.'], 403);
+        }
+        self::purge_all_cache();
+        wp_send_json_success(['message' => 'Caché global purgada exitosamente (LiteSpeed & Hostinger CDN).']);
+    }
+
+    public static function purge_all_cache() {
+        // 1. LiteSpeed Cache Plugin
+        if (class_exists('\LiteSpeed\Purge')) {
+            try { \LiteSpeed\Purge::purge_all(); } catch(\Throwable $e) {}
+        }
+        if (class_exists('LiteSpeed_Cache_Purge')) {
+            try { \LiteSpeed_Cache_Purge::purge_all(); } catch(\Throwable $e) {}
+        }
+        if (has_action('litespeed_purge_all')) {
+            do_action('litespeed_purge_all');
+        }
+        if (has_action('litespeed_purge_url')) {
+            do_action('litespeed_purge_url', home_url('/'));
+            do_action('litespeed_purge_url', home_url('/tienda/'));
+            do_action('litespeed_purge_url', home_url('/categoria-producto/prueba/'));
+        }
+
+        // 2. LiteSpeed Direct Headers
+        if (!headers_sent()) {
+            header('X-LiteSpeed-Purge: *');
+            header('X-LiteSpeed-Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
+            header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
+        }
+
+        // 3. WordPress Core Object Cache
+        if (function_exists('wp_cache_flush')) {
+            wp_cache_flush();
+        }
+
+        // 4. OPcache reset
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+
+        // 5. Hostinger Cache / CDN
+        if (class_exists('\Hostinger\WpPlugin\Cache\Purge')) {
+            try { \Hostinger\WpPlugin\Cache\Purge::purge_all(); } catch(\Throwable $e) {}
+        }
+        if (has_action('hostinger_purge_cache')) {
+            do_action('hostinger_purge_cache');
+        }
+
+        // 6. W3 Total Cache / WP Super Cache / WP Rocket / Autoptimize
+        if (function_exists('w3tc_flush_all')) {
+            w3tc_flush_all();
+        }
+        if (function_exists('wp_cache_clear_cache')) {
+            wp_cache_clear_cache();
+        }
+        if (function_exists('rocket_clean_domain')) {
+            rocket_clean_domain();
+        }
+        if (class_exists('AutoptimizeCache')) {
+            AutoptimizeCache::clearall();
+        }
+
+        // 7. Prontera Internal Transients
+        delete_transient('koux_cat_beta_categories');
+    }
+
+    public static function create_snapshot($spa_options, $note = 'Versión Automática') {
+        if (!is_array($spa_options) || empty($spa_options)) {
+            return;
+        }
+
+        $clean_opts = $spa_options;
+        unset($clean_opts['api_key'], $clean_opts['api_secret'], $clean_opts['max_skew_seconds']);
+
+        $history = get_option('prontera_spa_backups_history', []);
+        if (!is_array($history)) $history = [];
+
+        $now = time();
+        if (!empty($history[0]['timestamp']) && ($now - $history[0]['timestamp']) < 5) {
+            return;
+        }
+
+        $snap_id = 'snap_' . $now . '_' . substr(md5(uniqid()), 0, 4);
+        $new_snap = [
+            'id'          => $snap_id,
+            'timestamp'   => $now,
+            'date_str'    => date('Y-m-d', $now),
+            'time_str'    => date('Y-m-d H:i:s', $now),
+            'note'        => $note,
+            'spa_options' => $clean_opts,
+        ];
+
+        array_unshift($history, $new_snap);
+        self::purge_old_snapshots($history);
+        update_option('prontera_spa_backups_history', $history);
+    }
+
+    public static function purge_old_snapshots(&$history) {
+        if (!is_array($history) || empty($history)) {
+            $history = [];
+            return;
+        }
+
+        $today = date('Y-m-d');
+        $by_date = [];
+
+        foreach ($history as $snap) {
+            if (!is_array($snap) || empty($snap['timestamp'])) continue;
+            $d_str = !empty($snap['date_str']) ? $snap['date_str'] : date('Y-m-d', $snap['timestamp']);
+            if (!isset($by_date[$d_str])) {
+                $by_date[$d_str] = [];
+            }
+            $by_date[$d_str][] = $snap;
+        }
+
+        $purged = [];
+
+        foreach ($by_date as $d_str => $snaps) {
+            usort($snaps, function($a, $b) {
+                return ($b['timestamp'] ?? 0) <=> ($a['timestamp'] ?? 0);
+            });
+
+            if ($d_str === $today) {
+                foreach ($snaps as $s) {
+                    $purged[] = $s;
+                }
+            } else {
+                $purged[] = $snaps[0];
+            }
+        }
+
+        usort($purged, function($a, $b) {
+            return ($b['timestamp'] ?? 0) <=> ($a['timestamp'] ?? 0);
+        });
+
+        $history = array_slice($purged, 0, 60);
     }
 
     public static function render_admin_dark_styles() {
@@ -722,9 +1446,443 @@ class Prontera_Plugin {
             .koux-split-container { display: flex; gap: 24px; flex-wrap: wrap; }
             .koux-controls-column { flex: 1; min-width: 320px; }
             .koux-preview-column { width: 380px; min-width: 300px; position: sticky; top: 32px; align-self: flex-start; }
-            .koux-preview-card { background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 20px; }
-            .koux-preview-badge { display: inline-block; background: rgba(0, 212, 170, 0.15); color: #00d4aa; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 12px; }
+            /* ══════ 💾 BOTÓN FLOTANTE GLOBAL & NOTIFICACIÓN TOAST ══════ */
+            .pn-floating-save-wrap {
+                position: fixed;
+                bottom: 28px;
+                right: 28px;
+                z-index: 999999;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                animation: pnFadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            @keyframes pnFadeInUp {
+                from { opacity: 0; transform: translateY(16px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .pn-floating-save-btn {
+                background: linear-gradient(135deg, #00d4aa 0%, #00a884 100%);
+                color: #05060b !important;
+                font-weight: 800;
+                font-size: 13px;
+                padding: 12px 22px;
+                border-radius: 30px;
+                border: none;
+                cursor: pointer;
+                box-shadow: 0 8px 24px rgba(0, 212, 170, 0.4), 0 2px 6px rgba(0,0,0,0.6);
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+                letter-spacing: 0.02em;
+            }
+            .pn-floating-save-btn:hover {
+                transform: translateY(-3px) scale(1.03);
+                box-shadow: 0 12px 30px rgba(0, 212, 170, 0.55), 0 4px 10px rgba(0,0,0,0.7);
+                background: linear-gradient(135deg, #0bf0c2 0%, #00c49b 100%);
+            }
+            .pn-floating-save-btn:active {
+                transform: translateY(0) scale(0.98);
+            }
+            .pn-floating-save-btn.pn-saving {
+                background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+                color: #ffffff !important;
+                cursor: wait;
+                box-shadow: 0 8px 24px rgba(56, 189, 248, 0.4);
+            }
+            .pn-floating-save-btn.pn-saved {
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: #ffffff !important;
+                box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+            }
+            .pn-save-kbd {
+                background: rgba(0, 0, 0, 0.25);
+                color: inherit;
+                font-size: 10px;
+                font-weight: 700;
+                padding: 2px 6px;
+                border-radius: 6px;
+                margin-left: 4px;
+                border: 1px solid rgba(0, 0, 0, 0.15);
+            }
+
+            /* Toast Notificación Flotante */
+            .pn-toast {
+                position: fixed;
+                bottom: 86px;
+                right: 28px;
+                z-index: 999999;
+                background: rgba(12, 14, 24, 0.96);
+                backdrop-filter: blur(16px);
+                -webkit-backdrop-filter: blur(16px);
+                border: 1px solid #00d4aa;
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(0, 212, 170, 0.3);
+                border-radius: 14px;
+                padding: 14px 18px;
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                max-width: 420px;
+                color: #fff;
+                transform: translateY(20px);
+                opacity: 0;
+                transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+                pointer-events: auto;
+            }
+            .pn-toast.pn-toast--show {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            .pn-toast-icon {
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: rgba(0, 212, 170, 0.15);
+                border: 1px solid #00d4aa;
+                color: #00d4aa;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+                font-weight: 900;
+                flex-shrink: 0;
+            }
+            .pn-toast-title {
+                font-size: 13px;
+                font-weight: 800;
+                color: #fff;
+                margin-bottom: 2px;
+            }
+            .pn-toast-msg {
+                font-size: 11px;
+                color: #94a3b8;
+                line-height: 1.35;
+            }
+            .pn-toast-close {
+                background: transparent;
+                border: none;
+                color: #64748b;
+                font-size: 18px;
+                cursor: pointer;
+                padding: 0 4px;
+                line-height: 1;
+                transition: color 0.2s;
+            }
+            .pn-toast-close:hover {
+                color: #fff;
+            }
+            .pn-toast.pn-toast--error {
+                border-color: #ef4444;
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(239, 68, 68, 0.3);
+            }
+            .pn-toast.pn-toast--error .pn-toast-icon {
+                background: rgba(239, 68, 68, 0.15);
+                border-color: #ef4444;
+                color: #ef4444;
+            }
         </style>
+        <script>
+        window.selectVCard = function(cardEl, ev) {
+            if (!cardEl) return;
+            var radio = cardEl.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+                var grid = cardEl.closest('.cb-vgrid') || cardEl.parentElement;
+                if (grid) {
+                    grid.querySelectorAll('.cb-vcard').forEach(function(c) { c.classList.remove('active'); });
+                }
+                cardEl.classList.add('active');
+                if (typeof updateCBPreview === 'function') updateCBPreview();
+                if (typeof updateNosotrosLivePreview === 'function') updateNosotrosLivePreview();
+                if (typeof updateNosotrosPreview === 'function') updateNosotrosPreview();
+                try {
+                    radio.dispatchEvent(new Event('change', { bubbles: true }));
+                } catch(err){}
+                return;
+            }
+            var chk = cardEl.querySelector('input[type="checkbox"]');
+            if (chk) {
+                if (cardEl.tagName !== 'LABEL') {
+                    chk.checked = !chk.checked;
+                }
+                setTimeout(function() {
+                    if (chk.checked) {
+                        cardEl.classList.add('active');
+                    } else {
+                        cardEl.classList.remove('active');
+                    }
+                    var badge = cardEl.querySelector('.cb-vcard-badge');
+                    if (badge) {
+                        badge.textContent = chk.checked ? '✓ Activo' : '+ Elegir';
+                    }
+                    if (typeof updateCBPreview === 'function') updateCBPreview();
+                    if (typeof updateNosotrosPreview === 'function') updateNosotrosPreview();
+                }, 10);
+                return;
+            }
+        };
+
+        document.addEventListener('change', function(e) {
+            if (!e.target) return;
+            if (e.target.matches('.cb-vcard input[type="checkbox"]')) {
+                var card = e.target.closest('.cb-vcard');
+                if (card) {
+                    if (e.target.checked) {
+                        card.classList.add('active');
+                    } else {
+                        card.classList.remove('active');
+                    }
+                    var badge = card.querySelector('.cb-vcard-badge');
+                    if (badge) {
+                        badge.textContent = e.target.checked ? '✓ Activo' : '+ Elegir';
+                    }
+                }
+            } else if (e.target.matches('.cb-vcard input[type="radio"]')) {
+                var card = e.target.closest('.cb-vcard');
+                if (card) {
+                    var grid = card.closest('.cb-vgrid') || card.parentElement;
+                    if (grid) {
+                        grid.querySelectorAll('.cb-vcard').forEach(function(c) { c.classList.remove('active'); });
+                    }
+                    card.classList.add('active');
+                }
+            }
+        });
+
+        // ══════ 💾 TRACKING DE CAMBIOS & FORMATEO DE HORA ESPAÑOL ══════
+        var pronteraModifiedFeatures = new Set();
+
+        function getFieldFriendlyName(el) {
+            if (!el) return '';
+            var label = el.closest('label')?.innerText?.trim() ||
+                        el.closest('.cb-admin-field')?.querySelector('label')?.innerText?.trim() ||
+                        el.closest('.cb-vcard')?.querySelector('.cb-vcard-title')?.innerText?.trim() ||
+                        el.closest('tr')?.querySelector('th label')?.innerText?.trim() ||
+                        el.closest('.cb-admin-section')?.querySelector('h3, h4, h5')?.innerText?.trim();
+            if (label) {
+                label = label.replace(/^[\p{Emoji}\s\d\.\-—]+/u, '').trim();
+                if (label.length > 28) label = label.substring(0, 26) + '...';
+                return label;
+            }
+            var name = el.getAttribute('name') || '';
+            name = name.replace(/.*\[([^\]]+)\]$/, '$1').replace('catalogo_beta_', '').replace(/_/g, ' ');
+            return name ? name.charAt(0).toUpperCase() + name.slice(1) : '';
+        }
+
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.closest('.koux-dashboard-content')) {
+                var name = getFieldFriendlyName(e.target);
+                if (name) pronteraModifiedFeatures.add(name);
+            }
+        });
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.closest('.koux-dashboard-content')) {
+                var name = getFieldFriendlyName(e.target);
+                if (name) pronteraModifiedFeatures.add(name);
+            }
+        });
+
+        function formatPronteraSpanishTime(date) {
+            var hours = date.getHours();
+            var minutes = String(date.getMinutes()).padStart(2, '0');
+            var seconds = String(date.getSeconds()).padStart(2, '0');
+            var ampm = hours >= 12 ? 'p. m.' : 'a. m.';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            var strHours = String(hours).padStart(2, '0');
+            return strHours + ':' + minutes + ':' + seconds + ' ' + ampm;
+        }
+
+        // ══════ 💾 GUARDADO ASÍNCRONO AJAX GLOBAL SIN RECARGA ══════
+        window.pronteraGlobalAjaxSave = function(e) {
+            if (e && e.preventDefault) e.preventDefault();
+
+            var activeForm = document.querySelector('#cb-admin-form') ||
+                             document.querySelector('#prontera-nosotros-form') ||
+                             document.querySelector('#px-admin-form') ||
+                             document.querySelector('#v-admin-form') ||
+                             document.querySelector('#theme-wizard-form') ||
+                             document.querySelector('.koux-dashboard-content form[action="options.php"]') ||
+                             document.querySelector('.koux-dashboard-content form');
+
+            if (!activeForm) {
+                showPronteraToast('No se encontró formulario de configuración en esta pestaña.', 'error');
+                return;
+            }
+
+            var btn = document.getElementById('prontera-global-save-btn');
+            if (btn) {
+                btn.classList.remove('pn-saved');
+                btn.classList.add('pn-saving');
+                btn.disabled = true;
+                var icon = btn.querySelector('.pn-save-icon');
+                var spin = btn.querySelector('.pn-save-spinner');
+                var text = btn.querySelector('.pn-save-text');
+                if (icon) icon.style.display = 'none';
+                if (spin) spin.style.display = 'inline';
+                if (text) text.textContent = 'Guardando...';
+            }
+
+            if (typeof prepareAdminSubmit === 'function') {
+                try { prepareAdminSubmit(); } catch(err) {}
+            }
+
+            var formData = new FormData(activeForm);
+            var actionUrl = activeForm.getAttribute('action') || 'options.php';
+
+            fetch(actionUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(function(res) {
+                if (btn) {
+                    btn.classList.remove('pn-saving');
+                    btn.classList.add('pn-saved');
+                    btn.disabled = false;
+                    var icon = btn.querySelector('.pn-save-icon');
+                    var spin = btn.querySelector('.pn-save-spinner');
+                    var text = btn.querySelector('.pn-save-text');
+                    if (spin) spin.style.display = 'none';
+                    if (icon) {
+                        icon.style.display = 'inline';
+                        icon.textContent = '✓';
+                    }
+                    if (text) text.textContent = '¡Guardado!';
+
+                    setTimeout(function() {
+                        btn.classList.remove('pn-saved');
+                        if (icon) icon.textContent = '💾';
+                        if (text) text.textContent = 'Guardar Cambios';
+                    }, 2500);
+                }
+
+                var now = new Date();
+                var timeStr = formatPronteraSpanishTime(now);
+                var message = '';
+
+                if (pronteraModifiedFeatures.size > 0) {
+                    var items = Array.from(pronteraModifiedFeatures);
+                    var previewItems = items.slice(0, 3).join(', ');
+                    if (items.length > 3) previewItems += ' y ' + (items.length - 3) + ' más';
+                    message = 'Se guardaron los cambios en: ' + previewItems + ' (' + timeStr + ').';
+                    pronteraModifiedFeatures.clear();
+                } else {
+                    message = 'Todos los cambios fueron guardados y confirmados con éxito (' + timeStr + ').';
+                }
+
+                showPronteraToast(message, 'success', '¡Cambios Guardados Exitosamente!');
+            })
+            .catch(function(err) {
+                if (btn) {
+                    btn.classList.remove('pn-saving');
+                    btn.disabled = false;
+                    var icon = btn.querySelector('.pn-save-icon');
+                    var spin = btn.querySelector('.pn-save-spinner');
+                    var text = btn.querySelector('.pn-save-text');
+                    if (spin) spin.style.display = 'none';
+                    if (icon) {
+                        icon.style.display = 'inline';
+                        icon.textContent = '⚠️';
+                    }
+                    if (text) text.textContent = 'Reintentar';
+                }
+                showPronteraToast('Ocurrió un error al guardar: ' + (err.message || 'Error de red'), 'error');
+            });
+        };
+
+        var pronteraToastTimeout;
+        window.showPronteraToast = function(msg, type, title) {
+            type = type || 'success';
+            var toast = document.getElementById('prontera-floating-toast');
+            if (!toast) return;
+
+            clearTimeout(pronteraToastTimeout);
+            toast.className = 'pn-toast ' + (type === 'error' ? 'pn-toast--error' : 'pn-toast--success');
+            var iconEl = toast.querySelector('.pn-toast-icon');
+            var titleEl = toast.querySelector('.pn-toast-title');
+            var msgEl = toast.querySelector('.pn-toast-msg');
+
+            if (iconEl) iconEl.textContent = (type === 'error' ? '⚠️' : '✓');
+            if (titleEl) titleEl.textContent = title || (type === 'error' ? 'Error al guardar' : '¡Cambios Guardados Exitosamente!');
+            if (msgEl) msgEl.textContent = msg;
+
+            toast.style.display = 'flex';
+            setTimeout(function() {
+                toast.classList.add('pn-toast--show');
+            }, 10);
+
+            pronteraToastTimeout = setTimeout(function() {
+                closePronteraToast();
+            }, 4800);
+        };
+
+        window.closePronteraToast = function() {
+            var toast = document.getElementById('prontera-floating-toast');
+            if (!toast) return;
+            toast.classList.remove('pn-toast--show');
+            setTimeout(function() {
+                toast.style.display = 'none';
+            }, 350);
+        };
+
+        window.pronteraPurgeGlobalCache = function(btn) {
+            if (!btn) btn = document.getElementById('pn-purge-cache-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>⏳</span> Purgando...';
+            }
+            var formData = new FormData();
+            formData.append('action', 'prontera_purge_cache');
+            formData.append('nonce', '<?php echo esc_js(wp_create_nonce('prontera_purge_cache_nonce')); ?>');
+
+            fetch('<?php echo esc_url(admin_url('admin-ajax.php')); ?>', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>✓</span> ¡Caché Purgada!';
+                    setTimeout(function() {
+                        btn.innerHTML = '<span>🧹</span> Purgar Caché Global';
+                    }, 3000);
+                }
+                showPronteraToast('Caché global purgada exitosamente en LiteSpeed & Hostinger CDN. Los visitantes verán la tienda actualizada.', 'success', '¡Caché Purgada!');
+            })
+            .catch(function(err) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>🧹</span> Purgar Caché Global';
+                }
+                showPronteraToast('Error al conectar para purgar la caché.', 'error');
+            });
+        };
+
+        // Atajo de teclado: Ctrl+S / Cmd+S
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                pronteraGlobalAjaxSave();
+            }
+        });
+
+        // Interceptar envío de cualquier formulario en .koux-dashboard-content
+        document.addEventListener('submit', function(e) {
+            if (e.target && e.target.closest('.koux-dashboard-content')) {
+                var action = e.target.getAttribute('action') || '';
+                if (action.includes('options.php')) {
+                    e.preventDefault();
+                    pronteraGlobalAjaxSave(e);
+                }
+            }
+        });
+        </script>
         <?php
     }
 
@@ -851,8 +2009,6 @@ class Prontera_Plugin {
                                 </tbody>
                             </table>
                         <?php endif; ?>
-
-                        <?php submit_button('Guardar Tablas de Talles'); ?>
                     </form>
                 </div>
             </div>
@@ -1136,8 +2292,6 @@ class Prontera_Plugin {
                                 </td>
                             </tr>
                         </table>
-
-                        <?php submit_button('Guardar Estilos de Precios'); ?>
                     </form>
                 </div>
             </div>

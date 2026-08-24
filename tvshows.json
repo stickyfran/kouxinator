@@ -1,0 +1,119 @@
+{
+  "id": "tvshows",
+  "title": "TV Shows & Series",
+  "slider_height": "100vh",
+  "container_width": "full",
+  "content_position": "centered",
+  "behind_header": true,
+  "text_align": "left",
+  "content_align_h": "left",
+  "show_cta_button": true,
+  "cta_align": "inherit",
+  "cta_open_mode": "modal",
+  "title_color": "#ffffff",
+  "show_counter": true,
+  "show_next_arrow": true,
+  "bg_overlay_opacity": 35,
+  "title_font": "Averia Serif Libre, serif",
+  "title_size": "48px",
+  "label_font": "Montserrat, sans-serif",
+  "label_size": "12px",
+  "cta_style": "solid",
+  "cta_bg": "#00d4aa",
+  "cta_color": "#0b0c18",
+  "cta_hover_bg": "#ffffff",
+  "cta_hover_color": "#0b0c18",
+  "cta_radius": "30px",
+  "slides": [
+    {
+      "id": 1,
+      "active": true,
+      "label": "MTV",
+      "title": "Challenge 41: Vets and New Threats",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/vetsthreatsbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/Vetsthreats.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 2,
+      "active": true,
+      "label": "MTV",
+      "title": "All Stars Rivals",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstarsrivalsbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/The-Challenge-All-Stars-Rivals-%E2%80%93-Trailer-MTVs-The-Challenge-720p-h264-1.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 3,
+      "active": true,
+      "label": "Beast Games",
+      "title": "Fight to win a private island",
+      "info": "Conklin & Douglas-Walker - 2024 / 2025",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/Isla.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/CompletoIsla.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 4,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge (USA)",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/challenge40.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/Thechg40.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 5,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge War of Worlds 2",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warof2bg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warof2.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 6,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge War of Worlds",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warofbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warofworldstrailer.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 7,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge Ride or Die",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/rideordiesbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/rideordies.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 8,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge  All Stars",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstarsbg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstars.mp4",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 9,
+      "active": true,
+      "label": "MTV",
+      "title": "The Challenge 35 Super",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/super35bg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/chsuper35.mp4",
+      "button_text": "Ver Completo"
+    }
+  ]
+}

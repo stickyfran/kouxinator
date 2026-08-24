@@ -1,0 +1,215 @@
+{
+    "films": [
+        {
+            "label": "SALADO CINE",
+            "title": "La noche de 12 años",
+            "info": "2018 - ALVARO BRECHNER",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Filmelier-MX-La-noche-de-12-anos-Trailer-HD.webm"
+        },
+        {
+            "label": "U FILMS",
+            "title": "9",
+            "info": "2020 - M. BARRENECHEA - N. BRANCA",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm"
+        },
+        {
+            "label": "SALADO CINE",
+            "title": "Mr. Kaplan",
+            "info": "2014 - ALVARO BRECHNER",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/mrkaplanbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/Festival_de_Huelva_Cine_Iberoamericano_MR_KAPLAN_Trailer_Oficial.webm"
+        },
+        {
+            "label": "Leica",
+            "title": "100 años",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/4.-LEICA_100_anos__Short_film.webm"
+        },
+        {
+            "label": "Amazon Prime",
+            "title": "El Presidente",
+            "info": "2020 - A. BO - D. REZENDE -  A. BRECHNER - D. THOMAS",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/presidentebg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/elpresidentetrailer.mp4"
+        },
+        {
+            "label": "LA POBLADORA CINE",
+            "title": "CHICO VENTANA TAMBIEN QUISIERA TENER UN SUBMARINO",
+            "info": "2020 - M. BARRENECHEA - N. BRANCA",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/chicoventana.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/chico_ventana_-_official_trailer-1080p.webm"
+        },
+        {
+            "label": "PELICANO CINE",
+            "title": "No llores por mi Inglaterra",
+            "info": "2018 - NESTOR MONTALBANO",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/films/Proyecto-sin-titulo.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductornarra/2.-NO-LLORES-POR-MI-INGLATERRA-Trailer-oficial.webm"
+        }
+    ],
+    "tvshows": [
+        {
+            "label": "MTV",
+            "title": "Challenge 41: Vets and New Threats",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/vetsthreatsbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/Vetsthreats.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "All Stars Rivals",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstarsrivalsbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/The-Challenge-All-Stars-Rivals-%E2%80%93-Trailer-MTVs-The-Challenge-720p-h264-1.mp4"
+        },
+        {
+            "label": "Beast Games",
+            "title": "Fight to win a private island",
+            "info": "Conklin & Douglas-Walker - 2024 / 2025",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/Isla.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/04/CompletoIsla.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge (USA)",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/challenge40.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/Thechg40.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge War of Worlds 2",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warof2bg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warof2.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge War of Worlds",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warofbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/warofworldstrailer.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge Ride or Die",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/rideordiesbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/rideordies.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge  All Stars",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstarsbg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/allstars.mp4"
+        },
+        {
+            "label": "MTV",
+            "title": "The Challenge 35 Super",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/super35bg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/chsuper35.mp4"
+        }
+    ],
+    "commercials": [
+        {
+            "label": "Kijiji",
+            "title": "Motive",
+            "info": "2023 - DAVID QUINN",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/kijiji_-_service_station_dir_david_quinn-Original.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/kijiji_-_service_station_dir_david_quinn-Original.webm"
+        },
+        {
+            "label": "PINACOTECA DE SAN PABLO",
+            "title": "Mulheres radicais",
+            "info": "2018 - VELLAS",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/films/mulheres.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/pinacoteca_mulheres_radicais-720p.webm"
+        },
+        {
+            "label": "Nestle",
+            "title": "Nescafé Cappuccino",
+            "info": "2019 - VICKY TORRES",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/372630436.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/372630436.webm"
+        },
+        {
+            "label": "GERME",
+            "title": "Renuncio",
+            "info": "2021 - NACHO ALVAREZ",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/renunciobg.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/renunciobg.webm"
+        },
+        {
+            "label": "Leica",
+            "title": "100 años",
+            "info": "2018 - TINO & JONES",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/4.-LEICA_100_anos__Short_film.webm"
+        },
+        {
+            "label": "TAM",
+            "title": "Encuentro",
+            "info": "2022 - FELIPE MANSUR",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/TAM.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/TAM._Advertising.webm"
+        },
+        {
+            "label": "Tinder",
+            "title": "Gym",
+            "info": "2023 - SANTIAGO ELIAS",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/GymRecortado.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Tinder_Gym__Advertising-vimeo-821783332-hls-google_mediacdn_sep-5089dash-google_mediacdn_sep-audio-50eb2429.webm"
+        },
+        {
+            "label": "Visa",
+            "title": "Everywhere",
+            "info": "2018 - Tino & Jones",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Visa._Advertising-vimeo-205121708-hls-google_mediacdn-814.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Visa._Advertising-vimeo-205121708-hls-google_mediacdn-814.webm"
+        },
+        {
+            "label": "Netflix",
+            "title": "Vida continua",
+            "info": "2022 - FELIPE MANSUR",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/NETFLIX._Advertising-Trim.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/NETFLIX._Advertising.webm"
+        },
+        {
+            "label": "Corona",
+            "title": "Corona Fresca",
+            "info": "2018 - SANTIAGO ELIAS",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Corona-Fresca_china-Trim.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Corona-Fresca_china-Trim.webm"
+        },
+        {
+            "label": "Celebrity Cruises",
+            "title": "Sail Beyond",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/cruises.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/CEL_Always-Included_30_.webm"
+        }
+    ],
+    "others": [
+        {
+            "label": "Teatro Solis",
+            "title": "Don Giovanni",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/others/Don-Giovanni-Credito_Difusion-Teatro-Solis-Santiago-Bouzas_T7A0759-scaled-1.webp",
+            "gallery": [
+                "https://dcalcagno.com/wp-content/uploads/revslider/others/Don-Giovanni-Credito_Difusion-Teatro-Solis-Santiago-Bouzas_T7A0759-scaled-1.webp"
+            ]
+        },
+        {
+            "label": "None",
+            "title": "Ghierra Intendente",
+            "info": "",
+            "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/others/Ghierra.webm",
+            "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductortv/GhierraLow.webm"
+        }
+    ]
+}

@@ -67,3 +67,41 @@ Actualizá la función JS `updateCBPreview()` en `class-catalogo-beta.php` para 
 * **Color principal de marca/acento:** `#c9a84c` (Dorado Koux).
 * **Fondos del Admin:** `#161626` (Sección), `#0c0c18` (Tarjeta), `#0b0b14` (Inputs).
 * **Feedback Inmediato:** Todo cambio debe ser instantáneo sin necesidad de guardar o recargar la página para previsualizar.
+
+---
+
+## 🧭 Arquitectura de Navegación SPA y Posicionamiento Relativo
+
+### 1. Modelo de Secuencia Unificada (`getNavigationSequence`)
+La SPA calcula una lista ordenada de vistas combinando:
+1. **Píldoras de Categorías y Páginas Personalizadas (`.cb-cat-pill`)**: Ordenadas por su atributo `data-order` (configurado en el Administrador de Categorías de Prontera).
+2. **Vista de Portada / Inicio (`INDEX_ORDER` & `INDEX_LABEL`)**: Se posiciona de forma relativa entre las categorías de acuerdo al número de orden configurado en el admin (`prontera_spa_options[catalogo_beta_category_config][index][order]`), independientemente de si la píldora física está visible u oculta en el header.
+
+#### Ejemplo de Secuencia Relativa:
+* Categorías: `Servicios` (Orden 55), `Expuesto` (Orden 90), `Partners` (Orden 91).
+* Si `Inicio` tiene `Orden = 0`: Secuencia = `[ Inicio, Servicios, Expuesto, Partners ]`.
+* Si `Inicio` tiene `Orden = 60`: Secuencia = `[ Servicios, Inicio, Expuesto, Partners ]`.
+* Si `Inicio` tiene `Orden = 100`: Secuencia = `[ Servicios, Expuesto, Partners, Inicio ]`.
+
+---
+
+### 2. Máquina de Estados y Ciclo de Vida
+La navegación soporta transiciones fluidas entre:
+1. **Portada / Canvas Nativo de Inicio (`#cb-home-canvas`)**: Se activa con `openNativeHome()` o `openSideIndex()`.
+2. **Categorías de Productos WooCommerce**: Se cargan dinámicamente mediante AJAX con `switchCategory()`.
+3. **Páginas Embebidas en Iframes (`#cb-side-page`)**: Se cargan mediante `openSidePage(url)` usando normalización estricta de URLs.
+4. **Vistas Laterales Secundarias**: Carrito (`#cb-side-cart`), Checkout (`#cb-checkout-view`), Vista Rápida de Producto (`#cb-product-view`).
+
+---
+
+### 3. Botones Flotantes de Swipe Lateral (`#cb-edge-prev` & `#cb-edge-next`)
+* **Cálculo de Etiquetas:** Las etiquetas de los botones se calculan en tiempo real usando `updateEdgeArrows()`.
+* **Navegación Circular:** Llegar al último elemento y avanzar transiciona al Carrito (si está habilitado) o realiza un loop hacia el primer elemento de la secuencia.
+* **Delegación de Eventos en Iframes:** Los iframes integrados (`class-prontera-videacao.php`, `class-prontera-nosotros.php`) delegan los gestos de swipe horizontal directamente a los botones `#cb-edge-next` y `#cb-edge-prev` del contenedor padre (`window.parent`), garantizando paridad total sin duplicar lógica de enrutamiento.
+
+---
+
+### 4. Reglas Críticas para Evitar Regresiones
+1. **Normalización de URLs:** Nunca uses `.includes()` para comparar URLs de páginas; usa siempre el parser de URLs normalizado (comparando `pathname` y `search` de forma exacta) para evitar conflictos entre subpáginas y parámetros (ej. `?id=bodas`).
+2. **Limpieza de Estados:** Antes de activar una nueva pestaña o vista, limpia explícitamente cualquier estado previo (`logoEl.classList.remove('active')`, `closeNativeHome()`, `pills.forEach(p => p.classList.remove('active'))`).
+3. **Linter Sintáctico:** Ejecuta siempre validación de sintaxis JS (`node -e ...`) y balance de tags PHP antes de cada despliegue.

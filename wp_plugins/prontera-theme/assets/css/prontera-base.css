@@ -52,7 +52,7 @@ html.admin-bar #cb-app { padding-top: 32px; }
     gap: var(--cb-header-gap-mb, 8px);
     z-index: 100000;
     position: relative;
-    transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, height 0.35s ease;
+    transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
 }
 
 /* Desktop header */
@@ -111,7 +111,7 @@ html.admin-bar #cb-app { padding-top: 32px; }
     white-space: nowrap;
     flex-shrink: 0;
     padding: 0 4px;
-    transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.35s ease;
 }
 #cb-logo a {
     color: inherit;
@@ -186,7 +186,7 @@ html.admin-bar #cb-app { padding-top: 32px; }
     font-weight: 500;
     background: transparent;
     cursor: pointer;
-    transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
     letter-spacing: 0.02em;
     display: inline-flex;
     align-items: center;

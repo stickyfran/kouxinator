@@ -19,6 +19,7 @@
 }
 
 .cb-woo-container {
+    min-height: calc(100vh - var(--cb-header-h, 52px));
     min-height: calc(100dvh - var(--cb-header-h, 52px));
     padding: 2rem 1rem;
 }
@@ -29,11 +30,13 @@
 }
 
 /* ─── WooCommerce Tables ─────────────────────────────────────── */
+.woocommerce table.shop_table_responsive,
 .woocommerce table.shop_table {
     background: var(--cb-card-bg, #141414);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: var(--cb-radius, 10px);
-    overflow: hidden;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     color: var(--cb-text, #fff);
 }
 .woocommerce table.shop_table th {

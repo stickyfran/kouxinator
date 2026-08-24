@@ -1,0 +1,139 @@
+{
+  "id": "commercials",
+  "title": "Commercials & Ads",
+  "slider_height": "100vh",
+  "container_width": "full",
+  "content_position": "centered",
+  "behind_header": true,
+  "text_align": "left",
+  "content_align_h": "left",
+  "show_cta_button": true,
+  "cta_align": "inherit",
+  "cta_open_mode": "modal",
+  "title_color": "#ffffff",
+  "show_counter": true,
+  "show_next_arrow": true,
+  "bg_overlay_opacity": 35,
+  "title_font": "Averia Serif Libre, serif",
+  "title_size": "48px",
+  "label_font": "Montserrat, sans-serif",
+  "label_size": "12px",
+  "cta_style": "solid",
+  "cta_bg": "#00d4aa",
+  "cta_color": "#0b0c18",
+  "cta_hover_bg": "#ffffff",
+  "cta_hover_color": "#0b0c18",
+  "cta_radius": "30px",
+  "slides": [
+    {
+      "id": 1,
+      "active": true,
+      "label": "Kijiji",
+      "title": "Motive",
+      "info": "2023 - DAVID QUINN",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/kijiji_-_service_station_dir_david_quinn-Original.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/kijiji_-_service_station_dir_david_quinn-Original.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 2,
+      "active": true,
+      "label": "PINACOTECA DE SAN PABLO",
+      "title": "Mulheres radicais",
+      "info": "2018 - VELLAS",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/films/mulheres.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/pinacoteca_mulheres_radicais-720p.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 3,
+      "active": true,
+      "label": "Nestle",
+      "title": "Nescafé Cappuccino",
+      "info": "2019 - VICKY TORRES",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/372630436.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/372630436.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 4,
+      "active": true,
+      "label": "GERME",
+      "title": "Renuncio",
+      "info": "2021 - NACHO ALVAREZ",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/renunciobg.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/renunciobg.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 5,
+      "active": true,
+      "label": "Leica",
+      "title": "100 años",
+      "info": "2018 - TINO & JONES",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/4.-LEICA_100_anos__Short_film.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 6,
+      "active": true,
+      "label": "TAM",
+      "title": "Encuentro",
+      "info": "2022 - FELIPE MANSUR",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/TAM.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/TAM._Advertising.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 7,
+      "active": true,
+      "label": "Tinder",
+      "title": "Gym",
+      "info": "2023 - SANTIAGO ELIAS",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/GymRecortado.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Tinder_Gym__Advertising-vimeo-821783332-hls-google_mediacdn_sep-5089dash-google_mediacdn_sep-audio-50eb2429.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 8,
+      "active": true,
+      "label": "Visa",
+      "title": "Everywhere",
+      "info": "2018 - Tino & Jones",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Visa._Advertising-vimeo-205121708-hls-google_mediacdn-814.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Visa._Advertising-vimeo-205121708-hls-google_mediacdn-814.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 9,
+      "active": true,
+      "label": "Netflix",
+      "title": "Vida continua",
+      "info": "2022 - FELIPE MANSUR",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/commercials/NETFLIX._Advertising-Trim.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/NETFLIX._Advertising.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 10,
+      "active": true,
+      "label": "Corona",
+      "title": "Corona Fresca",
+      "info": "2018 - SANTIAGO ELIAS",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Corona-Fresca_china-Trim.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/Corona-Fresca_china-Trim.webm",
+      "button_text": "Ver Completo"
+    },
+    {
+      "id": 11,
+      "active": true,
+      "label": "Celebrity Cruises",
+      "title": "Sail Beyond",
+      "info": "",
+      "bgVideo": "https://dcalcagno.com/wp-content/uploads/2025/12/cruises.webm",
+      "fullVideo": "https://dcalcagno.com/wp-content/uploads/revslider/reproductorcom/CEL_Always-Included_30_.webm",
+      "button_text": "Ver Completo"
+    }
+  ]
+}

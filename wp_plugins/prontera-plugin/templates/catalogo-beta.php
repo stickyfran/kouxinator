@@ -16,6 +16,10 @@
 
 if (!defined('ABSPATH')) { exit; }
 
+if (!headers_sent()) {
+    header('X-LiteSpeed-Purge: *');
+}
+
 // ─── Datos de configuración ───────────────────────────────────────────────────
 $cb_opts    = Koux_Catalogo_Beta::get_options();
 $plugin_opts = get_option('koux_wc_sync_options', []);
@@ -67,7 +71,7 @@ $price_merge_delay = intval($cb_opts['catalogo_beta_price_merge_delay'] ?? 600);
 $price_unmerge_to  = intval($cb_opts['catalogo_beta_price_unmerge_timeout'] ?? 20000);
 $price_fold_dir  = $cb_opts['catalogo_beta_price_fold_direction'] ?? 'unmerged_to_merged';
 $edge_collapse_to  = intval($cb_opts['catalogo_beta_edge_collapse_timeout'] ?? 2500);
-$title_overlay     = !empty($cb_opts['catalogo_beta_title_overlay_anim']) || ($text_anim === 'title_overlay');
+$title_overlay     = ($text_anim === 'title_overlay');
 $title_anim_dur    = floatval($cb_opts['catalogo_beta_title_anim_duration'] ?? 1.2);
 $dt_font_scale     = intval($cb_opts['catalogo_beta_desktop_font_scale'] ?? 40);
 
@@ -83,10 +87,50 @@ $hover_effect      = $cb_opts['catalogo_beta_hover_effect'] ?? 'none';
 
 $intro_mode_dt     = $cb_opts['catalogo_beta_intro_mode_desktop'] ?? 'slide_down';
 $intro_mode_mb     = $cb_opts['catalogo_beta_intro_mode_mobile']  ?? 'slide_down';
-$logo_merge        = !isset($cb_opts['catalogo_beta_logo_merge']) || !empty($cb_opts['catalogo_beta_logo_merge']);
+
+// --- CONFIGURACIÓN DE LOGOS DUAL (DESKTOP & MÓVIL / DESPLEGADO & PLEGADO) ---
+$logo_dt_type        = $cb_opts['catalogo_beta_logo_desktop_type'] ?? 'image_only';
+$logo_dt_img_url     = !empty($cb_opts['catalogo_beta_logo_desktop_img_url']) ? $cb_opts['catalogo_beta_logo_desktop_img_url'] : ($cb_opts['catalogo_beta_logo_img_url'] ?? '');
+$logo_dt_text        = $cb_opts['catalogo_beta_logo_desktop_text'] ?? '';
+$logo_dt_tagline     = $cb_opts['catalogo_beta_logo_desktop_tagline'] ?? 'ARGENTINA';
+$logo_dt_size        = intval($cb_opts['catalogo_beta_logo_desktop_size'] ?? 44);
+
+$logo_dt_merge       = !isset($cb_opts['catalogo_beta_logo_desktop_merge']) || !empty($cb_opts['catalogo_beta_logo_desktop_merge']);
+$logo_dt_col_type    = $cb_opts['catalogo_beta_logo_desktop_collapsed_type'] ?? 'image_only';
+$logo_dt_col_img_url = !empty($cb_opts['catalogo_beta_logo_desktop_collapsed_img_url']) ? $cb_opts['catalogo_beta_logo_desktop_collapsed_img_url'] : (!empty($cb_opts['catalogo_beta_logo_icon_url']) ? $cb_opts['catalogo_beta_logo_icon_url'] : 'https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png');
+$logo_dt_col_text    = $cb_opts['catalogo_beta_logo_desktop_collapsed_text'] ?? '';
+$logo_dt_col_size    = intval($cb_opts['catalogo_beta_logo_desktop_collapsed_size'] ?? 36);
+
+$logo_mb_type        = $cb_opts['catalogo_beta_logo_mobile_type'] ?? 'image_only';
+$logo_mb_img_url     = !empty($cb_opts['catalogo_beta_logo_mobile_img_url']) ? $cb_opts['catalogo_beta_logo_mobile_img_url'] : (!empty($cb_opts['catalogo_beta_logo_img_url']) ? $cb_opts['catalogo_beta_logo_img_url'] : 'https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png');
+$logo_mb_text        = $cb_opts['catalogo_beta_logo_mobile_text'] ?? '';
+$logo_mb_tagline     = $cb_opts['catalogo_beta_logo_mobile_tagline'] ?? 'ARGENTINA';
+$logo_mb_size        = intval($cb_opts['catalogo_beta_logo_mobile_size'] ?? 36);
+
+$logo_mb_merge       = !isset($cb_opts['catalogo_beta_logo_mobile_merge']) || !empty($cb_opts['catalogo_beta_logo_mobile_merge']);
 $logo_mb_autocollapse = !isset($cb_opts['catalogo_beta_logo_mobile_autocollapse']) || !empty($cb_opts['catalogo_beta_logo_mobile_autocollapse']);
 $logo_mb_col_delay    = intval($cb_opts['catalogo_beta_logo_mobile_collapse_delay'] ?? 3000);
 $logo_mb_perm_collapse = !isset($cb_opts['catalogo_beta_logo_mobile_permanent_collapse']) || !empty($cb_opts['catalogo_beta_logo_mobile_permanent_collapse']);
+$logo_mb_col_type    = $cb_opts['catalogo_beta_logo_mobile_collapsed_type'] ?? 'image_only';
+$logo_mb_col_img_url = !empty($cb_opts['catalogo_beta_logo_mobile_collapsed_img_url']) ? $cb_opts['catalogo_beta_logo_mobile_collapsed_img_url'] : (!empty($cb_opts['catalogo_beta_logo_icon_url']) ? $cb_opts['catalogo_beta_logo_icon_url'] : 'https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png');
+$logo_mb_col_text    = $cb_opts['catalogo_beta_logo_mobile_collapsed_text'] ?? '';
+$logo_mb_col_size    = intval($cb_opts['catalogo_beta_logo_mobile_collapsed_size'] ?? 30);
+
+$logo_merge        = $logo_dt_merge || $logo_mb_merge;
+$logo_type         = $cb_opts['catalogo_beta_logo_type'] ?? 'text_morph_icon';
+$logo_fold_eff     = $cb_opts['catalogo_beta_logo_fold_effect'] ?? 'fade_shrink';
+$logo_interact_m   = $cb_opts['catalogo_beta_logo_interaction_mode'] ?? 'scroll_auto';
+$logo_img_url      = $logo_dt_img_url;
+$logo_icon_url     = $logo_mb_col_img_url;
+$logo_tagline      = $logo_dt_tagline;
+$logo_tagline_align = $cb_opts['catalogo_beta_logo_tagline_align'] ?? 'left';
+$logo_tagline_color = $cb_opts['catalogo_beta_logo_tagline_color'] ?? '';
+
+$logo_glow_enabled   = !empty($cb_opts['catalogo_beta_logo_glow_enabled']);
+$logo_glow_hover     = !empty($cb_opts['catalogo_beta_logo_glow_hover']);
+$logo_glow_active    = !empty($cb_opts['catalogo_beta_logo_glow_active']);
+$logo_glow_color     = $cb_opts['catalogo_beta_logo_glow_color'] ?? '#c9a84c';
+$logo_glow_intensity = $cb_opts['catalogo_beta_logo_glow_intensity'] ?? 'medium';
 
 $footer_enabled  = !isset($cb_opts['catalogo_beta_footer_enabled']) || !empty($cb_opts['catalogo_beta_footer_enabled']);
 $footer_copy     = $cb_opts['catalogo_beta_footer_copyright'] ?? ('© ' . date('Y') . ' KOUX. Todos los derechos reservados.');
@@ -133,7 +177,21 @@ $hdr_btn_active_eff = isset($cb_opts['catalogo_beta_header_btn_active_effects'])
 if ($hdr_btn_underline && !in_array('underline', $hdr_btn_active_eff, true)) {
     $hdr_btn_active_eff[] = 'underline';
 }
+$hover_zoom_scale       = floatval($cb_opts['catalogo_beta_hover_zoom_scale'] ?? 1.08);
+$hover_glow_size        = intval($cb_opts['catalogo_beta_hover_glow_size'] ?? 16);
+$hover_lift_offset      = intval($cb_opts['catalogo_beta_hover_lift_offset'] ?? 3);
+$hover_spacing_val      = floatval($cb_opts['catalogo_beta_hover_spacing_val'] ?? 0.12);
+$hover_brightness_val   = floatval($cb_opts['catalogo_beta_hover_brightness_val'] ?? 1.30);
+$hover_underline_thick  = intval($cb_opts['catalogo_beta_hover_underline_thick'] ?? 2);
+$hover_tilt_angle       = intval($cb_opts['catalogo_beta_hover_tilt_angle'] ?? 10);
+
+$active_zoom_scale      = floatval($cb_opts['catalogo_beta_active_zoom_scale'] ?? 1.06);
+$active_glow_size       = intval($cb_opts['catalogo_beta_active_glow_size'] ?? 18);
+$active_underline_thick = intval($cb_opts['catalogo_beta_active_underline_thick'] ?? 2);
+$active_border_glow_size= intval($cb_opts['catalogo_beta_active_border_glow_size'] ?? 10);
+
 $show_category_hud = !isset($cb_opts['catalogo_beta_show_category_hud']) || !empty($cb_opts['catalogo_beta_show_category_hud']);
+$cart_disabled     = !empty($cb_opts['catalogo_beta_disable_cart']);
 
 $logo_glow_enabled   = !empty($cb_opts['catalogo_beta_logo_glow_enabled']);
 $logo_glow_hover     = !empty($cb_opts['catalogo_beta_logo_glow_hover']);
@@ -143,6 +201,18 @@ $logo_glow_intensity = $cb_opts['catalogo_beta_logo_glow_intensity'] ?? 'medium'
 
 $home_mode   = $cb_opts['catalogo_beta_home_mode'] ?? 'native';
 $home_slides = $cb_opts['catalogo_beta_home_slides'] ?? Koux_Catalogo_Beta::default_options()['catalogo_beta_home_slides'];
+
+$hero_bg_mode       = $cb_opts['catalogo_beta_hero_bg_mode'] ?? 'image';
+$hero_anim_engine   = $cb_opts['catalogo_beta_hero_animated_bg'] ?? 'saas_mesh_glow';
+$hero_anim_color_1  = $cb_opts['catalogo_beta_hero_anim_color_1'] ?? '#00d4aa';
+$hero_anim_color_2  = $cb_opts['catalogo_beta_hero_anim_color_2'] ?? '#3b82f6';
+$hero_anim_speed    = $cb_opts['catalogo_beta_hero_anim_speed'] ?? 'normal';
+$hero_anim_mouse_gw = !isset($cb_opts['catalogo_beta_hero_anim_mouse_glow']) || !empty($cb_opts['catalogo_beta_hero_anim_mouse_glow']) ? '1' : '0';
+$hero_darkness      = intval($cb_opts['catalogo_beta_hero_overlay_darkness'] ?? 50) / 100;
+$hero_img_dt        = !empty($cb_opts['catalogo_beta_hero_img_desktop']) ? $cb_opts['catalogo_beta_hero_img_desktop'] : 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
+$hero_img_mb        = !empty($cb_opts['catalogo_beta_hero_img_mobile']) ? $cb_opts['catalogo_beta_hero_img_mobile'] : $hero_img_dt;
+$hero_title         = $cb_opts['catalogo_beta_hero_title'] ?? 'KOUX';
+$hero_subtitle      = $cb_opts['catalogo_beta_hero_subtitle'] ?? 'Nueva Temporada';
 
 $contact_drawer_enabled = !isset($cb_opts['catalogo_beta_contact_drawer_enabled']) || !empty($cb_opts['catalogo_beta_contact_drawer_enabled']);
 $store_name            = $cb_opts['catalogo_beta_store_name']            ?? 'Showroom Oficial KOUX';
@@ -232,6 +302,45 @@ usort($nav_items, function($a, $b) {
     return $a->custom_order <=> $b->custom_order;
 });
 
+// Mapeo exhaustivo de páginas y módulos para navegación global (Header, Portada y Slides)
+$all_pages_map = [];
+$wp_pages_list = get_pages(['post_status' => 'publish', 'number' => 100]);
+if (is_array($wp_pages_list)) {
+    foreach ($wp_pages_list as $wp_p) {
+        $p_url = get_permalink($wp_p->ID);
+        if (!empty($wp_p->post_content)) {
+            if (preg_match('/\[prontera_fotos\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $wp_p->post_content, $m)) {
+                $p_url = home_url('/prontera_fotos?id=' . $m[1]);
+            } elseif (preg_match('/\[prontera_galeria\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $wp_p->post_content, $m)) {
+                $p_url = home_url('/prontera_galeria?id=' . $m[1]);
+            }
+        }
+        $p_info = [
+            'id'        => $wp_p->ID,
+            'slug'      => $wp_p->post_name,
+            'page_slug' => 'page_' . $wp_p->ID,
+            'title'     => $wp_p->post_title,
+            'url'       => $p_url,
+        ];
+        $all_pages_map[$wp_p->post_name]             = $p_info;
+        $all_pages_map['page_' . $wp_p->ID]          = $p_info;
+        $all_pages_map[strval($wp_p->ID)]            = $p_info;
+        $all_pages_map[strtolower($wp_p->post_name)] = $p_info;
+        $all_pages_map[strtolower($wp_p->post_title)] = $p_info;
+    }
+}
+
+// Módulos virtuales de Prontera
+$all_pages_map['prontera_galeria'] = [
+    'id' => 0, 'slug' => 'prontera_galeria', 'page_slug' => 'prontera_galeria', 'title' => 'Galería de Videos', 'url' => home_url('/prontera_galeria')
+];
+$all_pages_map['prontera_fotos'] = [
+    'id' => 0, 'slug' => 'prontera_fotos', 'page_slug' => 'prontera_fotos', 'title' => 'Galería de Fotos', 'url' => home_url('/prontera_fotos')
+];
+$all_pages_map['prontera_nosotros'] = [
+    'id' => 0, 'slug' => 'prontera_nosotros', 'page_slug' => 'prontera_nosotros', 'title' => 'Nosotros', 'url' => home_url('/prontera_nosotros')
+];
+
 // Detección de Categoría Solicitada vía URL
 global $wp;
 $requested_cat_slug = '';
@@ -251,8 +360,96 @@ if (!$is_root_home) {
 
 if (!empty($requested_cat_slug)) {
     $initial_cat_slug = $requested_cat_slug;
+} elseif ($is_root_home) {
+    $initial_cat_slug = '';
+} elseif (!empty($all_cfg['enabled'])) {
+    $initial_cat_slug = 'all';
+} elseif (!empty($nav_items)) {
+    $first_item = reset($nav_items);
+    $initial_cat_slug = $first_item->slug;
 } else {
     $initial_cat_slug = 'all';
+}
+
+$logo_cfg   = class_exists('Prontera_Catalogo_Beta') ? Prontera_Catalogo_Beta::get_logo_category_config() : Koux_Catalogo_Beta::get_logo_category_config();
+$logo_order = intval($logo_cfg['order'] ?? 0);
+$logo_label = !empty($logo_cfg['label']) ? $logo_cfg['label'] : 'Inicio';
+
+$cart_cfg   = class_exists('Prontera_Catalogo_Beta') ? Prontera_Catalogo_Beta::get_cart_category_config() : Koux_Catalogo_Beta::get_cart_category_config();
+$cart_order = intval($cart_cfg['order'] ?? 999);
+$cart_label = !empty($cart_cfg['label']) ? $cart_cfg['label'] : 'Carrito';
+$cart_disabled_val = !empty($cb_opts['catalogo_beta_disable_cart']);
+$cart_is_active = !empty($cart_cfg['enabled']) && empty($cart_disabled_val);
+
+$edge_prev_label = '';
+$edge_next_label = '';
+
+// Construir secuencia completa respetando el orden de todos los elementos (logo, pills, cart)
+$complete_seq = [];
+$has_index_nav = false;
+
+if (!empty($nav_items)) {
+    foreach ($nav_items as $it) {
+        if (!empty($it->is_index) || $it->slug === 'index') {
+            $has_index_nav = true;
+        }
+        $complete_seq[] = [
+            'type'  => (!empty($it->is_index) || $it->slug === 'index') ? 'index' : 'pill',
+            'slug'  => $it->slug,
+            'name'  => !empty($it->custom_label) ? $it->custom_label : ($it->name ?? ''),
+            'order' => intval($it->custom_order ?? 0),
+        ];
+    }
+}
+
+if (!$has_index_nav) {
+    $complete_seq[] = [
+        'type'  => 'index',
+        'slug'  => 'index',
+        'name'  => $logo_label,
+        'order' => $logo_order,
+    ];
+}
+
+if ($cart_is_active) {
+    $complete_seq[] = [
+        'type'  => 'cart',
+        'slug'  => 'cart',
+        'name'  => $cart_label,
+        'order' => $cart_order,
+    ];
+}
+
+// Ordenar secuencia completa por su order ascendente
+usort($complete_seq, function($a, $b) {
+    return $a['order'] <=> $b['order'];
+});
+
+if (!empty($complete_seq)) {
+    $seq_count = count($complete_seq);
+    $curr_seq_idx = -1;
+    if ($is_root_home || empty($initial_cat_slug)) {
+        foreach ($complete_seq as $k => $it) {
+            if ($it['type'] === 'index') {
+                $curr_seq_idx = $k;
+                break;
+            }
+        }
+    } else {
+        foreach ($complete_seq as $k => $it) {
+            if ($it['slug'] === $initial_cat_slug) {
+                $curr_seq_idx = $k;
+                break;
+            }
+        }
+    }
+    if ($curr_seq_idx === -1) $curr_seq_idx = 0;
+
+    $prev_seq_idx = ($curr_seq_idx > 0) ? $curr_seq_idx - 1 : $seq_count - 1;
+    $next_seq_idx = ($curr_seq_idx < $seq_count - 1) ? $curr_seq_idx + 1 : 0;
+
+    $edge_prev_label = $complete_seq[$prev_seq_idx]['name'];
+    $edge_next_label = $complete_seq[$next_seq_idx]['name'];
 }
 
 $result   = Koux_Catalogo_Beta::get_products($per_page, 1, $initial_cat_slug);
@@ -293,6 +490,9 @@ foreach ($fonts_to_load as $f) {
 }
 $gfont_query = implode('&family=', $gfont_queries);
 
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 ?><!DOCTYPE html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -308,6 +508,61 @@ $gfont_query = implode('&family=', $gfont_queries);
     <link href="https://fonts.googleapis.com/css2?family=<?php echo esc_attr($gfont_query); ?>&display=swap" rel="stylesheet">
 
     <?php wp_head(); ?>
+
+    <?php
+    $ka_opts = class_exists('Prontera_Analytics') ? Prontera_Analytics::get_options() : [];
+    $ka_enabled = !empty($ka_opts['enabled']);
+    $ka_ga4 = !empty($ka_opts['ga4_id']) ? esc_attr(trim($ka_opts['ga4_id'])) : '';
+    $ka_pixel = !empty($ka_opts['meta_pixel_id']) ? esc_attr(trim($ka_opts['meta_pixel_id'])) : '';
+    $ka_clarity = !empty($ka_opts['clarity_id']) ? esc_attr(trim($ka_opts['clarity_id'])) : '';
+    ?>
+    <?php if ($ka_enabled && !empty($ka_ga4)): ?>
+    <!-- Google Analytics 4 (KouxAnalytics) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=<?php echo $ka_ga4; ?>"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', '<?php echo $ka_ga4; ?>');
+    </script>
+    <?php endif; ?>
+
+    <?php if ($ka_enabled && !empty($ka_pixel)): ?>
+    <!-- Meta Pixel (KouxAnalytics) -->
+    <script>
+    !function(f,b,e,v,n,t,s)
+    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+    n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t,s)}(window, document,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '<?php echo $ka_pixel; ?>');
+    fbq('track', 'PageView');
+    </script>
+    <?php endif; ?>
+
+    <?php if ($ka_enabled && !empty($ka_clarity)): ?>
+    <!-- Microsoft Clarity (KouxAnalytics) -->
+    <script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "<?php echo $ka_clarity; ?>");
+    </script>
+    <?php endif; ?>
+
+    <script>
+    window.KOUX_ANALYTICS_CONFIG = <?php echo json_encode([
+        'enabled'       => $ka_enabled,
+        'ajax_url'      => admin_url('admin-ajax.php'),
+        'ga4_id'        => $ka_ga4,
+        'meta_pixel_id' => $ka_pixel,
+        'clarity_id'    => $ka_clarity,
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+    </script>
 
     <style>
     /* ─── Reset & Base ──────────────────────────────────────────────────── */
@@ -337,8 +592,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         --cb-header-px-dt: <?php echo esc_attr($hdr_px_dt); ?>px;
         --cb-header-gap-mb: <?php echo esc_attr($hdr_gap_mb); ?>px;
         --cb-header-gap-dt: <?php echo esc_attr($hdr_gap_dt); ?>px;
-        --cb-header-bg-static: <?php echo $hdr_bg_static; ?>;
-        --cb-header-bg-scrolled: <?php echo $hdr_bg_scrolled; ?>;
+        --cb-header-bg-static: <?php echo esc_attr(wp_strip_all_tags($hdr_bg_static)); ?>;
+        --cb-header-bg-scrolled: <?php echo esc_attr(wp_strip_all_tags($hdr_bg_scrolled)); ?>;
         --cb-header-blur-static: <?php echo esc_attr($hdr_blur_static); ?>px;
         --cb-header-blur-scrolled: <?php echo esc_attr($hdr_blur_scrolled); ?>px;
         --cb-header-border-color: <?php echo $hdr_border_on ? esc_attr($hdr_border_c) : 'transparent'; ?>;
@@ -655,6 +910,8 @@ $gfont_query = implode('&family=', $gfont_queries);
         flex-shrink: 0;
         padding: 0 4px;
         transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+        display: inline-flex;
+        align-items: center;
     }
 
     #cb-logo a {
@@ -662,21 +919,127 @@ $gfont_query = implode('&family=', $gfont_queries);
         display: inline-flex;
         align-items: center;
         position: relative;
-        height: 24px;
+        text-decoration: none;
     }
 
+    /* ─── Responsive View Selector (Desktop > 768px vs Mobile <= 768px) ── */
+    .cb-logo-view {
+        display: inline-flex;
+        align-items: center;
+        position: relative;
+    }
+
+    .cb-logo-view--desktop {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .cb-logo-view--mobile {
+        display: none;
+        align-items: center;
+    }
+
+    @media (max-width: 768px) {
+        .cb-logo-view--desktop {
+            display: none !important;
+        }
+        .cb-logo-view--mobile {
+            display: inline-flex !important;
+        }
+    }
+
+    /* ─── Estados Desplegado vs Plegado ─── */
+    .cb-logo-state {
+        display: inline-flex;
+        align-items: center;
+        transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+                    max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 0.4s ease;
+    }
+
+    .cb-logo-state--expanded {
+        opacity: 1;
+        max-width: 450px;
+        transform: scale(1);
+        pointer-events: auto;
+    }
+
+    .cb-logo-state--collapsed {
+        display: none;
+        opacity: 0;
+        max-width: 0px;
+        overflow: hidden;
+        transform: scale(0.75);
+        pointer-events: none;
+    }
+
+    /* Cuando el header está fusionado/plegado (Merged al Scroll o Autocollapse) */
+    #cb-header.cb-logo-merged .cb-logo-view.has-desktop-merge .cb-logo-state--expanded,
+    #cb-header.cb-logo-merged .cb-logo-view.has-mobile-merge .cb-logo-state--expanded {
+        opacity: 0;
+        max-width: 0px;
+        overflow: hidden;
+        pointer-events: none;
+        display: none;
+    }
+
+    #cb-header.cb-logo-merged .cb-logo-view.has-desktop-merge .cb-logo-state--collapsed,
+    #cb-header.cb-logo-merged .cb-logo-view.has-mobile-merge .cb-logo-state--collapsed {
+        display: inline-flex;
+        opacity: 1;
+        max-width: 350px;
+        overflow: visible;
+        transform: scale(1);
+        pointer-events: auto;
+    }
+
+    /* ─── Tipografía e Imágenes del Logo ─── */
     #cb-logo .cb-logo-text {
         display: inline-block;
-        max-width: 250px;
+        max-width: 350px;
         overflow: hidden;
         white-space: nowrap;
-        transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    max-width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    filter 0.45s ease,
-                    color 0.35s ease,
-                    text-shadow 0.35s ease;
-        transform-origin: center left;
+        transition: color 0.35s ease, text-shadow 0.35s ease;
+    }
+
+    #cb-logo .cb-logo-text--collapsed {
+        font-size: 13px;
+        letter-spacing: 0.08em;
+    }
+
+    #cb-logo .cb-logo-main-img,
+    #cb-logo .cb-logo-icon,
+    #cb-logo .cb-logo-combo-img {
+        width: auto;
+        object-fit: contain;
+        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        transition: all 0.35s ease;
+    }
+
+    #cb-logo .cb-logo-brand-wrap {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: <?php echo ($logo_tagline_align === 'center' ? 'center' : ($logo_tagline_align === 'right' ? 'flex-end' : 'flex-start')); ?>;
+        text-align: <?php echo esc_attr($logo_tagline_align); ?>;
+        line-height: 1.1;
+    }
+
+    #cb-logo .cb-logo-tagline {
+        font-size: 8px;
+        letter-spacing: 0.18em;
+        color: <?php echo !empty($logo_tagline_color) ? esc_attr($logo_tagline_color) : 'var(--cb-accent, #c9a84c)'; ?>;
+        text-align: <?php echo esc_attr($logo_tagline_align); ?>;
+        font-weight: 700;
+        text-transform: uppercase;
+        max-height: 14px;
+        opacity: 0.9;
+        overflow: hidden;
+    }
+
+    #cb-logo .cb-logo-combo-wrap {
+        display: inline-flex;
+        align-items: center;
     }
 
     /* ─── Logo Glow & Iluminación (KOUX ARGENTINA) ───────────────────────── */
@@ -684,9 +1047,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     <?php
         $glow_col = !empty($logo_glow_color) ? $logo_glow_color : 'var(--cb-accent, #c9a84c)';
         $glow_map = [
-            'subtle'  => '0 0 3px ' . $glow_col,
-            'medium'  => '0 0 5px ' . $glow_col . ', 0 0 9px ' . $glow_col,
-            'intense' => '0 0 8px ' . $glow_col . ', 0 0 14px ' . $glow_col,
+            'subtle'  => '0 0 4px ' . $glow_col,
+            'medium'  => '0 0 6px ' . $glow_col . ', 0 0 12px ' . $glow_col,
+            'intense' => '0 0 9px ' . $glow_col . ', 0 0 18px ' . $glow_col,
         ];
         $shadow_val = $glow_map[$logo_glow_intensity] ?? $glow_map['subtle'];
     ?>
@@ -694,7 +1057,10 @@ $gfont_query = implode('&family=', $gfont_queries);
     #cb-logo a:hover .cb-logo-text,
     #cb-logo a:hover {
         color: <?php echo esc_attr($glow_col); ?> !important;
-        text-shadow: <?php echo $shadow_val; ?> !important;
+        text-shadow: <?php echo esc_attr(wp_strip_all_tags($shadow_val)); ?> !important;
+    }
+    #cb-logo a:hover img {
+        filter: drop-shadow(0 0 8px <?php echo esc_attr($glow_col); ?>) !important;
     }
     <?php endif; ?>
 
@@ -703,44 +1069,14 @@ $gfont_query = implode('&family=', $gfont_queries);
     #cb-logo.active a,
     #cb-logo a.active .cb-logo-text {
         color: <?php echo esc_attr($glow_col); ?> !important;
-        text-shadow: <?php echo $shadow_val; ?> !important;
+        text-shadow: <?php echo esc_attr(wp_strip_all_tags($shadow_val)); ?> !important;
+    }
+    #cb-logo.active img,
+    #cb-logo a.active img {
+        filter: drop-shadow(0 0 8px <?php echo esc_attr($glow_col); ?>) !important;
     }
     <?php endif; ?>
     <?php endif; ?>
-
-    #cb-logo .cb-logo-icon {
-        height: var(--cb-logo-collapsed-size, 36px);
-        max-height: 48px;
-        width: auto;
-        max-width: 0px;
-        opacity: 0;
-        transform: scale(0.6);
-        transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    max-width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                    filter 0.45s ease;
-        pointer-events: none;
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
-        object-fit: contain;
-    }
-
-    #cb-header.cb-logo-merged #cb-logo.has-merge .cb-logo-text {
-        opacity: 0;
-        max-width: 0px;
-        transform: scale(0.6);
-        filter: blur(4px);
-        pointer-events: none;
-    }
-
-    #cb-header.cb-logo-merged #cb-logo.has-merge .cb-logo-icon {
-        opacity: 1;
-        max-width: 180px;
-        width: auto;
-        height: var(--cb-logo-collapsed-size, 36px);
-        transform: scale(1);
-        filter: blur(0);
-        pointer-events: auto;
-    }
 
     #cb-logo-sep {
         width: 1px;
@@ -995,6 +1331,36 @@ $gfont_query = implode('&family=', $gfont_queries);
             transform: scale(1.04);
         }
     }
+    @keyframes cb-btn-shimmer-kf {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+    @keyframes cb-btn-jelly-kf {
+        0% { transform: scale(1, 1); }
+        30% { transform: scale(1.22, 0.78); }
+        40% { transform: scale(0.78, 1.22); }
+        50% { transform: scale(1.12, 0.88); }
+        65% { transform: scale(0.96, 1.04); }
+        75% { transform: scale(1.04, 0.96); }
+        100% { transform: scale(1, 1); }
+    }
+    @keyframes cb-btn-gradient-kf {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    @keyframes cb-btn-shake-kf {
+        0% { transform: translate(1px, 1px) rotate(0deg); }
+        25% { transform: translate(-2px, 0px) rotate(-1deg); }
+        50% { transform: translate(2px, -1px) rotate(1deg); }
+        75% { transform: translate(-1px, 1px) rotate(0deg); }
+        100% { transform: translate(1px, -1px) rotate(-1deg); }
+    }
+    @keyframes cb-btn-ripple-kf {
+        0% { box-shadow: 0 0 0 0 <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(0,212,170,0.7)'; ?>; }
+        70% { box-shadow: 0 0 0 10px rgba(0, 0, 0, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+    }
 
     .cb-cat-pill, #cb-header .cb-cat-pill {
         transition: all 0.25s cubic-bezier(0.25, 1, 0.5, 1) !important;
@@ -1003,28 +1369,71 @@ $gfont_query = implode('&family=', $gfont_queries);
     <?php if (!empty($hdr_btn_hover_eff)): ?>
     .cb-cat-pill:hover, #cb-header .cb-cat-pill:hover {
         <?php if (in_array('glow', $hdr_btn_hover_eff, true)): ?>
-        box-shadow: 0 0 16px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
-        text-shadow: 0 0 8px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
+        box-shadow: 0 0 var(--cb-hover-glow, <?php echo esc_attr($hover_glow_size); ?>px) <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
+        text-shadow: 0 0 calc(var(--cb-hover-glow, <?php echo esc_attr($hover_glow_size); ?>px) / 2) <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, rgba(0,212,170,0.6))'; ?> !important;
         <?php endif; ?>
         <?php if (in_array('zoom', $hdr_btn_hover_eff, true)): ?>
-        transform: scale(1.08) !important;
+        transform: scale(var(--cb-hover-zoom, <?php echo esc_attr($hover_zoom_scale); ?>)) !important;
         z-index: 5 !important;
         <?php endif; ?>
         <?php if (in_array('lift', $hdr_btn_hover_eff, true)): ?>
-        transform: translateY(-3px) !important;
+        transform: translateY(calc(var(--cb-hover-lift, <?php echo esc_attr($hover_lift_offset); ?>px) * -1)) !important;
         box-shadow: 0 8px 20px rgba(0,0,0,0.35) !important;
         <?php endif; ?>
         <?php if (in_array('underline', $hdr_btn_hover_eff, true)): ?>
-        border-bottom: 2px solid <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        border-bottom: var(--cb-hover-underline, <?php echo esc_attr($hover_underline_thick); ?>px) solid <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
         <?php endif; ?>
         <?php if (in_array('spacing', $hdr_btn_hover_eff, true)): ?>
-        letter-spacing: 0.12em !important;
+        letter-spacing: var(--cb-hover-spacing, <?php echo esc_attr($hover_spacing_val); ?>em) !important;
         <?php endif; ?>
         <?php if (in_array('brightness', $hdr_btn_hover_eff, true)): ?>
-        filter: brightness(1.3) contrast(1.1) !important;
+        filter: brightness(var(--cb-hover-brightness, <?php echo esc_attr($hover_brightness_val); ?>)) contrast(1.1) !important;
         <?php endif; ?>
         <?php if (in_array('pulse', $hdr_btn_hover_eff, true)): ?>
         animation: cb-btn-pulse-glow 1.5s infinite ease-in-out !important;
+        <?php endif; ?>
+        <?php if (in_array('shimmer', $hdr_btn_hover_eff, true)): ?>
+        background: linear-gradient(110deg, rgba(20,20,36,0.9) 0%, rgba(20,20,36,0.9) 35%, rgba(255,255,255,0.4) 50%, rgba(20,20,36,0.9) 65%, rgba(20,20,36,0.9) 100%) !important;
+        background-size: 200% 100% !important;
+        animation: cb-btn-shimmer-kf 1.2s infinite linear !important;
+        border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('magnetic_tilt', $hdr_btn_hover_eff, true)): ?>
+        transform: perspective(300px) rotateX(var(--cb-hover-tilt, <?php echo esc_attr($hover_tilt_angle); ?>deg)) rotateY(calc(var(--cb-hover-tilt, <?php echo esc_attr($hover_tilt_angle); ?>deg) * -0.8)) scale(var(--cb-hover-zoom, <?php echo esc_attr($hover_zoom_scale); ?>)) !important;
+        box-shadow: 6px 6px 18px rgba(0,0,0,0.4), 0 0 var(--cb-hover-glow, <?php echo esc_attr($hover_glow_size); ?>px) <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(0,212,170,0.4)'; ?> !important;
+        border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('border_trace', $hdr_btn_hover_eff, true)): ?>
+        box-shadow: 0 0 0 2px <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(0,212,170,0.6)'; ?>, 0 0 var(--cb-hover-glow, <?php echo esc_attr($hover_glow_size); ?>px) <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('jelly', $hdr_btn_hover_eff, true)): ?>
+        animation: cb-btn-jelly-kf 0.6s ease-in-out !important;
+        border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('glass_frost', $hdr_btn_hover_eff, true)): ?>
+        background: rgba(255, 255, 255, 0.2) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+        border-color: rgba(255, 255, 255, 0.5) !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35) !important;
+        <?php endif; ?>
+        <?php if (in_array('gradient_flow', $hdr_btn_hover_eff, true)): ?>
+        background: linear-gradient(135deg, #00d4aa, #3b82f6, #ec4899, #00d4aa) !important;
+        background-size: 300% 300% !important;
+        animation: cb-btn-gradient-kf 2s ease infinite !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+        border-color: transparent !important;
+        box-shadow: 0 0 var(--cb-hover-glow, <?php echo esc_attr($hover_glow_size); ?>px) <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'rgba(0,212,170,0.6)'; ?> !important;
+        <?php endif; ?>
+        <?php if (in_array('shake', $hdr_btn_hover_eff, true)): ?>
+        animation: cb-btn-shake-kf 0.35s ease-in-out infinite alternate !important;
+        box-shadow: 0 0 12px rgba(255, 94, 98, 0.5) !important;
+        <?php endif; ?>
+        <?php if (in_array('ripple_wave', $hdr_btn_hover_eff, true)): ?>
+        animation: cb-btn-ripple-kf 1.2s infinite !important;
+        border-color: <?php echo !empty($hdr_btn_hover_c) ? esc_attr($hdr_btn_hover_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
         <?php endif; ?>
     }
     <?php endif; ?>
@@ -1032,15 +1441,15 @@ $gfont_query = implode('&family=', $gfont_queries);
     <?php if (!empty($hdr_btn_active_eff)): ?>
     .cb-cat-pill.active, #cb-header .cb-cat-pill.active {
         <?php if (in_array('glow', $hdr_btn_active_eff, true)): ?>
-        box-shadow: 0 0 18px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
-        text-shadow: 0 0 10px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
+        box-shadow: 0 0 var(--cb-active-glow, <?php echo esc_attr($active_glow_size); ?>px) <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
+        text-shadow: 0 0 calc(var(--cb-active-glow, <?php echo esc_attr($active_glow_size); ?>px) / 2) <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, rgba(0,212,170,0.7))'; ?> !important;
         <?php endif; ?>
         <?php if (in_array('zoom', $hdr_btn_active_eff, true)): ?>
-        transform: scale(1.06) !important;
+        transform: scale(var(--cb-active-zoom, <?php echo esc_attr($active_zoom_scale); ?>)) !important;
         font-weight: 700 !important;
         <?php endif; ?>
         <?php if (in_array('underline', $hdr_btn_active_eff, true)): ?>
-        border-bottom: 2px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        border-bottom: var(--cb-active-underline, <?php echo esc_attr($active_underline_thick); ?>px) solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
         <?php endif; ?>
         <?php if (in_array('highlight', $hdr_btn_active_eff, true)): ?>
         background: <?php echo !empty($hdr_btn_active_bg) ? esc_attr($hdr_btn_active_bg) : 'var(--cb-accent, #00d4aa)'; ?> !important;
@@ -1049,7 +1458,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         <?php endif; ?>
         <?php if (in_array('border_glow', $hdr_btn_active_eff, true)): ?>
         border: 1px solid <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
-        box-shadow: inset 0 0 8px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?>, 0 0 10px <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
+        box-shadow: inset 0 0 calc(var(--cb-active-border-glow, <?php echo esc_attr($active_border_glow_size); ?>px) * 0.8) <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?>, 0 0 var(--cb-active-border-glow, <?php echo esc_attr($active_border_glow_size); ?>px) <?php echo !empty($hdr_btn_active_c) ? esc_attr($hdr_btn_active_c) : 'var(--cb-accent, #00d4aa)'; ?> !important;
         <?php endif; ?>
         <?php if (in_array('indicator_dot', $hdr_btn_active_eff, true)): ?>
         position: relative !important;
@@ -1258,6 +1667,18 @@ $gfont_query = implode('&family=', $gfont_queries);
     .koux-whatsapp-btn {
         display: none !important;
     }
+
+    <?php if ($cart_disabled): ?>
+    #cb-cart,
+    #cb-side-cart,
+    #cb-cart-overlay,
+    .cb-cart-badge,
+    .cb-pv-add-cart-btn {
+        display: none !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+    }
+    <?php endif; ?>
 
     /* ─── Contact & Location Bottom Sheet Drawer ─────────────────────────── */
     .cb-contact-overlay {
@@ -3219,8 +3640,8 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     .cb-card__name {
-        font-size: var(--cb-fs-title);
-        font-weight: var(--cb-fw-title);
+        font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px));
+        font-weight: var(--cb-fw-title, 700);
         color: var(--cb-final-title-color, var(--cb-text));
         line-height: 1.25;
         margin-bottom: 5px;
@@ -3370,10 +3791,11 @@ $gfont_query = implode('&family=', $gfont_queries);
         }
     }
 
-    /* Punteros de precisión (mouse PC): permite saltar filas en scroll libre/rápido */
+    /* Punteros de precisión (mouse PC): fuerza siempre bloqueo y retención estricta fila por fila */
     @media (pointer: fine) {
         .cb-row {
-            scroll-snap-stop: normal;
+            scroll-snap-stop: always !important;
+            scroll-snap-align: start !important;
         }
     }
 
@@ -3386,10 +3808,10 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     .cb-design-minimal .cb-card__name {
-        font-weight: 500;
+        font-weight: var(--cb-fw-title, 700);
         text-transform: uppercase;
-        letter-spacing: 0.04em;
-        font-size: calc(var(--cb-fs-title) - 1px);
+        letter-spacing: 0.02em;
+        font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px));
     }
 
     .cb-design-minimal .cb-card__info {
@@ -3421,9 +3843,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     .cb-design-editorial .cb-card__name {
-        font-weight: 300;
-        letter-spacing: 0.08em;
-        font-size: calc(var(--cb-fs-title) + 1px);
+        font-weight: var(--cb-fw-title, 700);
+        letter-spacing: 0.04em;
+        font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px));
         text-shadow: 0 1px 3px rgba(0,0,0,0.5);
     }
 
@@ -3500,9 +3922,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     .cb-design-brutalist .cb-card__name {
-        font-weight: 800;
+        font-weight: var(--cb-fw-title, 800);
         text-transform: uppercase;
-        font-size: calc(var(--cb-fs-title) - 1px);
+        font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px));
         letter-spacing: 0.03em;
     }
 
@@ -3630,115 +4052,253 @@ $gfont_query = implode('&family=', $gfont_queries);
         animation: cb-card-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
     }
 
-    /* Animación A: Slide & Fade */
-    .cb-anim-slide_fade .cb-card__name,
-    .cb-anim-slide_fade .cb-price-block {
-        opacity: 0;
-        transform: translateY(10px);
-        transition: opacity var(--cb-anim-duration, 0.45s) cubic-bezier(0.16, 1, 0.3, 1), transform var(--cb-anim-duration, 0.45s) cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .cb-row--active .cb-anim-slide_fade .cb-card__name { opacity: 1; transform: translateY(0); transition-delay: 0.05s; }
-    .cb-row--active .cb-anim-slide_fade .cb-price-block { opacity: 1; transform: translateY(0); transition-delay: 0.12s; }
+    /* ─── Animaciones de Título de Productos & Precios ─────────── */
 
-    /* Animación B: Blur-in */
-    .cb-anim-blur_in .cb-card__name,
-    .cb-anim-blur_in .cb-price-block {
+    /* Precio siempre se muestra al activar la fila */
+    .cb-card .cb-price-block {
         opacity: 0;
-        filter: blur(5px);
-        transition: opacity var(--cb-anim-duration, 0.45s) ease, filter var(--cb-anim-duration, 0.45s) ease;
+        transform: translateY(6px);
+        transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .cb-row--active .cb-anim-blur_in .cb-card__name { opacity: 1; filter: blur(0); transition-delay: 0.05s; }
-    .cb-row--active .cb-anim-blur_in .cb-price-block { opacity: 1; filter: blur(0); transition-delay: 0.12s; }
+    .cb-row--active .cb-card .cb-price-block,
+    .cb-row.snapped .cb-card .cb-price-block {
+        opacity: 1;
+        transform: translateY(0);
+        transition-delay: 0.18s;
+    }
 
-    /* Animación C: Mask Reveal */
-    .cb-anim-mask_reveal .cb-card__name,
-    .cb-anim-mask_reveal .cb-price-block {
+    /* ─── 1. Slide & Fade — entrada suave desde abajo ─── */
+    .cb-anim-slide_fade .cb-card__name {
+        opacity: 0;
+        transform: translateY(14px);
+        transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        transition-delay: 0.05s;
+    }
+    .cb-row--active .cb-anim-slide_fade .cb-card__name,
+    .cb-row.snapped .cb-anim-slide_fade .cb-card__name {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    /* ─── 2. Blur-In — materialización por desenfoque ─── */
+    .cb-anim-blur_in .cb-card__name {
+        opacity: 0;
+        filter: blur(10px);
+        transform: scale(0.94);
+        transition: opacity 0.55s ease,
+                    filter 0.55s ease,
+                    transform 0.55s ease;
+        transition-delay: 0.05s;
+    }
+    .cb-row--active .cb-anim-blur_in .cb-card__name,
+    .cb-row.snapped .cb-anim-blur_in .cb-card__name {
+        opacity: 1;
+        filter: blur(0);
+        transform: scale(1);
+    }
+
+    /* ─── 3. Mask Reveal — cortina que sube desde abajo ─── */
+    .cb-anim-mask_reveal .cb-card__name {
         clip-path: inset(0 0 100% 0);
-        transition: clip-path var(--cb-anim-duration, 0.45s) cubic-bezier(0.25, 1, 0.5, 1);
+        transform: translateY(8px);
+        transition: clip-path 0.5s cubic-bezier(0.25, 1, 0.5, 1),
+                    transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        transition-delay: 0.05s;
     }
-    .cb-row--active .cb-anim-mask_reveal .cb-card__name { clip-path: inset(0 0 0 0); transition-delay: 0.05s; }
-    .cb-row--active .cb-anim-mask_reveal .cb-price-block { clip-path: inset(0 0 0 0); transition-delay: 0.12s; }
+    .cb-row--active .cb-anim-mask_reveal .cb-card__name,
+    .cb-row.snapped .cb-anim-mask_reveal .cb-card__name {
+        clip-path: inset(0 0 0% 0);
+        transform: translateY(0);
+    }
 
-    /* Animación D: Title Overlay Drop (Superpuesto en foto a posición normal) */
-    @keyframes cb-title-drop-in {
-        0% {
-            font-size: var(--cb-overlay-title-fs, calc(var(--cb-fs-title) + 6px));
-            font-weight: 900;
-            letter-spacing: 0.02em;
-            transform: translateY(-46px) scale(1.12);
-            background: transparent;
-            color: var(--cb-initial-title-color, #FFD700);
-            text-shadow: 0 0 18px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85);
-            border: none;
-            padding: 0;
-            border-radius: 0;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            box-shadow: none;
-            z-index: 25;
-            width: 100%;
-            max-width: 100%;
-            margin: 0;
+    /* ─── 4. Gold Flash — aparece con destello dorado y se asienta ─── */
+    @keyframes cb-anim-gold-flash {
+        0%   { opacity: 0; transform: scale(0.94) translateY(4px); color: transparent; text-shadow: none; }
+        20%  { opacity: 1; transform: scale(1.04) translateY(0);   color: var(--cb-accent, #ffd700);
+                text-shadow: 0 0 20px var(--cb-accent, #ffd700), 0 0 40px rgba(255,215,0,0.4); }
+        60%  { opacity: 1; transform: scale(1.01) translateY(0);   color: var(--cb-accent, #ffd700);
+                text-shadow: 0 0 10px rgba(255,215,0,0.3); }
+        100% { opacity: 1; transform: scale(1) translateY(0);
+                color: var(--cb-final-title-color, var(--cb-text, #fff)); text-shadow: none; }
+    }
+    .cb-anim-price_unfold .cb-card__name {
+        opacity: 0;
+        transform: scale(0.94) translateY(4px);
+    }
+    .cb-row--active .cb-anim-price_unfold .cb-card__name,
+    .cb-row.snapped .cb-anim-price_unfold .cb-card__name {
+        animation: cb-anim-gold-flash var(--cb-title-anim-dur, 0.9s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* ─── 5. Spring Bounce — pop elástico desde escala 0 ─── */
+    @keyframes cb-anim-spring-bounce {
+        0%   { opacity: 0; transform: scale(0.45) translateY(10px); }
+        55%  { opacity: 1; transform: scale(1.08) translateY(-2px); }
+        75%  { transform: scale(0.97) translateY(1px); }
+        90%  { transform: scale(1.02) translateY(0); }
+        100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .cb-anim-elastic_pop .cb-card__name {
+        opacity: 0;
+        transform: scale(0.45) translateY(10px);
+    }
+    .cb-row--active .cb-anim-elastic_pop .cb-card__name,
+    .cb-row.snapped .cb-anim-elastic_pop .cb-card__name {
+        animation: cb-anim-spring-bounce var(--cb-title-anim-dur, 0.8s) cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* ─── 6. Typewriter Neón — revelado letra a letra con glow ─── */
+    @keyframes cb-anim-typewriter {
+        0%  { clip-path: inset(0 100% 0 0); opacity: 0; }
+        8%  { opacity: 1; }
+        80% { clip-path: inset(0 0% 0 0); text-shadow: 0 0 14px var(--cb-accent, #00e5ff), 0 0 4px #fff; }
+        100%{ clip-path: inset(0 0% 0 0); opacity: 1; text-shadow: none;
+              color: var(--cb-final-title-color, var(--cb-text, #fff)); }
+    }
+    .cb-anim-typewriter_glow .cb-card__name {
+        opacity: 0;
+        clip-path: inset(0 100% 0 0);
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .cb-row--active .cb-anim-typewriter_glow .cb-card__name,
+    .cb-row.snapped .cb-anim-typewriter_glow .cb-card__name {
+        animation: cb-anim-typewriter var(--cb-title-anim-dur, 0.9s) steps(28, end) forwards;
+    }
+
+    /* ─── 7. Flip 3D — rotación en eje X desde perspectiva ─── */
+    @keyframes cb-anim-flip-3d {
+        0%   { opacity: 0; transform: perspective(500px) rotateX(-80deg) translateY(8px); }
+        60%  { opacity: 1; transform: perspective(500px) rotateX(10deg) translateY(-2px); }
+        80%  { transform: perspective(500px) rotateX(-3deg) translateY(0); }
+        100% { opacity: 1; transform: perspective(500px) rotateX(0deg) translateY(0); }
+    }
+    .cb-anim-flip_3d .cb-card__name {
+        opacity: 0;
+        transform: perspective(500px) rotateX(-80deg) translateY(8px);
+        transform-origin: top center;
+    }
+    .cb-row--active .cb-anim-flip_3d .cb-card__name,
+    .cb-row.snapped .cb-anim-flip_3d .cb-card__name {
+        animation: cb-anim-flip-3d var(--cb-title-anim-dur, 0.8s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* ─── 8. Shimmer — rayo de luz dorado cruzando la tipografía ─── */
+    /*
+     * Técnica: background-clip:text con gradiente de posición animada.
+     * El gradiente tiene una zona muy estrecha de luz intensa (5% de ancho)
+     * que viaja de -100% a 200% → efecto de destello puro sobre los glifos.
+     * Al 100% se resetea background-clip para devolver el color normal.
+     */
+    @keyframes cb-anim-shimmer-appear {
+        0%   {
+            opacity: 0;
+            transform: translateY(6px);
         }
-        35% {
+        18%  {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    @keyframes cb-anim-shimmer-beam {
+        0%   { background-position: -120% center; }
+        100% { background-position: 220% center; }
+    }
+
+    .cb-anim-shine_sweep .cb-card__name {
+        opacity: 0;
+        transform: translateY(6px);
+        /* Gradiente: color base a izquierda/derecha, zona central blanca muy estrecha */
+        background: linear-gradient(
+            90deg,
+            var(--cb-final-title-color, #fff) 0%,
+            var(--cb-final-title-color, #fff) 40%,
+            rgba(255,255,255,0.15)  43%,
+            rgba(255,255,255,0.85)  46%,
+            #fff                   48%,
+            var(--cb-accent, #ffd700) 50%,
+            #fff                   52%,
+            rgba(255,255,255,0.85)  54%,
+            rgba(255,255,255,0.15)  57%,
+            var(--cb-final-title-color, #fff) 60%,
+            var(--cb-final-title-color, #fff) 100%
+        );
+        background-size: 300% 100%;
+        background-position: -120% center;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: var(--cb-final-title-color, #fff);
+        display: block;
+    }
+    .cb-row--active .cb-anim-shine_sweep .cb-card__name,
+    .cb-row.snapped .cb-anim-shine_sweep .cb-card__name {
+        /* Dos animaciones simultáneas: fade-in + beam sweep */
+        animation:
+            cb-anim-shimmer-appear var(--cb-title-anim-dur, 1.0s) cubic-bezier(0.16, 1, 0.3, 1) forwards,
+            cb-anim-shimmer-beam   var(--cb-title-anim-dur, 1.0s) 0.18s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    /* ─── 9. Title Overlay Drop — el título cae desde arriba sobre la foto ─── */
+    @keyframes cb-anim-overlay-drop {
+        0%, 38% {
             font-size: var(--cb-overlay-title-fs, calc(var(--cb-fs-title) + 6px));
             font-weight: 900;
-            letter-spacing: 0.02em;
-            transform: translateY(-46px) scale(1.12);
-            background: transparent;
+            letter-spacing: 0.04em;
+            transform: translateY(-50px) scale(1.14);
             color: var(--cb-initial-title-color, #FFD700);
-            text-shadow: 0 0 18px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85);
-            border: none;
-            padding: 0;
-            border-radius: 0;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            box-shadow: none;
+            text-shadow: 0 0 22px var(--cb-initial-title-color, #FFD700),
+                         0 2px 12px rgba(0, 0, 0, 0.9);
         }
         100% {
             font-size: var(--cb-final-title-fs, var(--cb-fs-title));
-            font-weight: var(--cb-fw-title);
-            letter-spacing: -0.01em;
+            font-weight: var(--cb-fw-title, 700);
+            letter-spacing: 0;
             transform: translateY(0) scale(1);
-            background: transparent;
-            color: var(--cb-final-title-color, #FFFFFF);
+            color: var(--cb-final-title-color, #fff);
             text-shadow: none;
-            border: none;
-            padding: 0;
-            border-radius: 0;
-            box-shadow: none;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            margin: 0;
-            width: 100%;
-            max-width: 100%;
         }
     }
-
     .cb-anim-title_overlay .cb-card__name {
         position: relative;
         font-size: var(--cb-overlay-title-fs, calc(var(--cb-fs-title) + 6px));
         font-weight: 900;
-        letter-spacing: 0.02em;
-        transform: translateY(-46px) scale(1.12);
-        background: transparent;
+        letter-spacing: 0.04em;
+        transform: translateY(-50px) scale(1.14);
         color: var(--cb-initial-title-color, #FFD700);
-        text-shadow: 0 0 18px var(--cb-initial-title-color, #FFD700), 0 2px 10px rgba(0, 0, 0, 0.85);
-        border: none;
-        padding: 0;
-        border-radius: 0;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-        box-shadow: none;
+        text-shadow: 0 0 22px var(--cb-initial-title-color, #FFD700),
+                     0 2px 12px rgba(0, 0, 0, 0.9);
         z-index: 25;
         width: 100%;
-        max-width: 100%;
-        margin: 0;
+    }
+    .cb-row--active .cb-anim-title_overlay .cb-card__name,
+    .cb-row.snapped .cb-anim-title_overlay .cb-card__name {
+        animation: cb-anim-overlay-drop var(--cb-title-anim-dur, 1.2s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .cb-row--active .cb-anim-title_overlay .cb-card__name {
-        animation: cb-title-drop-in var(--cb-title-anim-dur, 1.2s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    /* ─── 10. Sin Animación (Estático) ─── */
+    .cb-anim-none .cb-card__name {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+        -webkit-text-fill-color: currentColor !important;
+        background: none !important;
+        background-clip: unset !important;
+        -webkit-background-clip: unset !important;
     }
+    .cb-anim-none .cb-price-block {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
 
     /* Flecha Indicadora de Scroll Vertical */
     .cb-scroll-indicator {
@@ -3817,6 +4377,7 @@ $gfont_query = implode('&family=', $gfont_queries);
             --cb-cols:    var(--cb-cols-mb);
             --cb-gap:     4px;
             --cb-header-h: 52px;
+            --cb-final-title-fs: calc(var(--cb-fs-title) + 2px);
         }
 
         #cb-header { padding: 0 8px; gap: 8px; }
@@ -3825,13 +4386,21 @@ $gfont_query = implode('&family=', $gfont_queries);
         .cb-cat-pill { font-size: 11px; padding: 4px 10px; }
 
         .cb-card__info { padding: 7px 8px 9px; }
-        .cb-card__name { font-size: calc(var(--cb-fs-title) - 2px); margin-bottom: 3px; }
-        .cb-card__price { font-size: calc(var(--cb-fs-price) - 2px); }
-        .cb-price-label { font-size: 0.82em; font-weight: 550; }
+        .cb-card__name,
+        .cb-design-minimal .cb-card__name,
+        .cb-design-editorial .cb-card__name,
+        .cb-design-brutalist .cb-card__name,
+        .cb-card .cb-card__name {
+            font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px)) !important;
+            font-weight: var(--cb-fw-title, 700) !important;
+            margin-bottom: 3px;
+        }
+        .cb-card__price { font-size: var(--cb-fs-price); }
+        .cb-price-label { font-size: 0.84em; font-weight: 550; }
         .cb-inst-text { font-size: 11.5px; }
         .cb-inst-total { font-size: 11px; }
         .cb-card__installment { font-size: 11px; }
-        .cb-card__price-badge-cash { font-size: calc(var(--cb-fs-price) - 4px); }
+        .cb-card__price-badge-cash { font-size: calc(var(--cb-fs-price) - 2px); }
         .cb-card__installment-badge { font-size: 10px; padding: 2px 6px; }
 
         #cb-progress { display: none; }
@@ -3839,22 +4408,29 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     /* ─── Escala de Tipografía en Desktop (%) ──────────────────────────────── */
     @media (min-width: 641px) {
-        .cb-card__name {
-            --cb-final-title-fs: calc(var(--cb-fs-title) * var(--cb-dt-font-factor, 1.4));
-            --cb-overlay-title-fs: calc((var(--cb-fs-title) + 6px) * var(--cb-dt-font-factor, 1.4));
-            font-size: var(--cb-final-title-fs);
+        :root {
+            --cb-final-title-fs: calc((var(--cb-fs-title) + 3px) * var(--cb-dt-scale-title, 1.4));
+            --cb-overlay-title-fs: calc((var(--cb-fs-title) + 6px) * var(--cb-dt-scale-title, 1.4));
+        }
+        .cb-card__name,
+        .cb-design-minimal .cb-card__name,
+        .cb-design-editorial .cb-card__name,
+        .cb-design-brutalist .cb-card__name,
+        .cb-card .cb-card__name {
+            font-size: var(--cb-final-title-fs) !important;
+            font-weight: var(--cb-fw-title, 700) !important;
         }
         .cb-price-amount {
-            font-size: calc(var(--cb-fs-price) * var(--cb-dt-font-factor, 1.4));
+            font-size: calc(var(--cb-fs-price) * var(--cb-dt-scale-price, 1.4));
         }
         .cb-price-label {
-            font-size: calc(0.84em * var(--cb-dt-font-factor, 1.4));
+            font-size: calc(0.84em * var(--cb-dt-scale-aux, 1.4));
         }
         .cb-inst-text {
-            font-size: calc(12px * var(--cb-dt-font-factor, 1.4));
+            font-size: calc(12px * var(--cb-dt-scale-aux, 1.4));
         }
         .cb-inst-total {
-            font-size: calc(11.5px * var(--cb-dt-font-factor, 1.4));
+            font-size: calc(11.5px * var(--cb-dt-scale-aux, 1.4));
         }
     }
 
@@ -4114,6 +4690,41 @@ $gfont_query = implode('&family=', $gfont_queries);
         z-index: 0;
     }
 
+    .cb-slide-anim-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #080812;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .cb-slide-anim-bg--hybrid {
+        background: transparent !important;
+        mix-blend-mode: screen;
+        z-index: 1;
+    }
+
+    .cb-anim-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        pointer-events: none;
+    }
+
+    .cb-hero-anim-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        z-index: 0;
+    }
+
     .cb-slide-img {
         width: 100%;
         height: 100%;
@@ -4129,7 +4740,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     .cb-slide-overlay {
         position: absolute;
         inset: 0;
-        z-index: 1;
+        z-index: 2;
         pointer-events: none;
     }
 
@@ -4221,47 +4832,50 @@ $gfont_query = implode('&family=', $gfont_queries);
         gap: 10px;
         padding: 14px 28px;
         border-radius: 30px;
-        background: #ffffff;
-        color: #000000;
+        background: var(--cb-btn-bg, #ffffff);
+        color: var(--cb-btn-text, #000000);
         font-size: 13px;
         font-weight: 800;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-        transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+        transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+        border: 1px solid transparent;
+        cursor: pointer;
+        text-decoration: none;
     }
 
     .cb-slide-btn--pill { border-radius: 30px; }
     .cb-slide-btn--square { border-radius: 6px; }
     .cb-slide-btn--glass {
-        background: rgba(255, 255, 255, 0.12) !important;
-        color: #ffffff !important;
+        background: var(--cb-btn-bg, rgba(255, 255, 255, 0.12)) !important;
+        color: var(--cb-btn-text, #ffffff) !important;
         border: 1px solid rgba(255, 255, 255, 0.3) !important;
         backdrop-filter: blur(12px) !important;
     }
     .cb-slide-btn--glass:hover {
-        background: rgba(201, 168, 76, 0.3) !important;
-        border-color: #c9a84c !important;
+        background: var(--cb-btn-hbg, rgba(201, 168, 76, 0.3)) !important;
+        border-color: var(--cb-btn-hbg, #c9a84c) !important;
     }
     .cb-slide-btn--outline {
-        background: transparent !important;
-        color: #ffffff !important;
-        border: 2px solid #ffffff !important;
+        background: var(--cb-btn-bg, transparent) !important;
+        color: var(--cb-btn-text, #ffffff) !important;
+        border: 2px solid var(--cb-btn-border, #ffffff) !important;
     }
     .cb-slide-btn--outline:hover {
-        background: #ffffff !important;
-        color: #000000 !important;
+        background: var(--cb-btn-hbg, #ffffff) !important;
+        color: var(--cb-btn-htext, #000000) !important;
     }
     .cb-slide-btn--accent {
-        background: var(--cb-accent, #c9a84c) !important;
-        color: #000000 !important;
+        background: var(--cb-btn-bg, var(--cb-accent, #c9a84c)) !important;
+        color: var(--cb-btn-text, #000000) !important;
     }
 
     .cb-slide-btn:hover {
-        background: var(--cb-accent, #c9a84c);
-        color: #000000;
+        background: var(--cb-btn-hbg, var(--cb-accent, #c9a84c)) !important;
+        color: var(--cb-btn-htext, #000000) !important;
         transform: translateY(-2px);
-        box-shadow: 0 12px 30px rgba(201, 168, 76, 0.4);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
 
     .cb-home-dots {
@@ -4644,12 +5258,12 @@ $gfont_query = implode('&family=', $gfont_queries);
 
 <!-- Flechas indicadoras flotantes laterales de categoría -->
 <?php if ($edge_arrows && $show_cats): ?>
-<button type="button" class="cb-edge-arrow cb-edge-arrow--prev hidden" id="cb-edge-prev" aria-label="Categoría anterior">
+<button type="button" class="cb-edge-arrow cb-edge-arrow--prev" id="cb-edge-prev" aria-label="Categoría anterior">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
-    <span class="cb-edge-label"></span>
+    <span class="cb-edge-label"><?php echo esc_html($edge_prev_label); ?></span>
 </button>
-<button type="button" class="cb-edge-arrow cb-edge-arrow--next hidden" id="cb-edge-next" aria-label="Categoría siguiente">
-    <span class="cb-edge-label"></span>
+<button type="button" class="cb-edge-arrow cb-edge-arrow--next" id="cb-edge-next" aria-label="Categoría siguiente">
+    <span class="cb-edge-label"><?php echo esc_html($edge_next_label); ?></span>
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
 </button>
 <?php endif; ?>
@@ -4663,13 +5277,98 @@ $gfont_query = implode('&family=', $gfont_queries);
     <?php endif; ?>
 
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
-    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn_dt); ?> cb-layout-<?php echo esc_attr($hdr_layout); ?> cb-menu-hover-<?php echo esc_attr($menu_hover_eff); ?>">
-        <div id="cb-logo" class="<?php echo $logo_merge ? 'has-merge' : ''; ?>">
+    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn_dt); ?> cb-layout-<?php echo esc_attr($hdr_layout); ?> cb-menu-hover-<?php echo esc_attr($menu_hover_eff); ?> cb-logo-type-<?php echo esc_attr($logo_type); ?> cb-fold-<?php echo esc_attr($logo_fold_eff); ?> cb-interact-<?php echo esc_attr($logo_interact_m); ?>">
+        <div id="cb-logo" class="<?php echo ($logo_dt_merge || $logo_mb_merge) ? 'has-merge' : ''; ?>">
             <a href="#" id="cb-logo-link" title="Ver Página de Inicio (Portada)">
-                <span class="cb-logo-text"><?php bloginfo('name'); ?></span>
-                <?php if ($logo_merge): ?>
-                <img class="cb-logo-icon" src="https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png" alt="Koux Logo">
-                <?php endif; ?>
+
+                <!-- 🖥️ DESKTOP LOGO VIEW (> 768px) -->
+                <div class="cb-logo-view cb-logo-view--desktop <?php echo $logo_dt_merge ? 'has-desktop-merge' : ''; ?>">
+                    <!-- Desktop Desplegado (Expanded) -->
+                    <div class="cb-logo-state cb-logo-state--expanded">
+                        <?php if ($logo_dt_type === 'image_only'): ?>
+                            <?php if (!empty($logo_dt_img_url)): ?>
+                            <img class="cb-logo-main-img" src="<?php echo esc_url($logo_dt_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_size; ?>px;">
+                            <?php else: ?>
+                            <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
+                            <?php endif; ?>
+                        <?php elseif ($logo_dt_type === 'brand_tagline'): ?>
+                            <div class="cb-logo-brand-wrap">
+                                <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
+                                <span class="cb-logo-tagline"><?php echo esc_html($logo_dt_tagline); ?></span>
+                            </div>
+                        <?php elseif ($logo_dt_type === 'image_text'): ?>
+                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:8px;">
+                                <?php if (!empty($logo_dt_img_url)): ?>
+                                <img class="cb-logo-combo-img" src="<?php echo esc_url($logo_dt_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_size; ?>px;">
+                                <?php endif; ?>
+                                <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
+                            </div>
+                        <?php else: /* text_only */ ?>
+                            <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Desktop Plegado (Collapsed on Scroll) -->
+                    <?php if ($logo_dt_merge): ?>
+                    <div class="cb-logo-state cb-logo-state--collapsed">
+                        <?php if ($logo_dt_col_type === 'image_only'): ?>
+                            <img class="cb-logo-icon" src="<?php echo esc_url($logo_dt_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_col_size; ?>px;">
+                        <?php elseif ($logo_dt_col_type === 'image_text'): ?>
+                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:6px;">
+                                <img class="cb-logo-icon" src="<?php echo esc_url($logo_dt_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_col_size; ?>px;">
+                                <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_dt_col_text) ? esc_html($logo_dt_col_text) : get_bloginfo('name'); ?></span>
+                            </div>
+                        <?php else: /* text_only */ ?>
+                            <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_dt_col_text) ? esc_html($logo_dt_col_text) : get_bloginfo('name'); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- 📱 MOBILE LOGO VIEW (<= 768px) -->
+                <div class="cb-logo-view cb-logo-view--mobile <?php echo $logo_mb_merge ? 'has-mobile-merge' : ''; ?>">
+                    <!-- Mobile Desplegado (Expanded) -->
+                    <div class="cb-logo-state cb-logo-state--expanded">
+                        <?php if ($logo_mb_type === 'image_only'): ?>
+                            <?php if (!empty($logo_mb_img_url)): ?>
+                            <img class="cb-logo-main-img" src="<?php echo esc_url($logo_mb_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_size; ?>px;">
+                            <?php else: ?>
+                            <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
+                            <?php endif; ?>
+                        <?php elseif ($logo_mb_type === 'brand_tagline'): ?>
+                            <div class="cb-logo-brand-wrap">
+                                <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
+                                <span class="cb-logo-tagline"><?php echo esc_html($logo_mb_tagline); ?></span>
+                            </div>
+                        <?php elseif ($logo_mb_type === 'image_text'): ?>
+                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:6px;">
+                                <?php if (!empty($logo_mb_img_url)): ?>
+                                <img class="cb-logo-combo-img" src="<?php echo esc_url($logo_mb_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_size; ?>px;">
+                                <?php endif; ?>
+                                <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
+                            </div>
+                        <?php else: /* text_only */ ?>
+                            <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Mobile Plegado (Collapsed on Scroll / Autocollapse) -->
+                    <?php if ($logo_mb_merge): ?>
+                    <div class="cb-logo-state cb-logo-state--collapsed">
+                        <?php if ($logo_mb_col_type === 'image_only'): ?>
+                            <img class="cb-logo-icon" src="<?php echo esc_url($logo_mb_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_col_size; ?>px;">
+                        <?php elseif ($logo_mb_col_type === 'image_text'): ?>
+                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:5px;">
+                                <img class="cb-logo-icon" src="<?php echo esc_url($logo_mb_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_col_size; ?>px;">
+                                <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_mb_col_text) ? esc_html($logo_mb_col_text) : get_bloginfo('name'); ?></span>
+                            </div>
+                        <?php else: /* text_only */ ?>
+                            <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_mb_col_text) ? esc_html($logo_mb_col_text) : get_bloginfo('name'); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
             </a>
         </div>
 
@@ -4684,18 +5383,22 @@ $gfont_query = implode('&family=', $gfont_queries);
             ?>
                 <button class="cb-cat-pill cb-page-pill<?php echo $active_class; ?>" 
                         data-slug="<?php echo esc_attr($item->slug); ?>"
+                        data-post-name="<?php echo esc_attr($item->post_name ?? $item->slug); ?>"
+                        data-order="<?php echo intval($item->custom_order ?? 0); ?>"
                         data-is-page="1"
                         data-page-url="<?php echo esc_url($item->url); ?>">
                     <?php echo esc_html($item->custom_label); ?>
                 </button>
             <?php elseif (!empty($item->is_index)): ?>
                 <button class="cb-cat-pill cb-index-pill<?php echo $active_class; ?>" 
-                        data-slug="index">
+                        data-slug="index"
+                        data-order="<?php echo intval($item->custom_order ?? 0); ?>">
                     <?php echo esc_html($item->custom_label); ?>
                 </button>
             <?php else: ?>
                 <button class="cb-cat-pill<?php echo $active_class; ?>" 
-                        data-slug="<?php echo esc_attr($item->slug); ?>">
+                        data-slug="<?php echo esc_attr($item->slug); ?>"
+                        data-order="<?php echo intval($item->custom_order ?? 0); ?>">
                     <?php echo esc_html($item->custom_label ?? $item->name); ?>
                 </button>
             <?php endif; ?>
@@ -4704,11 +5407,14 @@ $gfont_query = implode('&family=', $gfont_queries);
         <?php endif; ?>
 
         <?php
-        $cart_btn_enabled = !isset($cb_opts['catalogo_beta_cart_button_enabled']) || !empty($cb_opts['catalogo_beta_cart_button_enabled']);
+        $cart_cfg_val = class_exists('Prontera_Catalogo_Beta') ? Prontera_Catalogo_Beta::get_cart_category_config() : ['enabled' => true, 'label' => 'Carrito', 'order' => 999];
+        $cart_disabled_val = !empty($cb_opts['catalogo_beta_disable_cart']);
+        $cart_btn_enabled = !$cart_disabled_val && $cart_cfg_val['enabled'];
         $cart_btn_action  = $cb_opts['catalogo_beta_cart_button_action'] ?? 'cart';
         $cart_btn_display = $cb_opts['catalogo_beta_cart_button_display_mode'] ?? 'icon_only';
-        $cart_btn_label   = $cb_opts['catalogo_beta_cart_button_label'] ?? 'Carrito';
+        $cart_btn_label   = $cart_cfg_val['label'];
         $cart_btn_url     = $cb_opts['catalogo_beta_cart_button_url'] ?? '';
+        $cart_order       = intval($cart_cfg_val['order'] ?? 999);
 
         if ($cart_btn_enabled):
             $cart_url   = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
@@ -4730,7 +5436,7 @@ $gfont_query = implode('&family=', $gfont_queries);
                 $btn_title = esc_attr($cart_btn_label);
             }
         ?>
-        <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?>">
+        <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?>" style="order: <?php echo intval($cart_order); ?>;">
             <?php if ($cart_btn_display === 'icon_only' || $cart_btn_display === 'icon_text'): ?>
                 <?php if ($cart_btn_action === 'cart'): ?>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -4757,7 +5463,16 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     <?php if (($home_mode ?? 'native') === 'native'): ?>
     <!-- ─── Inicio SPA Nativa (Snap Scroll Diapositivas 100vh) ───────────── -->
-    <div id="cb-home-canvas" class="cb-home-canvas<?php if (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home)) echo ' hidden'; ?>">
+    <?php 
+    $cb_text_anim_val = $opt['catalogo_beta_home_text_animation'] ?? 'typewriter'; 
+    $g_dots_color = $cb_opts['catalogo_beta_home_dots_color'] ?? '';
+    $g_btn_bg     = $cb_opts['catalogo_beta_home_btn_bg'] ?? '';
+    $g_btn_txt    = $cb_opts['catalogo_beta_home_btn_text'] ?? '';
+    $g_btn_hbg    = $cb_opts['catalogo_beta_home_btn_hover_bg'] ?? '';
+    $g_btn_htxt   = $cb_opts['catalogo_beta_home_btn_hover_text'] ?? '';
+    $g_badge_bg   = $cb_opts['catalogo_beta_home_badge_bg'] ?? '';
+    ?>
+    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home)) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
         <?php
         $dots_display_class = '';
         if (($home_dots_display ?? 'all') === 'desktop') {
@@ -4768,6 +5483,12 @@ $gfont_query = implode('&family=', $gfont_queries);
             $dots_display_class = ' hidden';
         }
         ?>
+        <?php if (!empty($g_dots_color)): ?>
+        <style>
+            .cb-home-dot { background: <?php echo esc_attr($g_dots_color); ?> !important; opacity: 0.4; }
+            .cb-home-dot.active { background: <?php echo esc_attr($g_dots_color); ?> !important; opacity: 1; border-color: <?php echo esc_attr($g_dots_color); ?> !important; box-shadow: 0 0 10px <?php echo esc_attr($g_dots_color); ?> !important; }
+        </style>
+        <?php endif; ?>
         <!-- Indicador de Navegación Vertical (Puntos / Dots) -->
         <div id="cb-home-dots" class="cb-home-dots<?php echo $dots_display_class; ?>">
             <?php 
@@ -4789,37 +5510,91 @@ $gfont_query = implode('&family=', $gfont_queries);
             foreach ($home_slides as $slide): 
                 if (empty($slide['active'])) continue;
                 $s_idx++;
-                $darkness = intval($slide['overlay_darkness'] ?? 50) / 100;
-                $img_dt = !empty($slide['image_desktop']) ? $slide['image_desktop'] : 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
-                $img_mb = !empty($slide['image_mobile']) ? $slide['image_mobile'] : $img_dt;
+                $slide_type = $slide['slide_type'] ?? 'banner';
+
+                if ($slide_type === 'nosotros' && class_exists('Prontera_Nosotros')):
+        ?>
+        <section class="cb-home-slide cb-home-slide--nosotros" data-slide-index="<?php echo $s_idx - 1; ?>" style="padding:0; overflow:hidden;">
+            <?php Prontera_Nosotros::render_view_markup(); ?>
+        </section>
+        <?php 
+                    continue;
+                endif;
+
+                $darkness  = intval($slide['overlay_darkness'] ?? 50) / 100;
+                $bg_mode   = $slide['bg_mode'] ?? 'image';
+                $anim_bg   = $slide['animated_bg'] ?? 'saas_mesh_glow';
+                $anim_col1 = !empty($slide['anim_color_1']) ? $slide['anim_color_1'] : '#00d4aa';
+                $anim_col2 = !empty($slide['anim_color_2']) ? $slide['anim_color_2'] : '#3b82f6';
+                $anim_spd  = $slide['anim_speed'] ?? 'normal';
+                $anim_mg   = (!isset($slide['anim_mouse_glow']) || !empty($slide['anim_mouse_glow'])) ? '1' : '0';
+
+                $img_dt    = !empty($slide['image_desktop']) ? $slide['image_desktop'] : 'https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg';
+                $img_mb    = !empty($slide['image_mobile']) ? $slide['image_mobile'] : $img_dt;
                 $b_style   = !empty($slide['badge_style']) ? $slide['badge_style'] : 'pill';
                 $btn_style = !empty($slide['button_style']) ? $slide['button_style'] : 'pill';
                 $btn_cat   = !empty($slide['button_category']) ? $slide['button_category'] : 'all';
+
+                $btn_bg    = !empty($slide['button_bg_color'])   ? $slide['button_bg_color']   : $g_btn_bg;
+                $btn_txt   = !empty($slide['button_text_color']) ? $slide['button_text_color'] : $g_btn_txt;
+                $btn_hbg   = !empty($slide['button_hover_bg'])   ? $slide['button_hover_bg']   : $g_btn_hbg;
+                $btn_htxt  = !empty($slide['button_hover_text']) ? $slide['button_hover_text'] : $g_btn_htxt;
+                $title_col = !empty($slide['title_color'])       ? $slide['title_color']       : '';
+                $badge_bg  = !empty($slide['badge_color'])       ? $slide['badge_color']       : $g_badge_bg;
+                $badge_txt = !empty($slide['badge_text_color'])  ? $slide['badge_text_color']  : '';
         ?>
         <section class="cb-home-slide" data-slide-index="<?php echo $s_idx - 1; ?>">
             <div class="cb-slide-media">
+                <?php if ($bg_mode === 'image' || $bg_mode === 'hybrid'): ?>
                 <picture>
                     <source media="(max-width: 768px)" srcset="<?php echo esc_url($img_mb); ?>">
                     <img src="<?php echo esc_url($img_dt); ?>" alt="<?php echo esc_attr($slide['title'] ?? 'KOUX'); ?>" class="cb-slide-img" loading="eager" />
                 </picture>
-                <div class="cb-slide-overlay" style="background: linear-gradient(180deg, rgba(10,10,10,0.3) 0%, rgba(10,10,10,<?php echo $darkness; ?>) 65%, rgba(10,10,10,0.95) 100%);"></div>
+                <?php endif; ?>
+
+                <?php if ($bg_mode === 'animated' || $bg_mode === 'hybrid'): ?>
+                <div class="cb-slide-anim-bg<?php echo ($bg_mode === 'hybrid') ? ' cb-slide-anim-bg--hybrid' : ''; ?>" data-cb-anim-engine="<?php echo esc_attr($anim_bg); ?>" data-cb-anim-c1="<?php echo esc_attr($anim_col1); ?>" data-cb-anim-c2="<?php echo esc_attr($anim_col2); ?>" data-cb-anim-speed="<?php echo esc_attr($anim_spd); ?>" data-cb-anim-mouse="<?php echo esc_attr($anim_mg); ?>">
+                    <canvas class="cb-anim-canvas"></canvas>
+                </div>
+                <?php endif; ?>
+
+                <?php
+                if ($bg_mode === 'animated') {
+                    $overlay_style = "background: linear-gradient(180deg, rgba(10,10,10,0.02) 0%, rgba(10,10,10," . round($darkness * 0.25, 2) . ") 50%, rgba(10,10,10," . round($darkness * 0.65, 2) . ") 100%);";
+                } else {
+                    $overlay_style = "background: linear-gradient(180deg, rgba(10,10,10,0.2) 0%, rgba(10,10,10,{$darkness}) 65%, rgba(10,10,10,0.95) 100%);";
+                }
+                ?>
+                <div class="cb-slide-overlay" style="<?php echo esc_attr($overlay_style); ?>"></div>
             </div>
 
             <div class="cb-slide-content">
-                <?php if (!empty($slide['badge'])): ?>
-                    <span class="cb-slide-badge cb-slide-badge--<?php echo esc_attr($b_style); ?>"><?php echo esc_html($slide['badge']); ?></span>
+                <?php if (!empty($slide['badge'])): 
+                    $badge_styles = [];
+                    if (!empty($badge_bg))  $badge_styles[] = "background: {$badge_bg} !important; border-color: {$badge_bg} !important;";
+                    if (!empty($badge_txt)) $badge_styles[] = "color: {$badge_txt} !important;";
+                    $badge_attr = !empty($badge_styles) ? ' style="' . esc_attr(implode(' ', $badge_styles)) . '"' : '';
+                ?>
+                    <span class="cb-slide-badge cb-slide-badge--<?php echo esc_attr($b_style); ?>"<?php echo $badge_attr; ?>><?php echo esc_html($slide['badge']); ?></span>
                 <?php endif; ?>
 
                 <?php if (!empty($slide['title'])): ?>
-                    <h2 class="cb-slide-title"><?php echo esc_html($slide['title']); ?></h2>
+                    <h2 class="cb-slide-title"<?php echo !empty($title_col) ? ' style="color:' . esc_attr($title_col) . ' !important;"' : ''; ?>><?php echo esc_html($slide['title']); ?></h2>
                 <?php endif; ?>
 
                 <?php if (!empty($slide['description'])): ?>
                     <p class="cb-slide-desc"><?php echo esc_html($slide['description']); ?></p>
                 <?php endif; ?>
 
-                <?php if (!empty($slide['button_text'])): ?>
-                    <button type="button" class="cb-slide-btn cb-slide-btn--<?php echo esc_attr($btn_style); ?>" onclick="event.stopPropagation(); if(typeof window.switchCategory==='function'){window.switchCategory('<?php echo esc_js($btn_cat); ?>');}else if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
+                <?php if (!empty($slide['button_text'])): 
+                    $btn_vars = [];
+                    if (!empty($btn_bg))   $btn_vars[] = "--cb-btn-bg: {$btn_bg}; background: {$btn_bg} !important;";
+                    if (!empty($btn_txt))  $btn_vars[] = "--cb-btn-text: {$btn_txt}; color: {$btn_txt} !important;";
+                    if (!empty($btn_hbg))  $btn_vars[] = "--cb-btn-hbg: {$btn_hbg};";
+                    if (!empty($btn_htxt)) $btn_vars[] = "--cb-btn-htext: {$btn_htxt};";
+                    $btn_vars_attr = !empty($btn_vars) ? ' style="' . esc_attr(implode(' ', $btn_vars)) . '"' : '';
+                ?>
+                    <button type="button" class="cb-slide-btn cb-slide-btn--<?php echo esc_attr($btn_style); ?>"<?php echo $btn_vars_attr; ?> onclick="event.stopPropagation(); if(typeof window.KouxAnalytics==='object'){window.KouxAnalytics.track('slide_click',{category:'<?php echo esc_js($btn_cat); ?>'});} if(typeof window.switchCategory==='function'){window.switchCategory('<?php echo esc_js($btn_cat); ?>');}else if(typeof switchCategory==='function'){switchCategory('<?php echo esc_js($btn_cat); ?>');}">
                         <?php echo esc_html($slide['button_text']); ?>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </button>
@@ -4842,17 +5617,30 @@ $gfont_query = implode('&family=', $gfont_queries);
         if ($is_home_hero):
         ?>
         <div class="cb-row cb-hero-section" style="padding: 0; margin: 0; height: calc(100dvh - var(--cb-header-h)); display: flex; justify-content: center; align-items: flex-end; position: relative; overflow: hidden; border-radius: 0;">
-            <!-- Fondo Parallax -->
+            <!-- Fondo Parallax / Animado -->
             <div class="cb-hero-bg" style="position: absolute; top: 0; left: 0; width: 100%; height: 120%; z-index: 0; will-change: transform; pointer-events: none;">
-                <!-- MANTENIMIENTO: Cambiar URL por la imagen deseada -->
-                <img src="https://koux.com.ar/wp-content/uploads/2024/02/cueros22-1.jpg" alt="KOUX" style="width: 100%; height: 100%; object-fit: cover; object-position: center 30%;" id="cb-hero-parallax-img" />
-                <div style="position: absolute; top:0; left:0; width:100%; height:100%; background: linear-gradient(0deg, var(--cb-bg) 0%, rgba(10,10,10,0.1) 60%, rgba(10,10,10,0.6) 100%);"></div>
+                <?php if ($hero_bg_mode === 'image' || $hero_bg_mode === 'hybrid'): ?>
+                <picture>
+                    <source media="(max-width: 768px)" srcset="<?php echo esc_url($hero_img_mb); ?>">
+                    <img src="<?php echo esc_url($hero_img_dt); ?>" alt="<?php echo esc_attr($hero_title); ?>" style="width: 100%; height: 100%; object-fit: cover; object-position: center 30%;" id="cb-hero-parallax-img" />
+                </picture>
+                <?php endif; ?>
+
+                <?php if ($hero_bg_mode === 'animated' || $hero_bg_mode === 'hybrid'): ?>
+                <div class="cb-slide-anim-bg cb-hero-anim-bg<?php echo ($hero_bg_mode === 'hybrid') ? ' cb-slide-anim-bg--hybrid' : ''; ?>" data-cb-anim-engine="<?php echo esc_attr($hero_anim_engine); ?>" data-cb-anim-c1="<?php echo esc_attr($hero_anim_color_1); ?>" data-cb-anim-c2="<?php echo esc_attr($hero_anim_color_2); ?>" data-cb-anim-speed="<?php echo esc_attr($hero_anim_speed); ?>" data-cb-anim-mouse="<?php echo esc_attr($hero_anim_mouse_gw); ?>">
+                    <canvas class="cb-anim-canvas"></canvas>
+                </div>
+                <?php endif; ?>
+
+                <div style="position: absolute; top:0; left:0; width:100%; height:100%; background: linear-gradient(0deg, var(--cb-bg) 0%, rgba(10,10,10,<?php echo $hero_darkness * 0.3; ?>) 60%, rgba(10,10,10,<?php echo $hero_darkness; ?>) 100%);"></div>
             </div>
             
             <!-- Contenido Frontal -->
             <div class="cb-hero-content" style="position: relative; z-index: 1; text-align: center; padding-bottom: max(60px, 12vh); width: 100%;">
-                <h1 style="font-size: clamp(3rem, 8vw, 6.5rem); font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin: 0; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,0.8);">KOUX</h1>
-                <p style="font-size: clamp(0.9rem, 2vw, 1.2rem); font-weight: 500; opacity: 0.9; letter-spacing: 0.25em; margin-top: 0.5rem; text-shadow: 0 2px 10px rgba(0,0,0,0.8); text-transform: uppercase;">Nueva Temporada</p>
+                <h1 style="font-size: clamp(3rem, 8vw, 6.5rem); font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; margin: 0; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,0.8);"><?php echo esc_html($hero_title); ?></h1>
+                <?php if (!empty($hero_subtitle)): ?>
+                <p style="font-size: clamp(0.9rem, 2vw, 1.2rem); font-weight: 500; opacity: 0.9; letter-spacing: 0.25em; margin-top: 0.5rem; text-shadow: 0 2px 10px rgba(0,0,0,0.8); text-transform: uppercase;"><?php echo esc_html($hero_subtitle); ?></p>
+                <?php endif; ?>
             </div>
             
             <script>
@@ -4882,7 +5670,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         $chunks = array_chunk($products, $chunk_size);
         foreach ($chunks as $row_idx => $row_products):
         ?>
-        <div class="cb-row" data-row="<?php echo esc_attr($row_idx); ?>">
+        <div class="cb-row<?php if ($row_idx === 0) echo ' cb-row--active snapped'; ?>" data-row="<?php echo esc_attr($row_idx); ?>">
             <?php foreach ($row_products as $product): ?>
                 <?php echo Koux_Catalogo_Beta::render_product_card($product, $cb_opts, $plugin_opts); ?>
             <?php endforeach; ?>
@@ -4972,6 +5760,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     'use strict';
 
     // ─── Config ──────────────────────────────────────────────────────────────
+    window.CB_PAGES_MAP = <?php echo json_encode($all_pages_map, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?> || {};
     var AJAX_URL    = <?php echo json_encode($ajax_url); ?>;
     var NONCE       = <?php echo json_encode($ajax_nonce); ?>;
     var PER_PAGE    = <?php echo intval($per_page); ?>;
@@ -4997,7 +5786,10 @@ $gfont_query = implode('&family=', $gfont_queries);
     var PRICE_FOLD_DIR = <?php echo json_encode($price_fold_dir); ?>;
     var EDGE_COLLAPSE_TIMEOUT = <?php echo intval($edge_collapse_to); ?>;
     var TITLE_OVERLAY = <?php echo $title_overlay ? 'true' : 'false'; ?>;
-    var LOGO_MERGE    = <?php echo $logo_merge ? 'true' : 'false'; ?>;
+    var LOGO_DT_MERGE = <?php echo $logo_dt_merge ? 'true' : 'false'; ?>;
+    var LOGO_MB_MERGE = <?php echo $logo_mb_merge ? 'true' : 'false'; ?>;
+    var LOGO_MERGE    = <?php echo ($logo_dt_merge || $logo_mb_merge) ? 'true' : 'false'; ?>;
+    var LOGO_INTERACT_M = <?php echo json_encode($logo_interact_m); ?>;
     var LOGO_MB_AUTOCOLLAPSE = <?php echo $logo_mb_autocollapse ? 'true' : 'false'; ?>;
     var LOGO_MB_COL_DELAY    = <?php echo intval($logo_mb_col_delay); ?>;
     var LOGO_MB_PERM_COLLAPSE = <?php echo $logo_mb_perm_collapse ? 'true' : 'false'; ?>;
@@ -5005,17 +5797,255 @@ $gfont_query = implode('&family=', $gfont_queries);
     var INTRO_MODE_MB = <?php echo json_encode($intro_mode_mb); ?>;
     var HOME_URL      = <?php echo json_encode(wp_make_link_relative(home_url('/'))); ?>;
     var IS_ROOT_HOME  = <?php echo !empty($is_root_home) ? 'true' : 'false'; ?>;
+    var IS_CART_DISABLED = <?php echo (!empty($cart_disabled_val) || empty($cart_is_active)) ? 'true' : 'false'; ?>;
+    window.IS_CART_DISABLED = IS_CART_DISABLED;
+    var LOGO_ORDER    = <?php echo intval($logo_order); ?>;
+    var LOGO_LABEL    = <?php echo json_encode($logo_label); ?>;
+    var CART_ORDER    = <?php echo intval($cart_order); ?>;
+    var CART_LABEL    = <?php echo json_encode($cart_label); ?>;
+    var INDEX_ORDER   = <?php echo intval($index_cfg['order'] ?? 0); ?>;
+    var INDEX_LABEL   = <?php echo json_encode(!empty($index_cfg['label']) ? $index_cfg['label'] : 'Inicio'); ?>;
+    var INDEX_ENABLED = <?php echo !empty($index_cfg['enabled']) ? 'true' : 'false'; ?>;
 
     var edgeCollapseTimer = null;
     var logoMobileTimer   = null;
 
+    // ─── Motor de Telemetría KouxAnalytics (Telemetría Propia & Event Bus) ────
+    var KouxAnalytics = (function() {
+        'use strict';
+        var cfg = window.KOUX_ANALYTICS_CONFIG || { enabled: true, ajax_url: '/wp-admin/admin-ajax.php' };
+
+        // 1. Session ID persistence
+        var SESSION_KEY = 'koux_spa_session_id';
+        var sessionId = '';
+        try {
+            sessionId = sessionStorage.getItem(SESSION_KEY);
+            if (!sessionId) {
+                sessionId = 'ks_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
+                sessionStorage.setItem(SESSION_KEY, sessionId);
+            }
+        } catch(e) {
+            sessionId = 'ks_' + Date.now().toString(36);
+        }
+
+        // 2. UTM capture & persistence
+        var UTM_KEY = 'koux_spa_utms';
+        var utms = {};
+        try {
+            var savedUtms = sessionStorage.getItem(UTM_KEY);
+            if (savedUtms) {
+                utms = JSON.parse(savedUtms);
+            }
+        } catch(e) {}
+
+        try {
+            var urlParams = new URLSearchParams(window.location.search);
+            var hasNew = false;
+            ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function(k) {
+                var val = urlParams.get(k);
+                if (val) {
+                    utms[k] = val;
+                    hasNew = true;
+                }
+            });
+            if (hasNew) {
+                sessionStorage.setItem(UTM_KEY, JSON.stringify(utms));
+            }
+        } catch(e) {}
+
+        // 3. Device and Browser detection
+        function detectDevice() {
+            var ua = navigator.userAgent || '';
+            var isMobile = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+            var isTablet = /iPad|Tablet|PlayBook/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            var devType = isTablet ? 'tablet' : (isMobile ? 'mobile' : 'desktop');
+
+            var os = 'Unknown';
+            if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+            else if (/Android/i.test(ua)) os = 'Android';
+            else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+            else if (/Windows NT/i.test(ua)) os = 'Windows';
+            else if (/Linux/i.test(ua)) os = 'Linux';
+
+            var browser = 'Other';
+            if (/CriOS|Chrome/i.test(ua) && !/Edge|Edg|OPR/i.test(ua)) browser = 'Chrome';
+            else if (/Safari/i.test(ua) && !/Chrome|CriOS/i.test(ua)) browser = 'Safari';
+            else if (/Firefox|FxiOS/i.test(ua)) browser = 'Firefox';
+            else if (/Edg/i.test(ua)) browser = 'Edge';
+
+            return {
+                device_type: devType,
+                os_name: os,
+                browser: browser,
+                screen_w: window.screen ? window.screen.width : window.innerWidth
+            };
+        }
+
+        var devInfo = detectDevice();
+
+        // 4. Send Event to WordPress MySQL Database
+        function sendEvent(eventType, payload) {
+            if (!cfg.enabled) return;
+            payload = payload || {};
+            var data = {
+                event_type: eventType,
+                session_id: sessionId,
+                utm_source: utms.utm_source || '',
+                utm_medium: utms.utm_medium || '',
+                utm_campaign: utms.utm_campaign || '',
+                utm_content: utms.utm_content || '',
+                device_type: devInfo.device_type,
+                os_name: devInfo.os_name,
+                browser: devInfo.browser,
+                screen_w: devInfo.screen_w,
+                page_url: window.location.href,
+                referrer: document.referrer || '',
+                product_id: payload.product_id || null,
+                product_name: payload.product_name || '',
+                category: payload.category || '',
+                duration_ms: payload.duration_ms || null,
+                value_ars: payload.value_ars || null,
+                meta: payload.meta || null
+            };
+
+            var endpoint = (cfg.ajax_url || '/wp-admin/admin-ajax.php') + '?action=koux_spa_event';
+            var jsonStr = JSON.stringify(data);
+
+            try {
+                if (navigator.sendBeacon) {
+                    var blob = new Blob([jsonStr], { type: 'application/json' });
+                    navigator.sendBeacon(endpoint, blob);
+                } else if (window.fetch) {
+                    fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: jsonStr,
+                        keepalive: true
+                    }).catch(function() {});
+                }
+            } catch(e) {}
+        }
+
+        // 5. Unified Track Method (Internal Telemetry + GA4 + Meta Pixel + GTM + Clarity)
+        function track(eventType, payload) {
+            payload = payload || {};
+            // Telemetría nativa
+            sendEvent(eventType, payload);
+
+            // Google Analytics 4
+            if (typeof window.gtag === 'function') {
+                try {
+                    if (eventType === 'page_view') {
+                        window.gtag('event', 'page_view', { page_location: window.location.href });
+                    } else if (eventType === 'product_view') {
+                        window.gtag('event', 'view_item', {
+                            items: [{ item_id: payload.product_id, item_name: payload.product_name, item_category: payload.category, price: payload.value_ars }]
+                        });
+                    } else if (eventType === 'add_to_cart') {
+                        window.gtag('event', 'add_to_cart', {
+                            items: [{ item_id: payload.product_id, item_name: payload.product_name, item_category: payload.category, price: payload.value_ars }]
+                        });
+                    } else if (eventType === 'checkout_start') {
+                        window.gtag('event', 'begin_checkout', { value: payload.value_ars, currency: 'ARS' });
+                    }
+                } catch(e) {}
+            }
+
+            // Google Tag Manager dataLayer
+            if (window.dataLayer && Array.isArray(window.dataLayer)) {
+                try {
+                    window.dataLayer.push({
+                        event: 'koux_' + eventType,
+                        product_id: payload.product_id,
+                        product_name: payload.product_name,
+                        category: payload.category,
+                        value: payload.value_ars
+                    });
+                } catch(e) {}
+            }
+
+            // Meta Pixel (Facebook / Instagram)
+            if (typeof window.fbq === 'function') {
+                try {
+                    if (eventType === 'page_view') {
+                        window.fbq('track', 'PageView');
+                    } else if (eventType === 'product_view') {
+                        window.fbq('track', 'ViewContent', {
+                            content_ids: [payload.product_id],
+                            content_name: payload.product_name,
+                            content_category: payload.category,
+                            value: payload.value_ars,
+                            currency: 'ARS'
+                        });
+                    } else if (eventType === 'add_to_cart') {
+                        window.fbq('track', 'AddToCart', {
+                            content_ids: [payload.product_id],
+                            content_name: payload.product_name,
+                            value: payload.value_ars,
+                            currency: 'ARS'
+                        });
+                    } else if (eventType === 'checkout_start') {
+                        window.fbq('track', 'InitiateCheckout', {
+                            value: payload.value_ars,
+                            currency: 'ARS'
+                        });
+                    }
+                } catch(e) {}
+            }
+
+            // Microsoft Clarity Custom Events
+            if (typeof window.clarity === 'function') {
+                try {
+                    window.clarity('event', eventType);
+                    if (payload.product_name) {
+                        window.clarity('set', 'last_product', payload.product_name);
+                    }
+                } catch(e) {}
+            }
+        }
+
+        return {
+            track: track,
+            sendEvent: sendEvent,
+            detectDevice: detectDevice,
+            getSessionId: function() { return sessionId; }
+        };
+    })();
+    window.KouxAnalytics = KouxAnalytics;
+
+    var _kaProductStartTime = 0;
+    var _kaCurrentProductId = null;
+    var _kaCurrentProductName = '';
+
+    // ─── Touch: Feedback Háptico Premium (Vibración) ──────────────────────────
+    function triggerHaptic(type) {
+        if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+        try {
+            if (type === 'light') {
+                navigator.vibrate(50); // Incrementado para asegurar activación en motores lineales lentos
+            } else if (type === 'medium') {
+                navigator.vibrate(80); // Fuerte feedback de preparación
+            } else if (type === 'switch' || type === 'success') {
+                navigator.vibrate([60, 50, 60]); // Doble pulso robusto
+            }
+        } catch (err) {}
+    }
+
     function updateHeaderLogoMerged(isScrolled) {
-        if (!LOGO_MERGE) return;
+        var isMobile = (window.innerWidth < 768);
+        var mergeActive = isMobile ? LOGO_MB_MERGE : LOGO_DT_MERGE;
         var headerEl = document.getElementById('cb-header');
         if (!headerEl) return;
 
+        if (!mergeActive) {
+            headerEl.classList.remove('cb-logo-merged');
+            return;
+        }
+
+        if (LOGO_INTERACT_M === 'click_toggle') return; // En modo manual por click no se fuerza por scroll
+
         var shouldMerge = isScrolled;
-        if (window.innerWidth < 768 && LOGO_MB_PERM_COLLAPSE) {
+        if (isMobile && LOGO_MB_PERM_COLLAPSE) {
             if (headerEl.classList.contains('cb-logo-merged')) {
                 shouldMerge = true;
             }
@@ -5024,7 +6054,7 @@ $gfont_query = implode('&family=', $gfont_queries);
     }
 
     function scheduleLogoMobileCollapse() {
-        if (!LOGO_MB_AUTOCOLLAPSE || window.innerWidth >= 768) return;
+        if (!LOGO_MB_AUTOCOLLAPSE || !LOGO_MB_MERGE || window.innerWidth >= 768) return;
         var headerEl = document.getElementById('cb-header');
         if (!headerEl) return;
 
@@ -5102,6 +6132,121 @@ $gfont_query = implode('&family=', $gfont_queries);
         return clone.textContent.trim();
     }
 
+    // ─── Secuencia Unificada de Navegación (Posición Relativa de Inicio, Pestañas y Carrito) ─
+    function getNavigationSequence() {
+        var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+        var hasIndexPill = pills.some(function(p) { return p.dataset.slug === 'index'; });
+
+        var items = [];
+
+        pills.forEach(function(p, i) {
+            items.push({
+                type: p.dataset.slug === 'index' ? 'index' : 'pill',
+                pill: p,
+                pillIdx: i,
+                name: getPillBaseText(p),
+                slug: p.dataset.slug,
+                order: parseInt(p.dataset.order || 0, 10)
+            });
+        });
+
+        if (!hasIndexPill) {
+            var effectiveOrder = (typeof LOGO_ORDER !== 'undefined') ? LOGO_ORDER : INDEX_ORDER;
+            var effectiveLabel = (typeof LOGO_LABEL !== 'undefined' && LOGO_LABEL) ? LOGO_LABEL : (INDEX_LABEL || 'Inicio');
+            items.push({
+                type: 'index',
+                pill: null,
+                pillIdx: -1,
+                name: effectiveLabel,
+                slug: 'index',
+                order: effectiveOrder
+            });
+        }
+
+        var cartBtn = document.getElementById('cb-cart');
+        if (cartBtn && (!window.IS_CART_DISABLED || window.IS_CART_DISABLED === false)) {
+            var cartOrder = parseInt(cartBtn.style.order || cartBtn.getAttribute('data-order') || (typeof CART_ORDER !== 'undefined' ? CART_ORDER : 999), 10);
+            var cartLabel = (typeof CART_LABEL !== 'undefined' && CART_LABEL) ? CART_LABEL : 'Carrito';
+            items.push({
+                type: 'cart',
+                pill: null,
+                pillIdx: -1,
+                cartBtn: cartBtn,
+                name: cartLabel,
+                slug: 'cart',
+                order: cartOrder
+            });
+        }
+
+        // Ordenar todos los elementos según su 'order' ascendente
+        items.sort(function(a, b) {
+            return a.order - b.order;
+        });
+
+        return items;
+    }
+
+    function getCurrentSeqIndex(seq) {
+        if (!seq || seq.length === 0) return -1;
+
+        // 1. Si el carrito lateral está abierto
+        var sideCart = document.getElementById('cb-side-cart');
+        if (sideCart && sideCart.classList.contains('open')) {
+            var cartIdx = seq.findIndex(function(it) { return it.type === 'cart'; });
+            if (cartIdx !== -1) return cartIdx;
+        }
+
+        // 2. Si la página lateral (drawer iframe) está abierta
+        var sidePage = document.getElementById('cb-side-page');
+        if (sidePage && sidePage.classList.contains('open')) {
+            var activePill = document.querySelector('.cb-cat-pill.active');
+            if (activePill) {
+                var idx = seq.findIndex(function(it) { return it.pill === activePill || it.slug === activePill.dataset.slug; });
+                if (idx !== -1) return idx;
+            }
+        }
+
+        // 3. Píldora activa normal en el catálogo
+        var activePill = document.querySelector('.cb-cat-pill.active');
+        if (activePill) {
+            var idx = seq.findIndex(function(it) { return it.pill === activePill || it.slug === activePill.dataset.slug; });
+            if (idx !== -1) return idx;
+        }
+
+        // 4. Portada / Inicio activo (Home canvas o logo activo)
+        var logoEl = document.getElementById('cb-logo');
+        var homeCanvas = document.getElementById('cb-home-canvas');
+        var isHomeOpen = homeCanvas && !homeCanvas.classList.contains('hidden');
+        var isHomeActive = (logoEl && logoEl.classList.contains('active')) || isHomeOpen;
+
+        if (isHomeActive || !activePill) {
+            var homeIdx = seq.findIndex(function(it) { return it.type === 'index'; });
+            if (homeIdx !== -1) return homeIdx;
+        }
+
+        return 0;
+    }
+
+    function navigateToSeqItem(item) {
+        if (!item) return;
+        if (item.type === 'index') {
+            openSideIndex();
+            if (typeof showCategoryHUD === 'function') showCategoryHUD(item.name || 'Inicio');
+            if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+        } else if (item.type === 'cart') {
+            var cartBtn = document.getElementById('cb-cart');
+            if (cartBtn) {
+                cartBtn.click();
+            } else if (typeof openSideCart === 'function') {
+                openSideCart();
+            }
+            if (typeof showCategoryHUD === 'function') showCategoryHUD(item.name || 'Carrito');
+            if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+        } else if (item.pill) {
+            item.pill.click();
+        }
+    }
+
     // ─── Actualizar Flechas Indicadoras Flotantes de Orilla ────────────────────
     function updateEdgeArrows(wasCollapsed) {
         if (!EDGE_ARROWS) return;
@@ -5125,85 +6270,27 @@ $gfont_query = implode('&family=', $gfont_queries);
             return;
         }
 
-        var sideCart = document.getElementById('cb-side-cart');
-        var isCartOpen = sideCart && sideCart.classList.contains('open');
-
-        if (isCartOpen) {
-            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-            var lastCatName = (pills.length > 0) ? getPillBaseText(pills[pills.length - 1]) : 'Catálogo';
-
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = lastCatName || 'Catálogo';
-            prevBtn.classList.remove('hidden');
-
-            var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = 'Inicio';
-            nextBtn.classList.remove('hidden');
-
-            resetEdgeArrowCollapseTimer(wasCollapsed);
-            return;
-        }
-
-        var productDrawer = document.getElementById('cb-product-view');
-        var isProductOpen = productDrawer && productDrawer.classList.contains('open');
-
-        if (isProductOpen) {
-            var activePill = document.querySelector('.cb-cat-pill.active');
-            var parentCatName = activePill ? getPillBaseText(activePill) : 'Volver';
-            if (!parentCatName) parentCatName = 'Volver';
-
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = parentCatName;
-            prevBtn.classList.remove('hidden');
-
-            var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = parentCatName;
-            nextBtn.classList.remove('hidden');
-
-            resetEdgeArrowCollapseTimer(wasCollapsed);
-            return;
-        }
-
-        var logoEl = document.getElementById('cb-logo');
-        var isIndexActive = logoEl && logoEl.classList.contains('active');
-
-        var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-        var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-
-        if (!isIndexActive && activeIdx === -1 && pills.length > 0) {
-            activeIdx = 0;
-            pills[0].classList.add('active');
-        }
-
-        if (isIndexActive) {
+        var seq = getNavigationSequence();
+        if (seq.length === 0) {
             prevBtn.classList.add('hidden');
-        } else if (activeIdx > 0) {
-            var prevName = getPillBaseText(pills[activeIdx - 1]);
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = prevName || 'Inicio';
-            prevBtn.classList.remove('hidden');
-        } else if (activeIdx === 0) {
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = 'Inicio';
-            prevBtn.classList.remove('hidden');
-        } else {
-            prevBtn.classList.remove('hidden');
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = 'Inicio';
+            nextBtn.classList.add('hidden');
+            return;
         }
 
-        if (activeIdx < pills.length - 1) {
-            var nextName = getPillBaseText(pills[activeIdx + 1]);
-            var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = nextName;
-            nextBtn.classList.remove('hidden');
-        } else if (activeIdx === pills.length - 1) {
-            var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = 'Ver Carrito';
-            nextBtn.classList.remove('hidden');
-        } else {
-            nextBtn.classList.add('hidden');
-        }
+        var currentSeqIdx = getCurrentSeqIndex(seq);
+        var prevSeqIdx = (currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1;
+        var nextSeqIdx = (currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0;
+
+        var prevTarget = seq[prevSeqIdx];
+        var nextTarget = seq[nextSeqIdx];
+
+        var prevLbl = prevBtn.querySelector('.cb-edge-label');
+        if (prevLbl) prevLbl.textContent = prevTarget ? (prevTarget.name || 'Anterior') : 'Anterior';
+        prevBtn.classList.remove('hidden');
+
+        var nextLbl = nextBtn.querySelector('.cb-edge-label');
+        if (nextLbl) nextLbl.textContent = nextTarget ? (nextTarget.name || 'Siguiente') : 'Siguiente';
+        nextBtn.classList.remove('hidden');
 
         resetEdgeArrowCollapseTimer(wasCollapsed);
     }
@@ -5337,13 +6424,16 @@ $gfont_query = implode('&family=', $gfont_queries);
             threshold: 0.4,
         });
 
+        var allAnimClasses = [
+            'cb-anim-none', 'cb-anim-slide_fade', 'cb-anim-blur_in', 'cb-anim-mask_reveal',
+            'cb-anim-price_unfold', 'cb-anim-elastic_pop', 'cb-anim-typewriter_glow',
+            'cb-anim-flip_3d', 'cb-anim-shine_sweep', 'cb-anim-title_overlay'
+        ];
         rows.forEach(function(row) {
             row.querySelectorAll('.cb-card').forEach(function(card) {
-                if (TEXT_ANIM !== 'none' && !card.classList.contains('cb-anim-' + TEXT_ANIM)) {
+                allAnimClasses.forEach(function(cls) { card.classList.remove(cls); });
+                if (TEXT_ANIM) {
                     card.classList.add('cb-anim-' + TEXT_ANIM);
-                }
-                if (TITLE_OVERLAY && !card.classList.contains('cb-anim-title_overlay')) {
-                    card.classList.add('cb-anim-title_overlay');
                 }
                 if (GAL_TRANS && !card.classList.contains('cb-gal-' + GAL_TRANS)) {
                     card.classList.add('cb-gal-' + GAL_TRANS);
@@ -5352,30 +6442,39 @@ $gfont_query = implode('&family=', $gfont_queries);
             snapObserver.observe(row);
         });
 
-        // Garantizar despliegue inicial en la fila activa/primera fila al cargar o re-inicializar
+        // Garantizar activación y despliegue inicial en la fila activa/primera fila al cargar o re-inicializar
         var initialRow = catalog.querySelector('.cb-row[data-row="' + state.currentRow + '"]') || catalog.querySelector('.cb-row');
         if (initialRow) {
+            initialRow.classList.add('cb-row--active', 'snapped');
             triggerPriceMerge(initialRow, state.currentRow || 0);
         }
     }
 
     // Scroll listener en catálogo para efecto estirado de flecha y logo merge fluido
     var scrollStretchTimer = null;
+    var catalogScrollTicking = false;
     if (catalog) {
+        var indicator = document.getElementById('cb-scroll-indicator');
+        var headerEl  = document.getElementById('cb-header');
         catalog.addEventListener('scroll', function() {
-            var indicator = document.getElementById('cb-scroll-indicator');
-            if (indicator) {
-                indicator.classList.add('cb-scroll-stretching');
-                clearTimeout(scrollStretchTimer);
-                scrollStretchTimer = setTimeout(function() {
-                    indicator.classList.remove('cb-scroll-stretching');
-                }, 150);
-            }
+            if (!catalogScrollTicking) {
+                window.requestAnimationFrame(function() {
+                    if (indicator) {
+                        indicator.classList.add('cb-scroll-stretching');
+                        clearTimeout(scrollStretchTimer);
+                        scrollStretchTimer = setTimeout(function() {
+                            indicator.classList.remove('cb-scroll-stretching');
+                        }, 150);
+                    }
 
-            var headerEl = document.getElementById('cb-header');
-            if (headerEl) {
-                headerEl.classList.toggle('is-scrolled', catalog.scrollTop > 30 || state.currentRow > 0);
-                updateHeaderLogoMerged(catalog.scrollTop > 30 || state.currentRow > 0);
+                    if (headerEl) {
+                        var isScrolled = catalog.scrollTop > 30 || state.currentRow > 0;
+                        headerEl.classList.toggle('is-scrolled', isScrolled);
+                        updateHeaderLogoMerged(isScrolled);
+                    }
+                    catalogScrollTicking = false;
+                });
+                catalogScrollTicking = true;
             }
         }, { passive: true });
     }
@@ -5383,23 +6482,30 @@ $gfont_query = implode('&family=', $gfont_queries);
     // Scroll listener en barra de categorías para estiramiento y re-pliegue rápido de flechas laterales
     var categoriesNav = document.getElementById('cb-categories');
     var categoryScrollTimer = null;
+    var categoryScrollTicking = false;
     if (categoriesNav) {
+        var prevBtn = document.getElementById('cb-edge-prev');
+        var nextBtn = document.getElementById('cb-edge-next');
         categoriesNav.addEventListener('scroll', function() {
-            var prevBtn = document.getElementById('cb-edge-prev');
-            var nextBtn = document.getElementById('cb-edge-next');
-            if (prevBtn) prevBtn.classList.add('cb-edge-stretching');
-            if (nextBtn) nextBtn.classList.add('cb-edge-stretching');
+            if (!categoryScrollTicking) {
+                window.requestAnimationFrame(function() {
+                    if (prevBtn) prevBtn.classList.add('cb-edge-stretching');
+                    if (nextBtn) nextBtn.classList.add('cb-edge-stretching');
 
-            clearTimeout(categoryScrollTimer);
-            categoryScrollTimer = setTimeout(function() {
-                if (prevBtn) prevBtn.classList.remove('cb-edge-stretching');
-                if (nextBtn) nextBtn.classList.remove('cb-edge-stretching');
-                resetEdgeArrowCollapseTimer(true);
-            }, 200);
+                    clearTimeout(categoryScrollTimer);
+                    categoryScrollTimer = setTimeout(function() {
+                        if (prevBtn) prevBtn.classList.remove('cb-edge-stretching');
+                        if (nextBtn) nextBtn.classList.remove('cb-edge-stretching');
+                        resetEdgeArrowCollapseTimer(true);
+                    }, 200);
+                    categoryScrollTicking = false;
+                });
+                categoryScrollTicking = true;
+            }
         }, { passive: true });
     }
 
-    // ─── Cambiar Categoría (con slide, centrado e indicadores) ───────────────
+    // ─── Cambiar Categoría / Navegar a Páginas o Módulos ─────────────────────
     function switchCategory(pillEl, direction) {
         var logoEl = document.getElementById('cb-logo');
         var homeCanvas = document.getElementById('cb-home-canvas');
@@ -5409,26 +6515,53 @@ $gfont_query = implode('&family=', $gfont_queries);
         var isLogoActive = (logoEl && logoEl.classList.contains('active'));
         var isSidePageOpen = (sidePage && sidePage.classList.contains('open'));
 
-        if (typeof closeNativeHome === 'function') closeNativeHome();
-        else if (typeof window.closeNativeHome === 'function') window.closeNativeHome();
-
-        if (typeof closeSidePage === 'function') closeSidePage();
-        else if (typeof window.closeSidePage === 'function') window.closeSidePage();
-
+        // Caso 1: Se pasó un string (ej: 'inmobi', 'page_148', 'prontera_galeria', 'all', 'https://...')
         if (typeof pillEl === 'string') {
-            var targetSlug = pillEl.toLowerCase().trim();
-            var pillFound = null;
+            var rawTarget = pillEl.trim();
+            var targetSlug = rawTarget.toLowerCase();
 
+            // A) URL directa
+            if (rawTarget.indexOf('http://') === 0 || rawTarget.indexOf('https://') === 0 || rawTarget.indexOf('/') === 0) {
+                if (typeof closeNativeHome === 'function') closeNativeHome();
+                if (typeof openSidePage === 'function') openSidePage(rawTarget);
+                return;
+            }
+
+            // B) Mapeo en CB_PAGES_MAP (Páginas WP y Módulos Virtuales)
+            if (window.CB_PAGES_MAP) {
+                var pInfo = window.CB_PAGES_MAP[rawTarget] || window.CB_PAGES_MAP[targetSlug];
+                if (pInfo && pInfo.url) {
+                    if (typeof closeNativeHome === 'function') closeNativeHome();
+                    if (typeof openSidePage === 'function') openSidePage(pInfo.url);
+                    if (typeof showCategoryHUD === 'function') showCategoryHUD(pInfo.title || targetSlug.toUpperCase());
+                    if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+                    return;
+                }
+            }
+
+            // C) Inicio / Home / Índice
+            if (targetSlug === 'index' || targetSlug === 'home') {
+                if (typeof openSideIndex === 'function') openSideIndex();
+                return;
+            }
+
+            // D) Buscar píldora en el header
+            var pillFound = null;
             if (targetSlug === 'all') {
                 pillFound = document.querySelector('.cb-cat-pill[data-slug="all"]');
             } else {
-                pillFound = document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]');
+                pillFound = document.querySelector('.cb-cat-pill[data-slug="' + targetSlug + '"]') ||
+                            document.querySelector('.cb-cat-pill[data-page-slug="' + targetSlug + '"]') ||
+                            document.querySelector('.cb-cat-pill[data-post-name="' + targetSlug + '"]') ||
+                            document.querySelector('.cb-cat-pill[data-slug="page_' + targetSlug + '"]');
                 if (!pillFound) {
                     var pills = document.querySelectorAll('.cb-cat-pill');
                     pills.forEach(function(p) {
                         var pSlug = (p.dataset.slug || '').toLowerCase().trim();
+                        var pPost = (p.dataset.postName || '').toLowerCase().trim();
                         var pText = (p.textContent || '').toLowerCase().trim();
-                        if (pSlug && (pSlug === targetSlug || pSlug.includes(targetSlug) || targetSlug.includes(pSlug) || pText.includes(targetSlug))) {
+                        var pUrl  = (p.dataset.pageUrl || '').toLowerCase().trim();
+                        if (pSlug === targetSlug || pPost === targetSlug || pText === targetSlug || (pUrl && pUrl.indexOf('/' + targetSlug) !== -1)) {
                             if (!pillFound) pillFound = p;
                         }
                     });
@@ -5438,6 +6571,10 @@ $gfont_query = implode('&family=', $gfont_queries);
             if (pillFound) {
                 pillEl = pillFound;
             } else {
+                // Categoría de WooCommerce no encontrada en píldoras visibles
+                if (typeof closeNativeHome === 'function') closeNativeHome();
+                if (typeof closeSidePage === 'function') closeSidePage();
+
                 var catPills = document.querySelectorAll('.cb-cat-pill');
                 catPills.forEach(function(p) { p.classList.remove('active'); });
 
@@ -5446,12 +6583,46 @@ $gfont_query = implode('&family=', $gfont_queries);
                 state.hasMore = true;
                 lastMergedRow = -1;
 
+                if (typeof window.KouxAnalytics === 'object') {
+                    window.KouxAnalytics.track('category_view', { category: targetSlug });
+                }
+
                 showCategoryHUD(targetSlug.toUpperCase());
                 updateEdgeArrows();
                 loadProducts(true, direction);
                 return;
             }
         }
+
+        // Caso 2: Se pasó un elemento DOM (<button class="cb-cat-pill">)
+        var isPage = pillEl.dataset.isPage === '1';
+        var isIndex = pillEl.classList.contains('cb-index-pill') || pillEl.dataset.slug === 'index';
+
+        if (isIndex) {
+            if (typeof openSideIndex === 'function') openSideIndex();
+            return;
+        }
+
+        if (isPage) {
+            if (typeof closeNativeHome === 'function') closeNativeHome();
+            var catPills = document.querySelectorAll('.cb-cat-pill');
+            catPills.forEach(function(p) { p.classList.remove('active'); });
+            pillEl.classList.add('active');
+            pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+            if (typeof window.KouxAnalytics === 'object') {
+                window.KouxAnalytics.track('page_view', { category: pillEl.textContent.trim() });
+            }
+
+            if (typeof openSidePage === 'function') openSidePage(pillEl.dataset.pageUrl);
+            showCategoryHUD(pillEl.textContent.trim());
+            updateEdgeArrows();
+            return;
+        }
+
+        // Caso 3: Categoría de Productos de WooCommerce
+        if (typeof closeNativeHome === 'function') closeNativeHome();
+        if (typeof closeSidePage === 'function') closeSidePage();
 
         var slug = pillEl.dataset.slug;
 
@@ -5467,17 +6638,14 @@ $gfont_query = implode('&family=', $gfont_queries);
         pillEl.classList.add('active');
         pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
-        if (pillEl.dataset.isPage === '1') {
-            if (typeof openSidePage === 'function') openSidePage(pillEl.dataset.pageUrl);
-            showCategoryHUD(pillEl.textContent.trim());
-            updateEdgeArrows();
-            return;
-        }
-
         state.currentCategory = slug;
         state.page = 1;
         state.hasMore = true;
         lastMergedRow = -1;
+
+        if (typeof window.KouxAnalytics === 'object') {
+            window.KouxAnalytics.track('category_view', { category: slug });
+        }
 
         showCategoryHUD(pillEl.textContent.trim());
         updateEdgeArrows();
@@ -5531,6 +6699,10 @@ $gfont_query = implode('&family=', $gfont_queries);
             this.classList.add('active');
             this.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
+            if (typeof closeNativeHome === 'function') closeNativeHome();
+            var logoEl = document.getElementById('cb-logo');
+            if (logoEl) logoEl.classList.remove('active');
+
             if (isPage) {
                 openSidePage(this.dataset.pageUrl);
                 showCategoryHUD(this.textContent.trim());
@@ -5563,32 +6735,20 @@ $gfont_query = implode('&family=', $gfont_queries);
             return;
         }
 
-        if (isCartOpen) {
-            closeSideCart();
-            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-            if (pills.length > 0) {
-                pills[pills.length - 1].click(); // Goes to last category (pos 4, e.g. Bolsos)
-            } else {
-                openSideIndex();
-            }
-            updateEdgeArrows();
-            return;
-        }
-
         var productDrawer = document.getElementById('cb-product-view');
         if (productDrawer && productDrawer.classList.contains('open')) {
             closeProductView();
             return;
         }
-        var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-        var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-        if (activeIdx > 0) {
-            pills[activeIdx - 1].click();
-        } else if (activeIdx === 0) {
-            openSideIndex();
-            if (typeof showCategoryHUD === 'function') showCategoryHUD('Inicio');
-            if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
-        }
+
+        var seq = getNavigationSequence();
+        if (seq.length === 0) return;
+
+        var currentSeqIdx = getCurrentSeqIndex(seq);
+        if (isCartOpen) closeSideCart();
+
+        var prevSeqIdx = (currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1;
+        navigateToSeqItem(seq[prevSeqIdx]);
     });
 
     document.getElementById('cb-edge-next')?.addEventListener('click', function() {
@@ -5604,27 +6764,20 @@ $gfont_query = implode('&family=', $gfont_queries);
             return;
         }
 
-        if (isCartOpen) {
-            closeSideCart();
-            openSideIndex(); // Goes to Inicio (pos 1)
-            updateEdgeArrows();
-            return;
-        }
-
         var productDrawer = document.getElementById('cb-product-view');
         if (productDrawer && productDrawer.classList.contains('open')) {
             closeProductView();
             return;
         }
-        var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-        var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-        if (activeIdx === -1) {
-            if (pills.length > 0) pills[0].click();
-        } else if (activeIdx >= 0 && activeIdx < pills.length - 1) {
-            pills[activeIdx + 1].click();
-        } else if (activeIdx === pills.length - 1) {
-            openSideCart();
-        }
+
+        var seq = getNavigationSequence();
+        if (seq.length === 0) return;
+
+        var currentSeqIdx = getCurrentSeqIndex(seq);
+        if (isCartOpen) closeSideCart();
+
+        var nextSeqIdx = (currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0;
+        navigateToSeqItem(seq[nextSeqIdx]);
     });
 
     // ─── Carga de productos (AJAX con AbortController) ────────────────────────
@@ -5770,11 +6923,32 @@ $gfont_query = implode('&family=', $gfont_queries);
     document.addEventListener('keydown', function(e) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            var rows = catalog.querySelectorAll('.cb-row');
-            var target = state.currentRow + (e.key === 'ArrowDown' ? 1 : -1);
+            var rows = Array.from(catalog.querySelectorAll('.cb-row'));
+            if (!rows.length) return;
+            var headerEl = document.getElementById('cb-header');
+            var headerH = headerEl ? headerEl.offsetHeight : 70;
+            var currentIdx = 0;
+            var minDistance = Infinity;
+            rows.forEach(function(row, idx) {
+                var rect = row.getBoundingClientRect();
+                var dist = Math.abs(rect.top - headerH);
+                if (dist < minDistance) {
+                    minDistance = dist;
+                    currentIdx = idx;
+                }
+            });
+            var target = currentIdx + (e.key === 'ArrowDown' ? 1 : -1);
             target = Math.max(0, Math.min(rows.length - 1, target));
             if (rows[target]) {
-                rows[target].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                rows[target].scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+                state.currentRow = target;
+                updateProgressDots(target);
+                if (target >= rows.length - 2 && state.hasMore && !state.loading) {
+                    loadProducts(false, 1);
+                }
             }
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             var sideCart = document.getElementById('cb-side-cart');
@@ -5791,16 +6965,15 @@ $gfont_query = implode('&family=', $gfont_queries);
                 return;
             }
 
-            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-            var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-            if (activeIdx !== -1) {
-                var targetIdx = e.key === 'ArrowRight' ? activeIdx + 1 : activeIdx - 1;
-                if (targetIdx >= 0 && targetIdx < pills.length) {
-                    switchCategory(pills[targetIdx], e.key === 'ArrowRight' ? 'next' : 'prev');
-                } else if (e.key === 'ArrowRight' && targetIdx >= pills.length) {
-                    openSideCart();
-                } else if (e.key === 'ArrowLeft' && targetIdx < 0) {
-                    openSideIndex();
+            var seq = getNavigationSequence();
+            if (seq.length > 0) {
+                var currentSeqIdx = getCurrentSeqIndex(seq);
+                if (e.key === 'ArrowRight') {
+                    var nextSeqIdx = (currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0;
+                    navigateToSeqItem(seq[nextSeqIdx]);
+                } else {
+                    var prevSeqIdx = (currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1;
+                    navigateToSeqItem(seq[prevSeqIdx]);
                 }
             }
         }
@@ -5854,103 +7027,38 @@ $gfont_query = implode('&family=', $gfont_queries);
         });
     }
 
-    // ─── Control de Scroll por Rueda / Trackpad (Navegación Fila por Fila Estricta) ───
-    var wheelAccumulator = 0;
-    var wheelLockTimer = null;
-    var lastWheelTime = 0;
-    var isWheelAnimating = false;
-
-    if (catalog) {
-        catalog.addEventListener('wheel', function(e) {
-            var viewDrawer = document.getElementById('cb-product-view');
-            var sideCart   = document.getElementById('cb-side-cart');
-            var sidePage   = document.getElementById('cb-side-page');
-            var homeCanvas = document.getElementById('cb-home-canvas');
-
-            if ((viewDrawer && viewDrawer.classList.contains('open')) ||
-                (sideCart   && sideCart.classList.contains('open')) ||
-                (sidePage   && sidePage.classList.contains('open')) ||
-                (homeCanvas && !homeCanvas.classList.contains('hidden'))) {
-                return;
-            }
-
-            if (isWheelAnimating) {
-                e.preventDefault();
-                return;
-            }
-
-            var now = Date.now();
-            var dt = now - lastWheelTime;
-            lastWheelTime = now;
-
-            if (dt > 160) {
-                wheelAccumulator = 0;
-            }
-
-            var dy = e.deltaY;
-            if (e.deltaMode === 1) dy *= 35;
-            else if (e.deltaMode === 2) dy *= 600;
-
-            wheelAccumulator += dy;
-            var absAccum = Math.abs(wheelAccumulator);
-            var absDy = Math.abs(dy);
-
-            // Umbral para avanzar estrictamente de a una fila a la vez
-            if (absDy >= 50 || absAccum >= 80) {
-                var rows = catalog.querySelectorAll('.cb-row');
-                if (!rows.length) return;
-
-                var direction = wheelAccumulator > 0 ? 1 : -1;
-                var currentIdx = state.currentRow || 0;
-                var targetIdx = currentIdx + direction;
-                targetIdx = Math.max(0, Math.min(rows.length - 1, targetIdx));
-
-                if (targetIdx !== currentIdx && rows[targetIdx]) {
-                    e.preventDefault();
-
-                    isWheelAnimating = true;
-                    wheelAccumulator = 0;
-
-                    rows[targetIdx].scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-                    clearTimeout(wheelLockTimer);
-                    wheelLockTimer = setTimeout(function() {
-                        isWheelAnimating = false;
-                    }, 380);
-                }
-            }
-        }, { passive: false });
-    }
+    // ─── Scroll Vertical Puro Nativo (Prontera 1.0 Standard - CSS Scroll Snap Mandatory) ───
+    // El scroll vertical es manejado 100% de forma nativa por el navegador mediante CSS Scroll Snap
+    // (scroll-snap-type: y mandatory; scroll-snap-stop: always), garantizando el avance perfecto fila por fila
+    // idéntico en desktop y móvil sin secuestro de eventos por JS.
 
     // ─── Touch: Swipe Gestual de Alta Retención y Bloqueo de Ángulo Estricto ─
     if (HORIZ_SWIPE) {
-        var touchStartX = 0;
-        var touchStartY = 0;
-        var touchDiffX = 0;
-        var isHorizontalDrag = false;
-        var isVerticalLocked = false;
-        var thresholdFired = false;
-        var activeRowEl = null;
-
         function bindHorizontalSwipe(containerEl) {
             if (!containerEl) return;
             var touchStartX = 0;
             var touchStartY = 0;
+            var lastDiffX = 0;
             var touchDiffX = 0;
             var isHorizontalDrag = false;
             var isVerticalLocked = false;
             var thresholdFired = false;
+            var lightHapticFired = false;
+            var readyHapticFired = false;
             var activeRowEl = null;
 
             containerEl.addEventListener('touchstart', function(e) {
                 if (e.touches.length === 1) {
                     touchStartX = e.touches[0].clientX;
                     touchStartY = e.touches[0].clientY;
+                    lastDiffX = 0;
                     touchDiffX = 0;
                     isHorizontalDrag = false;
                     isVerticalLocked = false;
                     thresholdFired = false;
-                    activeRowEl = containerEl.querySelector('.cb-row--active') || containerEl.querySelector('.cb-row') || containerEl.querySelector('.cb-home-slide');
+                    lightHapticFired = false;
+                    readyHapticFired = false;
+                    activeRowEl = document.querySelector('.cb-row--active') || document.querySelector('.cb-row') || document.querySelector('.cb-home-slide');
                 }
             }, { passive: true });
 
@@ -5960,14 +7068,15 @@ $gfont_query = implode('&family=', $gfont_queries);
                 var currentY = e.touches[0].clientY;
                 var diffX = currentX - touchStartX;
                 var diffY = currentY - touchStartY;
+                lastDiffX = diffX;
 
-                // Bloqueo estricto de ángulo: |diffX| > |diffY| * 3.0
+                // Bloqueo estricto de eje: si el usuario se mueve verticalmente, bloquear horizontal para no interferir con scroll
                 if (!isHorizontalDrag && !isVerticalLocked) {
-                    if (Math.abs(diffY) > 10 && Math.abs(diffY) > Math.abs(diffX)) {
+                    if (Math.abs(diffY) > 15 && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
                         isVerticalLocked = true;
                         return;
                     }
-                    if (Math.abs(diffX) > 15 && Math.abs(diffX) > Math.abs(diffY) * 3.0) {
+                    if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
                         isHorizontalDrag = true;
                     }
                 }
@@ -5976,27 +7085,15 @@ $gfont_query = implode('&family=', $gfont_queries);
                     // Desplegar flecha si estaba contraída
                     resetEdgeArrowCollapseTimer();
 
-                    // Fórmula de amortiguación magnética
-                    touchDiffX = diffX * (0.35 / (1 + Math.abs(diffX) / 300));
-                    if (activeRowEl) {
+                    // Amortiguación magnética sutil
+                    touchDiffX = diffX * (0.35 / (1 + Math.abs(diffX) / 380));
+                    if (activeRowEl && activeRowEl !== containerEl) {
                         activeRowEl.style.transition = 'none';
                         activeRowEl.style.transform = 'translateX(' + touchDiffX + 'px)';
                     }
 
-                    // Feedback visual en flechas de orilla y píldoras del header
-                    var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-                    var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-                    var logoEl = document.getElementById('cb-logo');
-                    var isHomeActive = logoEl && logoEl.classList.contains('active');
-
+                    // Feedback visual en flechas de orilla y píldoras
                     var isNext = diffX < 0;
-                    var targetIdx;
-                    if (isHomeActive || activeIdx === -1) {
-                        targetIdx = isNext ? 0 : -1;
-                    } else {
-                        targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
-                    }
-
                     var prevEdge = document.getElementById('cb-edge-prev');
                     var nextEdge = document.getElementById('cb-edge-next');
                     var activeEdge = isNext ? nextEdge : prevEdge;
@@ -6004,7 +7101,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 
                     if (inactiveEdge) inactiveEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready');
 
-                    var rawThreshold = 125;
+                    var rawThreshold = 25;
                     var isReady = Math.abs(diffX) > rawThreshold;
 
                     if (activeEdge) {
@@ -6012,21 +7109,31 @@ $gfont_query = implode('&family=', $gfont_queries);
                         activeEdge.classList.toggle('cb-edge-drag-ready', isReady);
                     }
 
-                    pills.forEach(function(p, i) {
-                        if (i === targetIdx && targetIdx >= 0 && targetIdx < pills.length) {
-                            p.classList.add('cb-pill-drag-target');
-                            p.classList.toggle('cb-pill-drag-ready', isReady);
-                        } else if (!p.classList.contains('active')) {
-                            p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
-                        }
-                    });
-
-                    if (Math.abs(diffX) > 60 && !thresholdFired) {
-                        if (navigator.vibrate) { try { navigator.vibrate(8); } catch(err){} }
+                    var seq = getNavigationSequence();
+                    if (seq.length > 0) {
+                        var currentSeqIdx = getCurrentSeqIndex(seq);
+                        var targetSeqIdx = isNext ? ((currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0) : ((currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1);
+                        var targetItem = seq[targetSeqIdx];
+                        
+                        document.querySelectorAll('.cb-cat-pill').forEach(function(p) {
+                            if (targetItem && targetItem.pill === p) {
+                                p.classList.add('cb-pill-drag-target');
+                                p.classList.toggle('cb-pill-drag-ready', isReady);
+                            } else if (!p.classList.contains('active')) {
+                                p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
+                            }
+                        });
                     }
-                    if (isReady && !thresholdFired) {
+
+                    // Prevenir spam de motor háptico (si salta directo a ready, ignorar light)
+                    if (isReady && !readyHapticFired) {
+                        readyHapticFired = true;
+                        lightHapticFired = true; // Saltear light
                         thresholdFired = true;
-                        if (navigator.vibrate) { try { navigator.vibrate(22); } catch(err){} }
+                        triggerHaptic('medium');
+                    } else if (Math.abs(diffX) > 12 && !lightHapticFired) {
+                        lightHapticFired = true;
+                        triggerHaptic('light');
                     }
                 }
             }, { passive: true });
@@ -6044,57 +7151,53 @@ $gfont_query = implode('&family=', $gfont_queries);
                     p.classList.remove('cb-pill-drag-target', 'cb-pill-drag-ready');
                 });
 
-                if (activeRowEl) {
-                    activeRowEl.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.35s ease';
+                if (activeRowEl && activeRowEl !== containerEl) {
+                    activeRowEl.style.transition = 'transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease';
+                    activeRowEl.style.transform = 'translateX(0)';
                 }
 
-                if (thresholdFired) {
-                    if (navigator.vibrate) { try { navigator.vibrate([15, 30, 25]); } catch(err){} }
-                    var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-                    var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-                    var logoEl = document.getElementById('cb-logo');
-                    var isHomeActive = logoEl && logoEl.classList.contains('active');
-                    var isNext = touchDiffX < 0;
+                var endX = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0].clientX : (touchStartX + lastDiffX);
+                var diffX = endX - touchStartX;
+                if (diffX === 0 && lastDiffX !== 0) diffX = lastDiffX;
 
-                    if (isHomeActive || activeIdx === -1) {
-                        if (isNext && pills.length > 0) {
-                            switchCategory(pills[0], 'next');
-                        } else {
-                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                        }
-                    } else {
-                        var targetIdx = isNext ? activeIdx + 1 : activeIdx - 1;
-                        if (targetIdx >= 0 && targetIdx < pills.length) {
-                            switchCategory(pills[targetIdx], isNext ? 'next' : 'prev');
-                        } else if (isNext && targetIdx >= pills.length) {
-                            openSideCart();
-                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                        } else if (!isNext && targetIdx < 0) {
-                            openSideIndex();
-                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                        } else {
-                            if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
-                            resetEdgeArrowCollapseTimer(true);
+                var didTrigger = thresholdFired || (Math.abs(diffX) > 25);
+
+                if (didTrigger) {
+                    triggerHaptic('switch');
+                    var seq = getNavigationSequence();
+                    var isNext = diffX < 0;
+
+                    if (seq.length > 0) {
+                        var currentSeqIdx = getCurrentSeqIndex(seq);
+                        if (currentSeqIdx !== -1) {
+                            var nextSeqIdx = isNext ? ((currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0) : ((currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1);
+                            navigateToSeqItem(seq[nextSeqIdx]);
                         }
                     }
                 } else {
-                    if (activeRowEl) activeRowEl.style.transform = 'translateX(0)';
                     resetEdgeArrowCollapseTimer(true);
                 }
 
                 isHorizontalDrag = false;
                 touchDiffX = 0;
+                lastDiffX = 0;
             }, { passive: true });
         }
 
-        bindHorizontalSwipe(catalog);
-        bindHorizontalSwipe(document.getElementById('cb-home-canvas'));
+        // Registrar un único listener global a nivel de app/viewport para evitar duplicidad de eventos
+        var rootContainer = document.getElementById('cb-app') || document.getElementById('cb-viewport') || catalog;
+        if (rootContainer) bindHorizontalSwipe(rootContainer);
     }
 
     // ─── Auto-Galería ─────────────────────────────────────────────────────────
+    var autoGalleryTimer = null;
     function initAutoGallery() {
+        if (autoGalleryTimer) {
+            clearInterval(autoGalleryTimer);
+            autoGalleryTimer = null;
+        }
         if (!AUTO_GAL_DT && !AUTO_GAL_MB) return;
-        setInterval(function() {
+        autoGalleryTimer = setInterval(function() {
             var isMobile = window.innerWidth < 768;
             var shouldRun = isMobile ? AUTO_GAL_MB : AUTO_GAL_DT;
             if (!shouldRun) return;
@@ -6114,11 +7217,35 @@ $gfont_query = implode('&family=', $gfont_queries);
         }, Math.max(3, AUTO_INT) * 1000);
     }
 
-    // ─── Flecha de Scroll Vertical ───────────────────────────────────────────
+    // ─── Flecha de Scroll / Swype Vertical Unificada (Prontera SPA + Videacao + Drawers) ──
     var scrollArrow = document.getElementById('cb-scroll-indicator');
     if (scrollArrow) {
         scrollArrow.addEventListener('click', function() {
             var viewDrawer = document.getElementById('cb-product-view');
+            var sidePage = document.getElementById('cb-side-page');
+            var pageIframe = document.getElementById('cb-page-iframe');
+
+            // 1. Si la página lateral (Videacao / Galería / WP) está abierta, delegar avance al iframe
+            if (sidePage && sidePage.classList.contains('open') && pageIframe) {
+                try {
+                    var iWin = pageIframe.contentWindow;
+                    if (iWin) {
+                        if (typeof iWin.pronteraNextSlide === 'function') {
+                            iWin.pronteraNextSlide();
+                            return;
+                        }
+                        var iArrow = iWin.document.querySelector('.v-scroll-indicator, .next-arrow');
+                        if (iArrow) {
+                            iArrow.click();
+                            return;
+                        }
+                        iWin.scrollBy({ top: iWin.innerHeight * 0.8, behavior: 'smooth' });
+                        return;
+                    }
+                } catch(e) {}
+            }
+
+            // 2. Si la vista de producto está abierta, avanzar al siguiente stage
             if (viewDrawer && viewDrawer.classList.contains('open')) {
                 var visibleStages = Array.from(viewDrawer.querySelectorAll('.cb-pv-stage')).filter(function(st) {
                     return window.getComputedStyle(st).display !== 'none';
@@ -6130,11 +7257,36 @@ $gfont_query = implode('&family=', $gfont_queries);
                 if (nextStage) {
                     nextStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
-            } else if (catalog) {
-                var rows = catalog.querySelectorAll('.cb-row');
-                var nextRow = state.currentRow + 1;
+                return;
+            }
+
+            // 3. Catálogo principal: avanzar a la siguiente fila de productos
+            if (catalog) {
+                var rows = Array.from(catalog.querySelectorAll('.cb-row'));
+                if (!rows.length) return;
+                var headerEl = document.getElementById('cb-header');
+                var headerH = headerEl ? headerEl.offsetHeight : 70;
+                var currentIdx = 0;
+                var minDistance = Infinity;
+                rows.forEach(function(row, idx) {
+                    var rect = row.getBoundingClientRect();
+                    var dist = Math.abs(rect.top - headerH);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        currentIdx = idx;
+                    }
+                });
+                var nextRow = currentIdx + 1;
                 if (rows[nextRow]) {
-                    rows[nextRow].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    rows[nextRow].scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                    state.currentRow = nextRow;
+                    updateProgressDots(nextRow);
+                    if (nextRow >= rows.length - 2 && state.hasMore && !state.loading) {
+                        loadProducts(false, 1);
+                    }
                 }
             }
         });
@@ -6278,6 +7430,10 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (window._cbAppInitialized) return;
         window._cbAppInitialized = true;
 
+        if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
+            window.KouxAnalytics.track('page_view');
+        }
+
         rechunkCatalogRows();
 
         // Si la animación es slide_down, posicionar inmediatamente en Fila 2 (offsetTop) ANTES de initSnapObserver
@@ -6310,9 +7466,13 @@ $gfont_query = implode('&family=', $gfont_queries);
         initCheckoutSwipe();
         initSidePageEvents();
         initHomeDotsObserver();
+        if (typeof PronteraAnimatedBackgrounds !== 'undefined' && typeof PronteraAnimatedBackgrounds.init === 'function') {
+            PronteraAnimatedBackgrounds.init();
+        }
         initProductViewEvents();
         initContactDrawerEvents();
         scheduleLogoMobileCollapse();
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
 
         var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
         if (pIdToOpen > 0) {
@@ -6324,6 +7484,13 @@ $gfont_query = implode('&family=', $gfont_queries);
                 if (typeof openSideIndex === 'function') openSideIndex();
             }, 50);
         } else {
+            var activePill = document.querySelector('.cb-cat-pill.active');
+            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+            if (!activePill && pills.length > 0) {
+                pills[0].click();
+            } else if (activePill && activePill.dataset.isPage === '1') {
+                openSidePage(activePill.dataset.pageUrl);
+            }
             triggerIntroAnimation();
         }
     }
@@ -6334,6 +7501,12 @@ $gfont_query = implode('&family=', $gfont_queries);
         var overlay = document.getElementById('cb-checkout-overlay');
         var content = document.getElementById('cb-checkout-content');
         if (!drawer || !content) return;
+
+        if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
+            window.KouxAnalytics.track('checkout_start', {
+                category: 'Checkout'
+            });
+        }
 
         if (typeof closeSideCart === 'function') closeSideCart();
         if (typeof closeProductView === 'function') closeProductView(true);
@@ -6366,10 +7539,21 @@ $gfont_query = implode('&family=', $gfont_queries);
             formData.append('action', 'koux_checkout_get_html');
 
             fetch(AJAX_URL, { method: 'POST', body: formData })
-                .then(function(r) { return r.json(); })
-                .then(function(res) {
-                    if (res.success && res.data && res.data.html) {
-                        content.innerHTML = res.data.html;
+                .then(function(r) { return r.text(); })
+                .then(function(rawText) {
+                    var html = '';
+                    try {
+                        var res = JSON.parse(rawText);
+                        if (res.success && res.data && res.data.html) {
+                            html = res.data.html;
+                        } else if (res.data && res.data.html) {
+                            html = res.data.html;
+                        }
+                    } catch(e) {
+                        html = rawText;
+                    }
+                    if (html) {
+                        content.innerHTML = html;
                         var scripts = content.querySelectorAll('script');
                         scripts.forEach(function(s) {
                             var newScript = document.createElement('script');
@@ -6393,10 +7577,21 @@ $gfont_query = implode('&family=', $gfont_queries);
         formData.append('action', 'koux_checkout_get_html');
 
         fetch(AJAX_URL, { method: 'POST', body: formData })
-            .then(function(r) { return r.json(); })
-            .then(function(res) {
-                if (res.success && res.data && res.data.html) {
-                    content.innerHTML = res.data.html;
+            .then(function(r) { return r.text(); })
+            .then(function(rawText) {
+                var html = '';
+                try {
+                    var res = JSON.parse(rawText);
+                    if (res.success && res.data && res.data.html) {
+                        html = res.data.html;
+                    } else if (res.data && res.data.html) {
+                        html = res.data.html;
+                    }
+                } catch(e) {
+                    html = rawText;
+                }
+                if (html) {
+                    content.innerHTML = html;
                     var scripts = content.querySelectorAll('script');
                     scripts.forEach(function(s) {
                         var newScript = document.createElement('script');
@@ -6522,6 +7717,18 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         if (!drawer) return;
 
+        _kaProductStartTime = Date.now();
+        _kaCurrentProductId = productId;
+        _kaCurrentProductName = productName || ('Producto #' + productId);
+
+        if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
+            window.KouxAnalytics.track('product_view', {
+                product_id: productId,
+                product_name: _kaCurrentProductName,
+                category: state.currentCategory || ''
+            });
+        }
+
         // Persist catalog position
         if (catalog) {
             savedCatalogScrollTop = catalog.scrollTop;
@@ -6556,6 +7763,7 @@ $gfont_query = implode('&family=', $gfont_queries);
             .then(function(r) { return r.json(); })
             .then(function(res) {
                 if (res.success && res.data) {
+                    if (res.data.name) _kaCurrentProductName = res.data.name;
                     renderProductViewData(res.data);
                     updateHeaderBreadcrumbPill(res.data.name, true);
                 }
@@ -6569,6 +7777,19 @@ $gfont_query = implode('&family=', $gfont_queries);
         var drawer  = document.getElementById('cb-product-view');
         var overlay = document.getElementById('cb-product-overlay');
         var catalog = document.getElementById('cb-catalog');
+
+        if (_kaProductStartTime && _kaCurrentProductId) {
+            var elapsed = Date.now() - _kaProductStartTime;
+            if (elapsed > 800 && typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.sendEvent === 'function') {
+                window.KouxAnalytics.sendEvent('product_duration', {
+                    product_id: _kaCurrentProductId,
+                    product_name: _kaCurrentProductName,
+                    duration_ms: elapsed
+                });
+            }
+            _kaProductStartTime = 0;
+            _kaCurrentProductId = null;
+        }
 
         if (drawer) {
             drawer.classList.remove('open', 'is-scrolled');
@@ -6596,6 +7817,9 @@ $gfont_query = implode('&family=', $gfont_queries);
     };
 
     function renderProductViewData(data) {
+        if (data && data.name) {
+            _kaCurrentProductName = data.name;
+        }
         var skeleton= document.getElementById('cb-pv-skeleton');
         var content = document.getElementById('cb-pv-content');
         if (skeleton) skeleton.style.display = 'none';
@@ -6613,7 +7837,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (data.gallery && data.gallery.length > 0) {
             data.gallery.forEach(function(g, idx) {
                 thumbsHtml += '<div class="cb-pv-thumb-item ' + (idx === 0 ? 'active' : '') + '" data-img-url="' + g.url + '" data-img-srcset="' + (g.srcset||'') + '">' +
-                    '<img src="' + g.thumb + '" alt="' + g.alt + '">' +
+                    '<img src="' + g.thumb + '" alt="' + g.alt + '" loading="lazy">' +
                 '</div>';
             });
         }
@@ -7397,6 +8621,14 @@ $gfont_query = implode('&family=', $gfont_queries);
                     .then(function(r) { return r.json(); })
                     .then(function(res) {
                         if (res.success && res.data) {
+                            if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
+                                window.KouxAnalytics.track('add_to_cart', {
+                                    product_id: data.id,
+                                    product_name: data.name,
+                                    category: state.currentCategory || '',
+                                    value_ars: parseFloat(data.raw_price || 0)
+                                });
+                            }
                             var inner = document.getElementById('cb-side-cart-inner');
                             if (inner && res.data.html) {
                                 inner.innerHTML = res.data.html;
@@ -7603,6 +8835,40 @@ $gfont_query = implode('&family=', $gfont_queries);
         }
 
         if (targetUrl) {
+            var normTarget = (function(u) {
+                try {
+                    var parsed = new URL(u, window.location.origin);
+                    return (parsed.pathname.replace(/\/+$/, '') + (parsed.search || '')).toLowerCase();
+                } catch(e) {
+                    return (u || '').replace(/\/+$/, '').toLowerCase();
+                }
+            })(targetUrl);
+
+            var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
+            var targetPill = pills.find(function(p) {
+                var pUrl = p.dataset.pageUrl || '';
+                if (!pUrl) return false;
+                try {
+                    var parsed = new URL(pUrl, window.location.origin);
+                    var normP = (parsed.pathname.replace(/\/+$/, '') + (parsed.search || '')).toLowerCase();
+                    return normP === normTarget;
+                } catch(e) {
+                    return pUrl.replace(/\/+$/, '').toLowerCase() === normTarget;
+                }
+            });
+
+            if (targetPill) {
+                pills.forEach(function(p) { p.classList.remove('active'); });
+                targetPill.classList.add('active');
+                targetPill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+
+            if (!isHome) {
+                var logoEl = document.getElementById('cb-logo');
+                if (logoEl) logoEl.classList.remove('active');
+                if (typeof closeNativeHome === 'function') closeNativeHome();
+            }
+
             var sep = targetUrl.indexOf('?') !== -1 ? '&' : '?';
             var urlToLoad = targetUrl + (targetUrl.indexOf('cb_raw_home') === -1 ? (sep + 'cb_raw_home=1') : '');
             if (pageIframe && pageIframe.src !== urlToLoad) {
@@ -7612,6 +8878,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         if (sidePage) sidePage.classList.add('open');
         if (pageOverlay) pageOverlay.classList.add('open');
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
     window.closeSidePage = function() {
@@ -7621,6 +8888,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         if (pageOverlay) pageOverlay.classList.remove('open');
         var logoEl = document.getElementById('cb-logo');
         if (logoEl) logoEl.classList.remove('active');
+        if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
     };
 
     var HOME_MODE = <?php echo json_encode($home_mode ?? 'native'); ?>;
@@ -7710,6 +8978,66 @@ $gfont_query = implode('&family=', $gfont_queries);
         });
 
         if ('IntersectionObserver' in window) {
+            function runCBTypewriter(slideEl) {
+                if (!slideEl) return;
+                var titleEl = slideEl.querySelector('.cb-slide-title');
+                var badgeEl = slideEl.querySelector('.cb-slide-badge');
+                var descEl  = slideEl.querySelector('.cb-slide-desc');
+                var btnEl   = slideEl.querySelector('.cb-slide-btn');
+
+                if (btnEl) {
+                    btnEl.style.opacity = '0';
+                    btnEl.style.transform = 'translateY(12px)';
+                }
+
+                function type(el, text, speed, cb) {
+                    if (!el) { if (cb) cb(); return; }
+                    el.style.opacity = '1';
+                    el.style.transform = 'none';
+                    el.innerHTML = '<span class="cb-tw-t"></span><span class="cb-tw-cursor">|</span>';
+                    var tSpan = el.querySelector('.cb-tw-t');
+                    var k = 0;
+                    var it = setInterval(function() {
+                        if (k < text.length) {
+                            tSpan.textContent += text.charAt(k);
+                            k++;
+                        } else {
+                            clearInterval(it);
+                            setTimeout(function() {
+                                var cur = el.querySelector('.cb-tw-cursor');
+                                if (cur) cur.remove();
+                                if (cb) cb();
+                            }, 100);
+                        }
+                    }, speed);
+                }
+
+                var badgeT = badgeEl ? (badgeEl.getAttribute('data-orig') || badgeEl.textContent.trim()) : '';
+                if (badgeEl && !badgeEl.getAttribute('data-orig')) badgeEl.setAttribute('data-orig', badgeT);
+
+                var titleT = titleEl ? (titleEl.getAttribute('data-orig') || titleEl.textContent.trim()) : '';
+                if (titleEl && !titleEl.getAttribute('data-orig')) titleEl.setAttribute('data-orig', titleT);
+
+                var descT = descEl ? (descEl.getAttribute('data-orig') || descEl.textContent.trim()) : '';
+                if (descEl && !descEl.getAttribute('data-orig')) descEl.setAttribute('data-orig', descT);
+
+                if (badgeEl) badgeEl.textContent = '';
+                if (titleEl) titleEl.textContent = '';
+                if (descEl) descEl.textContent = '';
+
+                type(badgeEl, badgeT, 25, function() {
+                    type(titleEl, titleT, 30, function() {
+                        type(descEl, descT, 20, function() {
+                            if (btnEl) {
+                                btnEl.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+                                btnEl.style.opacity = '1';
+                                btnEl.style.transform = 'none';
+                            }
+                        });
+                    });
+                });
+            }
+
             var observer = new IntersectionObserver(function(entries) {
                 entries.forEach(function(entry) {
                     if (entry.isIntersecting) {
@@ -7717,6 +9045,11 @@ $gfont_query = implode('&family=', $gfont_queries);
                         dots.forEach(function(d, dIdx) {
                             d.classList.toggle('active', dIdx === idx);
                         });
+                        entry.target.classList.add('cb-slide-active');
+                        var animMode = canvas.getAttribute('data-text-anim') || 'typewriter';
+                        if (animMode === 'typewriter') {
+                            runCBTypewriter(entry.target);
+                        }
                     }
                 });
             }, { root: canvas, threshold: 0.5 });
@@ -7724,6 +9057,828 @@ $gfont_query = implode('&family=', $gfont_queries);
             slides.forEach(function(s) { observer.observe(s); });
         }
     }
+
+    // ─── Motor de Fondos Animados de Software (Glows, Cyber Mesh, Tron 3D & AI) ──
+    var PronteraAnimatedBackgrounds = (function() {
+        'use strict';
+
+        function hexToRgba(hex, alpha) {
+            if (!hex || typeof hex !== 'string') hex = '#00d4aa';
+            hex = hex.replace('#', '').trim();
+            if (hex.length === 3) {
+                hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+            }
+            var num = parseInt(hex, 16);
+            if (isNaN(num)) return 'rgba(0, 212, 170, ' + alpha + ')';
+            var r = (num >> 16) & 255;
+            var g = (num >> 8) & 255;
+            var b = num & 255;
+            return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+        }
+
+        function hexToRgb(hex) {
+            if (!hex || typeof hex !== 'string') hex = '#00d4aa';
+            hex = hex.replace('#', '').trim();
+            if (hex.length === 3) {
+                hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+            }
+            var num = parseInt(hex, 16);
+            if (isNaN(num)) return { r: 0, g: 212, b: 170 };
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+
+        function getSpeedMultiplier(speedStr) {
+            if (speedStr === 'slow') return 0.5;
+            if (speedStr === 'fast') return 1.8;
+            return 1.0;
+        }
+
+        var engines = {
+            // 1. Vercel & Linear Mesh Glow: Soft flowing radial gradient orbs with glowing chromatic diffusion
+            saas_mesh_glow: {
+                init: function(ctx, w, h, c1, c2) {
+                    var rgb1 = hexToRgb(c1);
+                    var rgb2 = hexToRgb(c2);
+                    var orbs = [
+                        { x: w * 0.25, y: h * 0.35, vx: 0.6, vy: 0.4, r: Math.max(w, h) * 0.38, rgb: rgb1, phase: 0 },
+                        { x: w * 0.75, y: h * 0.65, vx: -0.5, vy: -0.6, r: Math.max(w, h) * 0.42, rgb: rgb2, phase: Math.PI },
+                        { x: w * 0.5, y: h * 0.2, vx: 0.4, vy: -0.3, r: Math.max(w, h) * 0.32, rgb: rgb1, phase: Math.PI / 2 },
+                        { x: w * 0.8, y: h * 0.25, vx: -0.3, vy: 0.5, r: Math.max(w, h) * 0.35, rgb: rgb2, phase: Math.PI * 1.5 },
+                        { x: w * 0.3, y: h * 0.8, vx: 0.5, vy: -0.4, r: Math.max(w, h) * 0.3, rgb: rgb1, phase: 2 }
+                    ];
+                    return { orbs: orbs, t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t += 0.012 * spd;
+                    ctx.fillStyle = '#060710';
+                    ctx.fillRect(0, 0, w, h);
+
+                    // Mesh grid
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+                    ctx.lineWidth = 1;
+                    var gridSize = 40;
+                    for (var gx = 0; gx < w; gx += gridSize) {
+                        ctx.beginPath();
+                        ctx.moveTo(gx, 0);
+                        ctx.lineTo(gx, h);
+                        ctx.stroke();
+                    }
+                    for (var gy = 0; gy < h; gy += gridSize) {
+                        ctx.beginPath();
+                        ctx.moveTo(0, gy);
+                        ctx.lineTo(w, gy);
+                        ctx.stroke();
+                    }
+
+                    ctx.globalCompositeOperation = 'screen';
+                    state.orbs.forEach(function(orb, idx) {
+                        orb.x += Math.sin(state.t + orb.phase) * orb.vx * 1.5 * spd;
+                        orb.y += Math.cos(state.t * 0.8 + orb.phase) * orb.vy * 1.5 * spd;
+
+                        var pulseR = orb.r * (1 + Math.sin(state.t * 1.2 + idx) * 0.15);
+                        var grad = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, pulseR);
+                        grad.addColorStop(0, 'rgba(' + orb.rgb.r + ',' + orb.rgb.g + ',' + orb.rgb.b + ', 0.45)');
+                        grad.addColorStop(0.5, 'rgba(' + orb.rgb.r + ',' + orb.rgb.g + ',' + orb.rgb.b + ', 0.18)');
+                        grad.addColorStop(1, 'rgba(' + orb.rgb.r + ',' + orb.rgb.g + ',' + orb.rgb.b + ', 0)');
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(orb.x, orb.y, pulseR, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+
+                    // Interactive Cursor Aura
+                    if (mouse && mouse.active) {
+                        var mGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, Math.max(w, h) * 0.28);
+                        mGrad.addColorStop(0, hexToRgba(c1, 0.5));
+                        mGrad.addColorStop(0.4, hexToRgba(c2, 0.2));
+                        mGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                        ctx.fillStyle = mGrad;
+                        ctx.beginPath();
+                        ctx.arc(mouse.x, mouse.y, Math.max(w, h) * 0.28, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+            },
+
+            // 2. Tron 3D Cyber Matrix & Dual Horizon Grid: Immersive 3D perspective grid with dual floor/ceiling, glowing cyber sun, horizon laser and rising cyber particles
+            cyber_grid_horizon: {
+                init: function(ctx, w, h, c1, c2) {
+                    var particles = [];
+                    var numP = Math.min(50, Math.floor((w * h) / 12000) + 20);
+                    for (var i = 0; i < numP; i++) {
+                        particles.push({
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vy: -0.3 - Math.random() * 0.7,
+                            vx: (Math.random() - 0.5) * 0.3,
+                            size: 1 + Math.random() * 2.5,
+                            alpha: 0.15 + Math.random() * 0.65,
+                            color: (i % 3 === 0) ? c2 : c1
+                        });
+                    }
+
+                    var stars = [];
+                    var numStars = Math.min(70, Math.floor(w / 12) + 25);
+                    for (var s = 0; s < numStars; s++) {
+                        stars.push({
+                            x: Math.random() * w,
+                            y: Math.random() * h * 0.52,
+                            size: 0.8 + Math.random() * 1.6,
+                            alpha: 0.2 + Math.random() * 0.7,
+                            twinkle: Math.random() * Math.PI * 2
+                        });
+                    }
+
+                    return { offset: 0, particles: particles, stars: stars, t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t += 0.015 * spd;
+                    state.offset = (state.offset + 1.4 * spd) % 50;
+
+                    // Deep synthwave cyber gradient filling 100% of the canvas
+                    var bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+                    bgGrad.addColorStop(0, '#030308');
+                    bgGrad.addColorStop(0.35, '#070618');
+                    bgGrad.addColorStop(0.5, '#0d0b24');
+                    bgGrad.addColorStop(0.65, '#070618');
+                    bgGrad.addColorStop(1, '#02030a');
+                    ctx.fillStyle = bgGrad;
+                    ctx.fillRect(0, 0, w, h);
+
+                    var isMobile = w < 768;
+                    var horizonY = h * (isMobile ? 0.45 : 0.5);
+                    var vanishingX = w * 0.5;
+
+                    if (mouse && mouse.active) {
+                        vanishingX += (mouse.x - w * 0.5) * 0.18;
+                    }
+
+                    // 1. Stars in the upper half
+                    state.stars.forEach(function(st) {
+                        st.twinkle += 0.03 * spd;
+                        var a = st.alpha * (0.6 + 0.4 * Math.sin(st.twinkle));
+                        ctx.fillStyle = hexToRgba('#ffffff', a);
+                        ctx.beginPath();
+                        ctx.arc(st.x, st.y, st.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+
+                    // 2. Glowing Neon Cyber Sun at Horizon
+                    var sunR = Math.min(w, h) * (isMobile ? 0.22 : 0.16);
+                    var sunGrad = ctx.createLinearGradient(vanishingX, horizonY - sunR * 1.2, vanishingX, horizonY);
+                    sunGrad.addColorStop(0, hexToRgba(c1, 0.95));
+                    sunGrad.addColorStop(0.6, hexToRgba(c2, 0.8));
+                    sunGrad.addColorStop(1, hexToRgba(c2, 0.05));
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(vanishingX, horizonY, sunR, Math.PI, 0, false);
+                    ctx.fillStyle = sunGrad;
+                    ctx.shadowColor = c1;
+                    ctx.shadowBlur = 30;
+                    ctx.fill();
+                    ctx.restore();
+
+                    // Sun horizontal scanline cuts
+                    var sunCuts = 6;
+                    for (var sc = 1; sc <= sunCuts; sc++) {
+                        var cutY = horizonY - (sc / (sunCuts + 1)) * sunR;
+                        var cutH = 1 + sc * 0.8;
+                        ctx.fillStyle = '#070618';
+                        ctx.fillRect(vanishingX - sunR * 1.1, cutY, sunR * 2.2, cutH);
+                    }
+
+                    // 3. Glowing Horizon Atmospheric Glow
+                    var hGrad = ctx.createRadialGradient(vanishingX, horizonY, 5, vanishingX, horizonY, Math.max(w, h) * 0.55);
+                    hGrad.addColorStop(0, hexToRgba(c1, 0.5));
+                    hGrad.addColorStop(0.25, hexToRgba(c2, 0.25));
+                    hGrad.addColorStop(0.6, hexToRgba(c1, 0.08));
+                    hGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = hGrad;
+                    ctx.fillRect(0, 0, w, h);
+
+                    // 4. CEILING 3D GRID (Upper Screen)
+                    var ceilingLines = isMobile ? 18 : 28;
+                    var cSpread = w / (isMobile ? 7 : 12);
+                    ctx.strokeStyle = hexToRgba(c1, 0.18);
+                    ctx.lineWidth = 1;
+                    for (var ci = -ceilingLines; ci <= ceilingLines; ci++) {
+                        var cxTop = vanishingX + ci * cSpread;
+                        ctx.beginPath();
+                        ctx.moveTo(vanishingX, horizonY);
+                        ctx.lineTo(cxTop, 0);
+                        ctx.stroke();
+                    }
+                    var numCeilHoriz = 8;
+                    for (var cj = 1; cj <= numCeilHoriz; cj++) {
+                        var cNorm = (cj * 40 - state.offset) / (numCeilHoriz * 40);
+                        if (cNorm < 0) cNorm += 1;
+                        var cy = horizonY - Math.pow(cNorm, 2) * horizonY;
+                        var cAlpha = cNorm * 0.22;
+                        ctx.strokeStyle = hexToRgba(c1, cAlpha);
+                        ctx.beginPath();
+                        ctx.moveTo(0, cy);
+                        ctx.lineTo(w, cy);
+                        ctx.stroke();
+                    }
+
+                    // 5. Horizon Laser Line
+                    ctx.strokeStyle = hexToRgba(c1, 0.95);
+                    ctx.lineWidth = 2.5;
+                    ctx.shadowColor = c1;
+                    ctx.shadowBlur = 18;
+                    ctx.beginPath();
+                    ctx.moveTo(0, horizonY);
+                    ctx.lineTo(w, horizonY);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    // 6. FLOOR 3D PERSPECTIVE GRID (Lower Screen)
+                    var floorLines = isMobile ? 22 : 36;
+                    var fSpread = w / (isMobile ? 6 : 11);
+                    ctx.strokeStyle = hexToRgba(c2, 0.4);
+                    ctx.lineWidth = 1.2;
+                    for (var fi = -floorLines; fi <= floorLines; fi++) {
+                        var fxBottom = vanishingX + fi * fSpread;
+                        ctx.beginPath();
+                        ctx.moveTo(vanishingX, horizonY);
+                        ctx.lineTo(fxBottom, h);
+                        ctx.stroke();
+                    }
+
+                    // Moving horizontal scanlines (Floor)
+                    var numFloorHoriz = 16;
+                    for (var fj = 0; fj < numFloorHoriz; fj++) {
+                        var fNorm = (fj * 50 + state.offset) / (numFloorHoriz * 50);
+                        var fy = horizonY + Math.pow(fNorm, 2.2) * (h - horizonY);
+                        var fAlpha = 0.15 + fNorm * 0.7;
+                        ctx.strokeStyle = hexToRgba(c1, fAlpha);
+                        ctx.lineWidth = 1 + fNorm * 2;
+                        ctx.beginPath();
+                        ctx.moveTo(0, fy);
+                        ctx.lineTo(w, fy);
+                        ctx.stroke();
+                    }
+
+                    // 7. Rising Cyber Dust / Luminous Sparks
+                    state.particles.forEach(function(p) {
+                        p.y += p.vy * spd;
+                        p.x += p.vx * spd;
+                        if (p.y < 0) {
+                            p.y = h;
+                            p.x = Math.random() * w;
+                        }
+                        if (p.x < 0) p.x = w;
+                        if (p.x > w) p.x = 0;
+
+                        ctx.fillStyle = hexToRgba(p.color, p.alpha);
+                        ctx.shadowColor = p.color;
+                        ctx.shadowBlur = 6;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    ctx.shadowBlur = 0;
+                }
+            },
+
+            // 3. AI Neural Nodes & Data Stream: Interconnected nodes with data packets and reactive proximity
+            neural_constellation: {
+                init: function(ctx, w, h, c1, c2) {
+                    var count = Math.min(65, Math.floor((w * h) / 18000) + 25);
+                    var nodes = [];
+                    for (var i = 0; i < count; i++) {
+                        nodes.push({
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: (Math.random() - 0.5) * 0.8,
+                            vy: (Math.random() - 0.5) * 0.8,
+                            radius: 1.8 + Math.random() * 2.5,
+                            color: (i % 2 === 0) ? c1 : c2
+                        });
+                    }
+                    var packets = [];
+                    for (var k = 0; k < 12; k++) {
+                        packets.push({ from: 0, to: 1, prog: Math.random(), speed: 0.008 + Math.random() * 0.015 });
+                    }
+                    return { nodes: nodes, packets: packets, t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t += 0.01 * spd;
+                    ctx.fillStyle = '#05060d';
+                    ctx.fillRect(0, 0, w, h);
+
+                    var maxDist = 130;
+                    var nodes = state.nodes;
+
+                    nodes.forEach(function(n) {
+                        n.x += n.vx * spd;
+                        n.y += n.vy * spd;
+
+                        if (n.x < 0 || n.x > w) n.vx *= -1;
+                        if (n.y < 0 || n.y > h) n.vy *= -1;
+
+                        if (mouse && mouse.active) {
+                            var dxm = mouse.x - n.x;
+                            var dym = mouse.y - n.y;
+                            var distM = Math.sqrt(dxm * dxm + dym * dym);
+                            if (distM < 160 && distM > 1) {
+                                n.x += (dxm / distM) * 0.8 * spd;
+                                n.y += (dym / distM) * 0.8 * spd;
+                            }
+                        }
+
+                        ctx.fillStyle = n.color;
+                        ctx.shadowColor = n.color;
+                        ctx.shadowBlur = 6;
+                        ctx.beginPath();
+                        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    });
+
+                    var links = [];
+                    for (var i = 0; i < nodes.length; i++) {
+                        for (var j = i + 1; j < nodes.length; j++) {
+                            var dx = nodes[i].x - nodes[j].x;
+                            var dy = nodes[i].y - nodes[j].y;
+                            var dist = Math.sqrt(dx * dx + dy * dy);
+                            if (dist < maxDist) {
+                                var alpha = (1 - dist / maxDist) * 0.4;
+                                ctx.strokeStyle = hexToRgba((i % 2 === 0 ? c1 : c2), alpha);
+                                ctx.lineWidth = 1;
+                                ctx.beginPath();
+                                ctx.moveTo(nodes[i].x, nodes[i].y);
+                                ctx.lineTo(nodes[j].x, nodes[j].y);
+                                ctx.stroke();
+                                links.push({ n1: nodes[i], n2: nodes[j] });
+                            }
+                        }
+                    }
+
+                    if (links.length > 0) {
+                        state.packets.forEach(function(pk, idx) {
+                            var link = links[idx % links.length];
+                            if (link) {
+                                pk.prog += pk.speed * spd;
+                                if (pk.prog > 1) pk.prog = 0;
+                                var px = link.n1.x + (link.n2.x - link.n1.x) * pk.prog;
+                                var py = link.n1.y + (link.n2.y - link.n1.y) * pk.prog;
+                                ctx.fillStyle = '#ffffff';
+                                ctx.shadowColor = c1;
+                                ctx.shadowBlur = 10;
+                                ctx.beginPath();
+                                ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+                                ctx.fill();
+                                ctx.shadowBlur = 0;
+                            }
+                        });
+                    }
+                }
+            },
+
+            // 4. Stripe Spectral Aurora Waves: Flowing spectral sinus waves and light curtains
+            aurora_wave_glow: {
+                init: function(ctx, w, h, c1, c2) {
+                    return { t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t += 0.008 * spd;
+                    ctx.fillStyle = '#050611';
+                    ctx.fillRect(0, 0, w, h);
+
+                    ctx.globalCompositeOperation = 'screen';
+                    var numWaves = 4;
+                    for (var wIdx = 0; wIdx < numWaves; wIdx++) {
+                        var color = (wIdx % 2 === 0) ? c1 : c2;
+                        var baseHeight = h * (0.35 + wIdx * 0.15);
+                        var grad = ctx.createLinearGradient(0, baseHeight - 120, 0, baseHeight + 150);
+                        grad.addColorStop(0, 'rgba(0,0,0,0)');
+                        grad.addColorStop(0.4, hexToRgba(color, 0.45));
+                        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.moveTo(0, h);
+                        ctx.lineTo(0, baseHeight);
+
+                        var step = w / 20;
+                        for (var x = 0; x <= w + step; x += step) {
+                            var freq = 0.003 + wIdx * 0.0015;
+                            var y = baseHeight + Math.sin(x * freq + state.t * 2 + wIdx) * 60 + Math.cos(x * freq * 0.5 - state.t) * 40;
+                            if (mouse && mouse.active) {
+                                var d = Math.abs(x - mouse.x);
+                                if (d < 200) {
+                                    y += (1 - d / 200) * 35 * Math.sin(state.t * 4);
+                                }
+                            }
+                            ctx.lineTo(x, y);
+                        }
+                        ctx.lineTo(w, h);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+            },
+
+            // 5. Quantum Code & Digital Matrix: Streaming digital glyph columns with bright heads & glow
+            quantum_matrix_stream: {
+                init: function(ctx, w, h, c1, c2) {
+                    var colWidth = 20;
+                    var numCols = Math.floor(w / colWidth) + 1;
+                    var columns = [];
+                    var chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン*+<>{}[]~#';
+                    for (var i = 0; i < numCols; i++) {
+                        columns.push({
+                            x: i * colWidth,
+                            y: Math.random() * -h,
+                            speed: 2 + Math.random() * 4,
+                            len: 12 + Math.floor(Math.random() * 16)
+                        });
+                    }
+                    return { columns: columns, chars: chars, t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t++;
+                    ctx.fillStyle = 'rgba(4, 5, 10, 0.25)';
+                    ctx.fillRect(0, 0, w, h);
+
+                    ctx.font = '13px monospace';
+                    state.columns.forEach(function(col) {
+                        col.y += col.speed * spd;
+                        if (col.y > h + col.len * 18) {
+                            col.y = -Math.random() * 100;
+                            col.speed = 2 + Math.random() * 4;
+                        }
+
+                        for (var j = 0; j < col.len; j++) {
+                            var charY = col.y - j * 18;
+                            if (charY < 0 || charY > h) continue;
+
+                            var char = state.chars[Math.floor(Math.random() * state.chars.length)];
+                            if (j === 0) {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.shadowColor = c1;
+                                ctx.shadowBlur = 10;
+                            } else if (j < 4) {
+                                ctx.fillStyle = c1;
+                                ctx.shadowColor = c1;
+                                ctx.shadowBlur = 5;
+                            } else {
+                                var alpha = 1 - j / col.len;
+                                ctx.fillStyle = hexToRgba(c2, alpha * 0.7);
+                                ctx.shadowBlur = 0;
+                            }
+                            ctx.fillText(char, col.x, charY);
+                        }
+                        ctx.shadowBlur = 0;
+                    });
+                }
+            },
+
+            // 6. Microchip PCB Circuit Flow: Orthogonal traces with pulsating luminous energy packets
+            tech_circuit_flow: {
+                init: function(ctx, w, h, c1, c2) {
+                    var traces = [];
+                    var numTraces = Math.min(28, Math.floor(w / 45));
+                    for (var i = 0; i < numTraces; i++) {
+                        var x0 = Math.floor(Math.random() * (w / 30)) * 30;
+                        var y0 = Math.floor(Math.random() * (h / 30)) * 30;
+                        var points = [{ x: x0, y: y0 }];
+                        var cx = x0, cy = y0;
+                        var segments = 3 + Math.floor(Math.random() * 5);
+                        for (var s = 0; s < segments; s++) {
+                            var dir = Math.floor(Math.random() * 4);
+                            var len = (1 + Math.floor(Math.random() * 4)) * 30;
+                            if (dir === 0) cx += len;
+                            else if (dir === 1) cx -= len;
+                            else if (dir === 2) cy += len;
+                            else cy -= len;
+                            points.push({ x: cx, y: cy });
+                        }
+                        traces.push({
+                            points: points,
+                            prog: Math.random(),
+                            speed: 0.004 + Math.random() * 0.008,
+                            color: (i % 2 === 0) ? c1 : c2
+                        });
+                    }
+                    return { traces: traces };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    ctx.fillStyle = '#06070e';
+                    ctx.fillRect(0, 0, w, h);
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+                    var g = 30;
+                    for (var x = 0; x < w; x += g) {
+                        for (var y = 0; y < h; y += g) {
+                            ctx.fillRect(x - 1, y - 1, 2, 2);
+                        }
+                    }
+
+                    state.traces.forEach(function(tr) {
+                        tr.prog = (tr.prog + tr.speed * spd) % 1;
+                        var pts = tr.points;
+
+                        ctx.strokeStyle = hexToRgba(tr.color, 0.22);
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(pts[0].x, pts[0].y);
+                        for (var i = 1; i < pts.length; i++) {
+                            ctx.lineTo(pts[i].x, pts[i].y);
+                        }
+                        ctx.stroke();
+
+                        ctx.fillStyle = hexToRgba(tr.color, 0.5);
+                        ctx.beginPath();
+                        ctx.arc(pts[0].x, pts[0].y, 3, 0, Math.PI * 2);
+                        ctx.arc(pts[pts.length - 1].x, pts[pts.length - 1].y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        var totalSegs = pts.length - 1;
+                        var segIdx = Math.floor(tr.prog * totalSegs);
+                        var segProg = (tr.prog * totalSegs) - segIdx;
+                        if (pts[segIdx] && pts[segIdx + 1]) {
+                            var px = pts[segIdx].x + (pts[segIdx + 1].x - pts[segIdx].x) * segProg;
+                            var py = pts[segIdx].y + (pts[segIdx + 1].y - pts[segIdx].y) * segProg;
+
+                            ctx.fillStyle = '#ffffff';
+                            ctx.shadowColor = tr.color;
+                            ctx.shadowBlur = 12;
+                            ctx.beginPath();
+                            ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.shadowBlur = 0;
+                        }
+                    });
+                }
+            },
+
+            // 7. Hyperdrive 3D Space Warp: 3D stars accelerating with velocity trails and cosmic glow
+            particle_warp_field: {
+                init: function(ctx, w, h, c1, c2) {
+                    var count = Math.min(180, Math.floor((w * h) / 7000) + 80);
+                    var stars = [];
+                    for (var i = 0; i < count; i++) {
+                        stars.push({
+                            x: (Math.random() - 0.5) * w * 2,
+                            y: (Math.random() - 0.5) * h * 2,
+                            z: Math.random() * 1000,
+                            pz: 1000,
+                            color: (i % 2 === 0) ? c1 : c2
+                        });
+                    }
+                    return { stars: stars };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    ctx.fillStyle = 'rgba(4, 4, 10, 0.35)';
+                    ctx.fillRect(0, 0, w, h);
+
+                    var cx = w / 2;
+                    var cy = h / 2;
+                    if (mouse && mouse.active) {
+                        cx += (mouse.x - w / 2) * 0.2;
+                        cy += (mouse.y - h / 2) * 0.2;
+                    }
+
+                    var warpSpeed = 16 * spd;
+                    state.stars.forEach(function(star) {
+                        star.pz = star.z;
+                        star.z -= warpSpeed;
+
+                        if (star.z <= 0) {
+                            star.z = 1000;
+                            star.pz = 1000;
+                            star.x = (Math.random() - 0.5) * w * 2;
+                            star.y = (Math.random() - 0.5) * h * 2;
+                        }
+
+                        var k = 250 / star.z;
+                        var px = star.x * k + cx;
+                        var py = star.y * k + cy;
+
+                        var pk = 250 / star.pz;
+                        var prevX = star.x * pk + cx;
+                        var prevY = star.y * pk + cy;
+
+                        if (px >= 0 && px <= w && py >= 0 && py <= h) {
+                            var alpha = (1 - star.z / 1000);
+                            ctx.strokeStyle = hexToRgba(star.color, alpha);
+                            ctx.lineWidth = Math.max(1, (1 - star.z / 1000) * 2.5);
+                            ctx.beginPath();
+                            ctx.moveTo(prevX, prevY);
+                            ctx.lineTo(px, py);
+                            ctx.stroke();
+                        }
+                    });
+                }
+            },
+
+            // 8. 3D Polygonal Wireframe & Glass: Rotating 3D wireframe polygons in glowing neon
+            geometric_isometric_glass: {
+                init: function(ctx, w, h, c1, c2) {
+                    var polyhedra = [
+                        { x: w * 0.2, y: h * 0.4, size: Math.min(w, h) * 0.18, rx: 0, ry: 0, rz: 0, vrx: 0.008, vry: 0.012, color: c1 },
+                        { x: w * 0.8, y: h * 0.6, size: Math.min(w, h) * 0.22, rx: 1, ry: 1, rz: 0, vrx: -0.01, vry: 0.009, color: c2 },
+                        { x: w * 0.5, y: h * 0.75, size: Math.min(w, h) * 0.14, rx: 2, ry: 0.5, rz: 1, vrx: 0.012, vry: -0.007, color: c1 }
+                    ];
+                    var phi = (1 + Math.sqrt(5)) / 2;
+                    var baseVerts = [
+                        [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+                        [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+                        [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1]
+                    ];
+                    var edges = [
+                        [0,11],[0,5],[0,1],[0,7],[0,10],
+                        [1,5],[1,9],[1,8],[1,7],
+                        [2,11],[2,10],[2,6],[2,4],
+                        [3,9],[3,8],[3,6],[3,4],
+                        [4,5],[4,9],[5,11],[6,7],[6,10],[7,8],[8,9],[10,11]
+                    ];
+                    return { polyhedra: polyhedra, baseVerts: baseVerts, edges: edges, t: 0 };
+                },
+                render: function(ctx, w, h, state, c1, c2, spd, mouse) {
+                    state.t += 0.01 * spd;
+                    ctx.fillStyle = '#060711';
+                    ctx.fillRect(0, 0, w, h);
+
+                    state.polyhedra.forEach(function(poly) {
+                        poly.rx += poly.vrx * spd;
+                        poly.ry += poly.vry * spd;
+
+                        var sinX = Math.sin(poly.rx), cosX = Math.cos(poly.rx);
+                        var sinY = Math.sin(poly.ry), cosY = Math.cos(poly.ry);
+
+                        var projVerts = state.baseVerts.map(function(v) {
+                            var y1 = v[1] * cosX - v[2] * sinX;
+                            var z1 = v[1] * sinX + v[2] * cosX;
+                            var x2 = v[0] * cosY + z1 * sinY;
+                            var z2 = -v[0] * sinY + z1 * cosY;
+
+                            var scale = poly.size / 2.2;
+                            return {
+                                x: poly.x + x2 * scale,
+                                y: poly.y + y1 * scale,
+                                z: z2
+                            };
+                        });
+
+                        ctx.strokeStyle = hexToRgba(poly.color, 0.45);
+                        ctx.lineWidth = 1.5;
+                        ctx.shadowColor = poly.color;
+                        ctx.shadowBlur = 8;
+
+                        state.edges.forEach(function(edge) {
+                            var v1 = projVerts[edge[0]];
+                            var v2 = projVerts[edge[1]];
+                            ctx.beginPath();
+                            ctx.moveTo(v1.x, v1.y);
+                            ctx.lineTo(v2.x, v2.y);
+                            ctx.stroke();
+                        });
+                        ctx.shadowBlur = 0;
+
+                        projVerts.forEach(function(pv) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(pv.x, pv.y, 2, 0, Math.PI * 2);
+                            ctx.fill();
+                        });
+                    });
+                }
+            }
+        };
+
+        function setupContainer(container) {
+            if (container._cbAnimInitialized) return;
+            container._cbAnimInitialized = true;
+
+            var canvas = container.querySelector('canvas.cb-anim-canvas');
+            if (!canvas) {
+                canvas = document.createElement('canvas');
+                canvas.className = 'cb-anim-canvas';
+                container.appendChild(canvas);
+            }
+
+            var ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            var engineName = container.getAttribute('data-cb-anim-engine') || 'saas_mesh_glow';
+            var c1 = container.getAttribute('data-cb-anim-c1') || '#00d4aa';
+            var c2 = container.getAttribute('data-cb-anim-c2') || '#3b82f6';
+            var spdStr = container.getAttribute('data-cb-anim-speed') || 'normal';
+            var enableMouse = container.getAttribute('data-cb-anim-mouse') !== '0';
+            var spdMultiplier = getSpeedMultiplier(spdStr);
+
+            var engine = engines[engineName] || engines.saas_mesh_glow;
+            var animState = null;
+            var isVisible = true;
+            var rafId = null;
+            var lastW = 0;
+            var lastH = 0;
+
+            var mouseState = { x: 0, y: 0, active: false };
+
+            if (enableMouse) {
+                var targetEl = container.closest('.cb-home-slide') || container.closest('.cb-hero-section') || container;
+                targetEl.addEventListener('mousemove', function(e) {
+                    var rect = container.getBoundingClientRect();
+                    mouseState.x = e.clientX - rect.left;
+                    mouseState.y = e.clientY - rect.top;
+                    mouseState.active = true;
+                }, { passive: true });
+
+                targetEl.addEventListener('mouseleave', function() {
+                    mouseState.active = false;
+                }, { passive: true });
+            }
+
+            function resize() {
+                var rect = container.getBoundingClientRect();
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                var w = Math.max(10, Math.floor(rect.width || container.clientWidth || window.innerWidth));
+                var h = Math.max(10, Math.floor(rect.height || container.clientHeight || window.innerHeight));
+
+                if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+                    canvas.width = Math.floor(w * dpr);
+                    canvas.height = Math.floor(h * dpr);
+                }
+
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.scale(dpr, dpr);
+
+                lastW = w;
+                lastH = h;
+                animState = engine.init(ctx, w, h, c1, c2);
+            }
+
+            function loop() {
+                if (!isVisible) {
+                    rafId = null;
+                    return;
+                }
+
+                var rect = container.getBoundingClientRect();
+                var w = Math.max(10, Math.floor(rect.width || container.clientWidth || window.innerWidth));
+                var h = Math.max(10, Math.floor(rect.height || container.clientHeight || window.innerHeight));
+
+                if (!animState || Math.abs(w - lastW) > 2 || Math.abs(h - lastH) > 2) {
+                    resize();
+                    w = lastW;
+                    h = lastH;
+                }
+
+                engine.render(ctx, w, h, animState, c1, c2, spdMultiplier, mouseState);
+                rafId = requestAnimationFrame(loop);
+            }
+
+            resize();
+            window.addEventListener('resize', resize, { passive: true });
+            window.addEventListener('orientationchange', function() {
+                setTimeout(resize, 100);
+            }, { passive: true });
+
+            if ('ResizeObserver' in window) {
+                var ro = new ResizeObserver(function() {
+                    resize();
+                });
+                ro.observe(container);
+            }
+
+            if ('IntersectionObserver' in window) {
+                var obs = new IntersectionObserver(function(entries) {
+                    entries.forEach(function(entry) {
+                        isVisible = entry.isIntersecting;
+                        if (isVisible && !rafId) {
+                            rafId = requestAnimationFrame(loop);
+                        }
+                    });
+                }, { threshold: 0.05 });
+                obs.observe(container);
+            } else {
+                rafId = requestAnimationFrame(loop);
+            }
+        }
+
+        function init() {
+            var elements = document.querySelectorAll('.cb-slide-anim-bg');
+            elements.forEach(function(el) {
+                setupContainer(el);
+            });
+        }
+
+        return {
+            init: init,
+            setupContainer: setupContainer
+        };
+    })();
 
     function initSidePageEvents() {
         var sidePage    = document.getElementById('cb-side-page');
@@ -7733,6 +9888,12 @@ $gfont_query = implode('&family=', $gfont_queries);
 
         if (logoLink) {
             logoLink.addEventListener('click', function(e) {
+                if (LOGO_INTERACT_M === 'click_toggle') {
+                    var headerEl = document.getElementById('cb-header');
+                    if (headerEl) {
+                        headerEl.classList.toggle('cb-logo-merged');
+                    }
+                }
                 // If it's just #, prevent default
                 if (logoLink.getAttribute('href') === '#') {
                     e.preventDefault();
@@ -7767,28 +9928,70 @@ $gfont_query = implode('&family=', $gfont_queries);
                         }
                         doc.head.appendChild(style);
 
-                        var pageTouchStartX = 0;
-                        var pageTouchStartY = 0;
+                        var docTouchStartX = 0;
+                        var docTouchStartY = 0;
+                        var docLightFired = false;
+                        var docReadyFired = false;
+                        var docVerticalLocked = false;
+                        var docHorizontalDrag = false;
+
                         doc.addEventListener('touchstart', function(e) {
                             if (e.touches.length === 1) {
-                                pageTouchStartX = e.touches[0].clientX;
-                                pageTouchStartY = e.touches[0].clientY;
+                                docTouchStartX = e.touches[0].clientX;
+                                docTouchStartY = e.touches[0].clientY;
+                                docLightFired = false;
+                                docReadyFired = false;
+                                docVerticalLocked = false;
+                                docHorizontalDrag = false;
                             }
                         }, { passive: true });
+
+                        doc.addEventListener('touchmove', function(e) {
+                            if (e.touches.length !== 1 || docVerticalLocked) return;
+                            var currentX = e.touches[0].clientX;
+                            var currentY = e.touches[0].clientY;
+                            var diffX = currentX - docTouchStartX;
+                            var diffY = currentY - docTouchStartY;
+
+                            if (!docHorizontalDrag && !docVerticalLocked) {
+                                if (Math.abs(diffY) > 15 && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
+                                    docVerticalLocked = true;
+                                    return;
+                                }
+                                if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
+                                    docHorizontalDrag = true;
+                                }
+                            }
+
+                            if (docHorizontalDrag) {
+                                var isReady = Math.abs(diffX) > 25;
+                                if (isReady && !docReadyFired) {
+                                    docReadyFired = true;
+                                    docLightFired = true;
+                                    triggerHaptic('medium');
+                                } else if (Math.abs(diffX) > 12 && !docLightFired) {
+                                    docLightFired = true;
+                                    triggerHaptic('light');
+                                }
+                            }
+                        }, { passive: true });
+
                         doc.addEventListener('touchend', function(e) {
                             if (e.changedTouches.length === 1) {
                                 var endX = e.changedTouches[0].clientX;
                                 var endY = e.changedTouches[0].clientY;
-                                var diffX = endX - pageTouchStartX;
-                                var diffY = endY - pageTouchStartY;
+                                var diffX = endX - docTouchStartX;
                                 
-                                if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
-                                    if (diffX < 0) {
-                                        var nextBtn = document.getElementById('cb-edge-next');
-                                        if (nextBtn) nextBtn.click();
-                                    } else {
-                                        var prevBtn = document.getElementById('cb-edge-prev');
-                                        if (prevBtn) prevBtn.click();
+                                if (Math.abs(diffX) > 25) {
+                                    triggerHaptic('switch');
+                                    var seq = getNavigationSequence();
+                                    if (seq.length > 0) {
+                                        var isNext = diffX < 0;
+                                        var currentSeqIdx = getCurrentSeqIndex(seq);
+                                        if (currentSeqIdx !== -1) {
+                                            var nextSeqIdx = isNext ? ((currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0) : ((currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1);
+                                            navigateToSeqItem(seq[nextSeqIdx]);
+                                        }
                                     }
                                 }
                             }
@@ -7801,11 +10004,50 @@ $gfont_query = implode('&family=', $gfont_queries);
         // Gesture Touch: Deslizar a la izquierda/derecha para navegar entre píldoras
         var pageTouchStartX = 0;
         var pageTouchStartY = 0;
+        var pageLightFired = false;
+        var pageReadyFired = false;
+        var pageVerticalLocked = false;
+        var pageHorizontalDrag = false;
+
         if (sidePage) {
             sidePage.addEventListener('touchstart', function(e) {
                 if (e.touches.length === 1) {
                     pageTouchStartX = e.touches[0].clientX;
                     pageTouchStartY = e.touches[0].clientY;
+                    pageLightFired = false;
+                    pageReadyFired = false;
+                    pageVerticalLocked = false;
+                    pageHorizontalDrag = false;
+                }
+            }, { passive: true });
+
+            sidePage.addEventListener('touchmove', function(e) {
+                if (e.touches.length !== 1 || pageVerticalLocked) return;
+                var currentX = e.touches[0].clientX;
+                var currentY = e.touches[0].clientY;
+                var diffX = currentX - pageTouchStartX;
+                var diffY = currentY - pageTouchStartY;
+
+                if (!pageHorizontalDrag && !pageVerticalLocked) {
+                    if (Math.abs(diffY) > 15 && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
+                        pageVerticalLocked = true;
+                        return;
+                    }
+                    if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
+                        pageHorizontalDrag = true;
+                    }
+                }
+
+                if (pageHorizontalDrag) {
+                    var isReady = Math.abs(diffX) > 25;
+                    if (isReady && !pageReadyFired) {
+                        pageReadyFired = true;
+                        pageLightFired = true;
+                        triggerHaptic('medium');
+                    } else if (Math.abs(diffX) > 12 && !pageLightFired) {
+                        pageLightFired = true;
+                        triggerHaptic('light');
+                    }
                 }
             }, { passive: true });
 
@@ -7814,19 +10056,16 @@ $gfont_query = implode('&family=', $gfont_queries);
                     var endX = e.changedTouches[0].clientX;
                     var endY = e.changedTouches[0].clientY;
                     var diffX = endX - pageTouchStartX;
-                    var diffY = endY - pageTouchStartY;
 
-                    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY) * 1.8) {
-                        var pills = Array.from(document.querySelectorAll('.cb-cat-pill'));
-                        var activeIdx = pills.findIndex(function(p) { return p.classList.contains('active'); });
-
-                        if (diffX < 0 && activeIdx >= 0 && activeIdx < pills.length - 1) {
-                            pills[activeIdx + 1].click();
-                        } else if (diffX > 0) {
-                            if (activeIdx > 0) {
-                                pills[activeIdx - 1].click();
-                            } else {
-                                closeSidePage();
+                    if (Math.abs(diffX) > 25) {
+                        triggerHaptic('switch');
+                        var seq = getNavigationSequence();
+                        if (seq.length > 0) {
+                            var isNext = diffX < 0;
+                            var currentSeqIdx = getCurrentSeqIndex(seq);
+                            if (currentSeqIdx !== -1) {
+                                var nextSeqIdx = isNext ? ((currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0) : ((currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1);
+                                navigateToSeqItem(seq[nextSeqIdx]);
                             }
                         }
                     }
@@ -7837,6 +10076,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 
     // ─── Side Cart Interactivity & AJAX ───────────────────────────────────────
     window.openSideCart = function() {
+        if (window.IS_CART_DISABLED) return;
         var sideCart    = document.getElementById('cb-side-cart');
         var cartOverlay = document.getElementById('cb-cart-overlay');
         var cartBtn     = document.getElementById('cb-cart');
@@ -7897,9 +10137,23 @@ $gfont_query = implode('&family=', $gfont_queries);
                     var diffX = endX - cartTouchStartX;
                     var diffY = endY - cartTouchStartY;
 
-                    // Deslizar a la derecha para cerrar (Swipe back)
-                    if (diffX > 45 && Math.abs(diffX) > Math.abs(diffY)) {
-                        closeSideCart();
+                    if (Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY) * 1.1) {
+                        var seq = getNavigationSequence();
+                        if (seq.length > 0) {
+                            closeSideCart();
+                            var currentSeqIdx = getCurrentSeqIndex(seq);
+                            if (diffX < 0) {
+                                // Swipe left -> Next item (e.g. index/logo)
+                                var nextSeqIdx = (currentSeqIdx < seq.length - 1) ? currentSeqIdx + 1 : 0;
+                                navigateToSeqItem(seq[nextSeqIdx]);
+                            } else {
+                                // Swipe right -> Prev item (e.g. bolsos)
+                                var prevSeqIdx = (currentSeqIdx > 0) ? currentSeqIdx - 1 : seq.length - 1;
+                                navigateToSeqItem(seq[prevSeqIdx]);
+                            }
+                        } else {
+                            closeSideCart();
+                        }
                     }
                 }
             }, { passive: true });
@@ -8306,6 +10560,7 @@ $gfont_query = implode('&family=', $gfont_queries);
 })();
 </script>
 
+<?php if (!$cart_disabled): ?>
 <!-- ─── Side Cart Drawer HTML Structure ──────────────────────────────────── -->
 <div id="cb-cart-overlay" class="cb-cart-overlay"></div>
 <aside id="cb-side-cart" class="cb-side-cart" aria-label="Carrito de compras">
@@ -8313,6 +10568,7 @@ $gfont_query = implode('&family=', $gfont_queries);
         <?php echo Koux_Catalogo_Beta::render_side_cart_html(); ?>
     </div>
 </aside>
+<?php endif; ?>
 
 <!-- ─── Off-Canvas Side Page HTML Structure (Páginas Estáticas WP & Índice) ─── -->
 <div id="cb-page-overlay" class="cb-overlay"></div>

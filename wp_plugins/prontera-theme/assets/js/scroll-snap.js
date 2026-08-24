@@ -16,10 +16,11 @@
     // ─── 1. Section Fade-in Observer ───
     const sections = catalog.querySelectorAll('.cb-page-section');
     if (sections.length > 0) {
-        const observer = new IntersectionObserver((entries) => {
+        const observer = new IntersectionObserver((entries, obs) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
                     entry.target.classList.add('is-visible');
+                    obs.unobserve(entry.target);
                 }
             });
         }, {
