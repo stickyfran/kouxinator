@@ -7773,7 +7773,8 @@ class Koux_Catalogo_Beta {
         });
 
         // Filtrado por Sub-Pestañas y Buscador en Tiempo Real del Panel Admin
-        window.currentCBSubTab = 'order';
+        var urlInitParams = new URLSearchParams(window.location.search);
+        window.currentCBSubTab = urlInitParams.get('subtab') || window.currentCBSubTab || 'order';
 
         window.setCBSubTab = function(tabKey) {
             window.currentCBSubTab = tabKey;
@@ -7786,7 +7787,7 @@ class Koux_Catalogo_Beta {
             } else {
                 document.querySelectorAll('.cb-admin-section').forEach(sec => {
                     const secTab = sec.getAttribute('data-subtab');
-                    if (secTab === tabKey) {
+                    if (!secTab || secTab === tabKey || tabKey === 'all') {
                         sec.classList.remove('hidden-by-filter');
                     } else {
                         sec.classList.add('hidden-by-filter');

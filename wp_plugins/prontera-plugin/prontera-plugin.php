@@ -1765,6 +1765,7 @@ class Prontera_Plugin {
             if (e && e.preventDefault) e.preventDefault();
 
             var activeForm = document.querySelector('#cb-admin-form') ||
+                             document.querySelector('#prontera-wholesale-form') ||
                              document.querySelector('#prontera-nosotros-form') ||
                              document.querySelector('#px-admin-form') ||
                              document.querySelector('#v-admin-form') ||
