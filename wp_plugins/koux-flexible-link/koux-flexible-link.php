@@ -80,10 +80,6 @@ class KouxFlexible_WC_Integration {
         add_action('parse_request', [__CLASS__, 'tracking_redirect'], 0);
         add_filter('template_include', [__CLASS__, 'tracking_template'], 99);
 
-        // ── Wholesale / Mayorista: intercept URL via parse_request (como tracking) ──
-        add_action('parse_request', [__CLASS__, 'wholesale_redirect'], 1);
-        add_filter('query_vars', [__CLASS__, 'wholesale_query_vars']);
-
         // ── Cron: sync ML orders cada 15 min ──
         add_filter('cron_schedules', [__CLASS__, 'ml_cron_schedules']);
         add_action('koux_ml_sync_cron', [__CLASS__, 'ml_sync_orders']);
@@ -92,21 +88,6 @@ class KouxFlexible_WC_Integration {
         Koux_Invoice_Automation::init();
         Koux_Payment_Manager::register();
         Koux_Invoice_Admin::init();
-
-        // ── Wholesale price hooks (only when enabled) ──
-        $all_opts = self::get_options();
-        if (!empty($all_opts['wholesale_enabled'])) {
-            add_filter('woocommerce_product_get_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
-            add_filter('woocommerce_product_get_regular_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
-            add_filter('woocommerce_product_get_sale_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
-            add_filter('woocommerce_get_price_html', [__CLASS__, 'wholesale_format_price_html'], 1000, 2);
-            add_filter('woocommerce_available_variation', [__CLASS__, 'wholesale_available_variation'], 999, 3);
-            add_filter('term_link', [__CLASS__, 'wholesale_term_link'], 999, 3);
-            add_filter('woocommerce_breadcrumb_defaults', [__CLASS__, 'wholesale_breadcrumb_defaults']);
-            add_filter('woocommerce_get_breadcrumb', [__CLASS__, 'wholesale_breadcrumb'], 10, 2);
-            add_filter('wp_nav_menu_objects', [__CLASS__, 'wholesale_nav_menu_objects'], 999, 2);
-            add_action('wp_enqueue_scripts', [__CLASS__, 'wholesale_enqueue_styles']);
-        }
 
         // ── Pricing / Discount Illusion hooks (Cart logic) ──
         $pricing_opts = self::get_options();
@@ -2761,8 +2742,8 @@ class KouxFlexible_WC_Integration {
                             </a>
                         </li>
                         <li class="koux-sidebar-menu-item">
-                            <a href="?page=koux-flexible-sync&tab=wholesale" class="<?php echo $active_tab === 'wholesale' ? 'active' : ''; ?>">
-                                <span>🏬</span> Mayorista B2B
+                            <a href="<?php echo admin_url('admin.php?page=prontera-spa-wholesale'); ?>" style="color:#00d4aa;">
+                                <span>🏬</span> Mayorista B2B (Prontera SPA) ↗
                             </a>
                         </li>
                         <li class="koux-sidebar-menu-item">
@@ -3932,6 +3913,12 @@ class KouxFlexible_WC_Integration {
      * Detectar si la request actual está en modo mayorista.
      */
     public static function is_wholesale_mode(): bool {
+        if (class_exists('Prontera_Plugin')) {
+            return Prontera_Plugin::is_wholesale_mode();
+        }
+        if (class_exists('Koux_Catalogo_Beta')) {
+            return Koux_Catalogo_Beta::is_wholesale_mode();
+        }
         $val = get_query_var(self::WHOLESALE_QUERY_VAR);
         return $val === '1' || $val === true || $val === 1;
     }
@@ -4636,141 +4623,19 @@ class KouxFlexible_WC_Integration {
      * Pestaña de configuración del catálogo mayorista.
      */
     private static function render_wholesale_tab($opts) {
-        $ws_enabled     = !empty($opts['wholesale_enabled']);
-        $ws_slug        = $opts['wholesale_slug'] ?? 'mayorista';
-        $ws_discount    = intval($opts['wholesale_discount_percent'] ?? 20);
-        $ws_label       = $opts['wholesale_label'] ?? 'Precio mayorista';
-        $ws_color       = $opts['wholesale_price_color'] ?? '#00d4aa';
-        $currency       = get_woocommerce_currency_symbol();
         ?>
-        <div style="margin-top: 16px;">
-            <h2>🏬 Mayorista / Wholesale</h2>
-            <p>Configuración del catálogo mayorista. Al activarlo, se crearán las rutas:</p>
-            <ul style="list-style: disc; padding-left: 20px;">
-                <li><code>/<?php echo esc_html($ws_slug); ?>/</code> — Catálogo completo con precios mayoristas</li>
-                <li><code>/<?php echo esc_html($ws_slug); ?>/{categoria}/</code> — Categoría específica (ej: <code>/<?php echo esc_html($ws_slug); ?>/masculino/</code>)</li>
-            </ul>
-            <p>En estas vistas:
-                <strong>✅</strong> Precios con descuento aplicado |
-                <strong>✅</strong> Sin cuotas / precio en tarjeta |
-                <strong>✅</strong> Links de categorías reescritos a <code>/<?php echo esc_html($ws_slug); ?>/</code>
+        <div style="margin-top: 16px; background:#fff; border:1px solid #c3c4c7; border-left:4px solid #00d4aa; padding:20px; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+            <h2 style="margin-top:0; color:#1e293b; display:flex; align-items:center; gap:8px;">
+                <span>🏬</span> Portal Mayorista B2B (Centralizado en Prontera SPA)
+            </h2>
+            <p style="font-size:14px; color:#475569; line-height:1.6; max-width:700px;">
+                El setup, personalización visual, reglas de descuentos, rutas amigables y toda la lógica del catálogo mayorista se encuentran ahora centralizados de forma nativa en <strong>Prontera SPA</strong>.
             </p>
-
-            <form method="post" action="options.php">
-                <?php settings_fields(self::OPT_GROUP); ?>
-
-                <h3>⚙️ Configuración</h3>
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th scope="row"><label for="wholesale_enabled">Activar catálogo mayorista</label></th>
-                        <td>
-                            <label>
-                                <input type="hidden" name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_enabled]" value="0" />
-                                <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_enabled]" type="checkbox" value="1" <?php checked($ws_enabled); ?> />
-                                Habilitar <code>/<?php echo esc_html($ws_slug); ?>/</code>
-                            </label>
-                            <p class="description">Al activar/desactivar, se actualiza el catálogo inmediatamente.</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="wholesale_slug">URL Slug</label></th>
-                        <td>
-                            <code>/</code><input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_slug]" id="wholesale_slug"
-                                   type="text" value="<?php echo esc_attr($ws_slug); ?>" class="small-text" /><code>/</code>
-                            <p class="description">Ej: <code>mayorista</code> → <code>/mayorista/</code>, <code>wholesale</code> → <code>/wholesale/</code></p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="wholesale_discount_percent">% de descuento mayorista</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_discount_percent]" id="wholesale_discount_percent"
-                                   type="number" min="0" max="100" step="1"
-                                   value="<?php echo esc_attr($ws_discount); ?>" class="small-text" /> %
-                            <p class="description">Porcentaje de descuento sobre el precio de lista. Ej: 20 = 20% OFF.</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="wholesale_label">Etiqueta del precio</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_label]" id="wholesale_label"
-                                   type="text" value="<?php echo esc_attr($ws_label); ?>" class="regular-text" />
-                            <p class="description">Texto que se muestra junto al precio (ej: "Precio mayorista").</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="wholesale_price_color">Color del precio mayorista</label></th>
-                        <td>
-                            <input name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_price_color]" id="wholesale_price_color"
-                                   type="text" value="<?php echo esc_attr($ws_color); ?>" class="regular-text" style="max-width:120px;" />
-                            <span style="display:inline-block;width:28px;height:28px;border-radius:4px;vertical-align:middle;background:<?php echo esc_attr($ws_color); ?>;border:1px solid #ccc;margin-left:8px;"></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="wholesale_menu_items">Menú de navegación mayorista</label></th>
-                        <td>
-                            <textarea name="<?php echo esc_attr(self::OPT_KEY); ?>[wholesale_menu_items]" id="wholesale_menu_items"
-                                      rows="6" class="large-text code"><?php echo esc_textarea($opts['wholesale_menu_items'] ?? ''); ?></textarea>
-                            <p class="description">
-                                Personaliza los elementos del menú de navegación cuando se está en modo mayorista.
-                                Cada línea: <code>Etiqueta | URL</code>
-                            </p>
-                            <p class="description">Ejemplo:</p>
-                            <pre style="background:#f0f0f1;padding:8px;border-radius:4px;font-size:12px;">BOLSOS Y CARTERAS | /<?php echo esc_html($ws_slug); ?>/bolsos/
-MASCULINO           | /<?php echo esc_html($ws_slug); ?>/masculino/
-FEMENINO            | /<?php echo esc_html($ws_slug); ?>/femenino/
-PREGUNTAS FREC.     | /preguntasfrecuentes</pre>
-                            <p class="description">La URL puede ser absoluta (https://...) o relativa (/pagina/). Las URLs relativas se convierten automáticamente.</p>
-                            <p class="description">Dejá vacío para mantener el menú original (solo se reescriben las URLs de categorías a /<?php echo esc_html($ws_slug); ?>/{slug}/).</p>
-                        </td>
-                    </tr>
-                </table>
-
-                <?php submit_button('Guardar configuración Mayorista'); ?>
-            </form>
-
-            <hr />
-
-            <h3>👁️ Vista Previa</h3>
-            <?php
-            $precio_ejemplo = 10000;
-            $precio_ws = $precio_ejemplo * (100 - $ws_discount) / 100;
-            ?>
-            <div style="background:#1a1a2e;padding:20px;border-radius:8px;max-width:400px;margin-top:10px;">
-                <span style="display:block;margin-bottom:4px;">
-                    <strong style="color:<?php echo esc_attr($ws_color); ?>;font-weight:700;font-size:24px;">
-                        <?php echo $currency . self::pricing_format_number($precio_ws); ?>
-                    </strong>
-                    <span style="font-size:14px;color:<?php echo esc_attr($ws_color); ?>;">
-                        <?php echo esc_html($ws_label); ?>
-                    </span>
-                </span>
-                <p style="color:#888;font-size:12px;margin-top:8px;">
-                    <?php echo esc_html($ws_discount); ?>% OFF — Sin cuotas / precio en tarjeta.
-                    Basado en un precio de <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>.
-                </p>
+            <div style="margin-top:20px;">
+                <a href="<?php echo admin_url('admin.php?page=prontera-spa-wholesale'); ?>" class="button button-primary button-hero" style="background:#00d4aa; border-color:#00b894; color:#0a0a0a; font-weight:800; text-shadow:none;">
+                    ⚙️ Abrir Configuración Mayorista en Prontera SPA ↗
+                </a>
             </div>
-
-            <hr />
-
-            <h3>🔗 URLs de ejemplo</h3>
-            <table class="widefat striped" style="max-width:650px;">
-                <thead><tr><th>URL</th><th>Descripción</th></tr></thead>
-                <tbody>
-                    <tr>
-                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/')); ?></code></td>
-                        <td>Catálogo completo con precios mayoristas</td>
-                    </tr>
-                    <tr>
-                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/masculino/')); ?></code></td>
-                        <td>Categoría "Masculino" con precios mayoristas</td>
-                    </tr>
-                    <tr>
-                        <td><code><?php echo esc_html(home_url('/' . $ws_slug . '/femenino/')); ?></code></td>
-                        <td>Categoría "Femenino" con precios mayoristas</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p class="description">Nota: Reemplazá <code>masculino</code>/<code>femenino</code> por los slugs de tus categorías WooCommerce.</p>
         </div>
         <?php
     }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Prontera Plugin (Theme & Frontend Experience) v1
  * Description: Motor visual y de experiencia frontend para Prontera (Catálogo Beta Snap-Scroll, SPA Engine, KouxCheckout visual, Size Chart & Theme Wizard).
- * Version: 1.8.0
+ * Version: 1.9.0
  * Author: Prontera / Koux Argentina
  */
 
@@ -18,7 +18,7 @@ require_once __DIR__ . '/includes/class-prontera-theme-wizard.php';
 require_once __DIR__ . '/includes/class-prontera-analytics.php';
 
 class Prontera_Plugin {
-    const VERSION       = '1.8.0';
+    const VERSION       = '1.9.0';
     const VERSION_TAG   = 'v1';
     const SPA_OPT_GROUP = 'prontera_spa';
     const SPA_OPT_KEY   = 'prontera_spa_options';
@@ -44,6 +44,13 @@ class Prontera_Plugin {
             add_action('wp_head', [__CLASS__, 'pricing_enqueue_styles']);
             add_action('wp_footer', [__CLASS__, 'pricing_variation_script']);
         }
+
+        // WooCommerce Wholesale Price Filters
+        add_filter('woocommerce_product_get_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+        add_filter('woocommerce_product_get_regular_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+        add_filter('woocommerce_product_get_sale_price', [__CLASS__, 'wholesale_product_get_price'], 999, 2);
+        add_filter('woocommerce_get_price_html', [__CLASS__, 'wholesale_format_price_html'], 1000, 2);
+        add_filter('woocommerce_available_variation', [__CLASS__, 'wholesale_available_variation'], 999, 3);
 
         // Direct cache purge handler
         add_action('init', function() {
@@ -139,6 +146,15 @@ class Prontera_Plugin {
 
         add_submenu_page(
             'prontera-spa',
+            'Portal Mayorista KOUX',
+            '🏬 Portal Mayorista',
+            'manage_woocommerce',
+            'prontera-spa-wholesale',
+            [__CLASS__, 'render_spa_wholesale_page']
+        );
+
+        add_submenu_page(
+            'prontera-spa',
             'Videacao (Videos)',
             '🎥 Videos',
             'manage_woocommerce',
@@ -216,6 +232,10 @@ class Prontera_Plugin {
         self::render_spa_page('pricing');
     }
 
+    public static function render_spa_wholesale_page() {
+        self::render_spa_page('wholesale');
+    }
+
     public static function render_spa_videacao_page() {
         self::render_spa_page('videacao');
     }
@@ -265,8 +285,17 @@ class Prontera_Plugin {
             'pricing_cash_color'         => '#a8f0c6',
             'pricing_installment_color'  => '#FFD700',
             'pricing_text_color'         => '#ffffff',
+            'wholesale_enabled'          => true,
+            'wholesale_slug'             => 'mayorista',
+            'wholesale_discount_percent' => 20,
             'wholesale_label'            => 'Precio mayorista',
             'wholesale_price_color'      => '#00d4aa',
+            'wholesale_menu_items'       => '',
+            'wholesale_banner_enabled'   => true,
+            'wholesale_banner_title'     => 'Portal Mayorista KOUX',
+            'wholesale_banner_btn_text'  => 'Contactar Ventas Mayoristas',
+            'wholesale_banner_btn_url'   => 'https://wa.me/5491123456789',
+            'wholesale_banner_discount_text' => '20% OFF en Todo el Catálogo',
             'size_chart_urls'              => [],
             'size_chart_button_text'       => '📐 Tabla de Talles',
             'size_chart_button_text_color'  => '#000000',
@@ -517,6 +546,24 @@ class Prontera_Plugin {
                 }
             }
             $clean['size_chart_urls'] = $urls;
+        }
+
+        if (isset($input['wholesale_slug']) || isset($merged_input['wholesale_slug']) || isset($input['wholesale_discount_percent']) || isset($merged_input['wholesale_discount_percent']) || isset($input['wholesale_enabled']) || isset($merged_input['wholesale_enabled'])) {
+            $src = !empty($merged_input) ? $merged_input : $input;
+            $clean['wholesale_enabled']          = !empty($src['wholesale_enabled']);
+            $clean['wholesale_slug']             = sanitize_title_with_dashes(trim($src['wholesale_slug'] ?? 'mayorista'));
+            if (empty($clean['wholesale_slug'])) $clean['wholesale_slug'] = 'mayorista';
+            $disc = intval($src['wholesale_discount_percent'] ?? 20);
+            if ($disc < 0 || $disc > 100) $disc = 20;
+            $clean['wholesale_discount_percent'] = $disc;
+            $clean['wholesale_label']            = sanitize_text_field(trim($src['wholesale_label'] ?? 'Precio mayorista'));
+            $clean['wholesale_price_color']      = sanitize_hex_color($src['wholesale_price_color'] ?? '#00d4aa') ?: '#00d4aa';
+            $clean['wholesale_menu_items']       = sanitize_textarea_field($src['wholesale_menu_items'] ?? '');
+            $clean['wholesale_banner_enabled']   = !empty($src['wholesale_banner_enabled']);
+            $clean['wholesale_banner_title']     = sanitize_text_field(trim($src['wholesale_banner_title'] ?? 'Portal Mayorista KOUX'));
+            $clean['wholesale_banner_btn_text']  = sanitize_text_field(trim($src['wholesale_banner_btn_text'] ?? 'Contactar Ventas Mayoristas'));
+            $clean['wholesale_banner_btn_url']   = esc_url_raw(trim($src['wholesale_banner_btn_url'] ?? 'https://wa.me/5491123456789'));
+            $clean['wholesale_banner_discount_text'] = sanitize_text_field(trim($src['wholesale_banner_discount_text'] ?? '20% OFF en Todo el Catálogo'));
         }
 
         self::auto_sync_gallery_pages_and_header_nav($clean);
@@ -838,6 +885,9 @@ class Prontera_Plugin {
                         <a href="?page=prontera-spa&tab=pricing" style="background:<?php echo $active_tab === 'pricing' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'pricing' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'pricing' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                             <span>💳</span> Precios
                         </a>
+                        <a href="?page=prontera-spa&tab=wholesale" style="background:<?php echo $active_tab === 'wholesale' ? 'rgba(0, 212, 170, 0.2)' : 'transparent'; ?>; color:<?php echo $active_tab === 'wholesale' ? '#00d4aa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_tab === 'wholesale' ? '#00d4aa' : 'transparent'; ?>; padding:5px 12px; border-radius:18px; font-size:11px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <span>🏬</span> Mayorista
+                        </a>
                     </div>
 
                     <!-- Pilar 2: Galerías Visuales -->
@@ -905,6 +955,8 @@ class Prontera_Plugin {
                     <?php self::render_size_chart_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'pricing'): ?>
                     <?php self::render_pricing_visual_tab($spa_opts); ?>
+                <?php elseif ($active_tab === 'wholesale'): ?>
+                    <?php self::render_wholesale_tab($spa_opts); ?>
                 <?php elseif ($active_tab === 'themewizard'): ?>
                     <?php Prontera_Theme_Wizard::render_admin_tab($spa_opts, $import_message, $import_status); ?>
                 <?php elseif ($active_tab === 'backup'): ?>
@@ -2463,6 +2515,377 @@ class Prontera_Plugin {
     private static function pricing_format_number($number) {
         return number_format((float) $number, 0, ',', '.');
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  🏬 PORTAL MAYORISTA (PRONTERA SPA)
+    // ═══════════════════════════════════════════════════════════
+
+    /**
+     * Obtiene la configuración consolidada del portal mayorista desde prontera_spa_options.
+     */
+    public static function get_wholesale_options() {
+        $spa_opts = self::get_spa_options();
+        $ws_opts = get_option('koux_wc_sync_options', []);
+        return [
+            'enabled'               => isset($spa_opts['wholesale_enabled']) ? !empty($spa_opts['wholesale_enabled']) : !empty($ws_opts['wholesale_enabled']),
+            'slug'                  => !empty($spa_opts['wholesale_slug']) ? sanitize_title($spa_opts['wholesale_slug']) : (!empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista'),
+            'discount_percent'      => intval($spa_opts['wholesale_discount_percent'] ?? ($ws_opts['wholesale_discount_percent'] ?? 20)),
+            'label'                 => !empty($spa_opts['wholesale_label']) ? $spa_opts['wholesale_label'] : ($ws_opts['wholesale_label'] ?? 'Precio mayorista'),
+            'price_color'           => !empty($spa_opts['wholesale_price_color']) ? $spa_opts['wholesale_price_color'] : ($ws_opts['wholesale_price_color'] ?? '#00d4aa'),
+            'menu_items'            => $spa_opts['wholesale_menu_items'] ?? ($ws_opts['wholesale_menu_items'] ?? ''),
+            'banner_enabled'        => isset($spa_opts['wholesale_banner_enabled']) ? !empty($spa_opts['wholesale_banner_enabled']) : true,
+            'banner_title'          => !empty($spa_opts['wholesale_banner_title']) ? $spa_opts['wholesale_banner_title'] : 'Portal Mayorista KOUX',
+            'banner_btn_text'       => !empty($spa_opts['wholesale_banner_btn_text']) ? $spa_opts['wholesale_banner_btn_text'] : 'Contactar Ventas Mayoristas',
+            'banner_btn_url'        => !empty($spa_opts['wholesale_banner_btn_url']) ? $spa_opts['wholesale_banner_btn_url'] : 'https://wa.me/5491123456789',
+            'banner_discount_text'  => !empty($spa_opts['wholesale_banner_discount_text']) ? $spa_opts['wholesale_banner_discount_text'] : '20% OFF en Todo el Catálogo',
+        ];
+    }
+
+    /**
+     * Detecta si la petición actual corresponde al modo mayorista.
+     */
+    public static function is_wholesale_mode(): bool {
+        if (class_exists('Koux_Catalogo_Beta')) {
+            return Koux_Catalogo_Beta::is_wholesale_mode();
+        }
+        $val = get_query_var('koux_wholesale');
+        return $val === '1' || $val === true || $val === 1;
+    }
+
+    public static function wholesale_product_get_price($price, $product) {
+        if (!self::is_wholesale_mode()) {
+            return $price;
+        }
+        $ws = self::get_wholesale_options();
+        if (empty($ws['enabled'])) return $price;
+        $discount = $ws['discount_percent'];
+        if ($discount <= 0) return $price;
+        $float_price = floatval($price);
+        if ($float_price <= 0) return $price;
+        return (string) round($float_price * (100 - $discount) / 100, 2);
+    }
+
+    public static function wholesale_format_price_html($price_html, $product) {
+        if (!self::is_wholesale_mode()) {
+            return $price_html;
+        }
+        $ws = self::get_wholesale_options();
+        if (empty($ws['enabled'])) return $price_html;
+        $label = $ws['label'];
+        $color = $ws['price_color'];
+        $currency = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
+        
+        if ($product && $product->is_type('variable')) {
+            $min_price = floatval($product->get_variation_price('min', true));
+            if ($min_price > 0) {
+                return '<span class="price cb-wholesale-price-tag" style="color:' . esc_attr($color) . ' !important; font-weight:700;">' . $currency . number_format($min_price, 0, ',', '.') . ' <span style="font-size:13px; font-weight:500;">' . esc_html($label) . '</span></span>';
+            }
+        } elseif ($product) {
+            $price = floatval($product->get_price());
+            if ($price > 0) {
+                return '<span class="price cb-wholesale-price-tag" style="color:' . esc_attr($color) . ' !important; font-weight:700;">' . $currency . number_format($price, 0, ',', '.') . ' <span style="font-size:13px; font-weight:500;">' . esc_html($label) . '</span></span>';
+            }
+        }
+        return $price_html;
+    }
+
+    public static function wholesale_available_variation($variation_data, $product, $variation) {
+        if (!self::is_wholesale_mode()) {
+            return $variation_data;
+        }
+        $ws = self::get_wholesale_options();
+        if (empty($ws['enabled'])) return $variation_data;
+        $price = floatval($variation->get_price());
+        $currency = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
+        $variation_data['price_html'] = '<span class="price cb-wholesale-price-tag" style="color:' . esc_attr($ws['price_color']) . ' !important; font-weight:700;">' . $currency . number_format($price, 0, ',', '.') . ' <span style="font-size:13px; font-weight:500;">' . esc_html($ws['label']) . '</span></span>';
+        $variation_data['display_price'] = $price;
+        $variation_data['display_regular_price'] = floatval($variation->get_regular_price());
+        return $variation_data;
+    }
+
+    /**
+     * Renderiza la pestaña visual completa del Portal Mayorista en Prontera SPA.
+     */
+    public static function render_wholesale_tab($spa_opts) {
+        $ws_opts     = self::get_wholesale_options();
+        $ws_enabled  = !empty($ws_opts['enabled']);
+        $ws_slug     = $ws_opts['slug'];
+        $ws_discount = $ws_opts['discount_percent'];
+        $ws_label    = $ws_opts['label'];
+        $ws_color    = $ws_opts['price_color'];
+        $ws_menu     = $ws_opts['menu_items'];
+        $b_enabled   = !empty($ws_opts['banner_enabled']);
+        $b_title     = $ws_opts['banner_title'];
+        $b_btn_text  = $ws_opts['banner_btn_text'];
+        $b_btn_url   = $ws_opts['banner_btn_url'];
+        $b_disc_text = $ws_opts['banner_discount_text'];
+        $currency    = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
+        $precio_ejemplo = 100000;
+        $precio_ws = round($precio_ejemplo * (100 - $ws_discount) / 100);
+        ?>
+        <div class="koux-split-container">
+            <div class="koux-controls-column">
+                <div class="card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+                        <h2 style="margin:0; font-size:20px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px;">
+                            <span>🏬</span> Portal Mayorista B2B (Prontera SPA)
+                        </h2>
+                        <span style="background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800; border:1px solid rgba(0,212,170,0.3);">
+                            SPA V1.9
+                        </span>
+                    </div>
+                    <p style="color:#94a3b8; font-size:13px; margin-bottom:24px; line-height:1.6;">
+                        Controla de forma independiente los precios de venta por mayor, banner informativo exclusivo, descuentos automáticos y enlaces amigables del catálogo para clientes mayoristas.
+                    </p>
+
+                    <form id="prontera-wholesale-form" method="post" action="options.php">
+                        <?php settings_fields(self::SPA_OPT_GROUP); ?>
+
+                        <!-- ⚙️ SECCIÓN 1: REGLAS Y PRECIOS -->
+                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px; margin-bottom:20px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:0.5px;">
+                                ⚙️ Parámetros del Catálogo Mayorista
+                            </h3>
+
+                            <table class="form-table" role="presentation" style="margin:0;">
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_enabled">Activar Portal Mayorista</label></th>
+                                    <td style="padding:10px 0;">
+                                        <label class="pn-switch" style="display:inline-flex; align-items:center; gap:10px; cursor:pointer;">
+                                            <input type="hidden" name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_enabled]" value="0" />
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_enabled]" id="wholesale_enabled" type="checkbox" value="1" <?php checked($ws_enabled); ?> onchange="updateWSPreview()" />
+                                            <span style="color:#cbd5e1; font-size:13px; font-weight:600;">Habilitar rutas y precios mayoristas</span>
+                                        </label>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_slug">URL Slug del Portal</label></th>
+                                    <td style="padding:10px 0;">
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <span style="color:#64748b; font-family:monospace;">/</span>
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_slug]" id="wholesale_slug" type="text" value="<?php echo esc_attr($ws_slug); ?>" style="width:160px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-weight:600;" oninput="updateWSPreview()" />
+                                            <span style="color:#64748b; font-family:monospace;">/</span>
+                                        </div>
+                                        <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Ej: <code>mayorista</code> → <code>/mayorista/</code> y <code>/mayorista/{categoria}/</code></p>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_discount_percent">% Descuento Mayorista</label></th>
+                                    <td style="padding:10px 0;">
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_discount_percent]" id="wholesale_discount_percent" type="number" min="0" max="100" step="1" value="<?php echo esc_attr($ws_discount); ?>" style="width:90px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-weight:700; font-size:15px;" oninput="updateWSPreview()" />
+                                            <span style="font-weight:800; color:#00d4aa;">% OFF</span>
+                                        </div>
+                                        <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Se calcula automáticamente sobre el precio base en efectivo de cada producto.</p>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_label">Etiqueta de Precio</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_label]" id="wholesale_label" type="text" value="<?php echo esc_attr($ws_label); ?>" style="width:240px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                        <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Texto mostrado junto al importe (ej: "Precio mayorista" o "X Mayor").</p>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_price_color">Color del Precio y Badge</label></th>
+                                    <td style="padding:10px 0;">
+                                        <div style="display:flex; align-items:center; gap:10px;">
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_price_color]" id="wholesale_price_color" type="color" value="<?php echo esc_attr($ws_color); ?>" style="width:44px; height:36px; border:none; border-radius:6px; cursor:pointer; background:none;" oninput="updateWSPreview()" />
+                                            <input type="text" id="wholesale_price_color_hex" value="<?php echo esc_attr($ws_color); ?>" style="width:100px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-family:monospace;" oninput="document.getElementById('wholesale_price_color').value = this.value; updateWSPreview();" />
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- 📢 SECCIÓN 2: BANNER SUPERIOR EXCLUSIVO -->
+                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px; margin-bottom:20px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#a855f7; text-transform:uppercase; letter-spacing:0.5px;">
+                                📢 Banner Superior Mayorista
+                            </h3>
+
+                            <table class="form-table" role="presentation" style="margin:0;">
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_banner_enabled">Mostrar Banner Superior</label></th>
+                                    <td style="padding:10px 0;">
+                                        <label class="pn-switch" style="display:inline-flex; align-items:center; gap:10px; cursor:pointer;">
+                                            <input type="hidden" name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_enabled]" value="0" />
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_enabled]" id="wholesale_banner_enabled" type="checkbox" value="1" <?php checked($b_enabled); ?> onchange="updateWSPreview()" />
+                                            <span style="color:#cbd5e1; font-size:13px; font-weight:600;">Habilitar banner flotante en la cabecera del catálogo mayorista</span>
+                                        </label>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_banner_title">Título del Banner</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_title]" id="wholesale_banner_title" type="text" value="<?php echo esc_attr($b_title); ?>" style="width:100%; max-width:380px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_banner_discount_text">Texto de Descuento</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_discount_text]" id="wholesale_banner_discount_text" type="text" value="<?php echo esc_attr($b_disc_text); ?>" style="width:100%; max-width:380px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_banner_btn_text">Texto del Botón CTA</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_btn_text]" id="wholesale_banner_btn_text" type="text" value="<?php echo esc_attr($b_btn_text); ?>" style="width:100%; max-width:380px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_banner_btn_url">Enlace del Botón (WhatsApp / Contacto)</label></th>
+                                    <td style="padding:10px 0;">
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_banner_btn_url]" id="wholesale_banner_btn_url" type="url" value="<?php echo esc_attr($b_btn_url); ?>" style="width:100%; max-width:380px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- 📋 SECCIÓN 3: MENÚ DE NAVEGACIÓN (OPCIONAL) -->
+                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">
+                                📋 Menú de Navegación Personalizado (Opcional)
+                            </h3>
+                            <textarea name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_menu_items]" id="wholesale_menu_items" rows="4" style="width:100%; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-family:monospace; font-size:12px;"><?php echo esc_textarea($ws_menu); ?></textarea>
+                            <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">
+                                Si deseas sobreescribir el menú del header en modo mayorista, ingresa una línea por ítem: <code>Etiqueta | URL</code>. Dejar vacío para usar las categorías estándar sincronizadas.
+                            </p>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: PREVISUALIZACIÓN Y RUTAS -->
+            <div class="koux-preview-column">
+                <div class="koux-preview-card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px; position:sticky; top:20px;">
+                    <div class="koux-preview-badge" style="margin-bottom:12px; display:inline-flex; align-items:center; gap:6px; background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">
+                        <span>👁️ Previsualización Mayorista en Tiempo Real</span>
+                    </div>
+
+                    <!-- Mini Banner Preview -->
+                    <div id="ws-preview-banner" style="background:#181828; border:1px solid rgba(0,212,170,0.3); border-radius:10px; padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <div id="ws-prev-banner-title" style="font-size:13px; font-weight:800; color:#fff; letter-spacing:0.5px;"><?php echo esc_html($b_title); ?></div>
+                            <div id="ws-prev-banner-disc" style="font-size:11px; font-weight:700; color:<?php echo esc_attr($ws_color); ?>; margin-top:2px;"><?php echo esc_html($b_disc_text); ?></div>
+                        </div>
+                        <span id="ws-prev-banner-btn" style="background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight:800; font-size:10px; padding:5px 10px; border-radius:6px; text-transform:uppercase; letter-spacing:0.5px;">
+                            <?php echo esc_html($b_btn_text); ?>
+                        </span>
+                    </div>
+
+                    <!-- Card Preview -->
+                    <div style="background:#0a0b14; border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px; max-width:280px; margin:0 auto 20px auto; position:relative; overflow:hidden;">
+                        <!-- Badge -->
+                        <div id="ws-prev-card-badge" style="position:absolute; top:12px; left:12px; background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight:800; font-size:10px; padding:3px 7px; border-radius:4px; z-index:4; letter-spacing:0.04em; text-transform:uppercase;">
+                            <span id="ws-prev-badge-pct"><?php echo esc_html($ws_discount); ?></span>% OFF MAYORISTA
+                        </div>
+
+                        <!-- Card Image -->
+                        <div style="width:100%; aspect-ratio:3/4; background:#1c1d2e; border-radius:8px; display:flex; align-items:center; justify-content:center; margin-bottom:12px; color:#64748b; font-size:36px;">
+                            🧥
+                        </div>
+
+                        <!-- Card Info -->
+                        <div style="font-size:13px; font-weight:700; color:#fff; margin-bottom:6px;">CAMPERA BOMBER KOUX</div>
+                        <div style="display:flex; align-items:baseline; gap:8px;">
+                            <span id="ws-prev-card-price" style="font-size:18px; font-weight:800; color:<?php echo esc_attr($ws_color); ?>;">
+                                <?php echo $currency . number_format($precio_ws, 0, ',', '.'); ?>
+                            </span>
+                            <span id="ws-prev-card-label" style="font-size:11px; font-weight:600; color:<?php echo esc_attr($ws_color); ?>;">
+                                <?php echo esc_html($ws_label); ?>
+                            </span>
+                        </div>
+                        <div style="font-size:11px; color:#64748b; text-decoration:line-through; margin-top:2px;">
+                            <?php echo $currency . number_format($precio_ejemplo, 0, ',', '.'); ?>
+                        </div>
+                    </div>
+
+                    <!-- URLs Table -->
+                    <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:14px;">
+                        <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+                            🔗 URLs Activas del Portal Mayorista
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                            <a id="ws-prev-url-home" href="<?php echo esc_url(home_url('/' . $ws_slug . '/')); ?>" target="_blank" style="color:#00d4aa; text-decoration:none; word-break:break-all; display:flex; align-items:center; gap:6px;">
+                                <span>↗</span> <code>/<?php echo esc_html($ws_slug); ?>/</code> (Catálogo Completo)
+                            </a>
+                            <a id="ws-prev-url-cat" href="<?php echo esc_url(home_url('/' . $ws_slug . '/camperas/')); ?>" target="_blank" style="color:#94a3b8; text-decoration:none; word-break:break-all; display:flex; align-items:center; gap:6px;">
+                                <span>↗</span> <code>/<?php echo esc_html($ws_slug); ?>/{categoria}/</code>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        function updateWSPreview() {
+            var discEl = document.getElementById('wholesale_discount_percent');
+            var disc = discEl ? (parseInt(discEl.value) || 0) : 20;
+            if (disc < 0) disc = 0;
+            if (disc > 100) disc = 100;
+            var slugEl = document.getElementById('wholesale_slug');
+            var slug = slugEl ? (slugEl.value.trim() || 'mayorista') : 'mayorista';
+            var labelEl = document.getElementById('wholesale_label');
+            var label = labelEl ? (labelEl.value.trim() || 'Precio mayorista') : 'Precio mayorista';
+            var colorEl = document.getElementById('wholesale_price_color');
+            var color = colorEl ? (colorEl.value || '#00d4aa') : '#00d4aa';
+            var hexInput = document.getElementById('wholesale_price_color_hex');
+            if (hexInput) hexInput.value = color;
+
+            var basePrice = 100000;
+            var wsPrice = Math.round(basePrice * (100 - disc) / 100);
+            var formattedPrice = '$' + wsPrice.toLocaleString('es-AR');
+
+            var badgePct = document.getElementById('ws-prev-badge-pct');
+            if (badgePct) badgePct.textContent = disc;
+
+            var badge = document.getElementById('ws-prev-card-badge');
+            if (badge) badge.style.backgroundColor = color;
+
+            var cardPrice = document.getElementById('ws-prev-card-price');
+            if (cardPrice) {
+                cardPrice.textContent = formattedPrice;
+                cardPrice.style.color = color;
+            }
+
+            var cardLabel = document.getElementById('ws-prev-card-label');
+            if (cardLabel) {
+                cardLabel.textContent = label;
+                cardLabel.style.color = color;
+            }
+
+            var bTitleEl = document.getElementById('wholesale_banner_title');
+            var bDiscEl = document.getElementById('wholesale_banner_discount_text');
+            var bBtnEl = document.getElementById('wholesale_banner_btn_text');
+
+            var prevBTitle = document.getElementById('ws-prev-banner-title');
+            if (prevBTitle && bTitleEl) prevBTitle.textContent = bTitleEl.value;
+            var prevBDisc = document.getElementById('ws-prev-banner-disc');
+            if (prevBDisc && bDiscEl) {
+                prevBDisc.textContent = bDiscEl.value;
+                prevBDisc.style.color = color;
+            }
+            var prevBBtn = document.getElementById('ws-prev-banner-btn');
+            if (prevBBtn && bBtnEl) {
+                prevBBtn.textContent = bBtnEl.value;
+                prevBBtn.style.backgroundColor = color;
+            }
+
+            var urlHome = document.getElementById('ws-prev-url-home');
+            if (urlHome) {
+                urlHome.innerHTML = '<span>↗</span> <code>/' + slug + '/</code> (Catálogo Completo)';
+            }
+            var urlCat = document.getElementById('ws-prev-url-cat');
+            if (urlCat) {
+                urlCat.innerHTML = '<span>↗</span> <code>/' + slug + '/{categoria}/</code>';
+            }
+        }
+        </script>
+        <?php
+    }
 }
 
 Prontera_Plugin::init();
+

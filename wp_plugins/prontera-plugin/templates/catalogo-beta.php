@@ -344,13 +344,18 @@ $all_pages_map['prontera_nosotros'] = [
 // Detección de Modo Mayorista y Categoría Solicitada vía URL
 global $wp;
 $is_wholesale = Koux_Catalogo_Beta::is_wholesale_mode();
-$ws_opts      = get_option('koux_wc_sync_options', []);
 $spa_opts     = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
-$ws_slug      = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
-$ws_discount  = intval($ws_opts['wholesale_discount_percent'] ?? ($spa_opts['wholesale_discount_percent'] ?? 20));
+$ws_opts      = get_option('koux_wc_sync_options', []);
+$ws_slug      = !empty($spa_opts['wholesale_slug']) ? sanitize_title($spa_opts['wholesale_slug']) : (!empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista');
+$ws_discount  = intval($spa_opts['wholesale_discount_percent'] ?? ($ws_opts['wholesale_discount_percent'] ?? 20));
 if ($ws_discount <= 0 || $ws_discount > 100) $ws_discount = 20;
-$ws_label     = !empty($ws_opts['wholesale_label']) ? $ws_opts['wholesale_label'] : ($spa_opts['wholesale_label'] ?? 'Precio mayorista');
-$ws_color     = !empty($ws_opts['wholesale_price_color']) ? $ws_opts['wholesale_price_color'] : ($spa_opts['wholesale_price_color'] ?? '#00d4aa');
+$ws_label     = !empty($spa_opts['wholesale_label']) ? $spa_opts['wholesale_label'] : ($ws_opts['wholesale_label'] ?? 'Precio mayorista');
+$ws_color     = !empty($spa_opts['wholesale_price_color']) ? $spa_opts['wholesale_price_color'] : ($ws_opts['wholesale_price_color'] ?? '#00d4aa');
+$ws_banner_enabled = isset($spa_opts['wholesale_banner_enabled']) ? !empty($spa_opts['wholesale_banner_enabled']) : true;
+$ws_banner_title   = !empty($spa_opts['wholesale_banner_title']) ? $spa_opts['wholesale_banner_title'] : 'Portal Mayorista KOUX';
+$ws_banner_disc    = !empty($spa_opts['wholesale_banner_discount_text']) ? $spa_opts['wholesale_banner_discount_text'] : ($ws_discount . '% OFF en Todo el Catálogo');
+$ws_banner_btn_txt = !empty($spa_opts['wholesale_banner_btn_text']) ? $spa_opts['wholesale_banner_btn_text'] : 'Contactar Ventas Mayoristas';
+$ws_banner_btn_url = !empty($spa_opts['wholesale_banner_btn_url']) ? $spa_opts['wholesale_banner_btn_url'] : ('https://wa.me/' . esc_attr($wa_phone) . '?text=' . rawurlencode('¡Hola! Quisiera realizar una consulta o pedido mayorista en KOUX.'));
 
 $requested_cat_slug = '';
 $req_str = trim($wp->request ?? '', '/');
@@ -5477,18 +5482,18 @@ while (ob_get_level() > 0) {
         <?php endif; ?>
     </header>
 
-    <?php if (!empty($is_wholesale)): ?>
+    <?php if (!empty($is_wholesale) && $ws_banner_enabled): ?>
     <!-- ─── Banner Superior Modo Mayorista ──────────────────────────────── -->
     <div class="cb-wholesale-top-strip" style="position: sticky; top: var(--cb-header-h, 50px); left: 0; right: 0; z-index: 85; background: rgba(10, 14, 20, 0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0, 212, 170, 0.35); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: <?php echo esc_attr($ws_color); ?>; color: #050505; font-size: 12px; font-weight: 800; box-shadow: 0 0 10px <?php echo esc_attr($ws_color); ?>;">%</span>
             <div style="line-height: 1.2;">
-                <strong style="color: <?php echo esc_attr($ws_color); ?>; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;">Portal Mayorista KOUX</strong>
-                <span style="color: #ffffff; font-size: 11px; opacity: 0.85; margin-left: 6px;">Precios directos de fábrica &bull; <strong><?php echo esc_html($ws_discount); ?>% OFF</strong> aplicado</span>
+                <strong style="color: <?php echo esc_attr($ws_color); ?>; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;"><?php echo esc_html($ws_banner_title); ?></strong>
+                <span style="color: #ffffff; font-size: 11px; opacity: 0.85; margin-left: 6px;"><?php echo esc_html($ws_banner_disc); ?></span>
             </div>
         </div>
-        <a href="https://wa.me/<?php echo esc_attr($wa_phone); ?>?text=<?php echo rawurlencode('¡Hola! Quisiera realizar una consulta o pedido mayorista en KOUX.'); ?>" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 100px; background: <?php echo esc_attr($ws_color); ?>; color: #000; font-size: 11px; font-weight: 700; text-decoration: none; letter-spacing: 0.03em; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,212,170,0.3);">
-            <span>💬 Asesor Mayorista</span>
+        <a href="<?php echo esc_url($ws_banner_btn_url); ?>" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 100px; background: <?php echo esc_attr($ws_color); ?>; color: #000; font-size: 11px; font-weight: 700; text-decoration: none; letter-spacing: 0.03em; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,212,170,0.3);">
+            <span>💬 <?php echo esc_html($ws_banner_btn_txt); ?></span>
         </a>
     </div>
     <?php endif; ?>

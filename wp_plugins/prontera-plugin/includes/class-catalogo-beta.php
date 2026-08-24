@@ -139,8 +139,9 @@ class Koux_Catalogo_Beta {
         if (!empty($GLOBALS['wp']->query_vars['koux_wholesale'])) {
             return true;
         }
+        $spa_opts = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
         $ws_opts = get_option('koux_wc_sync_options', []);
-        $ws_slug = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
+        $ws_slug = !empty($spa_opts['wholesale_slug']) ? sanitize_title($spa_opts['wholesale_slug']) : (!empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista');
         $uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
         if ($uri && preg_match('#^/' . preg_quote($ws_slug, '#') . '(/.*)?$#', $uri)) {
             return true;
@@ -164,8 +165,9 @@ class Koux_Catalogo_Beta {
         $request = trim($wp->request ?? '', '/');
         $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
+        $spa_opts = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
         $ws_opts = get_option('koux_wc_sync_options', []);
-        $ws_slug = !empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista';
+        $ws_slug = !empty($spa_opts['wholesale_slug']) ? sanitize_title($spa_opts['wholesale_slug']) : (!empty($ws_opts['wholesale_slug']) ? sanitize_title($ws_opts['wholesale_slug']) : 'mayorista');
 
         // Match wholesale routes (/mayorista/ y /mayorista/{categoria}/)
         if ($request === $ws_slug || strpos($request, $ws_slug . '/') === 0) {
@@ -1435,11 +1437,11 @@ class Koux_Catalogo_Beta {
 
         if ($is_wholesale) {
             $spa_opts  = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
-            $discount  = intval($plugin_opts['wholesale_discount_percent'] ?? ($spa_opts['wholesale_discount_percent'] ?? 20));
+            $discount  = intval($spa_opts['wholesale_discount_percent'] ?? ($plugin_opts['wholesale_discount_percent'] ?? 20));
             if ($discount <= 0 || $discount > 100) $discount = 20;
             $ws_price  = round($price * (100 - $discount) / 100, 2);
-            $ws_label  = !empty($plugin_opts['wholesale_label']) ? $plugin_opts['wholesale_label'] : ($spa_opts['wholesale_label'] ?? 'Precio mayorista');
-            $ws_color  = !empty($plugin_opts['wholesale_price_color']) ? $plugin_opts['wholesale_price_color'] : ($spa_opts['wholesale_price_color'] ?? '#00d4aa');
+            $ws_label  = !empty($spa_opts['wholesale_label']) ? $spa_opts['wholesale_label'] : ($plugin_opts['wholesale_label'] ?? 'Precio mayorista');
+            $ws_color  = !empty($spa_opts['wholesale_price_color']) ? $spa_opts['wholesale_price_color'] : ($plugin_opts['wholesale_price_color'] ?? '#00d4aa');
 
             return [
                 'is_wholesale'       => true,
@@ -1451,6 +1453,7 @@ class Koux_Catalogo_Beta {
                 'wholesale_color'    => $ws_color,
                 'installments'       => 0,
                 'installment_amount' => '',
+                'installment_total'  => '',
                 'mp_price'           => '',
             ];
         }
