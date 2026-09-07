@@ -30,8 +30,5 @@ $hdr_btn = $cb_opts['catalogo_beta_header_button_style_dt'] ?? 'minimal';
 <?php do_action('prontera_before_header'); ?>
 
 <div id="cb-app">
-    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn); ?>" role="banner">
-        <?php do_action('prontera_header'); ?>
-    </header>
-
+    <?php if (empty($_GET['cb_raw_home'])) { do_action('prontera_header'); } ?>
     <?php do_action('prontera_after_header'); ?>

@@ -88,7 +88,9 @@ foreach ($categories as $cat) {
 }
 
 foreach ($custom_pages as $page) {
-    $page->url = !empty($page->page_url) ? $page->page_url : home_url('/' . $page->slug . '/');
+    if (empty($page->url)) {
+        $page->url = !empty($page->page_url) ? $page->page_url : home_url('/' . $page->slug . '/');
+    }
     $nav_items[] = $page;
 }
 
@@ -232,7 +234,7 @@ html, body {
     cursor: pointer;
     transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     letter-spacing: 0.02em;
-    display: inline-flex;
+    display: inline-flex; flex-shrink: 0;
     align-items: center;
     gap: 6px;
     text-decoration: none;
@@ -245,7 +247,7 @@ html, body {
     box-shadow: inset 0 0 12px <?php echo $theme === 'dark' ? 'rgba(168, 240, 198, 0.15)' : 'rgba(168, 240, 198, 0.3)'; ?>;
 }
 .cb-pill-crumb {
-    display: inline-flex;
+    display: inline-flex; flex-shrink: 0;
     align-items: center;
     gap: 5px;
     font-size: 12px;

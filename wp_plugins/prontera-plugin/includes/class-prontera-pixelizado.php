@@ -27,13 +27,15 @@ class Prontera_Pixelizado {
     }
 
     public static function parse_request($wp) {
-        $req = trim($wp->request, '/');
+        $req = trim($wp->request ?? '', '/');
         if (
             $req === self::QV_SLUG ||
             $req === 'categoria-producto/' . self::QV_SLUG ||
+            $req === 'fotos' ||
+            $req === 'pixelizado' ||
             strpos($req, 'foto-') === 0 ||
             isset($_GET[self::QV_SLUG]) ||
-            (!empty($_GET['cb_raw_home']) && (is_page() || is_singular()))
+            (!empty($_GET['cb_raw_home']) && in_array($req, ['fotos', 'pixelizado', 'prontera_fotos', self::QV_SLUG], true))
         ) {
             $wp->query_vars[self::QV_SLUG] = '1';
         }

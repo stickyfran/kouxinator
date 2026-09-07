@@ -17,7 +17,13 @@
 if (!defined('ABSPATH')) { exit; }
 
 if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
+    header('Pragma: no-cache');
+    header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+    header('X-LiteSpeed-Cache-Control: no-cache');
     header('X-LiteSpeed-Purge: *');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
 }
 
 // ─── Datos de configuración ───────────────────────────────────────────────────
@@ -765,17 +771,35 @@ while (ob_get_level() > 0) {
             #cb-header.cb-layout-center_logo_split #cb-logo {
                 order: 2 !important;
                 margin: 0 auto !important;
+                flex-shrink: 0 !important;
             }
             #cb-header.cb-layout-center_logo_split #cb-logo-sep {
                 display: none !important;
             }
-            #cb-header.cb-layout-center_logo_split #cb-categories {
+            #cb-header.cb-layout-center_logo_split #cb-categories-left,
+            #cb-header.cb-layout-center_logo_split .cb-categories-split:first-of-type {
                 order: 1 !important;
                 flex: 1 !important;
-                justify-content: center !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-end !important;
+                gap: 6px !important;
+                overflow-x: auto !important;
+                scrollbar-width: none !important;
+            }
+            #cb-header.cb-layout-center_logo_split #cb-categories-right,
+            #cb-header.cb-layout-center_logo_split .cb-categories-split:last-of-type {
+                order: 3 !important;
+                flex: 1 !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+                gap: 6px !important;
+                overflow-x: auto !important;
+                scrollbar-width: none !important;
             }
             #cb-header.cb-layout-center_logo_split #cb-cart {
-                order: 3 !important;
+                order: 4 !important;
             }
 
             /* 2. Center Logo Below */
@@ -867,7 +891,7 @@ while (ob_get_level() > 0) {
         #cb-logo a {
             height: auto;
             min-height: calc(var(--cb-header-logo-size-dt) * var(--cb-header-scale, 1));
-            display: inline-flex;
+            display: inline-flex; flex-shrink: 0;
             align-items: center;
         }
         #cb-logo .cb-logo-icon,
@@ -938,13 +962,13 @@ while (ob_get_level() > 0) {
         flex-shrink: 0;
         padding: 0 4px;
         transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
     }
 
     #cb-logo a {
         color: inherit;
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         position: relative;
         text-decoration: none;
@@ -952,13 +976,13 @@ while (ob_get_level() > 0) {
 
     /* ─── Responsive View Selector (Desktop > 768px vs Mobile <= 768px) ── */
     .cb-logo-view {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         position: relative;
     }
 
     .cb-logo-view--desktop {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
     }
 
@@ -978,7 +1002,7 @@ while (ob_get_level() > 0) {
 
     /* ─── Estados Desplegado vs Plegado ─── */
     .cb-logo-state {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
                     max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
@@ -1014,7 +1038,7 @@ while (ob_get_level() > 0) {
 
     #cb-header.cb-logo-merged .cb-logo-view.has-desktop-merge .cb-logo-state--collapsed,
     #cb-header.cb-logo-merged .cb-logo-view.has-mobile-merge .cb-logo-state--collapsed {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         opacity: 1;
         max-width: 350px;
         overflow: visible;
@@ -1046,7 +1070,7 @@ while (ob_get_level() > 0) {
     }
 
     #cb-logo .cb-logo-brand-wrap {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         flex-direction: column;
         align-items: <?php echo ($logo_tagline_align === 'center' ? 'center' : ($logo_tagline_align === 'right' ? 'flex-end' : 'flex-start')); ?>;
         text-align: <?php echo esc_attr($logo_tagline_align); ?>;
@@ -1066,7 +1090,7 @@ while (ob_get_level() > 0) {
     }
 
     #cb-logo .cb-logo-combo-wrap {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
     }
 
@@ -1139,7 +1163,7 @@ while (ob_get_level() > 0) {
         cursor: pointer;
         transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         letter-spacing: 0.02em;
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         gap: 6px;
         max-width: 380px;
@@ -1510,7 +1534,7 @@ while (ob_get_level() > 0) {
     <?php endif; ?>
 
     .cb-pill-crumb {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         gap: 5px;
         font-size: 11px;
@@ -1638,7 +1662,7 @@ while (ob_get_level() > 0) {
         min-width: 16px;
         height: 16px;
         border-radius: 10px;
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         justify-content: center;
         padding: 0 4px;
@@ -1802,7 +1826,7 @@ while (ob_get_level() > 0) {
         margin: 0;
     }
     .cb-contact-status-badge {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         gap: 6px;
         font-size: 11px;
@@ -2896,7 +2920,7 @@ while (ob_get_level() > 0) {
         border-radius: 20px;
         cursor: pointer;
         transition: all 0.2s ease;
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         justify-content: center;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -4802,7 +4826,7 @@ while (ob_get_level() > 0) {
     }
 
     .cb-slide-badge {
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         padding: 5px 14px;
         color: var(--cb-accent, #c9a84c);
@@ -4873,7 +4897,7 @@ while (ob_get_level() > 0) {
 
     .cb-slide-btn {
         margin-top: 8px;
-        display: inline-flex;
+        display: inline-flex; flex-shrink: 0;
         align-items: center;
         gap: 10px;
         padding: 14px 28px;
@@ -5296,6 +5320,7 @@ while (ob_get_level() > 0) {
         color: #ff5566 !important;
     }
     </style>
+<!-- CACHE BUSTER 2026-09-01 -->
 </head>
 <body class="cb-design-<?php echo esc_attr($design); ?>" style="background: <?php echo esc_attr($bg); ?>;">
 
@@ -5316,237 +5341,12 @@ while (ob_get_level() > 0) {
 
 <div id="cb-app">
 
-    <?php if ($hdr_topbar_on || $hdr_layout === 'double_header'): ?>
-    <div class="cb-header-topbar">
-        <?php echo esc_html($hdr_topbar_text); ?>
-    </div>
-    <?php endif; ?>
-
-    <!-- ─── Header ─────────────────────────────────────────────────────────── -->
-    <header id="cb-header" class="cb-btn-style-<?php echo esc_attr($hdr_btn_dt); ?> cb-layout-<?php echo esc_attr($hdr_layout); ?> cb-menu-hover-<?php echo esc_attr($menu_hover_eff); ?> cb-logo-type-<?php echo esc_attr($logo_type); ?> cb-fold-<?php echo esc_attr($logo_fold_eff); ?> cb-interact-<?php echo esc_attr($logo_interact_m); ?>">
-        <div id="cb-logo" class="<?php echo ($logo_dt_merge || $logo_mb_merge) ? 'has-merge' : ''; ?>">
-            <a href="#" id="cb-logo-link" title="Ver Página de Inicio (Portada)">
-
-                <!-- 🖥️ DESKTOP LOGO VIEW (> 768px) -->
-                <div class="cb-logo-view cb-logo-view--desktop <?php echo $logo_dt_merge ? 'has-desktop-merge' : ''; ?>">
-                    <!-- Desktop Desplegado (Expanded) -->
-                    <div class="cb-logo-state cb-logo-state--expanded">
-                        <?php if ($logo_dt_type === 'image_only'): ?>
-                            <?php if (!empty($logo_dt_img_url)): ?>
-                            <img class="cb-logo-main-img" src="<?php echo esc_url($logo_dt_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_size; ?>px;">
-                            <?php else: ?>
-                            <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
-                            <?php endif; ?>
-                        <?php elseif ($logo_dt_type === 'brand_tagline'): ?>
-                            <div class="cb-logo-brand-wrap">
-                                <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
-                                <span class="cb-logo-tagline"><?php echo esc_html($logo_dt_tagline); ?></span>
-                            </div>
-                        <?php elseif ($logo_dt_type === 'image_text'): ?>
-                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:8px;">
-                                <?php if (!empty($logo_dt_img_url)): ?>
-                                <img class="cb-logo-combo-img" src="<?php echo esc_url($logo_dt_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_size; ?>px;">
-                                <?php endif; ?>
-                                <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
-                            </div>
-                        <?php else: /* text_only */ ?>
-                            <span class="cb-logo-text"><?php echo !empty($logo_dt_text) ? esc_html($logo_dt_text) : get_bloginfo('name'); ?></span>
-                        <?php endif; ?>
-                    </div>
-
-                    <!-- Desktop Plegado (Collapsed on Scroll) -->
-                    <?php if ($logo_dt_merge): ?>
-                    <div class="cb-logo-state cb-logo-state--collapsed">
-                        <?php if ($logo_dt_col_type === 'image_only'): ?>
-                            <img class="cb-logo-icon" src="<?php echo esc_url($logo_dt_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_col_size; ?>px;">
-                        <?php elseif ($logo_dt_col_type === 'image_text'): ?>
-                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:6px;">
-                                <img class="cb-logo-icon" src="<?php echo esc_url($logo_dt_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_dt_col_size; ?>px;">
-                                <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_dt_col_text) ? esc_html($logo_dt_col_text) : get_bloginfo('name'); ?></span>
-                            </div>
-                        <?php else: /* text_only */ ?>
-                            <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_dt_col_text) ? esc_html($logo_dt_col_text) : get_bloginfo('name'); ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-
-                <!-- 📱 MOBILE LOGO VIEW (<= 768px) -->
-                <div class="cb-logo-view cb-logo-view--mobile <?php echo $logo_mb_merge ? 'has-mobile-merge' : ''; ?>">
-                    <!-- Mobile Desplegado (Expanded) -->
-                    <div class="cb-logo-state cb-logo-state--expanded">
-                        <?php if ($logo_mb_type === 'image_only'): ?>
-                            <?php if (!empty($logo_mb_img_url)): ?>
-                            <img class="cb-logo-main-img" src="<?php echo esc_url($logo_mb_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_size; ?>px;">
-                            <?php else: ?>
-                            <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
-                            <?php endif; ?>
-                        <?php elseif ($logo_mb_type === 'brand_tagline'): ?>
-                            <div class="cb-logo-brand-wrap">
-                                <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
-                                <span class="cb-logo-tagline"><?php echo esc_html($logo_mb_tagline); ?></span>
-                            </div>
-                        <?php elseif ($logo_mb_type === 'image_text'): ?>
-                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:6px;">
-                                <?php if (!empty($logo_mb_img_url)): ?>
-                                <img class="cb-logo-combo-img" src="<?php echo esc_url($logo_mb_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_size; ?>px;">
-                                <?php endif; ?>
-                                <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
-                            </div>
-                        <?php else: /* text_only */ ?>
-                            <span class="cb-logo-text"><?php echo !empty($logo_mb_text) ? esc_html($logo_mb_text) : get_bloginfo('name'); ?></span>
-                        <?php endif; ?>
-                    </div>
-
-                    <!-- Mobile Plegado (Collapsed on Scroll / Autocollapse) -->
-                    <?php if ($logo_mb_merge): ?>
-                    <div class="cb-logo-state cb-logo-state--collapsed">
-                        <?php if ($logo_mb_col_type === 'image_only'): ?>
-                            <img class="cb-logo-icon" src="<?php echo esc_url($logo_mb_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_col_size; ?>px;">
-                        <?php elseif ($logo_mb_col_type === 'image_text'): ?>
-                            <div class="cb-logo-combo-wrap" style="display:flex; align-items:center; gap:5px;">
-                                <img class="cb-logo-icon" src="<?php echo esc_url($logo_mb_col_img_url); ?>" alt="<?php bloginfo('name'); ?>" style="max-height:<?php echo $logo_mb_col_size; ?>px;">
-                                <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_mb_col_text) ? esc_html($logo_mb_col_text) : get_bloginfo('name'); ?></span>
-                            </div>
-                        <?php else: /* text_only */ ?>
-                            <span class="cb-logo-text cb-logo-text--collapsed"><?php echo !empty($logo_mb_col_text) ? esc_html($logo_mb_col_text) : get_bloginfo('name'); ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-
-            </a>
-        </div>
-
-        <?php if ($show_cats && !empty($nav_items)): ?>
-        <div id="cb-logo-sep"></div>
-        <nav id="cb-categories" aria-label="Filtrar por categoría">
-            <?php 
-            foreach ($nav_items as $item): 
-                $active_class = ($item->slug === $initial_cat_slug) ? ' active' : '';
-
-                if (!empty($item->is_page)):
-            ?>
-                <button class="cb-cat-pill cb-page-pill<?php echo $active_class; ?>" 
-                        data-slug="<?php echo esc_attr($item->slug); ?>"
-                        data-post-name="<?php echo esc_attr($item->post_name ?? $item->slug); ?>"
-                        data-order="<?php echo intval($item->custom_order ?? 0); ?>"
-                        data-is-page="1"
-                        data-page-url="<?php echo esc_url($item->url); ?>">
-                    <?php echo esc_html($item->custom_label); ?>
-                </button>
-            <?php elseif (!empty($item->is_index)): ?>
-                <button class="cb-cat-pill cb-index-pill<?php echo $active_class; ?>" 
-                        data-slug="index"
-                        data-order="<?php echo intval($item->custom_order ?? 0); ?>">
-                    <?php echo esc_html($item->custom_label); ?>
-                </button>
-            <?php else: ?>
-                <button class="cb-cat-pill<?php echo $active_class; ?>" 
-                        data-slug="<?php echo esc_attr($item->slug); ?>"
-                        data-order="<?php echo intval($item->custom_order ?? 0); ?>">
-                    <?php echo esc_html($item->custom_label ?? $item->name); ?>
-                </button>
-            <?php endif; ?>
-            <?php endforeach; ?>
-        </nav>
-        <?php endif; ?>
-
-        <?php if (!empty($is_wholesale)): ?>
-            <?php if (!empty($ws_advisor_header_btn)): ?>
-            <a id="cb-wholesale-advisor-btn" href="<?php echo esc_url($ws_advisor_url); ?>" target="_blank" rel="noopener" title="<?php echo esc_attr($ws_advisor_text); ?>" class="cb-cart-action-btn cb-wholesale-advisor-btn cb-display-<?php echo esc_attr($ws_advisor_display); ?>" style="order: 999; display:inline-flex; align-items:center; gap:6px; background:<?php echo esc_attr($ws_advisor_bg_color); ?>; color:<?php echo esc_attr($ws_advisor_txt_color); ?>; border-radius:100px; padding:6px 14px; font-size:12px; font-weight:700; text-decoration:none; box-shadow:0 2px 10px rgba(0,212,170,0.3); transition:transform 0.2s ease, opacity 0.2s ease; z-index:10; border:none; cursor:pointer;">
-                <?php if ($ws_advisor_display !== 'text_only'): ?>
-                    <?php if ($ws_advisor_icon === 'whatsapp'): ?>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                        </svg>
-                    <?php elseif ($ws_advisor_icon === 'support'): ?>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
-                            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
-                        </svg>
-                    <?php else: ?>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                        </svg>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($ws_advisor_display !== 'icon_only'): ?>
-                    <span class="cb-wholesale-advisor-label" style="font-size:11px; font-weight:700; text-transform:var(--cb-header-tt, uppercase); letter-spacing:0.04em; white-space:nowrap;"><?php echo esc_html($ws_advisor_text); ?></span>
-                <?php endif; ?>
-            </a>
-            <?php endif; ?>
-        <?php else: ?>
-            <?php
-            $cart_cfg_val = class_exists('Prontera_Catalogo_Beta') ? Prontera_Catalogo_Beta::get_cart_category_config() : ['enabled' => true, 'label' => 'Carrito', 'order' => 999];
-            $cart_disabled_val = !empty($cb_opts['catalogo_beta_disable_cart']);
-            $cart_btn_enabled = !$cart_disabled_val && $cart_cfg_val['enabled'];
-            $cart_btn_action  = $cb_opts['catalogo_beta_cart_button_action'] ?? 'cart';
-            $cart_btn_display = $cb_opts['catalogo_beta_cart_button_display_mode'] ?? 'icon_only';
-            $cart_btn_label   = $cart_cfg_val['label'];
-            $cart_btn_url     = $cb_opts['catalogo_beta_cart_button_url'] ?? '';
-            $cart_order       = intval($cart_cfg_val['order'] ?? 999);
-
-            if ($cart_btn_enabled):
-                $cart_url   = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
-                $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
-                
-                $href_val = 'javascript:void(0);';
-                $extra_attrs = ' data-action="' . esc_attr($cart_btn_action) . '"';
-                $btn_title = 'Ver Carrito de Compras';
-
-                if ($cart_btn_action === 'cart') {
-                    $href_val = esc_url($cart_url);
-                } else if ($cart_btn_action === 'page') {
-                    $target_page = !empty($cart_btn_url) ? esc_url($cart_btn_url) : home_url('/contacto/');
-                    $extra_attrs .= ' data-page-url="' . esc_attr($target_page) . '" data-label="' . esc_attr($cart_btn_label) . '"';
-                    $btn_title = esc_attr($cart_btn_label);
-                } else if ($cart_btn_action === 'link') {
-                    $href_val = !empty($cart_btn_url) ? esc_url($cart_btn_url) : home_url('/contacto/');
-                    $extra_attrs .= ' target="_blank" rel="noopener"';
-                    $btn_title = esc_attr($cart_btn_label);
-                }
-            ?>
-            <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?>" style="order: <?php echo intval($cart_order); ?>;">
-                <?php if ($cart_btn_display === 'icon_only' || $cart_btn_display === 'icon_text'): ?>
-                    <?php if ($cart_btn_action === 'cart'): ?>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-                        </svg>
-                    <?php else: ?>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                        </svg>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if ($cart_btn_display === 'text_only' || $cart_btn_display === 'icon_text'): ?>
-                    <span class="cb-cart-label" style="font-size:12px; font-weight:600; text-transform:var(--cb-header-tt, uppercase); <?php echo $cart_btn_display === 'icon_text' ? 'margin-left:5px;' : ''; ?>"><?php echo esc_html($cart_btn_label); ?></span>
-                <?php endif; ?>
-
-                <?php if ($cart_btn_action === 'cart' && $cart_count > 0): ?>
-                    <span class="cb-cart-badge"><?php echo esc_html($cart_count); ?></span>
-                <?php endif; ?>
-            </a>
-            <?php endif; ?>
-        <?php endif; ?>
-    </header>
-
-    <?php if (!empty($is_wholesale) && $ws_banner_enabled): ?>
-    <!-- ─── Banner Superior Modo Mayorista ──────────────────────────────── -->
-    <div class="cb-wholesale-top-strip" style="position: sticky; top: var(--cb-header-h, 50px); left: 0; right: 0; z-index: 85; background: rgba(10, 14, 20, 0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0, 212, 170, 0.35); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: <?php echo esc_attr($ws_color); ?>; color: #050505; font-size: 12px; font-weight: 800; box-shadow: 0 0 10px <?php echo esc_attr($ws_color); ?>;">%</span>
-            <div style="line-height: 1.2;">
-                <strong style="color: <?php echo esc_attr($ws_color); ?>; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;"><?php echo esc_html($ws_banner_title); ?></strong>
-                <span style="color: #ffffff; font-size: 11px; opacity: 0.85; margin-left: 6px;"><?php echo esc_html($ws_banner_disc); ?></span>
-            </div>
-        </div>
-        <a href="<?php echo esc_url($ws_banner_btn_url); ?>" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 100px; background: <?php echo esc_attr($ws_color); ?>; color: #000; font-size: 11px; font-weight: 700; text-decoration: none; letter-spacing: 0.03em; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,212,170,0.3);">
-            <span>💬 <?php echo esc_html($ws_banner_btn_txt); ?></span>
-        </a>
-    </div>
-    <?php endif; ?>
+    <!-- ─── Header Unificado Prontera SPA ────────────────────────────────── -->
+    <?php 
+    if (class_exists('Prontera_Header')) {
+        Prontera_Header::render('spa', $initial_cat_slug);
+    }
+    ?>
 
     <?php if (($home_mode ?? 'native') === 'native'): ?>
     <!-- ─── Inicio SPA Nativa (Snap Scroll Diapositivas 100vh) ───────────── -->
@@ -5848,6 +5648,29 @@ while (ob_get_level() > 0) {
 
     // ─── Config ──────────────────────────────────────────────────────────────
     window.CB_PAGES_MAP = <?php echo json_encode($all_pages_map, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?> || {};
+
+    window.fetchWithRetry = function(url, options, retries) {
+        retries = typeof retries !== 'undefined' ? retries : 5;
+        var delay = 1000;
+        return new Promise(function(resolve, reject) {
+            function attempt(n) {
+                fetch(url, options)
+                    .then(resolve)
+                    .catch(function(err) {
+                        var isAborted = false;
+                        if (options && options.signal && options.signal.aborted) isAborted = true;
+                        if (err.name === 'AbortError' || err.code === 20 || (err.message && err.message.toLowerCase().indexOf('abort') !== -1)) isAborted = true;
+                        
+                        if (n === 1 || isAborted) {
+                            return reject(err);
+                        }
+                        setTimeout(function() { attempt(n - 1); }, delay);
+                    });
+            }
+            attempt(retries);
+        });
+    };
+
     var AJAX_URL    = (function() {
         var u = <?php echo json_encode($ajax_url); ?> || '/wp-admin/admin-ajax.php';
         if (window.location.protocol === 'https:' && u.indexOf('http://') === 0) {
@@ -6018,7 +5841,7 @@ while (ob_get_level() > 0) {
                     var blob = new Blob([jsonStr], { type: 'application/json' });
                     navigator.sendBeacon(endpoint, blob);
                 } else if (window.fetch) {
-                    fetch(endpoint, {
+                    fetchWithRetry(endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: jsonStr,
@@ -6195,6 +6018,7 @@ while (ob_get_level() > 0) {
     };
 
     var currentAbortController = null;
+    var categoryProductsCache = {};
 
     // ─── DOM refs ─────────────────────────────────────────────────────────────
     var catalog  = document.getElementById('cb-catalog');
@@ -6612,12 +6436,25 @@ while (ob_get_level() > 0) {
         var logoEl = document.getElementById('cb-logo');
         var homeCanvas = document.getElementById('cb-home-canvas');
         var sidePage = document.getElementById('cb-side-page');
+        var viewDrawer = document.getElementById('cb-product-view');
+        var checkoutDrawer = document.getElementById('cb-checkout-view');
+        var sideCart = document.getElementById('cb-side-cart');
         
         var isHomeOpen = (homeCanvas && !homeCanvas.classList.contains('hidden'));
         var isLogoActive = (logoEl && logoEl.classList.contains('active'));
         var isSidePageOpen = (sidePage && sidePage.classList.contains('open'));
+        var isProductOpen = (viewDrawer && viewDrawer.classList.contains('open'));
+        var isCheckoutOpen = (checkoutDrawer && checkoutDrawer.classList.contains('open'));
+        var isCartOpen = (sideCart && sideCart.classList.contains('open'));
 
-        // Caso 1: Se pasó un string (ej: 'inmobi', 'page_148', 'prontera_galeria', 'all', 'https://...')
+        // Cerrar modales auxiliares si estaban abiertos
+        if (isCheckoutOpen && typeof closeCheckoutView === 'function') closeCheckoutView(true);
+        if (isCartOpen && typeof closeSideCart === 'function') closeSideCart();
+        if (isProductOpen && typeof closeProductView === 'function') closeProductView(true);
+        if (typeof closeSideIndex === 'function') closeSideIndex();
+        if (typeof closeSidePage === 'function') closeSidePage();
+
+        // Caso 1: Se pasó un string (ej: 'buzos', 'page_148', 'prontera_galeria', 'all', 'https://...')
         if (typeof pillEl === 'string') {
             var rawTarget = pillEl.trim();
             var targetSlug = rawTarget.toLowerCase();
@@ -6657,8 +6494,8 @@ while (ob_get_level() > 0) {
                             document.querySelector('.cb-cat-pill[data-post-name="' + targetSlug + '"]') ||
                             document.querySelector('.cb-cat-pill[data-slug="page_' + targetSlug + '"]');
                 if (!pillFound) {
-                    var pills = document.querySelectorAll('.cb-cat-pill');
-                    pills.forEach(function(p) {
+                    var allPills = document.querySelectorAll('.cb-cat-pill');
+                    allPills.forEach(function(p) {
                         var pSlug = (p.dataset.slug || '').toLowerCase().trim();
                         var pPost = (p.dataset.postName || '').toLowerCase().trim();
                         var pText = (p.textContent || '').toLowerCase().trim();
@@ -6677,8 +6514,8 @@ while (ob_get_level() > 0) {
                 if (typeof closeNativeHome === 'function') closeNativeHome();
                 if (typeof closeSidePage === 'function') closeSidePage();
 
-                var catPills = document.querySelectorAll('.cb-cat-pill');
-                catPills.forEach(function(p) { p.classList.remove('active'); });
+                var allPills = document.querySelectorAll('.cb-cat-pill');
+                allPills.forEach(function(p) { p.classList.remove('active'); });
 
                 state.currentCategory = targetSlug;
                 state.page = 1;
@@ -6696,19 +6533,22 @@ while (ob_get_level() > 0) {
             }
         }
 
-        // Caso 2: Se pasó un elemento DOM (<button class="cb-cat-pill">)
+        // Caso 2: Se pasó un elemento DOM (<button class="cb-cat-pill"> o <a class="cb-cat-pill">)
         var isPage = pillEl.dataset.isPage === '1';
         var isIndex = pillEl.classList.contains('cb-index-pill') || pillEl.dataset.slug === 'index';
+        var slug = pillEl.dataset.slug || 'all';
 
         if (isIndex) {
             if (typeof openSideIndex === 'function') openSideIndex();
+            showCategoryHUD(pillEl.textContent.trim());
+            updateEdgeArrows();
             return;
         }
 
         if (isPage) {
             if (typeof closeNativeHome === 'function') closeNativeHome();
-            var catPills = document.querySelectorAll('.cb-cat-pill');
-            catPills.forEach(function(p) { p.classList.remove('active'); });
+            var allPills = document.querySelectorAll('.cb-cat-pill');
+            allPills.forEach(function(p) { p.classList.remove('active'); });
             pillEl.classList.add('active');
             pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
@@ -6716,7 +6556,8 @@ while (ob_get_level() > 0) {
                 window.KouxAnalytics.track('page_view', { category: pillEl.textContent.trim() });
             }
 
-            if (typeof openSidePage === 'function') openSidePage(pillEl.dataset.pageUrl);
+            var pageUrl = pillEl.dataset.pageUrl || (window.CB_PAGES_MAP && window.CB_PAGES_MAP[slug] ? window.CB_PAGES_MAP[slug].url : '');
+            if (typeof openSidePage === 'function') openSidePage(pageUrl);
             showCategoryHUD(pillEl.textContent.trim());
             updateEdgeArrows();
             return;
@@ -6726,17 +6567,17 @@ while (ob_get_level() > 0) {
         if (typeof closeNativeHome === 'function') closeNativeHome();
         if (typeof closeSidePage === 'function') closeSidePage();
 
-        var slug = pillEl.dataset.slug;
+        var wasInOverlayOrHome = isHomeOpen || isLogoActive || isSidePageOpen || isProductOpen;
 
-        // Si la categoría ya es la activa y no venimos de Home/SidePage, scroll al inicio del catálogo
-        if (slug === state.currentCategory && !isHomeOpen && !isLogoActive && !isSidePageOpen) {
+        // Si la categoría ya es la activa y estábamos directamente viendo el catálogo sin overlays, scroll al inicio
+        if (slug === state.currentCategory && !wasInOverlayOrHome) {
             var mainCatalog = document.getElementById('cb-catalog');
             if (mainCatalog) mainCatalog.scrollTop = 0;
             return;
         }
 
-        var catPills = document.querySelectorAll('.cb-cat-pill');
-        catPills.forEach(function(p) { p.classList.remove('active'); });
+        var allPills = document.querySelectorAll('.cb-cat-pill');
+        allPills.forEach(function(p) { p.classList.remove('active'); });
         pillEl.classList.add('active');
         pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
@@ -6776,61 +6617,23 @@ while (ob_get_level() > 0) {
     }
     window.switchCategory = switchCategory;
 
-    // ─── Event Listeners de Filtro de Categorías ──────────────────────────────
-    var catPills = document.querySelectorAll('.cb-cat-pill');
-    catPills.forEach(function(pill) {
-        pill.addEventListener('click', function(e) {
-            var viewDrawer = document.getElementById('cb-product-view');
-            var isProductOpen = viewDrawer && viewDrawer.classList.contains('open');
-            var wasActive = this.classList.contains('active');
+    // ─── Delegated Click Listener de Filtro de Categorías ──────────────────────────
+    document.addEventListener('click', function(e) {
+        var pill = e.target.closest('.cb-cat-pill');
+        if (!pill) return;
 
-            var checkoutDrawer = document.getElementById('cb-checkout-view');
-            var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
-            var sideCart = document.getElementById('cb-side-cart');
-            var isCartOpen = sideCart && sideCart.classList.contains('open');
+        // Evitar recarga de página por enlaces nativos en modo SPA
+        if (pill.tagName === 'A' || pill.tagName === 'BUTTON') {
+            e.preventDefault();
+        }
 
-            if (isCheckoutOpen) closeCheckoutView(true);
-            if (isCartOpen) closeSideCart();
-            if (isProductOpen) {
-                closeProductView(true);
-                if (wasActive) {
-                    return; // Si ya era la categoría activa, volver al catálogo sin recargar
-                }
-            }
+        var allPills   = Array.from(document.querySelectorAll('.cb-cat-pill'));
+        var activePill = document.querySelector('.cb-cat-pill.active');
+        var currentIdx = allPills.indexOf(activePill);
+        var targetIdx  = allPills.indexOf(pill);
+        var dir        = targetIdx > currentIdx ? 'next' : 'prev';
 
-            var isPage = this.dataset.isPage === '1';
-            var slug   = this.dataset.slug;
-
-            var pillsArr   = Array.from(catPills);
-            var activePill = document.querySelector('.cb-cat-pill.active');
-            var currentIdx = pillsArr.indexOf(activePill);
-            var targetIdx  = pillsArr.indexOf(this);
-            var dir        = targetIdx > currentIdx ? 'next' : 'prev';
-
-            catPills.forEach(function(p) { p.classList.remove('active'); });
-            this.classList.add('active');
-            this.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-
-            if (typeof closeNativeHome === 'function') closeNativeHome();
-            var logoEl = document.getElementById('cb-logo');
-            if (logoEl) logoEl.classList.remove('active');
-
-            if (isPage) {
-                openSidePage(this.dataset.pageUrl);
-                showCategoryHUD(this.textContent.trim());
-                updateEdgeArrows();
-                return;
-            }
-            if (slug === 'index') {
-                openSideIndex();
-                showCategoryHUD(this.textContent.trim());
-                updateEdgeArrows();
-                return;
-            }
-
-            closeSidePage();
-            switchCategory(this, dir);
-        });
+        switchCategory(pill, dir);
     });
 
     // ─── Click Event Listeners en Flechas Flotantes de Orilla ───────────────
@@ -6892,7 +6695,108 @@ while (ob_get_level() > 0) {
         navigateToSeqItem(seq[nextSeqIdx]);
     });
 
-    // ─── Carga de productos (AJAX con AbortController) ────────────────────────
+    // ─── Renderizado y transiciones robustas de productos ─────────────────────
+    function renderProductCardsFromHtml(html, reset, direction) {
+        if (reset) {
+            catalog.querySelectorAll('.cb-row').forEach(function(r) { r.remove(); });
+            catalog.scrollTop = 0;
+        }
+
+        var tmpDiv = document.createElement('div');
+        tmpDiv.innerHTML = html || '';
+        var cards = Array.from(tmpDiv.children);
+
+        if (cards.length === 0) {
+            if (reset) {
+                catalog.insertAdjacentHTML('afterbegin',
+                    '<div class="cb-row cb-fallback-row" data-row="0" style="align-items:center;justify-content:center;display:flex;opacity:0.6;font-size:14px;min-height:50vh;text-align:center;padding:20px;">' +
+                    '<div>No se encontraron productos disponibles en esta sección.</div>' +
+                    '</div>'
+                );
+            }
+        } else {
+            var existingRows = catalog.querySelectorAll('.cb-row').length;
+            var isMobile = window.innerWidth < 768;
+            var chunkSize = isMobile ? (COLS_MB * ROWS_MB) : (COLS_DT * ROWS_DT);
+            if (chunkSize < 1) chunkSize = 1;
+            var chunks = chunkArray(cards, chunkSize);
+            var insertRef = sentinel || loader;
+
+            chunks.forEach(function(chunk, ci) {
+                var row = document.createElement('div');
+                row.className = 'cb-row';
+                row.dataset.row = existingRows + ci;
+
+                if (reset && direction) {
+                    var startTx = direction === 'next' ? '60px' : '-60px';
+                    row.style.transform = 'translateX(' + startTx + ')';
+                    row.style.opacity = '0';
+                    row.style.transition = 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease';
+                }
+
+                chunk.forEach(function(c, idx) {
+                    c.style.animationDelay = (idx * 40) + 'ms';
+                    row.appendChild(c);
+                });
+                catalog.insertBefore(row, insertRef);
+
+                if (reset && direction) {
+                    requestAnimationFrame(function() {
+                        setTimeout(function() {
+                            row.style.transform = 'translateX(0)';
+                            row.style.opacity = '1';
+                        }, 20);
+                    });
+                    // Fallback de seguridad para garantizar visibilidad ante reflow tardío
+                    setTimeout(function() {
+                        row.style.transform = 'none';
+                        row.style.opacity = '1';
+                    }, 400);
+                }
+            });
+
+            state.totalRows = catalog.querySelectorAll('.cb-row').length;
+        }
+
+        initSnapObserver();
+        buildProgressDots();
+
+        if (!state.hasMore && loader) {
+            loader.style.display = 'none';
+        }
+    }
+
+    // ─── Fallback de Error con Reintento ──────────────────────────────────────
+    function renderCatalogFallback(catSlug, errorMsg) {
+        catalog.querySelectorAll('.cb-row').forEach(function(r) { r.remove(); });
+        catalog.scrollTop = 0;
+        var cleanCat = catSlug === 'all' ? 'el catálogo' : ('"' + catSlug + '"');
+        var errHtml = '<div class="cb-row cb-fallback-row" data-row="0" style="min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;">' +
+            '<div style="font-size:24px;opacity:0.8;">⚠️</div>' +
+            '<div style="font-size:15px;font-weight:600;letter-spacing:0.02em;">No pudimos cargar los productos de ' + cleanCat + '</div>' +
+            '<div style="font-size:12px;opacity:0.6;max-width:320px;">' + (errorMsg || 'Hubo un inconveniente de conexión con el servidor.') + '</div>' +
+            '<div style="display:flex;gap:10px;margin-top:10px;">' +
+                '<button type="button" id="cb-retry-btn" style="background:#111;color:#fff;border:1px solid #333;padding:8px 18px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;">Reintentar</button>' +
+                '<button type="button" id="cb-view-all-btn" style="background:transparent;color:inherit;border:1px solid currentColor;padding:8px 18px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;opacity:0.7;">Ver Todo</button>' +
+            '</div>' +
+        '</div>';
+        catalog.insertAdjacentHTML('afterbegin', errHtml);
+
+        var retryBtn = document.getElementById('cb-retry-btn');
+        if (retryBtn) {
+            retryBtn.onclick = function() {
+                loadProducts(true);
+            };
+        }
+        var allBtn = document.getElementById('cb-view-all-btn');
+        if (allBtn) {
+            allBtn.onclick = function() {
+                switchCategory('all');
+            };
+        }
+    }
+
+    // ─── Carga de productos (AJAX con AbortController, Caché en memoria y Fallback) ──
     function loadProducts(reset, direction) {
         if (reset && currentAbortController) {
             try {
@@ -6903,6 +6807,17 @@ while (ob_get_level() > 0) {
 
         if (state.loading) return;
         if (!state.hasMore && !reset) return;
+
+        var catToLoad = state.currentCategory || 'all';
+
+        // Si es reset y ya tenemos la página 1 de esta categoría en caché de memoria, render inmediato
+        if (reset && categoryProductsCache && categoryProductsCache[catToLoad]) {
+            var cached = categoryProductsCache[catToLoad];
+            state.page = 1;
+            state.hasMore = cached.hasMore;
+            renderProductCardsFromHtml(cached.html, true, direction);
+            return;
+        }
 
         currentAbortController = new AbortController();
         var signal = currentAbortController.signal;
@@ -6915,8 +6830,9 @@ while (ob_get_level() > 0) {
             state.page = 1;
             var existingRows = catalog.querySelectorAll('.cb-row');
             if (direction && existingRows.length > 0) {
-                var tx = direction === 'next' ? '-90px' : '90px';
+                var tx = direction === 'next' ? '-60px' : '60px';
                 existingRows.forEach(function(r) {
+                    r.style.transition = 'transform 0.25s ease, opacity 0.25s ease';
                     r.style.transform = 'translateX(' + tx + ')';
                     r.style.opacity = '0';
                 });
@@ -6925,22 +6841,22 @@ while (ob_get_level() > 0) {
             state.page++;
         }
 
-        var catToLoad = state.currentCategory || 'all';
         var fd = new FormData();
         fd.append('action',       'koux_catalogo_load_more');
         fd.append('nonce',        NONCE);
         fd.append('page',         state.page);
         fd.append('category',     catToLoad);
         fd.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
+        fd.append('_t',           Date.now().toString());
 
-        fetch(AJAX_URL, { method: 'POST', body: fd, signal: signal })
+        fetchWithRetry(AJAX_URL, { method: 'POST', body: fd, signal: signal })
             .then(function(r) {
                 return r.text().then(function(text) {
                     try {
                         return JSON.parse(text);
                     } catch(e) {
                         console.error('AJAX load_more parse error. Response was:', text);
-                        throw new Error('Parse error: ' + text.substring(0, 100));
+                        throw new Error('Formato de respuesta no reconocido');
                     }
                 });
             })
@@ -6948,70 +6864,26 @@ while (ob_get_level() > 0) {
                 if (!res || !res.success) {
                     var errMsg = (res && res.data && res.data.message) ? res.data.message : 'Error al cargar productos.';
                     console.warn('loadProducts unsuccessful response:', res);
-                    showToast(errMsg);
+                    if (reset) {
+                        renderCatalogFallback(catToLoad, errMsg);
+                    } else {
+                        showToast(errMsg);
+                    }
                     return;
                 }
 
                 var data = res.data;
                 state.hasMore = !!data.has_more;
 
-                if (reset) {
-                    catalog.querySelectorAll('.cb-row').forEach(function(r) { r.remove(); });
-                    catalog.scrollTop = 0;
+                // Guardar página 1 en caché en memoria
+                if (state.page === 1 && categoryProductsCache) {
+                    categoryProductsCache[catToLoad] = {
+                        html: data.html || '',
+                        hasMore: state.hasMore
+                    };
                 }
 
-                var tmpDiv = document.createElement('div');
-                tmpDiv.innerHTML = data.html || '';
-                var cards = Array.from(tmpDiv.children);
-
-                if (cards.length === 0) {
-                    if (reset) {
-                        catalog.insertAdjacentHTML('afterbegin',
-                            '<div class="cb-row" data-row="0" style="align-items:center;justify-content:center;display:flex;opacity:0.4;font-size:14px;">Sin productos en esta categoría</div>'
-                        );
-                    }
-                } else {
-                    var existingRows = catalog.querySelectorAll('.cb-row').length;
-                    var isMobile = window.innerWidth < 768;
-                    var chunkSize = isMobile ? (COLS_MB * ROWS_MB) : (COLS_DT * ROWS_DT);
-                    if (chunkSize < 1) chunkSize = 1;
-                    var chunks = chunkArray(cards, chunkSize);
-                    var insertRef = sentinel || loader;
-
-                    chunks.forEach(function(chunk, ci) {
-                        var row = document.createElement('div');
-                        row.className = 'cb-row';
-                        row.dataset.row = existingRows + ci;
-                        if (reset && direction) {
-                            var startTx = direction === 'next' ? '90px' : '-90px';
-                            row.style.transform = 'translateX(' + startTx + ')';
-                            row.style.opacity = '0';
-                        }
-                        chunk.forEach(function(c, idx) {
-                            c.style.animationDelay = (idx * 40) + 'ms';
-                            row.appendChild(c);
-                        });
-                        catalog.insertBefore(row, insertRef);
-
-                        if (reset && direction) {
-                            requestAnimationFrame(function() {
-                                setTimeout(function() {
-                                    row.style.transform = 'translateX(0)';
-                                    row.style.opacity = '1';
-                                }, 30);
-                            });
-                        }
-                    });
-
-                    state.totalRows = catalog.querySelectorAll('.cb-row').length;
-                }
-
-                initSnapObserver();
-                buildProgressDots();
-
-                if (!state.hasMore) {
-                    if (loader) loader.style.display = 'none';
-                }
+                renderProductCardsFromHtml(data.html, reset, direction);
             })
             .catch(function(err) {
                 if (
@@ -7023,8 +6895,9 @@ while (ob_get_level() > 0) {
                     return;
                 }
                 console.error('Error in loadProducts:', err);
-                var detail = (err && err.message) ? err.message : '';
-                showToast('Error de conexión. ' + detail);
+                if (reset) {
+                    renderCatalogFallback(catToLoad, 'Error de red al cargar el catálogo.');
+                }
             })
             .finally(function() {
                 state.loading = false;
@@ -7674,7 +7547,7 @@ while (ob_get_level() > 0) {
             var formData = new FormData();
             formData.append('action', 'koux_checkout_get_html');
 
-            fetch(AJAX_URL, { method: 'POST', body: formData })
+            fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
                 .then(function(r) { return r.text(); })
                 .then(function(rawText) {
                     var html = '';
@@ -7712,7 +7585,7 @@ while (ob_get_level() > 0) {
         var formData = new FormData();
         formData.append('action', 'koux_checkout_get_html');
 
-        fetch(AJAX_URL, { method: 'POST', body: formData })
+        fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
             .then(function(r) { return r.text(); })
             .then(function(rawText) {
                 var html = '';
@@ -7896,7 +7769,7 @@ while (ob_get_level() > 0) {
         formData.append('product_id', productId);
         formData.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
 
-        fetch(AJAX_URL, { method: 'POST', body: formData })
+        fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
             .then(function(r) { return r.json(); })
             .then(function(res) {
                 if (res.success && res.data) {
@@ -8770,7 +8643,7 @@ while (ob_get_level() > 0) {
                 
                 allAddBtns.forEach(function(b) { b.disabled = true; b.textContent = 'AÑADIENDO...'; });
 
-                fetch(AJAX_URL, { method: 'POST', body: formData })
+                fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
                     .then(function(r) { return r.json(); })
                     .then(function(res) {
                         if (res.success && res.data) {
@@ -8824,7 +8697,7 @@ while (ob_get_level() > 0) {
                     })
                     .catch(function(err) {
                         console.error('Add to cart error:', err);
-                        alert('Error de conexión. Intente recargar la página e intentar de nuevo.');
+                        showToast('Error de red. Por favor, reintente en unos segundos.');
                         allAddBtns.forEach(function(b) {
                             b.disabled = false;
                             b.textContent = 'AÑADIR AL CARRITO';
@@ -8963,6 +8836,18 @@ while (ob_get_level() > 0) {
             if (view && view.classList.contains('open')) {
                 closeProductView(true);
             }
+            if (e.state && typeof e.state.cbCategory !== 'undefined') {
+                var targetCat = e.state.cbCategory || 'all';
+                if (targetCat !== state.currentCategory) {
+                    var targetPill = document.querySelector('.cb-cat-pill[data-slug="' + targetCat + '"]') ||
+                                     document.querySelector('.cb-cat-pill[data-category="' + targetCat + '"]');
+                    if (targetPill) {
+                        switchCategory(targetPill);
+                    } else {
+                        switchCategory(targetCat);
+                    }
+                }
+            }
         });
     }
 
@@ -9026,6 +8911,13 @@ while (ob_get_level() > 0) {
             var urlToLoad = targetUrl + (targetUrl.indexOf('cb_raw_home') === -1 ? (sep + 'cb_raw_home=1') : '');
             if (pageIframe && pageIframe.src !== urlToLoad) {
                 pageIframe.src = urlToLoad;
+            }
+
+            if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
+                window.KouxAnalytics.track('page_view', {
+                    page_url: targetUrl,
+                    category: targetPill ? targetPill.textContent.trim() : (isHome ? 'Inicio' : 'Página')
+                });
             }
         }
 
@@ -10640,7 +10532,7 @@ while (ob_get_level() > 0) {
             formData.append('key', key);
             formData.append('qty', qty);
 
-            fetch(AJAX_URL, { method: 'POST', body: formData })
+            fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
                 .then(function(res) { return res.json(); })
                 .then(function(data) {
                     if (data.success) {
@@ -10661,7 +10553,7 @@ while (ob_get_level() > 0) {
             formData.append('nonce', NONCE);
             formData.append('key', key);
 
-            fetch(AJAX_URL, { method: 'POST', body: formData })
+            fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
                 .then(function(res) { return res.json(); })
                 .then(function(data) {
                     if (data.success) {

@@ -29,13 +29,15 @@ class Prontera_Videacao {
     }
 
     public static function parse_request($wp) {
-        $req = trim($wp->request, '/');
+        $req = trim($wp->request ?? '', '/');
         if (
             $req === self::QV_SLUG ||
             $req === 'categoria-producto/' . self::QV_SLUG ||
+            $req === 'videos' ||
+            $req === 'videacao' ||
             strpos($req, 'video-') === 0 ||
             isset($_GET[self::QV_SLUG]) ||
-            (!empty($_GET['cb_raw_home']) && (is_page() || is_singular()))
+            (!empty($_GET['cb_raw_home']) && in_array($req, ['videos', 'videacao', 'prontera_galeria', self::QV_SLUG], true))
         ) {
             $wp->query_vars[self::QV_SLUG] = '1';
         }

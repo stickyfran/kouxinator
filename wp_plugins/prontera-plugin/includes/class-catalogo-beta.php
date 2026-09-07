@@ -266,6 +266,15 @@ class Koux_Catalogo_Beta {
             while (ob_get_level() > 0) {
                 ob_end_clean();
             }
+            if (!headers_sent()) {
+                header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
+                header('Pragma: no-cache');
+                header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+                header('X-LiteSpeed-Cache-Control: no-cache');
+                header('X-LiteSpeed-Purge: *');
+                header('CDN-Cache-Control: no-store');
+                header('Cloudflare-CDN-Cache-Control: no-store');
+            }
             $tpl = __DIR__ . '/../templates/catalogo-beta.php';
             if (file_exists($tpl)) {
                 include $tpl;
@@ -1654,6 +1663,14 @@ class Koux_Catalogo_Beta {
                 ob_end_clean();
             }
 
+            if (!headers_sent()) {
+                header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                header('Pragma: no-cache');
+                header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+                header('CDN-Cache-Control: no-store');
+                header('Cloudflare-CDN-Cache-Control: no-store');
+            }
+
             wp_send_json_success([
                 'html'     => $html,
                 'has_more' => $result['has_more'] ?? false,
@@ -2403,94 +2420,20 @@ class Koux_Catalogo_Beta {
         .cb-order-btn:hover { background: #00d4aa; color: #000; border-color: #00d4aa; }
         </style>
 
+        <?php
+        $is_header_tab = (isset($_GET['tab']) && $_GET['tab'] === 'header');
+        ?>
         <div class="cb-admin-wrap">
             <form method="post" action="<?php echo esc_url($form_url); ?>" id="cb-admin-form">
                 <?php settings_fields('prontera_spa'); ?>
                 <input type="hidden" name="prontera_spa_options[_catalogo_form_submitted]" value="1">
 
-                <script>
-                window.updateCBPreview = window.updateCBPreview || function(){};
-                var urlInitParams = new URLSearchParams(window.location.search);
-                window.currentCBSubTab = urlInitParams.get('subtab') || 'order';
-
-                window.setCBSubTab = function(tabKey) {
-                    window.currentCBSubTab = tabKey;
-                    var pills = document.querySelectorAll('.cb-subnav-pill');
-                    for (var i = 0; i < pills.length; i++) {
-                        var btn = pills[i];
-                        if (btn.getAttribute('data-subtab') === tabKey) {
-                            btn.classList.add('active');
-                        } else {
-                            btn.classList.remove('active');
-                        }
-                    }
-
-                    var searchInput = document.getElementById('cb-admin-search');
-                    var searchVal = searchInput ? searchInput.value : '';
-                    if (searchVal.trim() !== '') {
-                        if (typeof window.filterCBAdminSearch === 'function') {
-                            window.filterCBAdminSearch(searchVal);
-                        }
-                    } else {
-                        var sections = document.querySelectorAll('.cb-controls-column > .cb-admin-section');
-                        for (var j = 0; j < sections.length; j++) {
-                            var sec = sections[j];
-                            var secTab = sec.getAttribute('data-subtab');
-                            if (!secTab || secTab === tabKey || tabKey === 'all') {
-                                sec.classList.remove('hidden-by-filter');
-                            } else {
-                                sec.classList.add('hidden-by-filter');
-                            }
-                        }
-                        var counter = document.getElementById('cb-search-counter');
-                        if (counter) counter.style.display = 'none';
-                    }
-                };
-
-                window.filterCBAdminSearch = function(query) {
-                    var cleanQ = query.toLowerCase().trim();
-                    var clearBtn = document.getElementById('cb-search-clear');
-                    var counter = document.getElementById('cb-search-counter');
-                    if (clearBtn) clearBtn.style.display = cleanQ.length > 0 ? 'block' : 'none';
-
-                    if (cleanQ === '') {
-                        window.setCBSubTab(window.currentCBSubTab || 'order');
-                        return;
-                    }
-
-                    var matchCount = 0;
-                    var sections = document.querySelectorAll('.cb-controls-column > .cb-admin-section');
-                    for (var k = 0; k < sections.length; k++) {
-                        var sec = sections[k];
-                        var text = (sec.innerText || sec.textContent || '').toLowerCase();
-                        var matches = text.indexOf(cleanQ) !== -1;
-                        if (matches) {
-                            sec.classList.remove('hidden-by-filter');
-                            matchCount++;
-                        } else {
-                            sec.classList.add('hidden-by-filter');
-                        }
-                    }
-
-                    if (counter) {
-                        counter.style.display = 'inline-block';
-                        counter.textContent = matchCount > 0 ? matchCount + ' sección(es) encontrada(s)' : 'Sin resultados';
-                    }
-                };
-
-                window.clearCBAdminSearch = function() {
-                    var input = document.getElementById('cb-admin-search');
-                    if (input) input.value = '';
-                    window.filterCBAdminSearch('');
-                };
-                </script>
-
-                <!-- ─── Sticky Toolbar: Buscador Live & Botón Guardar (Fila 1) + Sub-Pestañas (Fila 2) ────────────────── -->
+                <!-- ─── Sticky Toolbar: Buscador Live & Sub-Pestañas ────────────────── -->
                 <div class="cb-sticky-toolbar">
                     <div style="width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
                         <div class="cb-search-wrapper">
                             <span class="cb-search-icon">🔍</span>
-                            <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="Buscar ajuste (ej: WhatsApp, Cuotas, Logo, Slider, Dots...)" oninput="filterCBAdminSearch(this.value)">
+                            <input type="text" id="cb-admin-search" class="cb-search-input" placeholder="<?php echo $is_header_tab ? 'Buscar ajuste de header (ej: sticky, blur, altura, logo, tipografía...)' : 'Buscar ajuste de catálogo (ej: WhatsApp, Cuotas, Grid, Cards, Botones...)'; ?>" oninput="filterCBAdminSearch(this.value)">
                             <button type="button" id="cb-search-clear" class="cb-search-clear" onclick="clearCBAdminSearch()" title="Limpiar búsqueda">&times;</button>
                         </div>
                         <span id="cb-search-counter" class="cb-search-counter"></span>
@@ -2499,21 +2442,24 @@ class Koux_Catalogo_Beta {
                         </button>
                     </div>
 
-                    <!-- Fila 2: Sub-Pestañas por Categoría (Ultra-Compacta) -->
+                    <!-- Fila 2: Sub-Pestañas Inteligentes -->
                     <div class="cb-subnav-pills" id="cb-subnav-pills">
-                        <button type="button" class="cb-subnav-pill active" data-subtab="order" onclick="setCBSubTab('order')">👕 Orden Productos</button>
+                        <?php if ($is_header_tab): ?>
+                        <button type="button" class="cb-subnav-pill active" data-subtab="header" onclick="setCBSubTab('header')">🖥️ Estilos & Layout de Header</button>
                         <button type="button" class="cb-subnav-pill" data-subtab="categories" onclick="setCBSubTab('categories')">🏷️ Categorías & Páginas</button>
                         <button type="button" class="cb-subnav-pill" data-subtab="logo" onclick="setCBSubTab('logo')">🖼️ Logos & Marca</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="home" onclick="setCBSubTab('home')">🏠 Portada & Slides</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="all" onclick="setCBSubTab('all')">🌟 Ver Todos</button>
+                        <?php else: ?>
+                        <button type="button" class="cb-subnav-pill active" data-subtab="order" onclick="setCBSubTab('order')">👕 Orden Productos</button>
                         <button type="button" class="cb-subnav-pill" data-subtab="layout" onclick="setCBSubTab('layout')">📐 Layout & Grid</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="header" onclick="setCBSubTab('header')">🖥️ Estilos de Header</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="cards" onclick="setCBSubTab('cards')">🎴 Tarjetas & Efectos</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="cards" onclick="setCBSubTab('cards')">🎴 Tarjetas de Producto</button>
                         <button type="button" class="cb-subnav-pill" data-subtab="product" onclick="setCBSubTab('product')">🛍️ Ficha SPA</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="pricing" onclick="setCBSubTab('pricing')">💳 Precios & Cuotas</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="design" onclick="setCBSubTab('design')">🎨 Colores & Fuentes</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="contact" onclick="setCBSubTab('contact')">📍 Contacto & Local</button>
-                        <button type="button" class="cb-subnav-pill" data-subtab="footer" onclick="setCBSubTab('footer')">🦶 Footer & Extras</button>
                         <button type="button" class="cb-subnav-pill" data-subtab="motion" onclick="setCBSubTab('motion')">🚀 Animaciones</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="design" onclick="setCBSubTab('design')">🎨 Colores & Tipografías</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="home" onclick="setCBSubTab('home')">🏠 Portada & Slides</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="footer" onclick="setCBSubTab('footer')">🦶 Footer & Contacto</button>
+                        <button type="button" class="cb-subnav-pill" data-subtab="all" onclick="setCBSubTab('all')">🌟 Ver Todos</button>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -7774,9 +7720,11 @@ class Koux_Catalogo_Beta {
 
         // Filtrado por Sub-Pestañas y Buscador en Tiempo Real del Panel Admin
         var urlInitParams = new URLSearchParams(window.location.search);
-        window.currentCBSubTab = urlInitParams.get('subtab') || window.currentCBSubTab || 'order';
+        var urlTab = urlInitParams.get('tab') || '<?php echo esc_js($is_header_tab ? "header" : "catalogo"); ?>';
+        var defaultSubTab = (urlTab === 'header') ? 'header' : 'order';
+        window.currentCBSubTab = urlInitParams.get('subtab') || defaultSubTab;
 
-        window.setCBSubTab = function(tabKey) {
+        window.setCBSubTab = function(tabKey, skipScroll) {
             window.currentCBSubTab = tabKey;
             document.querySelectorAll('.cb-subnav-pill').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-subtab') === tabKey);
@@ -7796,6 +7744,15 @@ class Koux_Catalogo_Beta {
                 const counter = document.getElementById('cb-search-counter');
                 if (counter) counter.style.display = 'none';
             }
+            // Scroll al inicio del contenido cuando el usuario cambia de subtab interactivamente
+            if (!skipScroll) {
+                var cbControls = document.querySelector('.cb-controls-column') || document.querySelector('.koux-dashboard-content');
+                if (cbControls) {
+                    cbControls.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
         };
 
         window.filterCBAdminSearch = function(query) {
@@ -7805,7 +7762,7 @@ class Koux_Catalogo_Beta {
             if (clearBtn) clearBtn.style.display = cleanQ.length > 0 ? 'block' : 'none';
 
             if (cleanQ === '') {
-                setCBSubTab(window.currentCBSubTab || 'order');
+                setCBSubTab(window.currentCBSubTab || defaultSubTab);
                 return;
             }
 
@@ -8059,12 +8016,12 @@ class Koux_Catalogo_Beta {
         // Init observer y preview en load
         document.addEventListener('DOMContentLoaded', () => {
             initSimObserver();
-            setCBSubTab(window.currentCBSubTab || 'order');
+            setCBSubTab(window.currentCBSubTab || defaultSubTab, true);
             updateCBPreview();
         });
         if (document.readyState !== 'loading') {
             initSimObserver();
-            setCBSubTab(window.currentCBSubTab || 'order');
+            setCBSubTab(window.currentCBSubTab || defaultSubTab, true);
             updateCBPreview();
         }
         </script>

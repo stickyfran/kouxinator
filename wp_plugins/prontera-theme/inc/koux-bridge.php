@@ -165,6 +165,11 @@ function prontera_bridge_google_fonts() {
  */
 add_action('prontera_header', 'prontera_render_koux_header');
 function prontera_render_koux_header() {
+    if (class_exists('Prontera_Header')) {
+        Prontera_Header::render('theme');
+        return;
+    }
+
     if (!class_exists('Koux_Catalogo_Beta')) {
         // Fallback: header mínimo sin el plugin
         echo '<div id="cb-logo"><a href="' . esc_url(home_url('/')) . '"><span class="cb-logo-text">' . get_bloginfo('name') . '</span></a></div>';
