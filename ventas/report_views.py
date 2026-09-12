@@ -50,88 +50,122 @@ def _dec_zeros12():
     return [Decimal('0') for _ in range(12)]
 
 
-def _annual_series(year):
-    """Compute 12-month series for the selected year.
+def _compute_dashboard_series(year):
+    """Computes both annual (monthly) and weekly series in a single query pass.
 
-    Returns dict with:
-      * labels: ['Ene' .. 'Dic']
-      * series: dict[key] -> list[12] of numbers
-      * totals: dict[key] -> aggregated total over the year
-    All money values are Decimal; unit counts are ints.
-
-    ``unidades_stock_local`` es inventario al último instante de cada mes (aprox.), coherente con
-    stock local vendible; ``totals.unidades_stock_local`` es el valor a cierre de diciembre (no suma mensual).
+    Returns (annual_data, weekly_chart_data).
     """
-    def _is_mayo_annot():
-        return Case(
-            When(cliente__es_mayorista=True, then=Value(True)),
-            default=Value(False),
-            output_field=BooleanField(),
-        )
-
     tz = timezone.get_current_timezone()
     start_local = datetime(year, 1, 1, 0, 0, 0, tzinfo=tz)
     end_local = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=tz)
+    ndays = (date(year + 1, 1, 1) - date(year, 1, 1)).days
+    nweeks = (ndays + 6) // 7
 
-    # Nota: en MySQL con USE_TZ=True pero sin tablas TZ, las extracciones por mes/año
-    # pueden quedar corridas. Agrupamos en Python usando hora local.
-    def _local_month_idx(dt):
+    # Labels
+    labels_short = []
+    labels_iso = []
+    for w in range(nweeks):
+        d_start = date(year, 1, 1) + timedelta(days=w * 7)
+        d_end = min(d_start + timedelta(days=6), date(year, 12, 31))
+        labels_iso.append(d_start.isoformat())
+        if d_start.month == d_end.month:
+            labels_short.append(f'{d_start.day}–{d_end.day} {MONTH_NAMES[d_end.month]}')
+        else:
+            labels_short.append(
+                f'{d_start.day} {MONTH_NAMES[d_start.month]}–{d_end.day} {MONTH_NAMES[d_end.month]}'
+            )
+
+    def _day_and_month_idx(dt):
         if not dt:
-            return None
+            return None, None
         if getattr(dt, 'tzinfo', None) is not None:
             dt = dt.astimezone(tz)
-        # Filtrar estrictamente por año local
+        else:
+            dt = timezone.make_aware(dt, tz)
         if dt.year != year:
-            return None
-        return dt.month - 1
+            return None, None
+        day_idx = (dt.date() - date(year, 1, 1)).days
+        if day_idx < 0 or day_idx >= ndays:
+            return None, None
+        return day_idx, dt.month - 1
 
-    # --- Pedidos montos (total / minorista / mayorista) ---
-    ventas_total_monto = _dec_zeros12()
-    ventas_minor_monto = _dec_zeros12()
-    ventas_mayor_monto = _dec_zeros12()
+    # Monthly arrays
+    m_ventas_total_monto = _dec_zeros12()
+    m_ventas_minor_monto = _dec_zeros12()
+    m_ventas_mayor_monto = _dec_zeros12()
+    m_ventas_total_units = _zeros12()
+    m_ventas_minor_units = _zeros12()
+    m_ventas_mayor_units = _zeros12()
+    m_costos_total = _dec_zeros12()
+    m_cortes_count = _zeros12()
+    m_confecciones_count = _zeros12()
+    m_devoluciones_count = _zeros12()
+    m_cambios_count = _zeros12()
 
+    # Weekly arrays
+    w_ventas_total_monto = [Decimal('0') for _ in range(nweeks)]
+    w_ventas_minor_monto = [Decimal('0') for _ in range(nweeks)]
+    w_ventas_mayor_monto = [Decimal('0') for _ in range(nweeks)]
+    w_ventas_total_units = [0 for _ in range(nweeks)]
+    w_ventas_minor_units = [0 for _ in range(nweeks)]
+    w_ventas_mayor_units = [0 for _ in range(nweeks)]
+    w_costos_total = [Decimal('0') for _ in range(nweeks)]
+    w_cortes_count = [0 for _ in range(nweeks)]
+    w_confecciones_count = [0 for _ in range(nweeks)]
+    w_devoluciones_count = [0 for _ in range(nweeks)]
+    w_cambios_count = [0 for _ in range(nweeks)]
+
+    # 1. Pedidos (monto total / minorista / mayorista)
     pedidos_qs = (
         Pedido.objects
-        .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local)
+        .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local, is_deleted=False)
         .select_related('cliente')
         .only('fecha_creacion', 'monto_total', 'cliente__es_mayorista')
     )
     for p in pedidos_qs.iterator():
-        idx = _local_month_idx(p.fecha_creacion)
-        if idx is None:
+        day_idx, m_idx = _day_and_month_idx(p.fecha_creacion)
+        if day_idx is None:
             continue
+        w_idx = day_idx // 7
         monto = p.monto_total or Decimal('0')
-        ventas_total_monto[idx] += monto
+        m_ventas_total_monto[m_idx] += monto
+        w_ventas_total_monto[w_idx] += monto
         if p.cliente_id and getattr(p.cliente, 'es_mayorista', False):
-            ventas_mayor_monto[idx] += monto
+            m_ventas_mayor_monto[m_idx] += monto
+            w_ventas_mayor_monto[w_idx] += monto
         else:
-            ventas_minor_monto[idx] += monto
+            m_ventas_minor_monto[m_idx] += monto
+            w_ventas_minor_monto[w_idx] += monto
 
-    # --- Unidades vendidas (DetallePedido con unidad o descripcion) ---
-    ventas_total_units = _zeros12()
-    ventas_minor_units = _zeros12()
-    ventas_mayor_units = _zeros12()
-
+    # 2. Unidades vendidas (DetallePedido tipo VENTA)
     dp_qs = (
         DetallePedido.objects
-        .filter(pedido__fecha_creacion__gte=start_local, pedido__fecha_creacion__lt=end_local, tipo_item='VENTA')
+        .filter(
+            pedido__fecha_creacion__gte=start_local,
+            pedido__fecha_creacion__lt=end_local,
+            is_deleted=False,
+            tipo_item='VENTA',
+        )
         .select_related('pedido__cliente')
         .only('id', 'pedido__fecha_creacion', 'pedido__cliente__es_mayorista')
     )
     for d in dp_qs.iterator():
-        idx = _local_month_idx(d.pedido.fecha_creacion)
-        if idx is None:
+        day_idx, m_idx = _day_and_month_idx(d.pedido.fecha_creacion)
+        if day_idx is None:
             continue
-        ventas_total_units[idx] += 1
+        w_idx = day_idx // 7
+        m_ventas_total_units[m_idx] += 1
+        w_ventas_total_units[w_idx] += 1
         if d.pedido.cliente_id and getattr(d.pedido.cliente, 'es_mayorista', False):
-            ventas_mayor_units[idx] += 1
+            m_ventas_mayor_units[m_idx] += 1
+            w_ventas_mayor_units[w_idx] += 1
         else:
-            ventas_minor_units[idx] += 1
+            m_ventas_minor_units[m_idx] += 1
+            w_ventas_minor_units[w_idx] += 1
 
-    # --- Costos por mes del pedido (insumos + corte + confección) ---
+    # 3. Costos (insumos + corte + confección por detalle)
     dolar = TipoCambio.dolar_actual()
-    modelo_insumo_cache: dict = {}
-    costos_total = _dec_zeros12()
+    modelo_insumo_cache = {}
     costos_qs = (
         DetallePedido.objects
         .filter(
@@ -143,62 +177,85 @@ def _annual_series(year):
         .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
     )
     for d in costos_qs.iterator(chunk_size=500):
-        idx = _local_month_idx(d.pedido.fecha_creacion)
-        if idx is None:
+        day_idx, m_idx = _day_and_month_idx(d.pedido.fecha_creacion)
+        if day_idx is None:
             continue
+        w_idx = day_idx // 7
         ins, cr, cf = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache)
-        costos_total[idx] += ins + cr + cf
+        costo_linea = ins + cr + cf
+        m_costos_total[m_idx] += costo_linea
+        w_costos_total[w_idx] += costo_linea
 
-    # --- Costos Fijos (piso mensual, se deduce de la ganancia) ---
+    # Costos Fijos
     costos_fijos_mensual_ars = Decimal('0')
     for cf in CostoFijo.objects.filter(activo=True, is_deleted=False).iterator():
         costos_fijos_mensual_ars += cf.monto_ars
 
-    # Distribuir costos fijos por mes (asumimos que aplican todos los meses)
     costos_fijos_total = [costos_fijos_mensual_ars for _ in range(12)]
-
-    # Ganancias = ventas - costos variables - costos fijos
-    ganancias_total = [
-        ventas_total_monto[i] - costos_total[i] - costos_fijos_total[i]
+    m_ganancias_total = [
+        m_ventas_total_monto[i] - m_costos_total[i] - costos_fijos_total[i]
         for i in range(12)
     ]
-
-    # Costes totales (variables + fijos)
-    costes_total_con_fijos = [
-        costos_total[i] + costos_fijos_total[i] for i in range(12)
+    m_costes_total_con_fijos = [
+        m_costos_total[i] + costos_fijos_total[i] for i in range(12)
+    ]
+    w_ganancias_total = [
+        w_ventas_total_monto[i] - w_costos_total[i] for i in range(nweeks)
     ]
 
-    # --- Cortes / Confecciones (por fecha de etapa, agrupado en hora local) ---
-    cortes_count = _zeros12()
+    # 4. Cortes y Confecciones
     cortes_qs = UnidadFisica.objects.filter(fecha_corte__gte=start_local, fecha_corte__lt=end_local).only('fecha_corte')
     for u in cortes_qs.iterator():
-        idx = _local_month_idx(u.fecha_corte)
-        if idx is None:
+        day_idx, m_idx = _day_and_month_idx(u.fecha_corte)
+        if day_idx is None:
             continue
-        cortes_count[idx] += 1
+        m_cortes_count[m_idx] += 1
+        w_cortes_count[day_idx // 7] += 1
 
-    confecciones_count = _zeros12()
     confecciones_qs = UnidadFisica.objects.filter(fecha_confeccion__gte=start_local, fecha_confeccion__lt=end_local).only('fecha_confeccion')
     for u in confecciones_qs.iterator():
-        idx = _local_month_idx(u.fecha_confeccion)
-        if idx is None:
+        day_idx, m_idx = _day_and_month_idx(u.fecha_confeccion)
+        if day_idx is None:
             continue
-        confecciones_count[idx] += 1
+        m_confecciones_count[m_idx] += 1
+        w_confecciones_count[day_idx // 7] += 1
 
-    # --- Devoluciones / Cambios (pedidos distintos con al menos un movimiento) ---
-    devoluciones_count = _zeros12()
-    cambios_count = _zeros12()
-    for (mes, estado), pedidos in _movimientos_por_mes(year, start_local, end_local).items():
-        idx = mes - 1
+    # 5. Movimientos (Cambios y Devoluciones)
+    mov_qs = (
+        MovimientoEnvio.objects
+        .filter(
+            pedido__fecha_creacion__gte=start_local,
+            pedido__fecha_creacion__lt=end_local,
+            estado__in=['DEVOLUCION', 'CAMBIO', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO', 'CAMBIO_ENTREGADO'],
+        )
+        .select_related('pedido')
+        .only('pedido__fecha_creacion', 'pedido_id', 'estado')
+    )
+    mov_month = defaultdict(set)
+    mov_week = defaultdict(set)
+    for m in mov_qs.iterator():
+        day_idx, m_idx = _day_and_month_idx(m.pedido.fecha_creacion)
+        if day_idx is None:
+            continue
+        w_idx = day_idx // 7
+        estado = 'DEVOLUCION' if m.estado == 'DEVOLUCION' else 'CAMBIO'
+        mov_month[(m_idx, estado)].add(m.pedido_id)
+        mov_week[(w_idx, estado)].add(m.pedido_id)
+
+    for (m_idx, estado), pids in mov_month.items():
         if estado == 'DEVOLUCION':
-            devoluciones_count[idx] = len(pedidos)
+            m_devoluciones_count[m_idx] = len(pids)
         elif estado == 'CAMBIO':
-            cambios_count[idx] = len(pedidos)
+            m_cambios_count[m_idx] = len(pids)
 
-    # --- Unidades en stock local (fin de cada mes, aprox.) ---
-    # Single query + sweep-line in Python: evita 12 COUNTs con subquery EXISTS sobre la red.
-    unidades_stock_local = _zeros12()
-    tz_stock = timezone.get_current_timezone()
+    for (w_idx, estado), pids in mov_week.items():
+        if estado == 'DEVOLUCION':
+            w_devoluciones_count[w_idx] = len(pids)
+        elif estado == 'CAMBIO':
+            w_cambios_count[w_idx] = len(pids)
+
+    # 6. Sweep-line stock local
+    tz_stock = tz
     detalle_activo_en_unidad = DetallePedido.objects.filter(
         unidad_fisica_id=OuterRef('pk'),
         is_deleted=False,
@@ -216,21 +273,23 @@ def _annual_series(year):
         .filter(_det_activo=False)
         .values_list('fecha_stock', 'fecha_vendido')
     )
-    events = []  # (timestamp, delta)  delta=+1 for enter, -1 for exit
+    events = []
     for fs, fv in stock_rows:
         if fs.tzinfo is not None:
-            fs = fs.astimezone(tz_stock)
+            fs_l = fs.astimezone(tz_stock)
         else:
-            fs = timezone.make_aware(fs, tz_stock)
-        events.append((fs, +1))
+            fs_l = timezone.make_aware(fs, tz_stock)
+        events.append((fs_l, +1))
         if fv:
             if fv.tzinfo is not None:
-                fv = fv.astimezone(tz_stock)
+                fv_l = fv.astimezone(tz_stock)
             else:
-                fv = timezone.make_aware(fv, tz_stock)
-            events.append((fv, -1))
+                fv_l = timezone.make_aware(fv, tz_stock)
+            events.append((fv_l, -1))
     events.sort(key=lambda x: x[0])
 
+    # Compute monthly stock (end of each month)
+    m_unidades_stock_local = _zeros12()
     active = 0
     ei = 0
     for month in range(1, 13):
@@ -239,275 +298,94 @@ def _annual_series(year):
         while ei < len(events) and events[ei][0] <= end_month_ts:
             active += events[ei][1]
             ei += 1
-        unidades_stock_local[month - 1] = active
+        m_unidades_stock_local[month - 1] = active
 
-    series = {
-        'ventas_total_monto': [float(v) for v in ventas_total_monto],
-        'ventas_minor_monto': [float(v) for v in ventas_minor_monto],
-        'ventas_mayor_monto': [float(v) for v in ventas_mayor_monto],
-        'ventas_total_units': ventas_total_units,
-        'ventas_minor_units': ventas_minor_units,
-        'ventas_mayor_units': ventas_mayor_units,
-        'ganancias': [float(v) for v in ganancias_total],
-        'costes': [float(v) for v in costes_total_con_fijos],
-        'costes_variables': [float(v) for v in costos_total],
-        'costos_fijos': [float(v) for v in costos_fijos_total],
-        'cortes': cortes_count,
-        'confecciones': confecciones_count,
-        'devoluciones': devoluciones_count,
-        'cambios': cambios_count,
-        'unidades_stock_local': unidades_stock_local,
-    }
-
-    totals = {
-        'ventas_total_monto': sum(ventas_total_monto),
-        'ventas_minor_monto': sum(ventas_minor_monto),
-        'ventas_mayor_monto': sum(ventas_mayor_monto),
-        'ventas_total_units': sum(ventas_total_units),
-        'ventas_minor_units': sum(ventas_minor_units),
-        'ventas_mayor_units': sum(ventas_mayor_units),
-        'ganancias': sum(ganancias_total),
-        'costes': sum(costes_total_con_fijos),
-        'costes_variables': sum(costos_total),
-        'costos_fijos': sum(costos_fijos_total),
-        'cortes': sum(cortes_count),
-        'confecciones': sum(confecciones_count),
-        'devoluciones': sum(devoluciones_count),
-        'cambios': sum(cambios_count),
-        # Inventario puntual: unidades en stock local al cierre de diciembre (no suma de meses).
-        'unidades_stock_local': unidades_stock_local[11],
-    }
-
-    return {
-        'labels': MONTH_NAMES[1:],
-        'labels_full': MONTH_NAMES_FULL[1:],
-        'series': series,
-        'totals': totals,
-    }
-
-
-def _weekly_chart_series(year):
-    """Un punto por semana para el gráfico principal.
-
-    Semanas = bloques de 7 días desde el 1 de enero (la última puede tener menos de 7 días).
-    Métricas de flujo: suman lo ocurrido en esos días.
-    ``unidades_stock_local``: inventario al cierre del último día del bloque (aprox.).
-    """
-    tz = timezone.get_current_timezone()
-    start_local = datetime(year, 1, 1, 0, 0, 0, tzinfo=tz)
-    end_local = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=tz)
-    ndays = (date(year + 1, 1, 1) - date(year, 1, 1)).days
-    nweeks = (ndays + 6) // 7
-
-    labels_short = []
-    labels_iso = []
-    for w in range(nweeks):
-        d_start = date(year, 1, 1) + timedelta(days=w * 7)
-        d_end = min(d_start + timedelta(days=6), date(year, 12, 31))
-        labels_iso.append(d_start.isoformat())
-        if d_start.month == d_end.month:
-            labels_short.append(f'{d_start.day}–{d_end.day} {MONTH_NAMES[d_end.month]}')
-        else:
-            labels_short.append(
-                f'{d_start.day} {MONTH_NAMES[d_start.month]}–{d_end.day} {MONTH_NAMES[d_end.month]}'
-            )
-
-    def _day_idx(dt):
-        if not dt:
-            return None
-        if getattr(dt, 'tzinfo', None) is not None:
-            dt = dt.astimezone(tz)
-        else:
-            dt = timezone.make_aware(dt, tz)
-        if dt.year != year:
-            return None
-        idx = (dt.date() - date(year, 1, 1)).days
-        if idx < 0 or idx >= ndays:
-            return None
-        return idx
-
-    def _zeros_nw():
-        return [0 for _ in range(nweeks)]
-
-    def _dec_zeros_nw():
-        return [Decimal('0') for _ in range(nweeks)]
-
-    ventas_total_monto = _dec_zeros_nw()
-    ventas_minor_monto = _dec_zeros_nw()
-    ventas_mayor_monto = _dec_zeros_nw()
-    ventas_total_units = _zeros_nw()
-    ventas_minor_units = _zeros_nw()
-    ventas_mayor_units = _zeros_nw()
-    costos_total = _dec_zeros_nw()
-    cortes_count = _zeros_nw()
-    confecciones_count = _zeros_nw()
-    devoluciones_count = _zeros_nw()
-    cambios_count = _zeros_nw()
-
-    pedidos_qs = (
-        Pedido.objects
-        .filter(fecha_creacion__gte=start_local, fecha_creacion__lt=end_local)
-        .select_related('cliente')
-        .only('fecha_creacion', 'monto_total', 'cliente__es_mayorista')
-    )
-    for p in pedidos_qs.iterator():
-        idx = _day_idx(p.fecha_creacion)
-        if idx is None:
-            continue
-        wk = idx // 7
-        monto = p.monto_total or Decimal('0')
-        ventas_total_monto[wk] += monto
-        if p.cliente_id and getattr(p.cliente, 'es_mayorista', False):
-            ventas_mayor_monto[wk] += monto
-        else:
-            ventas_minor_monto[wk] += monto
-
-    dp_qs = (
-        DetallePedido.objects
-        .filter(pedido__fecha_creacion__gte=start_local, pedido__fecha_creacion__lt=end_local)
-        .select_related('pedido__cliente')
-        .only('id', 'pedido__fecha_creacion', 'pedido__cliente__es_mayorista')
-    )
-    for d in dp_qs.iterator():
-        idx = _day_idx(d.pedido.fecha_creacion)
-        if idx is None:
-            continue
-        wk = idx // 7
-        ventas_total_units[wk] += 1
-        if d.pedido.cliente_id and getattr(d.pedido.cliente, 'es_mayorista', False):
-            ventas_mayor_units[wk] += 1
-        else:
-            ventas_minor_units[wk] += 1
-
-    dolar = TipoCambio.dolar_actual()
-    modelo_insumo_cache: dict = {}
-    costos_qs = (
-        DetallePedido.objects
-        .filter(
-            pedido__fecha_creacion__gte=start_local,
-            pedido__fecha_creacion__lt=end_local,
-            is_deleted=False,
-        )
-        .select_related('pedido', 'unidad_fisica__modelo')
-        .prefetch_related('unidad_fisica__modelo__modelo_insumos__insumo')
-    )
-    for d in costos_qs.iterator(chunk_size=500):
-        idx = _day_idx(d.pedido.fecha_creacion)
-        if idx is None:
-            continue
-        wk = idx // 7
-        ins, cr, cf = triple_costos_detalle_reporte(d, dolar, modelo_insumo_cache)
-        costos_total[wk] += ins + cr + cf
-
-    ganancias_total = [
-        ventas_total_monto[i] - costos_total[i] for i in range(nweeks)
-    ]
-
-    cortes_qs = UnidadFisica.objects.filter(fecha_corte__gte=start_local, fecha_corte__lt=end_local).only('fecha_corte')
-    for u in cortes_qs.iterator():
-        idx = _day_idx(u.fecha_corte)
-        if idx is None:
-            continue
-        cortes_count[idx // 7] += 1
-
-    confecciones_qs = UnidadFisica.objects.filter(fecha_confeccion__gte=start_local, fecha_confeccion__lt=end_local).only('fecha_confeccion')
-    for u in confecciones_qs.iterator():
-        idx = _day_idx(u.fecha_confeccion)
-        if idx is None:
-            continue
-        confecciones_count[idx // 7] += 1
-
-    mov_week = defaultdict(set)
-    mov_qs = (
-        MovimientoEnvio.objects
-        .filter(
-            pedido__fecha_creacion__gte=start_local,
-            pedido__fecha_creacion__lt=end_local,
-            estado__in=['DEVOLUCION', 'CAMBIO', 'CAMBIO_ENVIAR', 'CAMBIO_EN_CAMINO', 'CAMBIO_ENTREGADO'],
-        )
-        .select_related('pedido')
-        .only('pedido__fecha_creacion', 'pedido_id', 'estado')
-    )
-    for m in mov_qs.iterator():
-        idx = _day_idx(m.pedido.fecha_creacion)
-        if idx is None:
-            continue
-        wk = idx // 7
-        estado = 'DEVOLUCION' if m.estado == 'DEVOLUCION' else 'CAMBIO'
-        mov_week[(wk, estado)].add(m.pedido_id)
-
-    for (wk, estado), pids in mov_week.items():
-        if estado == 'DEVOLUCION':
-            devoluciones_count[wk] = len(pids)
-        elif estado == 'CAMBIO':
-            cambios_count[wk] = len(pids)
-
-    def _aware_local(dt):
-        if not dt:
-            return None
-        if timezone.is_naive(dt):
-            return timezone.make_aware(dt, tz)
-        return dt.astimezone(tz)
-
-    detalle_activo_en_unidad = DetallePedido.objects.filter(
-        unidad_fisica_id=OuterRef('pk'),
-        is_deleted=False,
-    )
-    stock_rows = (
-        UnidadFisica.objects.filter(is_deleted=False, fecha_stock__isnull=False, fecha_stock__lt=end_local)
-        .filter(Q(fecha_vendido__isnull=True) | Q(fecha_vendido__gte=start_local))
-        .filter(deposito__isnull=True, pedido__isnull=True)
-        .annotate(_det_activo=Exists(detalle_activo_en_unidad))
-        .filter(_det_activo=False)
-        .values_list('fecha_stock', 'fecha_vendido')
-    )
-    # Sweep-line: O(n log n + m) instead of O(n*m)
-    events = []  # (timestamp, delta)
-    for fs, fv in stock_rows:
-        fs_l = _aware_local(fs)
-        if fs_l is None:
-            continue
-        events.append((fs_l, +1))
-        if fv:
-            fv_l = _aware_local(fv)
-            if fv_l is not None:
-                events.append((fv_l, -1))
-    events.sort(key=lambda x: x[0])
-
-    unidades_stock_local = _zeros_nw()
+    # Compute weekly stock (end of each week)
+    w_unidades_stock_local = [0 for _ in range(nweeks)]
     active = 0
     ei = 0
     for w in range(nweeks):
         last_day_idx = min((w + 1) * 7 - 1, ndays - 1)
         d0 = date(year, 1, 1) + timedelta(days=last_day_idx)
-        end_d = datetime(d0.year, d0.month, d0.day, 23, 59, 59, 999999, tzinfo=tz)
+        end_d = datetime(d0.year, d0.month, d0.day, 23, 59, 59, 999999, tzinfo=tz_stock)
         while ei < len(events) and events[ei][0] <= end_d:
             active += events[ei][1]
             ei += 1
-        unidades_stock_local[w] = active
+        w_unidades_stock_local[w] = active
 
-    series = {
-        'ventas_total_monto': [float(v) for v in ventas_total_monto],
-        'ventas_minor_monto': [float(v) for v in ventas_minor_monto],
-        'ventas_mayor_monto': [float(v) for v in ventas_mayor_monto],
-        'ventas_total_units': ventas_total_units,
-        'ventas_minor_units': ventas_minor_units,
-        'ventas_mayor_units': ventas_mayor_units,
-        'ganancias': [float(v) for v in ganancias_total],
-        'costes': [float(v) for v in costos_total],
-        'cortes': cortes_count,
-        'confecciones': confecciones_count,
-        'devoluciones': devoluciones_count,
-        'cambios': cambios_count,
-        'unidades_stock_local': unidades_stock_local,
+    annual_data = {
+        'labels': MONTH_NAMES[1:],
+        'labels_full': MONTH_NAMES_FULL[1:],
+        'series': {
+            'ventas_total_monto': [float(v) for v in m_ventas_total_monto],
+            'ventas_minor_monto': [float(v) for v in m_ventas_minor_monto],
+            'ventas_mayor_monto': [float(v) for v in m_ventas_mayor_monto],
+            'ventas_total_units': m_ventas_total_units,
+            'ventas_minor_units': m_ventas_minor_units,
+            'ventas_mayor_units': m_ventas_mayor_units,
+            'ganancias': [float(v) for v in m_ganancias_total],
+            'costes': [float(v) for v in m_costes_total_con_fijos],
+            'costes_variables': [float(v) for v in m_costos_total],
+            'costos_fijos': [float(v) for v in costos_fijos_total],
+            'cortes': m_cortes_count,
+            'confecciones': m_confecciones_count,
+            'devoluciones': m_devoluciones_count,
+            'cambios': m_cambios_count,
+            'unidades_stock_local': m_unidades_stock_local,
+        },
+        'totals': {
+            'ventas_total_monto': sum(m_ventas_total_monto),
+            'ventas_minor_monto': sum(m_ventas_minor_monto),
+            'ventas_mayor_monto': sum(m_ventas_mayor_monto),
+            'ventas_total_units': sum(m_ventas_total_units),
+            'ventas_minor_units': sum(m_ventas_minor_units),
+            'ventas_mayor_units': sum(m_ventas_mayor_units),
+            'ganancias': sum(m_ganancias_total),
+            'costes': sum(m_costes_total_con_fijos),
+            'costes_variables': sum(m_costos_total),
+            'costos_fijos': sum(costos_fijos_total),
+            'cortes': sum(m_cortes_count),
+            'confecciones': sum(m_confecciones_count),
+            'devoluciones': sum(m_devoluciones_count),
+            'cambios': sum(m_cambios_count),
+            'unidades_stock_local': m_unidades_stock_local[11],
+        },
     }
 
-    return {
+    weekly_chart_data = {
         'labels_short': labels_short,
         'labels_iso': labels_iso,
-        'series': series,
+        'series': {
+            'ventas_total_monto': [float(v) for v in w_ventas_total_monto],
+            'ventas_minor_monto': [float(v) for v in w_ventas_minor_monto],
+            'ventas_mayor_monto': [float(v) for v in w_ventas_mayor_monto],
+            'ventas_total_units': w_ventas_total_units,
+            'ventas_minor_units': w_ventas_minor_units,
+            'ventas_mayor_units': w_ventas_mayor_units,
+            'ganancias': [float(v) for v in w_ganancias_total],
+            'costes': [float(v) for v in w_costos_total],
+            'cortes': w_cortes_count,
+            'confecciones': w_confecciones_count,
+            'devoluciones': w_devoluciones_count,
+            'cambios': w_cambios_count,
+            'unidades_stock_local': w_unidades_stock_local,
+        },
         'nweeks': nweeks,
     }
+
+    return annual_data, weekly_chart_data
+
+
+def _annual_series(year):
+    """Backwards-compatible wrapper."""
+    annual_data, _ = _compute_dashboard_series(year)
+    return annual_data
+
+
+def _weekly_chart_series(year):
+    """Backwards-compatible wrapper."""
+    _, weekly_data = _compute_dashboard_series(year)
+    return weekly_data
 
 
 def _movimientos_por_mes(year, start_local, end_local):
@@ -565,10 +443,20 @@ def reports_dashboard(request):
     years_set.add(year)
     available_years = sorted(years_set, reverse=True)
 
-    annual = _annual_series(year)
-    weekly_chart = _weekly_chart_series(year)
+    annual, weekly_chart = _compute_dashboard_series(year)
 
-    # ─── Profit per model ───
+    # ─── Stock turnover (stock disponible local) ───
+    from produccion.models import q_stock_disponible_local
+    stock_modelo_ids = list(
+        UnidadFisica.objects.filter(q_stock_disponible_local())
+        .values_list('modelo_id', flat=True)
+    )
+    total_stock = len(stock_modelo_ids)
+    stock_conteo = Counter(stock_modelo_ids)
+    total_vendidas = UnidadFisica.objects.filter(estado_produccion='VENDIDO', es_arreglo=False).count()
+    stock_pks = set(stock_modelo_ids)
+
+    # ─── Profit per model (consultar únicamente modelos relevantes: con ventas o en stock) ───
     modelos = list(
         Modelo.objects.annotate(
             total_unidades=Count('unidades', filter=Q(unidades__is_deleted=False)),
@@ -611,7 +499,10 @@ def reports_dashboard(request):
                 ),
                 0, output_field=DecimalField(),
             ),
-        ).select_related('taller_corte', 'taller_confeccion').prefetch_related('modelo_insumos__insumo')
+        )
+        .filter(Q(unidades_vendidas__gt=0) | Q(pk__in=stock_pks))
+        .select_related('taller_corte', 'taller_confeccion')
+        .prefetch_related('modelo_insumos__insumo')
     )
     modelos_por_pk = {m.pk: m for m in modelos}
 
@@ -627,11 +518,13 @@ def reports_dashboard(request):
         return total
 
     # Calculate margin for each model (including insumos cost)
+    # Solo mostramos en la tabla de rentabilidad los modelos con ventas efectivas
     modelo_stats = []
 
     for m in modelos:
-        # Costo total: insumos + talleres (corte + confección)
-        costo_insumos_total = _costo_insumos(m) * m.unidades_vendidas if m.unidades_vendidas > 0 else Decimal('0')
+        if m.unidades_vendidas == 0:
+            continue
+        costo_insumos_total = _costo_insumos(m) * m.unidades_vendidas
         costo_total = costo_insumos_total + m.costo_talleres_vendidos
         ganancia = m.ingreso_total - costo_total
         margen = (ganancia / m.ingreso_total * 100) if m.ingreso_total else 0
@@ -702,22 +595,29 @@ def reports_dashboard(request):
     ], key=lambda x: x['mes'])
 
     # ─── Taller performance ───
-    taller_stats = Taller.objects.annotate(
-        total_cortes=Count('cortes', filter=Q(cortes__is_deleted=False)),
-        total_confecciones=Count('confecciones', filter=Q(confecciones__is_deleted=False)),
-        costo_cortes_total=Coalesce(Sum('cortes__costo_corte_real', filter=Q(cortes__is_deleted=False)), 0, output_field=DecimalField()),
-        costo_confecciones_total=Coalesce(Sum('confecciones__costo_confeccion_real', filter=Q(confecciones__is_deleted=False)), 0, output_field=DecimalField()),
-    )
+    talleres_list = list(Taller.objects.filter(is_deleted=False))
+    cortes_map = {
+        row['taller_corte_id']: row
+        for row in UnidadFisica.objects.filter(is_deleted=False, taller_corte__isnull=False)
+        .values('taller_corte_id')
+        .annotate(c=Count('id'), s=Coalesce(Sum('costo_corte_real'), 0, output_field=DecimalField()))
+    }
+    conf_map = {
+        row['taller_confeccion_id']: row
+        for row in UnidadFisica.objects.filter(is_deleted=False, taller_confeccion__isnull=False)
+        .values('taller_confeccion_id')
+        .annotate(c=Count('id'), s=Coalesce(Sum('costo_confeccion_real'), 0, output_field=DecimalField()))
+    }
+    taller_stats = []
+    for t in talleres_list:
+        c_info = cortes_map.get(t.pk, {})
+        cf_info = conf_map.get(t.pk, {})
+        t.total_cortes = c_info.get('c', 0)
+        t.costo_cortes_total = c_info.get('s', Decimal('0'))
+        t.total_confecciones = cf_info.get('c', 0)
+        t.costo_confecciones_total = cf_info.get('s', Decimal('0'))
+        taller_stats.append(t)
 
-    # ─── Stock turnover (stock disponible local) ───
-    from produccion.models import q_stock_disponible_local
-    stock_modelo_ids = list(
-        UnidadFisica.objects.filter(q_stock_disponible_local())
-        .values_list('modelo_id', flat=True)
-    )
-    total_stock = len(stock_modelo_ids)
-    stock_conteo = Counter(stock_modelo_ids)
-    total_vendidas = UnidadFisica.objects.filter(estado_produccion='VENDIDO', es_arreglo=False).count()
 
     # ─── Sales by canal ───
     canal_stats = CanalVenta.objects.annotate(

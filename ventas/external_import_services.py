@@ -111,6 +111,179 @@ def _build_woo_order_notes(order: dict) -> str:
     return '\n'.join(lines)
 
 
+def _normalize_talle(raw: str | None) -> str | None:
+    """Normaliza un string de talle para asegurar coincidencia con TALLES_STANDARD de Modelo."""
+    if not raw:
+        return None
+    val = str(raw).strip().upper().replace(" ", "")
+    # Mapeos de sinónimos habituales
+    synonyms = {
+        'EXTRACHICO': 'XS',
+        'EXTRA-CHICO': 'XS',
+        'CHICO': 'S',
+        'SMALL': 'S',
+        'MEDIANO': 'M',
+        'MEDIUM': 'M',
+        'GRANDE': 'L',
+        'LARGE': 'L',
+        'EXTRAGRANDE': 'XL',
+        'EXTRA-GRANDE': 'XL',
+        'EXTRALARGE': 'XL',
+        '2XL': 'XXL',
+        'XX-LARGE': 'XXL',
+        '3XL': 'XXXL',
+        'XXX-LARGE': 'XXXL',
+        'UNICO': 'UNI',
+        'ÚNICO': 'UNI',
+        'ONESIZE': 'UNI',
+    }
+    if val in synonyms:
+        return synonyms[val]
+    if val in Modelo.TALLES_STANDARD or val == 'UNI':
+        return val
+    return val
+
+
+def _extract_woo_item_talle_color(line: dict) -> tuple[str | None, str | None]:
+    """Extrae talle y color de los metadatos o nombre de la variación de un line item de WooCommerce."""
+    talle = None
+    color = None
+    for meta in line.get('meta_data') or []:
+        key = str(meta.get('key') or '').strip().lower()
+        val = str(meta.get('value') or '').strip()
+        if not val:
+            continue
+        if key in (
+            'talle', 'pa_talle', 'size', 'pa_size', 'tamano', 'talla',
+            'attribute_pa_talle', 'attribute_talle', 'attribute_pa_size', 'attribute_size'
+        ):
+            talle = _normalize_talle(val)
+        elif key in ('color', 'pa_color', 'attribute_pa_color', 'attribute_color'):
+            color = val
+
+    # Si no vino en meta_data, intentar extraer del nombre del producto / variación (ej: "Rockbell - XS" o "Modelo - Negro - M")
+    name = str(line.get('name') or '').strip()
+    if not talle and ' - ' in name:
+        parts = [p.strip() for p in name.split(' - ') if p.strip()]
+        for part in reversed(parts):
+            norm = _normalize_talle(part)
+            if norm and (norm in Modelo.TALLES_STANDARD or norm == 'UNI'):
+                talle = norm
+                break
+
+    return talle, color
+
+
+def _extract_ml_item_talle_color(it: dict) -> tuple[str | None, str | None]:
+    """Extrae talle y color de los atributos de variación de un item de Mercado Libre."""
+    talle = None
+    color = None
+    for attr in it.get('variation_attributes') or []:
+        attr_id = str(attr.get('id') or '').upper()
+        attr_name = str(attr.get('name') or '').lower()
+        val = str(attr.get('value_name') or '').strip()
+        if not val:
+            continue
+        if attr_id == 'SIZE' or 'talle' in attr_name or 'tama' in attr_name or 'size' in attr_name:
+            talle = _normalize_talle(val)
+        elif attr_id == 'COLOR' or 'color' in attr_name:
+            color = val
+
+    # Si no vino en variation_attributes, intentar extraer del título
+    if not talle:
+        title = str(it.get('title') or '').strip()
+        if ' - ' in title:
+            parts = [p.strip() for p in title.split(' - ') if p.strip()]
+            for part in reversed(parts):
+                norm = _normalize_talle(part)
+                if norm and (norm in Modelo.TALLES_STANDARD or norm == 'UNI'):
+                    talle = norm
+                    break
+    return talle, color
+
+
+def _match_modelo_mercadolibre(
+    item_id: str,
+    variation_id: str | None = None,
+    title: str = '',
+    talle: str | None = None,
+    color: str | None = None,
+) -> int | None:
+    """Resuelve el modelo_pk óptimo para un item de Mercado Libre.
+    
+    1. Si existe vínculo exacto por ml_item_id y ml_variation_id, usa ese.
+    2. Si sólo hay vínculo por ml_item_id (a nivel publicación):
+       - Si el item no especifica talle o el modelo vinculado coincide en talle, usa ese modelo.
+       - Si el item ML viene con un talle diferente (ej: pedido talle XXL pero la publicación está vinculada al modelo base XXS),
+         busca un Modelo hermano (mismo nombre) con el talle (y opcionalmente color) solicitado.
+    3. Si no hay vínculo en ModeloMercadoLibre, intenta buscar por nombre de Modelo contenido en el título de la publicación.
+    """
+    # 1. Búsqueda por variation_id específico
+    if variation_id:
+        link_var = ModeloMercadoLibre.objects.filter(
+            ml_item_id=item_id, ml_variation_id=str(variation_id)
+        ).select_related('modelo').first()
+        if link_var:
+            return link_var.modelo_id
+
+    # 2. Búsqueda por item_id (vínculo general de la publicación)
+    link = ModeloMercadoLibre.objects.filter(
+        ml_item_id=item_id, ml_variation_id__isnull=True
+    ).select_related('modelo').first()
+    if not link:
+        link = ModeloMercadoLibre.objects.filter(
+            ml_item_id=item_id
+        ).select_related('modelo').first()
+
+    if link and link.modelo:
+        # Si coincide el talle o no se indicó talle específico, usar el modelo vinculado
+        if not talle or link.modelo.talle == talle:
+            return link.modelo_id
+        
+        # El pedido trae un talle específico distinto al modelo vinculado
+        qs = Modelo.objects.filter(is_deleted=False, nombre__iexact=link.modelo.nombre, talle=talle)
+        if color:
+            m_color = qs.filter(color__iexact=color).first()
+            if m_color:
+                return m_color.id
+        m_talle = qs.first()
+        if m_talle:
+            return m_talle.id
+        return link.modelo_id
+
+    # 3. Fallback: buscar por coincidencia de nombre en el título de ML
+    if title:
+        title_clean = title.strip()
+        candidate_names = (
+            Modelo.objects.filter(is_deleted=False)
+            .values_list('nombre', flat=True)
+            .distinct()
+        )
+        # Ordenar de más largo a más corto para evitar falsos positivos
+        sorted_names = sorted(candidate_names, key=len, reverse=True)
+        for nombre in sorted_names:
+            # Buscar nombre como palabra completa en el título
+            pattern = rf'\b{re.escape(nombre)}\b'
+            if re.search(pattern, title_clean, re.IGNORECASE):
+                qs = Modelo.objects.filter(is_deleted=False, nombre__iexact=nombre)
+                if talle:
+                    qs_talle = qs.filter(talle=talle)
+                    if color:
+                        m_c = qs_talle.filter(color__iexact=color).first()
+                        if m_c:
+                            return m_c.id
+                    m_t = qs_talle.first()
+                    if m_t:
+                        return m_t.id
+                m_gen = qs.first()
+                if m_gen:
+                    return m_gen.id
+                break
+
+    return None
+
+
+
 def woo_order_to_prefill(order: dict) -> dict:
     """Serializa un pedido Woo (JSON API) para venta rápida (session / JSON).
 
@@ -161,15 +334,30 @@ def woo_order_to_prefill(order: dict) -> dict:
             precio_unit = _decimal(line.get('price'))
         product_id = line.get('product_id')
         variation_id = line.get('variation_id')
+        talle, color = _extract_woo_item_talle_color(line)
         modelo_pk = None
+
         if sku:
             m = Modelo.objects.filter(is_deleted=False, woocommerce_sku=sku).first()
             if m:
                 modelo_pk = m.pk
+
         if modelo_pk is None and product_id:
-            m = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id)).first()
-            if m:
-                modelo_pk = m.pk
+            qs = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id))
+            if talle:
+                m_talle = qs.filter(talle__iexact=talle)
+                if color:
+                    m_color = m_talle.filter(color__iexact=color).first()
+                    if m_color:
+                        m_talle = [m_color]
+                m_match = m_talle.first() if hasattr(m_talle, 'first') else (m_talle[0] if m_talle else None)
+                if m_match:
+                    modelo_pk = m_match.pk
+            if modelo_pk is None:
+                m = qs.first()
+                if m:
+                    modelo_pk = m.pk
+
         items_raw.append({
             'sku': sku,
             'qty': qty,
@@ -275,12 +463,22 @@ def import_woocommerce_order(
         except Exception:
             precio_unit = _decimal(line.get('price'))
         product_id = line.get('product_id')
+        talle, color = _extract_woo_item_talle_color(line)
 
         modelo = None
         if sku:
             modelo = Modelo.objects.filter(is_deleted=False, woocommerce_sku=sku).first()
         if modelo is None and product_id:
-            modelo = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id)).first()
+            qs = Modelo.objects.filter(is_deleted=False, woocommerce_product_id=int(product_id))
+            if talle:
+                m_talle = qs.filter(talle__iexact=talle)
+                if color:
+                    m_color = m_talle.filter(color__iexact=color).first()
+                    if m_color:
+                        m_talle = [m_color]
+                modelo = m_talle.first() if hasattr(m_talle, 'first') else (m_talle[0] if m_talle else None)
+            if modelo is None:
+                modelo = qs.first()
         if modelo is None:
             warnings.append(f'Sin modelo local para SKU={sku or "—"} product_id={product_id} (línea omitida).')
             continue
@@ -483,24 +681,37 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
         requiere_envio = False
         telefono_envio = ''
 
-    items_out = []
+    items_raw = []
+    matched_pks = []
     notes_parts = [f'Prefill Mercado Libre pedido {oid}']
     for row in order.get('order_items') or []:
         it = row.get('item') or {}
         item_id = str(it.get('id', '') or '')
+        var_id = it.get('variation_id')
         qty = int(row.get('quantity') or 1)
         unit = _decimal(row.get('unit_price'))
-        link = ModeloMercadoLibre.objects.filter(ml_item_id=item_id).select_related('modelo').first()
-        modelo_pk = link.modelo_id if link else None
-        items_out.append({
+        title = it.get('title') or 'Item ML'
+        talle, color = _extract_ml_item_talle_color(it)
+        
+        modelo_pk = _match_modelo_mercadolibre(
+            item_id=item_id,
+            variation_id=str(var_id) if var_id else None,
+            title=title,
+            talle=talle,
+            color=color,
+        )
+        
+        items_raw.append({
             'modelo_pk': modelo_pk,
             'ml_item_id': item_id,
-            'cantidad': qty,
-            'precio': str(unit.quantize(Decimal('0.01'))),
+            'variation_id': var_id,
+            'qty': qty,
+            'unit_price': unit,
         })
+        if modelo_pk:
+            matched_pks.append(modelo_pk)
         
         # Obtener título y atributos de variación (como talle/color) para las notas
-        title = it.get('title') or 'Item ML'
         var_info = ""
         var_attrs = it.get('variation_attributes') or []
         if var_attrs:
@@ -508,6 +719,41 @@ def mercadolibre_order_to_prefill(order: dict) -> dict:
             if attrs_str:
                 var_info = f" ({attrs_str})"
         notes_parts.append(f"- {title}{var_info} x{qty}")
+
+    # ── Batch: obtener datos de modelos matcheados ──
+    modelos_bulk = {}
+    if matched_pks:
+        modelos_bulk = Modelo.objects.in_bulk(matched_pks)
+
+    # ── Batch: stock disponible para modelos matcheados ──
+    stock_disponible = {}
+    if matched_pks:
+        stock_disponible = dict(
+            UnidadFisica.objects.filter(q_stock_disponible_local())
+            .filter(modelo_id__in=matched_pks)
+            .values('modelo_id')
+            .annotate(cnt=Count('id'))
+            .values_list('modelo_id', 'cnt')
+        )
+
+    # ── Armar items finales con datos enriquecidos ──
+    items_out = []
+    for raw in items_raw:
+        mpk = raw['modelo_pk']
+        modelo_data = modelos_bulk.get(mpk) if mpk else None
+        stock_cnt = stock_disponible.get(mpk, 0) if mpk else 0
+        items_out.append({
+            'modelo_pk': mpk,
+            'ml_item_id': raw['ml_item_id'],
+            'variation_id': raw['variation_id'],
+            'cantidad': raw['qty'],
+            'precio': str(raw['unit_price'].quantize(Decimal('0.01'))),
+            'modelo_nombre': modelo_data.nombre if modelo_data else None,
+            'modelo_talle': modelo_data.talle if modelo_data else None,
+            'modelo_color': modelo_data.color if modelo_data else None,
+            'modelo_genero': modelo_data.genero if modelo_data else None,
+            'stock_disponible': stock_cnt,
+        })
 
     # ── Parse Billing Address for Notes ──
     billing_street = ''
@@ -590,10 +836,20 @@ def import_mercadolibre_order(
     for row in order.get('order_items') or []:
         it = row.get('item') or {}
         item_id = str(it.get('id', '') or '')
+        var_id = it.get('variation_id')
         qty = int(row.get('quantity') or 1)
         unit = _decimal(row.get('unit_price'))
-        link = ModeloMercadoLibre.objects.filter(ml_item_id=item_id).select_related('modelo').first()
-        if not link:
+        title = it.get('title') or 'Item ML'
+        talle, color = _extract_ml_item_talle_color(it)
+        
+        modelo_pk = _match_modelo_mercadolibre(
+            item_id=item_id,
+            variation_id=str(var_id) if var_id else None,
+            title=title,
+            talle=talle,
+            color=color,
+        )
+        if not modelo_pk:
             msg = f'Sin vínculo ModeloMercadoLibre para item_id={item_id}'
             if allow_partial:
                 warnings.append(msg)
@@ -615,7 +871,7 @@ def import_mercadolibre_order(
             else:
                 raise ValueError(msg)
         items_data.append({
-            'modelo_pk': link.modelo_id,
+            'modelo_pk': modelo_pk,
             'precio': unit,
             'cantidad': qty,
         })

@@ -133,6 +133,8 @@ body {
 .snap-badge.action-cambiar { background: rgba(245,158,11,0.15); color: var(--orange); }
 .snap-badge.action-delete_modelo { background: rgba(136,136,136,0.15); color: var(--muted); }
 .snap-badge.action-update_notas { background: rgba(59,130,246,0.15); color: var(--blue); }
+.snap-badge.action-marcar_franqueado { background: rgba(168,85,247,0.15); color: #c084fc; }
+.snap-badge.action-cancelar_franqueado { background: rgba(148,163,184,0.15); color: #94a3b8; }
 .snap-badge.action-pre_rollback { background: rgba(139,92,246,0.15); color: var(--purple); }
 .snap-badge.action-rollback_to_snapshot,
 .snap-badge.action-rollback { background: rgba(139,92,246,0.15); color: var(--purple); }
@@ -540,6 +542,8 @@ body {
                 cambiar: '↔️ CAMBIO',
                 delete_modelo: '🗑️ ELIMINACIÓN',
                 update_notas: '📝 NOTAS',
+                marcar_franqueado: '💜 FRANQUEADO',
+                cancelar_franqueado: '↺ FRANQUEO CANCELADO',
                 pre_rollback: '📸 PRE-ROLLBACK',
                 rollback: '⏪ ROLLBACK',
                 rollback_to_snapshot: '⏪ ROLLBACK',

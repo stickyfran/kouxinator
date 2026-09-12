@@ -28,7 +28,7 @@ class UserCreateForm(forms.ModelForm):
         required=False,
         label='Avatar',
         help_text='Mín. 100×100 px. Podrás ajustar y recortar la imagen antes de guardar.',
-        widget=forms.FileInput(attrs={'accept': 'image/*', 'class': 'w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm'}),
+        widget=forms.FileInput(attrs={'accept': 'image/*', 'class': 'w-full app-input text-sm'}),
     )
 
     class Meta:

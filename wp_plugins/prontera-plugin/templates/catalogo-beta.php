@@ -70,6 +70,7 @@ $auto_int    = intval($cb_opts['catalogo_beta_auto_gallery_interval'] ?? 5);
 $horiz_swipe = !empty($cb_opts['catalogo_beta_enable_horizontal_swipe']);
 $edge_arrows       = !empty($cb_opts['catalogo_beta_show_edge_arrows']);
 $edge_autocollapse = !empty($cb_opts['catalogo_beta_edge_arrows_autocollapse']);
+$dt_contained      = !empty($cb_opts['catalogo_beta_desktop_contained']);
 $intro_wiggle      = !empty($cb_opts['catalogo_beta_intro_wiggle']);
 
 $anim_dur          = floatval($cb_opts['catalogo_beta_anim_duration'] ?? 0.45);
@@ -235,12 +236,13 @@ $contact_btn_pos       = $cb_opts['catalogo_beta_contact_btn_position']  ?? 'rig
 $contact_float_text    = $cb_opts['catalogo_beta_contact_float_text']     ?? 'WhatsApp & Local';
 $contact_fold_delay   = floatval($cb_opts['catalogo_beta_contact_fold_delay'] ?? 3.5);
 $contact_fold_opacity = floatval(($cb_opts['catalogo_beta_contact_fold_opacity'] ?? 35) / 100);
-$contact_float_bottom_mb = intval($cb_opts['catalogo_beta_contact_float_bottom_mb'] ?? 86);
+$contact_float_bottom_mb = intval($cb_opts['catalogo_beta_contact_float_bottom_mb'] ?? 20);
 $status_badge_style     = $cb_opts['catalogo_beta_status_badge_style']     ?? 'pill';
 $status_open_text       = $cb_opts['catalogo_beta_status_open_text']        ?? '🟢 Abierto ahora';
 $status_closed_text     = $cb_opts['catalogo_beta_status_closed_text']      ?? '🔴 Cerrado ahora';
 $contact_float_style    = $cb_opts['catalogo_beta_contact_float_style']     ?? 'pill';
 $contact_btn_anim       = $cb_opts['catalogo_beta_contact_btn_animation']  ?? 'pulse';
+$contact_drawer_effect  = $cb_opts['catalogo_beta_contact_drawer_effect']   ?? 'expand';
 $wa_chips               = $cb_opts['catalogo_beta_whatsapp_chips']          ?? [
     ['label' => '🛍️ Consultar Stock', 'msg' => '¡Hola! Quisiera consultar disponibilidad de un producto.'],
     ['label' => '📐 Ayuda de Talle', 'msg' => '¡Hola! Necesito ayuda para elegir mi talle/medidas.'],
@@ -596,6 +598,16 @@ while (ob_get_level() > 0) {
         'meta_pixel_id' => $ka_pixel,
         'clarity_id'    => $ka_clarity,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+
+    <?php
+    $spa_opts_sc = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
+    $sc_coords_fem  = !empty($spa_opts_sc['size_chart_coords_fem'])  ? $spa_opts_sc['size_chart_coords_fem']  : (class_exists('Prontera_Plugin') ? Prontera_Plugin::default_size_chart_coords_fem() : []);
+    $sc_coords_masc = !empty($spa_opts_sc['size_chart_coords_masc']) ? $spa_opts_sc['size_chart_coords_masc'] : (class_exists('Prontera_Plugin') ? Prontera_Plugin::default_size_chart_coords_masc() : []);
+    ?>
+    window.KOUX_SIZE_CHART_CONFIG = {
+        coords_fem: <?php echo json_encode($sc_coords_fem, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>,
+        coords_masc: <?php echo json_encode($sc_coords_masc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+    };
     </script>
 
     <style>
@@ -1787,12 +1799,42 @@ while (ob_get_level() > 0) {
         z-index: 100011;
         display: flex;
         flex-direction: column;
-        transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         color: #e0e0e0;
         overflow: hidden;
     }
-    .cb-contact-drawer.open {
+    /* Variante tradicional: surge del inferior */
+    .cb-contact-drawer.cb-drawer-anim--bottom.open {
         transform: translate(-50%, 0);
+    }
+    /* Variante expansiva: surge, expande y contrae dinámicamente como si el botón ocupara la ventana */
+    .cb-contact-drawer.cb-drawer-anim--expand {
+        bottom: 24px;
+        transform-origin: var(--cb-drawer-origin, bottom right);
+        transform: translate(-50%, 0) scale(0.06);
+        opacity: 0;
+        pointer-events: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 40px;
+        transition: transform 0.44s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.28s ease, border-radius 0.44s cubic-bezier(0.19, 1, 0.22, 1);
+        will-change: transform, opacity, border-radius;
+    }
+    .cb-contact-drawer.cb-drawer-anim--expand.pos-left {
+        transform-origin: var(--cb-drawer-origin, bottom left);
+    }
+    .cb-contact-drawer.cb-drawer-anim--expand.open {
+        transform: translate(-50%, 0) scale(1);
+        opacity: 1;
+        pointer-events: auto;
+        border-radius: 24px;
+    }
+    /* El botón flotante se desvanece suavemente cuando el drawer expandido está abierto */
+    .cb-contact-drawer.cb-drawer-anim--expand.open ~ #cb-contact-float-btn,
+    body.cb-contact-open #cb-contact-float-btn {
+        opacity: 0 !important;
+        transform: scale(0.85) !important;
+        pointer-events: none !important;
+        transition: opacity 0.25s ease, transform 0.25s ease !important;
     }
 
     .cb-contact-drag-handle {
@@ -1930,14 +1972,70 @@ while (ob_get_level() > 0) {
     @media (max-width: 720px) {
         .cb-contact-grid {
             grid-template-columns: 1fr;
+            gap: 10px;
         }
         .cb-contact-drawer {
             max-height: 92vh;
             max-height: 92dvh;
-            border-radius: 20px 20px 0 0;
+            border-radius: 18px 18px 0 0;
+        }
+        .cb-contact-drawer.cb-drawer-anim--expand {
+            bottom: max(6px, env(safe-area-inset-bottom, 6px));
+            width: calc(100% - 12px);
+            border-radius: 18px;
+        }
+        .cb-contact-header {
+            padding: 8px 14px 10px;
+        }
+        .cb-contact-title {
+            font-size: 14px;
+        }
+        .cb-contact-status-badge {
+            font-size: 10px;
+            padding: 2px 7px;
         }
         .cb-contact-body {
-            padding: 16px 16px 28px;
+            padding: 10px 12px max(14px, env(safe-area-inset-bottom, 10px));
+            gap: 10px;
+        }
+        .cb-contact-card {
+            padding: 10px 12px !important;
+            gap: 8px !important;
+            border-radius: 12px !important;
+        }
+        .cb-contact-card-title {
+            font-size: 12.5px !important;
+            margin-bottom: 2px !important;
+        }
+        .cb-wa-preset-chips {
+            gap: 5px !important;
+        }
+        .cb-wa-chip {
+            font-size: 10px !important;
+            padding: 4px 8px !important;
+        }
+        .cb-wa-input-wrapper {
+            margin-top: 6px !important;
+        }
+        .cb-wa-send-btn {
+            padding: 9px 14px !important;
+            font-size: 11.5px !important;
+            border-radius: 10px !important;
+        }
+        .cb-store-photo-frame {
+            height: 75px !important;
+        }
+        .cb-store-info-list {
+            gap: 4px !important;
+            font-size: 10.5px !important;
+        }
+        .cb-store-actions {
+            margin-top: 2px !important;
+            gap: 6px !important;
+        }
+        .cb-store-btn {
+            padding: 6px 8px !important;
+            font-size: 10px !important;
         }
     }
 
@@ -2284,8 +2382,8 @@ while (ob_get_level() > 0) {
 
     @media (max-width: 767px) {
         .cb-contact-float-btn {
-            bottom: max(<?php echo $contact_float_bottom_mb; ?>px, calc(env(safe-area-inset-bottom, 20px) + <?php echo max(0, $contact_float_bottom_mb - 10); ?>px));
-            right: 16px;
+            bottom: max(<?php echo min($contact_float_bottom_mb, 20); ?>px, calc(env(safe-area-inset-bottom, 14px) + 6px));
+            right: 14px;
             padding: 6px 14px 6px 8px;
             font-size: 11px;
         }
@@ -2397,6 +2495,9 @@ while (ob_get_level() > 0) {
         background: #0a0a0a;
         color: #fff;
         z-index: 99950;
+        padding-top: var(--cb-header-h, 52px);
+        scroll-padding-top: var(--cb-header-h, 52px);
+        box-sizing: border-box;
         transform: translateX(100%);
         transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         display: flex;
@@ -2413,6 +2514,13 @@ while (ob_get_level() > 0) {
     .cb-product-view-drawer::-webkit-scrollbar { display: none; }
     .cb-product-view-drawer.open {
         transform: translateX(0);
+    }
+    /* Ocultar el botón flotante general del catálogo cuando el modal de single product está abierto en móvil */
+    @media (max-width: 767px) {
+        .cb-product-view-drawer.open ~ #cb-contact-float-btn,
+        body.cb-product-modal-open #cb-contact-float-btn {
+            display: none !important;
+        }
     }
 
     /* ─── Image Zoom Overlay ────────────────────────────────────────────── */
@@ -2472,14 +2580,14 @@ while (ob_get_level() > 0) {
     /* Close Button Floating Fixed */
     .cb-product-close-btn {
         position: fixed;
-        top: 16px;
-        left: 16px;
-        z-index: 99990;
-        background: rgba(20, 20, 20, 0.75);
+        top: calc(var(--cb-header-h, 52px) + 12px);
+        left: 14px;
+        z-index: 100010;
+        background: rgba(20, 20, 20, 0.85);
         border: 1px solid rgba(255, 255, 255, 0.2);
         color: #fff;
-        width: 40px;
-        height: 40px;
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
         display: flex;
         align-items: center;
@@ -2511,33 +2619,39 @@ while (ob_get_level() > 0) {
         .cb-pv-snap-anchor {
             scroll-snap-align: start;
             scroll-snap-stop: always;
-            height: 100vh;
-            height: 100dvh;
+            height: calc(100vh - var(--cb-header-h, 52px));
+            height: calc(100dvh - var(--cb-header-h, 52px));
             width: 100%;
             box-sizing: border-box;
         }
         .cb-pv-m-stage3-anchor {
-            padding: 30px 16px 80px 16px;
+            padding: 8px 10px;
             position: relative;
             z-index: 10;
             background: #0a0a0a;
-            min-height: 100vh;
-            height: auto;
+            height: calc(100vh - var(--cb-header-h, 52px));
+            height: calc(100dvh - var(--cb-header-h, 52px));
+            max-height: calc(100dvh - var(--cb-header-h, 52px));
+            box-sizing: border-box;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
 
         /* Fixed UI overlay holding the SAME morphing elements */
         .cb-pv-m-sticky-ui {
             position: fixed;
-            top: 0;
+            top: var(--cb-header-h, 52px);
             left: 0;
             right: 0;
-            height: 100vh;
-            height: 100dvh;
+            height: calc(100vh - var(--cb-header-h, 52px));
+            height: calc(100dvh - var(--cb-header-h, 52px));
             width: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 16px 14px 20px 14px;
+            padding: 10px 14px 16px 14px;
             box-sizing: border-box;
             pointer-events: none;
             transition: opacity 0.4s ease, transform 0.4s ease;
@@ -2614,16 +2728,74 @@ while (ob_get_level() > 0) {
         .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-thumbs-container {
             height: 54px;
             display: flex;
+            align-items: center;
+            justify-content: space-between;
             gap: 8px;
-            overflow-x: auto;
             flex-shrink: 0;
             padding: 2px 0;
             width: 100%;
+        }
+        .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-thumbs-list {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            scrollbar-width: none;
+        }
+        .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-thumbs-list::-webkit-scrollbar {
+            display: none;
         }
         .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-thumbs-container .cb-pv-thumb-item {
             width: 68px;
             height: 50px;
             flex-shrink: 0;
+        }
+        .cb-pv-m-contact-action {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 12px 7px 8px;
+            background: linear-gradient(135deg, rgba(20, 26, 22, 0.94) 0%, rgba(28, 38, 30, 0.96) 100%);
+            border: 1px solid rgba(37, 211, 102, 0.4);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 10px rgba(37, 211, 102, 0.2);
+            border-radius: 24px;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            height: 44px;
+            margin-left: auto;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .cb-pv-m-contact-action:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6), 0 0 16px rgba(37, 211, 102, 0.4);
+            border-color: #25D366;
+        }
+        .cb-pv-m-contact-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            flex-shrink: 0;
+            box-shadow: 0 0 8px rgba(37, 211, 102, 0.4);
+        }
+        .cb-pv-m-contact-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            color: #ffffff;
+            line-height: 1.1;
         }
         .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-m-interaction-panel {
             opacity: 1;
@@ -2633,13 +2805,13 @@ while (ob_get_level() > 0) {
             overflow: visible;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 8px;
             margin: 0;
             padding: 0;
             flex-shrink: 0;
         }
         .cb-pv-m-sticky-ui.is-stage-1 .cb-pv-hero-summary-bar {
-            margin-top: 10px;
+            margin-top: 8px;
             flex-shrink: 0;
         }
 
@@ -2755,14 +2927,258 @@ while (ob_get_level() > 0) {
 
         /* Stage 2: Desktop 2nd Scroll Description */
         .cb-pv-stage-2 {
-            padding: 40px 80px;
+            padding: clamp(16px, 3vh, 36px) clamp(20px, 4vw, 60px);
             overflow-y: auto;
-            justify-content: flex-start;
+            justify-content: center;
+            align-items: center;
+            background: #0a0a0a;
+            box-sizing: border-box;
         }
         .cb-pv-dt-stage2-wrap {
-            max-width: 1100px;
+            max-width: 1200px;
             margin: 0 auto;
             width: 100%;
+            height: 100%;
+            max-height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .cb-pv-second-scroll {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+    }
+
+    /* ─── Generic Product Quality Showcase (Blur-In Animation) ─────── */
+    .cb-pv-features-container {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(10px, 2vh, 20px);
+        box-sizing: border-box;
+        justify-content: center;
+    }
+    .cb-pv-features-header {
+        text-align: center;
+        margin-bottom: 2px;
+    }
+    .cb-pv-features-badge {
+        display: inline-block;
+        font-size: clamp(9px, 1vw, 11px);
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: var(--cb-accent, #c9a84c);
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        background: rgba(201, 168, 76, 0.12);
+        border: 1px solid rgba(201, 168, 76, 0.35);
+        padding: 3px 10px;
+        border-radius: 20px;
+    }
+    .cb-pv-features-title {
+        font-size: clamp(16px, 2.2vw, 26px);
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -0.01em;
+        margin: 0;
+        line-height: 1.2;
+    }
+    .cb-pv-features-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: clamp(8px, 1.4vw, 16px);
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .cb-pv-feature-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: clamp(8px, 1.5vh, 16px) clamp(10px, 1.2vw, 16px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+        position: relative;
+        overflow: hidden;
+        animation: cbFeatureBlurIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .cb-pv-feature-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(201, 168, 76, 0.45);
+        background: rgba(255, 255, 255, 0.05);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 16px rgba(201, 168, 76, 0.15);
+    }
+    .cb-pv-feature-icon-wrap {
+        width: clamp(38px, 4.5vh, 52px);
+        height: clamp(38px, 4.5vh, 52px);
+        border-radius: 50%;
+        background: rgba(201, 168, 76, 0.08);
+        border: 1px solid rgba(201, 168, 76, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: transform 0.3s ease, background 0.3s ease;
+    }
+    .cb-pv-feature-card:hover .cb-pv-feature-icon-wrap {
+        transform: scale(1.08);
+        background: rgba(201, 168, 76, 0.18);
+        border-color: var(--cb-accent, #c9a84c);
+    }
+    .cb-pv-feature-icon-img {
+        width: clamp(22px, 2.6vh, 30px);
+        height: clamp(22px, 2.6vh, 30px);
+        object-fit: contain;
+        filter: brightness(0) invert(1);
+    }
+    .cb-pv-feature-name {
+        font-size: clamp(11.5px, 1.1vw, 14px);
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.2;
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .cb-pv-feature-desc {
+        font-size: clamp(10px, 0.95vw, 12px);
+        color: rgba(255, 255, 255, 0.65);
+        line-height: 1.35;
+        margin: 0;
+    }
+
+    @keyframes cbFeatureBlurIn {
+        0% {
+            opacity: 0;
+            filter: blur(14px);
+            transform: translateY(24px) scale(0.96);
+        }
+        100% {
+            opacity: 1;
+            filter: blur(0px);
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    /* Blur In delays per card for stagger effect */
+    .cb-pv-feature-card:nth-child(1) { animation-delay: 0.05s; }
+    .cb-pv-feature-card:nth-child(2) { animation-delay: 0.10s; }
+    .cb-pv-feature-card:nth-child(3) { animation-delay: 0.15s; }
+    .cb-pv-feature-card:nth-child(4) { animation-delay: 0.20s; }
+    .cb-pv-feature-card:nth-child(5) { animation-delay: 0.25s; }
+    .cb-pv-feature-card:nth-child(6) { animation-delay: 0.30s; }
+    .cb-pv-feature-card:nth-child(7) { animation-delay: 0.35s; }
+    .cb-pv-feature-card:nth-child(8) { animation-delay: 0.40s; }
+    .cb-pv-feature-card:nth-child(9) { animation-delay: 0.45s; }
+
+    @media (max-width: 900px) and (min-width: 768px) {
+        .cb-pv-features-grid {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .cb-pv-feature-card {
+            padding: 8px 6px;
+            gap: 4px;
+        }
+        .cb-pv-feature-icon-wrap {
+            width: 36px;
+            height: 36px;
+        }
+        .cb-pv-feature-icon-img {
+            width: 20px;
+            height: 20px;
+        }
+        .cb-pv-feature-name {
+            font-size: 11px;
+        }
+        .cb-pv-feature-desc {
+            font-size: 9.5px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .cb-pv-m-stage3-wrap {
+            padding-bottom: 0;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .cb-pv-second-scroll-mobile {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .cb-pv-features-container {
+            gap: 6px;
+            height: 100%;
+            justify-content: space-between;
+        }
+        .cb-pv-features-header {
+            margin-bottom: 2px;
+            flex-shrink: 0;
+        }
+        .cb-pv-features-badge {
+            font-size: 8.5px;
+            padding: 2px 8px;
+            margin-bottom: 2px;
+            letter-spacing: 1px;
+        }
+        .cb-pv-features-title {
+            font-size: 13.5px;
+            line-height: 1.15;
+        }
+        .cb-pv-features-grid {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            flex-grow: 1;
+            align-content: stretch;
+        }
+        .cb-pv-feature-card {
+            flex-direction: column;
+            text-align: center;
+            padding: 5px 3px;
+            gap: 3px;
+            border-radius: 8px;
+            align-items: center;
+            justify-content: center;
+            box-shadow: none;
+            background: rgba(255, 255, 255, 0.035);
+        }
+        .cb-pv-feature-icon-wrap {
+            width: 28px;
+            height: 28px;
+        }
+        .cb-pv-feature-icon-img {
+            width: 16px;
+            height: 16px;
+        }
+        .cb-pv-feature-name {
+            font-size: 9px;
+            line-height: 1.15;
+            letter-spacing: 0;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .cb-pv-feature-desc {
+            font-size: 7.5px;
+            line-height: 1.15;
+            opacity: 0.75;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
     }
 
@@ -2807,7 +3223,7 @@ while (ob_get_level() > 0) {
         position: relative;
         border-radius: 12px;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.02);
+        background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.15) 100%);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2819,6 +3235,20 @@ while (ob_get_level() > 0) {
         height: auto;
         object-fit: contain;
         display: block;
+        transition: opacity 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+                    filter 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+                    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .cb-pv-gallery-main img.cb-pv-main-img-el:not(.is-loaded) {
+        filter: blur(14px);
+        opacity: 0.35;
+        transform: scale(1.03) translateZ(0);
+        will-change: filter, opacity, transform;
+    }
+    .cb-pv-gallery-main img.cb-pv-main-img-el.is-loaded {
+        filter: blur(0px);
+        opacity: 1;
+        transform: scale(1) translateZ(0);
     }
     .cb-pv-thumbs {
         display: flex;
@@ -2939,17 +3369,62 @@ while (ob_get_level() > 0) {
     }
 
     @media (max-width: 767px) {
-        .cb-pv-size-label {
-            justify-content: flex-start;
-            margin-bottom: 10px;
+        .cb-pv-size-section {
+            margin-top: 4px;
         }
-        .cb-pv-size-label .cb-pv-select-text {
+        .cb-pv-size-label {
             display: none !important;
         }
-        .cb-pv-size-guide-btn {
-            padding: 6px 16px;
-            font-size: 11.5px;
-            letter-spacing: 0.6px;
+        .cb-pv-size-pills {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+            gap: 6px !important;
+            width: 100%;
+            scrollbar-width: none;
+            padding-bottom: 2px;
+        }
+        .cb-pv-size-pills::-webkit-scrollbar {
+            display: none;
+        }
+        .cb-pv-size-pill {
+            flex: 1 1 0px !important;
+            min-width: 0 !important;
+            padding: 8px 4px !important;
+            font-size: 13px !important;
+            border-radius: 10px !important;
+            white-space: nowrap;
+        }
+
+        /* Mobile CTA box: 1/4 Guia de talles + 3/4 Añadir al carrito */
+        .cb-pv-m-interaction-panel .cb-pv-cta-box {
+            display: flex !important;
+            gap: 8px !important;
+            width: 100% !important;
+            align-items: stretch !important;
+        }
+        .cb-pv-m-interaction-panel .cb-pv-cta-box .cb-pv-size-guide-btn {
+            flex: 1 1 25% !important;
+            max-width: 28% !important;
+            min-width: 0 !important;
+            padding: 0 6px !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            line-height: 1.1 !important;
+            text-align: center !important;
+            border-radius: 10px !important;
+            background: rgba(201, 168, 76, 0.15) !important;
+            border: 1px solid rgba(201, 168, 76, 0.45) !important;
+            color: #c9a84c !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            white-space: normal !important;
+        }
+        .cb-pv-m-interaction-panel .cb-pv-cta-box .cb-pv-add-cart-btn {
+            flex: 3 3 75% !important;
+            min-width: 0 !important;
         }
     }
     .cb-pv-size-pills {
@@ -3471,9 +3946,9 @@ while (ob_get_level() > 0) {
     .cb-row {
         scroll-snap-align: start;
         scroll-snap-stop: always;
-        height: calc((100dvh - var(--cb-header-h)) * var(--cb-peek-factor));
-        max-height: calc((100dvh - var(--cb-header-h)) * var(--cb-peek-factor));
-        min-height: calc((100vh  - var(--cb-header-h)) * var(--cb-peek-factor));
+        height: calc((100dvh - var(--cb-header-h) - env(safe-area-inset-bottom, 0px)) * var(--cb-peek-factor));
+        max-height: calc((100dvh - var(--cb-header-h) - env(safe-area-inset-bottom, 0px)) * var(--cb-peek-factor));
+        min-height: calc((100svh - var(--cb-header-h) - env(safe-area-inset-bottom, 0px)) * var(--cb-peek-factor));
         display: grid;
         grid-template-columns: repeat(var(--cb-cols-mb, 2), 1fr);
         grid-template-rows: repeat(var(--cb-rows-mb, 1), 1fr);
@@ -3488,7 +3963,7 @@ while (ob_get_level() > 0) {
         overflow: visible;       /* Allow card shadows and info block to render without clipping */
     }
     .cb-row:last-of-type {
-        margin-bottom: 40px;
+        margin-bottom: max(50px, env(safe-area-inset-bottom, 30px));
     }
     @media (min-width: 768px) {
         .cb-row {
@@ -3611,7 +4086,9 @@ while (ob_get_level() > 0) {
         object-fit: var(--cb-img-fit, cover);
         object-position: center center;
         display: block;
-        transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.4s ease;
+        transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                    opacity 0.4s ease,
+                    filter 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     }
 
     .cb-card__image--primary {
@@ -3619,12 +4096,30 @@ while (ob_get_level() > 0) {
         inset: 0;
         z-index: 1;
     }
+    .cb-card__image--primary:not(.is-loaded) {
+        filter: blur(14px);
+        opacity: 0.35;
+        transform: scale(1.04) translateZ(0);
+        will-change: filter, opacity, transform;
+    }
+    .cb-card__image--primary.is-loaded {
+        filter: blur(0px);
+        opacity: 1;
+        transform: scale(1) translateZ(0);
+    }
+
     .cb-card__image--secondary {
         position: absolute;
         inset: 0;
         z-index: 2;
         opacity: 0;
         pointer-events: none;
+    }
+    .cb-card__image--secondary:not(.is-loaded) {
+        filter: blur(14px);
+    }
+    .cb-card__image--secondary.is-loaded {
+        filter: blur(0px);
     }
 
     /* Galería Dots */
@@ -4455,23 +4950,32 @@ while (ob_get_level() > 0) {
 
         .cb-cat-pill { font-size: 11px; padding: 4px 10px; }
 
-        .cb-card__info { padding: 7px 8px 9px; }
+        .cb-card__image-wrap {
+            max-height: calc(100% - 56px);
+        }
+        .cb-card__info {
+            min-height: 52px;
+            padding: 5px 6px 6px;
+        }
         .cb-card__name,
         .cb-design-minimal .cb-card__name,
         .cb-design-editorial .cb-card__name,
         .cb-design-brutalist .cb-card__name,
         .cb-card .cb-card__name {
-            font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 2px)) !important;
+            font-size: var(--cb-final-title-fs, calc(var(--cb-fs-title) + 1px)) !important;
             font-weight: var(--cb-fw-title, 700) !important;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
+            line-height: 1.15;
         }
+        .cb-price-block { gap: 1px; }
         .cb-card__price { font-size: var(--cb-fs-price); }
-        .cb-price-label { font-size: 0.84em; font-weight: 550; }
-        .cb-inst-text { font-size: 11.5px; }
-        .cb-inst-total { font-size: 11px; }
-        .cb-card__installment { font-size: 11px; }
+        .cb-price-amount { font-size: var(--cb-fs-price); line-height: 1.1; }
+        .cb-price-label { font-size: 0.8em; font-weight: 550; }
+        .cb-inst-text { font-size: 11px; line-height: 1.15; }
+        .cb-inst-total { font-size: 10.5px; }
+        .cb-card__installment { font-size: 10.5px; }
         .cb-card__price-badge-cash { font-size: calc(var(--cb-fs-price) - 2px); }
-        .cb-card__installment-badge { font-size: 10px; padding: 2px 6px; }
+        .cb-card__installment-badge { font-size: 9.5px; padding: 2px 5px; }
 
         #cb-progress { display: none; }
     }
@@ -4519,6 +5023,23 @@ while (ob_get_level() > 0) {
         .cb-card:nth-child(3n+1) { grid-column: span 2; }
     }
     <?php endif; ?>
+
+    /* ─── Desktop Contained Mode (Reserva de espacio lateral solo para flechas no expandidas) ─── */
+    @media (min-width: 768px) {
+        .cb-contained-layout .cb-row:not(.cb-hero-section),
+        .cb-catalog--contained .cb-row:not(.cb-hero-section) {
+            padding-left: calc(var(--cb-arrow-h-size-dt, 20px) + 38px);
+            padding-right: calc(var(--cb-arrow-h-size-dt, 20px) + 38px);
+        }
+        .cb-contained-layout .cb-edge-arrow--prev,
+        body:has(.cb-catalog--contained) .cb-edge-arrow--prev {
+            left: 10px;
+        }
+        .cb-contained-layout .cb-edge-arrow--next,
+        body:has(.cb-catalog--contained) .cb-edge-arrow--next {
+            right: 10px;
+        }
+    }
 
     /* ─── Edge Floating Category Hint Arrows ────────────────────────────── */
     .cb-edge-arrow {
@@ -4990,26 +5511,47 @@ while (ob_get_level() > 0) {
 
     @media (max-width: 767px) {
         .cb-home-slide {
-            padding: calc(var(--cb-header-h) + 16px) 16px max(110px, calc(env(safe-area-inset-bottom, 20px) + 95px)) 16px;
+            height: 100dvh !important;
+            height: 100vh !important;
+            min-height: 0 !important;
+            max-height: 100dvh !important;
+            padding: calc(var(--cb-header-h, 52px) + 8px) 16px max(70px, calc(env(safe-area-inset-bottom, 16px) + 60px)) 16px !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+            justify-content: flex-end !important;
         }
         .cb-slide-content {
-            gap: 10px;
+            gap: 8px !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+        }
+        .cb-slide-badge {
+            font-size: 10px !important;
+            padding: 3px 10px !important;
         }
         .cb-slide-title {
-            font-size: clamp(1.6rem, 7.5vw, 2.5rem);
+            font-size: clamp(1.4rem, 6.2vw, 2.1rem) !important;
+            line-height: 1.05 !important;
+            margin: 0 !important;
         }
         .cb-slide-desc {
-            font-size: clamp(0.82rem, 3.6vw, 1rem);
-            line-height: 1.35;
+            font-size: clamp(0.78rem, 3.2vw, 0.92rem) !important;
+            line-height: 1.3 !important;
+            margin: 0 !important;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
         .cb-slide-btn {
-            padding: 12px 22px;
-            font-size: 12px;
-            margin-top: 4px;
+            padding: 10px 20px !important;
+            font-size: 11.5px !important;
+            margin-top: 2px !important;
+            letter-spacing: 0.05em !important;
         }
         .cb-home-dots {
-            right: 10px;
-            gap: 10px;
+            right: 8px;
+            gap: 8px;
         }
     }
 
@@ -5247,6 +5789,16 @@ while (ob_get_level() > 0) {
         stroke-linecap: round;
         stroke-linejoin: round;
     }
+    /* Vector Female Diagram (FemVectorizada.svg) */
+    .koux-sc-fem-svg .cls-0 { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.65; stroke-miterlimit: 10; }
+    .koux-sc-fem-svg .cls-1 { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.35; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 6,1,.4,1,0.4,1; }
+    .koux-sc-fem-svg .cls-2 { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 0.25; stroke-linecap: round; stroke-linejoin: round; }
+    .koux-sc-fem-svg .cls-3 { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 0.45; stroke-linecap: round; stroke-linejoin: round; }
+    .koux-sc-fem-svg .cls-4 { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 0.35; stroke-miterlimit: 10; }
+    .koux-sc-fem-svg .cls-5 { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.3; stroke-miterlimit: 10; }
+    .koux-sc-fem-svg .cls-6 { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 0.25; stroke-miterlimit: 10; }
+    .koux-sc-fem-svg .cls-7 { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.3; stroke-linecap: round; stroke-linejoin: round; }
+    .koux-sc-fem-svg .cls-8 { fill: rgba(255, 255, 255, 0.15); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.3; stroke-miterlimit: 10; }
     .sc-part-group {
         cursor: pointer;
         transition: all 0.25s ease;
@@ -5319,10 +5871,105 @@ while (ob_get_level() > 0) {
         background: #2a1520 !important;
         color: #ff5566 !important;
     }
+
+    @media (max-width: 767px) {
+        .koux-sc-overlay {
+            padding: 0 !important;
+            align-items: stretch !important;
+            justify-content: stretch !important;
+        }
+        .koux-sc-modal {
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 8px)) 12px !important;
+            border-radius: 0 !important;
+            max-height: 100dvh !important;
+            max-height: 100vh !important;
+            height: 100dvh !important;
+            height: 100vh !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+            border: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+        .koux-sc-wrapper {
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 100% !important;
+            width: 100% !important;
+        }
+        .koux-sc-top-bar {
+            margin-bottom: 6px !important;
+            gap: 6px !important;
+            padding-right: 32px !important; /* espacio para la cruz */
+        }
+        .koux-sc-title {
+            font-size: 15px !important;
+            line-height: 1.2 !important;
+        }
+        .koux-sc-brand {
+            font-size: 9px !important;
+            letter-spacing: 1px !important;
+        }
+        .koux-sc-close {
+            top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+            right: 10px !important;
+            width: 30px !important;
+            height: 30px !important;
+            font-size: 18px !important;
+            background: rgba(255, 255, 255, 0.12) !important;
+        }
+        .koux-sc-info-note {
+            padding: 5px 8px !important;
+            font-size: 10px !important;
+            margin-bottom: 6px !important;
+        }
+        .koux-sc-diagram-wrap {
+            padding: 4px 2px !important;
+            margin-bottom: 6px !important;
+            border-radius: 8px !important;
+            flex-shrink: 0 !important;
+            background: rgba(10, 14, 26, 0.45) !important;
+        }
+        .koux-sc-svg-diagram {
+            max-height: 175px !important;
+            width: 100% !important;
+        }
+        .koux-sc-tags-bar {
+            gap: 4px !important;
+            margin-bottom: 6px !important;
+            justify-content: center !important;
+        }
+        .koux-sc-tag {
+            font-size: 9.5px !important;
+            padding: 3px 8px !important;
+        }
+        .koux-sc-table-container {
+            margin-bottom: 6px !important;
+            flex: 1 1 auto !important;
+            border-radius: 8px !important;
+        }
+        .koux-size-table th, .koux-size-table td {
+            padding: 6px 3px !important;
+            font-size: 11px !important;
+        }
+        .sc-size-pill {
+            padding: 1px 5px !important;
+            font-size: 10px !important;
+        }
+        .koux-sc-footnote {
+            margin-top: 4px !important;
+            font-size: 9px !important;
+            text-align: center !important;
+            opacity: 0.75 !important;
+        }
+    }
     </style>
 <!-- CACHE BUSTER 2026-09-01 -->
 </head>
-<body class="cb-design-<?php echo esc_attr($design); ?>" style="background: <?php echo esc_attr($bg); ?>;">
+<body class="cb-design-<?php echo esc_attr($design); ?><?php echo $dt_contained ? ' cb-contained-layout' : ''; ?>" style="background: <?php echo esc_attr($bg); ?>;">
 
 <!-- HUD de categoría activa -->
 <div id="cb-cat-hud" aria-hidden="true"></div>
@@ -5496,7 +6143,7 @@ while (ob_get_level() > 0) {
     <?php endif; ?>
 
     <!-- ─── Catálogo snap-scroll ─────────────────────────────────────────── -->
-    <main id="cb-catalog" class="cb-catalog-init" role="main" aria-label="Catálogo de productos">
+    <main id="cb-catalog" class="cb-catalog-init<?php echo $dt_contained ? ' cb-catalog--contained' : ''; ?>" role="main" aria-label="Catálogo de productos">
 
         <?php
         // Parallax Hero Section (solo en inicio y categoría "all")
@@ -6736,6 +7383,10 @@ while (ob_get_level() > 0) {
 
                 chunk.forEach(function(c, idx) {
                     c.style.animationDelay = (idx * 40) + 'ms';
+                    // Garantizar que las imágenes dentro de snap-container carguen sin esperar viewport del documento
+                    c.querySelectorAll('img[loading="lazy"]').forEach(function(im) {
+                        im.setAttribute('loading', 'eager');
+                    });
                     row.appendChild(c);
                 });
                 catalog.insertBefore(row, insertRef);
@@ -6851,6 +7502,9 @@ while (ob_get_level() > 0) {
 
         fetchWithRetry(AJAX_URL, { method: 'POST', body: fd, signal: signal })
             .then(function(r) {
+                if (r.status === 429) {
+                    throw new Error('rate_limited');
+                }
                 return r.text().then(function(text) {
                     try {
                         return JSON.parse(text);
@@ -6896,7 +7550,10 @@ while (ob_get_level() > 0) {
                 }
                 console.error('Error in loadProducts:', err);
                 if (reset) {
-                    renderCatalogFallback(catToLoad, 'Error de red al cargar el catálogo.');
+                    var msg = (err.message === 'rate_limited') 
+                        ? 'Servidor temporalmente ocupado. Por favor, aguarde unos instantes y reintente.'
+                        : 'Error de red al cargar el catálogo.';
+                    renderCatalogFallback(catToLoad, msg);
                 }
             })
             .finally(function() {
@@ -7748,6 +8405,7 @@ while (ob_get_level() > 0) {
         drawer.classList.add('cb-single-mode-' + (SINGLE_DESIGN || 'drawer'));
         drawer.scrollTop = 0;
         drawer.classList.add('open');
+        document.body.classList.add('cb-product-modal-open');
         if (overlay) overlay.classList.add('open');
         if (skeleton) skeleton.style.display = 'flex';
         if (content) { content.style.display = 'none'; content.innerHTML = ''; }
@@ -7770,16 +8428,42 @@ while (ob_get_level() > 0) {
         formData.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
 
         fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                if (r.status === 429) {
+                    throw new Error('rate_limited');
+                }
+                return r.text().then(function(text) {
+                    try {
+                        return JSON.parse(text);
+                    } catch(e) {
+                        throw new Error('parse_error');
+                    }
+                });
+            })
             .then(function(res) {
-                if (res.success && res.data) {
+                if (res && res.success && res.data) {
                     if (res.data.name) _kaCurrentProductName = res.data.name;
                     renderProductViewData(res.data);
                     updateHeaderBreadcrumbPill(res.data.name, true);
+                } else {
+                    var msg = (res && res.data && res.data.message) ? res.data.message : 'No se pudo cargar la información del producto.';
+                    throw new Error(msg);
                 }
             })
             .catch(function(e) {
                 console.error('Error al obtener detalle del producto:', e);
+                if (skeleton) skeleton.style.display = 'none';
+                if (content) {
+                    content.style.display = 'block';
+                    var errMsg = (e.message === 'rate_limited')
+                        ? 'El servidor está recibiendo muchas consultas. Por favor, aguarde unos segundos y vuelva a intentarlo.'
+                        : (e.message || 'Hubo un error de conexión al cargar el producto.');
+                    content.innerHTML = '<div style="padding:40px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:50vh;">' +
+                        '<div style="font-size:28px;">⚠️</div>' +
+                        '<div style="font-size:15px;color:#fff;font-weight:600;">' + errMsg + '</div>' +
+                        '<button type="button" onclick="openProductView(' + productId + ', \'' + (productUrl || '') + '\', \'' + (productName || '') + '\')" style="margin-top:10px;background:#c9a84c;color:#0a0a0a;border:none;padding:10px 22px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;">Reintentar</button>' +
+                        '</div>';
+                }
             });
     };
 
@@ -7787,6 +8471,8 @@ while (ob_get_level() > 0) {
         var drawer  = document.getElementById('cb-product-view');
         var overlay = document.getElementById('cb-product-overlay');
         var catalog = document.getElementById('cb-catalog');
+
+        document.body.classList.remove('cb-product-modal-open');
 
         if (_kaProductStartTime && _kaCurrentProductId) {
             var elapsed = Date.now() - _kaProductStartTime;
@@ -7911,30 +8597,132 @@ while (ob_get_level() > 0) {
             attributesHtml += '<div class="cb-pv-size-section"><div class="cb-pv-size-label"><button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">Guía de Talles</button></div></div>';
         }
 
+        var qualityShowcaseHtml = '' +
+            '<div class="cb-pv-features-container">' +
+                '<div class="cb-pv-features-header">' +
+                    '<span class="cb-pv-features-badge">CALIDAD & DISTINCIÓN KOUX</span>' +
+                    '<h4 class="cb-pv-features-title">CONFECCIÓN ARTESANAL DE PRIMERA LÍNEA</h4>' +
+                '</div>' +
+                '<div class="cb-pv-features-grid">' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_durable_29529301.png" alt="Herrajes metálicos">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Herrajes metálicos y de calidad</h5>' +
+                            '<p class="cb-pv-feature-desc">Cierres YKK y botones de alta duración para máxima resistencia.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_leather_7489041.png" alt="Cuero de Primera línea">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Cuero de Primera línea</h5>' +
+                            '<p class="cb-pv-feature-desc">Cuero legítimo argentino seleccionado a mano, suave y resistente.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_lifespan_22897131.png" alt="Alta durabilidad">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Alta durabilidad</h5>' +
+                            '<p class="cb-pv-feature-desc">Materiales nobles y costuras reforzadas con hasta 10 años de duración.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_Water_27429531.png" alt="Resistente al agua">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Resistente al agua</h5>' +
+                            '<p class="cb-pv-feature-desc">Tratamiento especial del cuero ideal para protegerte ante lluvias y humedad.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_Frosty-day_7752661.png" alt="Para todos los climas">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Para todos los climas</h5>' +
+                            '<p class="cb-pv-feature-desc">Aislamiento térmico natural adaptable a todas las estaciones del año.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_Wind_11741481.png" alt="Efecto cortaviento">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Efecto cortaviento</h5>' +
+                            '<p class="cb-pv-feature-desc">Ideal para protegerte de fuertes vientos cálidos y helados en tus traslados.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_Motorcycle_17919861.png" alt="Protección a motociclistas">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Protección a motociclistas</h5>' +
+                            '<p class="cb-pv-feature-desc">Resistencia frente a la abrasión y calidad insuperable para viajes cotidianos.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_ecologic_21348081.png" alt="Eco-friendly">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Eco-friendly</h5>' +
+                            '<p class="cb-pv-feature-desc">Somos una industria derivada que cuida sus procesos con curtiembres responsables.</p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="cb-pv-feature-card">' +
+                        '<div class="cb-pv-feature-icon-wrap">' +
+                            '<img class="cb-pv-feature-icon-img" src="https://koux.com.ar/wp-content/uploads/revslider/descripcionproducto/noun_pocket_21906701.png" alt="Practicidad en la moda">' +
+                        '</div>' +
+                        '<div class="cb-pv-feature-info">' +
+                            '<h5 class="cb-pv-feature-name">Practicidad en la moda</h5>' +
+                            '<p class="cb-pv-feature-desc">Diseños pensados con bolsillos internos y ergonomía para el día a día.</p>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        var cleanExtraContent = (data.content_html || '').replace(/\[\/?vc_[^\]]*\]/gi, '').trim();
+        var extraDescMobile = cleanExtraContent ? '<div class="cb-pv-extra-desc" style="margin-top:24px; padding-top:20px; border-top:1px solid rgba(255,255,255,0.08); font-size:13px; color:rgba(255,255,255,0.75); line-height:1.6;">' + cleanExtraContent + '</div>' : '';
+        var extraDescDesktop = cleanExtraContent ? '<div class="cb-pv-extra-desc" style="margin-top:32px; padding-top:24px; border-top:1px solid rgba(255,255,255,0.08); font-size:14px; color:rgba(255,255,255,0.75); line-height:1.6;">' + cleanExtraContent + '</div>' : '';
+
         var html = '' +
             /* ─── MOBILE STICKY STAGE SYSTEM (Morphing single elements) ─── */
             '<div class="cb-pv-m-wrapper">' +
                 '<div class="cb-pv-snap-anchor" data-m-stage="1"></div>' +
                 '<div class="cb-pv-snap-anchor cb-pv-m-stage3-anchor" data-m-stage="2">' +
-                    '<div class="cb-pv-m-stage3-wrap">' +
-                        '<h3 class="cb-pv-section-title">DETALLES Y DESCRIPCIÓN</h3>' +
-                        '<div class="cb-pv-second-scroll-mobile">' +
-                            (data.content_html || data.short_description || '<p>Sin descripción detallada disponible.</p>') +
-                        '</div>' +
+                '<div class="cb-pv-m-stage3-wrap">' +
+                    '<div class="cb-pv-second-scroll-mobile">' +
+                        qualityShowcaseHtml +
+                        extraDescMobile +
                     '</div>' +
+                '</div>' +
                 '</div>' +
                 
                 '<div class="cb-pv-m-sticky-ui is-stage-1">' +
                     '<div class="cb-pv-m-top-group">' +
                         '<div class="cb-pv-gallery-main">' +
-                            (mainImg ? '<img class="cb-pv-main-img-el" src="' + mainImg.url + '" srcset="' + (mainImg.srcset||'') + '" alt="' + mainImg.alt + '">' : '') +
+                            (mainImg ? '<img class="cb-pv-main-img-el" src="' + mainImg.url + '" srcset="' + (mainImg.srcset||'') + '" alt="' + mainImg.alt + '" onload="if(this.naturalWidth)this.classList.add(\'is-loaded\');">' : '') +
                         '</div>' +
-                        '<div class="cb-pv-thumbs-container">' + thumbsHtml + '</div>' +
+                        '<div class="cb-pv-thumbs-container">' +
+                            '<div class="cb-pv-thumbs-list">' + thumbsHtml + '</div>' +
+                            (CONTACT_ENABLED ? '<button type="button" class="cb-pv-m-contact-action" id="cb-pv-m-contact-btn">' +
+                                '<span class="cb-pv-m-contact-icon"><svg width="15" height="15" viewBox="0 0 512 512" fill="currentColor"><path d="M256.064 0C114.624 0 0 114.304 0 255.808c0 56.16 18.272 108.192 48.736 150.688L0 512l108.736-30.72C150.176 509.44 199.68 523.2 256.064 523.2c141.44 0 256-114.304 256-255.808S397.504 0 256.064 0zm128.32 372.928c-10.688 22.528-35.136 38.4-57.728 42.112-14.528 2.368-32.768 4.256-94.624-20.224-79.808-31.552-131.2-107.776-135.2-112.704-3.904-4.896-32.64-43.36-32.64-82.688 0-39.36 20.704-58.944 28.288-67.136 7.552-8.192 16.512-10.24 22.016-10.24 5.472 0 10.944.064 15.744.256 5.024.192 11.776-1.92 18.432 14.08 6.656 16 22.592 55.36 24.576 59.392 2.016 4.032 3.36 8.768 1.024 14.08-2.368 5.376-5.248 7.808-8.704 12.48-3.456 4.704-6.112 7.68-3.84 11.808 2.24 4.096 17.344 27.52 37.184 44.48 25.6 21.888 47.168 28.672 53.952 31.872 6.752 3.2 10.688 2.688 14.624-1.6 3.904-4.288 16.64-19.456 21.12-26.176 4.448-6.656 8.896-5.536 15.04-3.328 6.144 2.24 39.2 18.496 45.888 21.856 6.72 3.36 11.2 5.024 12.864 7.84 1.632 2.816 1.632 16.384-5.024 38.912z"/></svg></span>' +
+                                '<span class="cb-pv-m-contact-label">' + (CONTACT_FLOAT_TEXT || 'WhatsApp & Local') + '</span>' +
+                            '</button>' : '') +
+                        '</div>' +
                     '</div>' +
                     '<div class="cb-pv-m-interaction-panel">' +
                         attributesHtml +
                         '<div class="cb-pv-cta-box">' +
-                            '<button type="button" class="cb-pv-add-cart-btn" data-product-id="' + data.id + '" style="width:100%;">AÑADIR AL CARRITO</button>' +
+                            (data.size_chart_url ? '<button type="button" class="cb-pv-size-guide-btn" data-sc-url="' + data.size_chart_url + '">Guía de talles</button>' : '') +
+                            '<button type="button" class="cb-pv-add-cart-btn" data-product-id="' + data.id + '">AÑADIR AL CARRITO</button>' +
                         '</div>' +
                     '</div>' +
                     '<div class="cb-pv-hero-summary-bar">' +
@@ -7956,7 +8744,7 @@ while (ob_get_level() > 0) {
                     '<div class="cb-pv-dt-stage1-wrap">' +
                         '<div class="cb-pv-gallery-col">' +
                             '<div class="cb-pv-gallery-main">' +
-                                (mainImg ? '<img class="cb-pv-main-img-el" src="' + mainImg.url + '" srcset="' + (mainImg.srcset||'') + '" alt="' + mainImg.alt + '">' : '') +
+                                (mainImg ? '<img class="cb-pv-main-img-el" src="' + mainImg.url + '" srcset="' + (mainImg.srcset||'') + '" alt="' + mainImg.alt + '" onload="if(this.naturalWidth)this.classList.add(\'is-loaded\');">' : '') +
                             '</div>' +
                             '<div class="cb-pv-thumbs-dt">' + thumbsHtml + '</div>' +
                         '</div>' +
@@ -7980,7 +8768,8 @@ while (ob_get_level() > 0) {
                 '<section class="cb-pv-stage cb-pv-stage-2">' +
                     '<div class="cb-pv-dt-stage2-wrap">' +
                         '<div class="cb-pv-second-scroll">' +
-                            (data.content_html || '') +
+                            qualityShowcaseHtml +
+                            extraDescDesktop +
                         '</div>' +
                     '</div>' +
                 '</section>' +
@@ -7998,6 +8787,10 @@ while (ob_get_level() > 0) {
         
         var title = isRamona ? 'Tabla de Talles — Modelo Ramona' : 'Tabla de Talles — Masculino';
         var brand = 'KOUX CUEROS';
+
+        var cfg = window.KOUX_SIZE_CHART_CONFIG || {};
+        var coordsFem = cfg.coords_fem || {};
+        var coordsMasc = cfg.coords_masc || {};
 
         var rowsHtml = '';
         if (isRamona) {
@@ -8108,89 +8901,242 @@ while (ob_get_level() > 0) {
             '<span class="koux-sc-tag" data-part="prenda">Largo Prenda</span>' +
             '<span class="koux-sc-tag" data-part="cadera">Cont. Cadera</span>';
 
+        // Overlay highlights interpolados con coordenadas configurables
+        var femBusto   = coordsFem.busto   || {cx: 92.5, cy: 66, rx: 28, ry: 10, text_y: 60, label: 'Contorno Busto'};
+        var femCintura = coordsFem.cintura || {cx: 92.5, cy: 86, rx: 24, ry: 8,  text_y: 83, label: 'Cont. Cintura'};
+        var femCadera  = coordsFem.cadera  || {cx: 92.5, cy: 118, rx: 31, ry: 8, text_y: 115, label: 'Cont. Cadera'};
+        var femEspalda = coordsFem.espalda || {x1: 60, y1: 44, x2: 125, y2: 44, text_y: 41, label: 'Espalda'};
+        var femMangas  = coordsFem.mangas  || {x1: 34, y1: 46, x2: 24, y2: 164, text_x: 16, text_y: 106, label: 'Largo Manga'};
+        var femPrenda  = coordsFem.prenda  || {x1: 153, y1: 16, x2: 153, y2: 124, text_x: 160, text_y: 72, label: 'Largo Prenda'};
+
+        var mascHombros = coordsMasc.hombros || {x1: 92, y1: 72, x2: 258, y2: 72, text_y: 66, label: 'Hombros / Espalda'};
+        var mascEspalda = coordsMasc.espalda || {x1: 122, y1: 120, x2: 228, y2: 120, text_y: 116, label: 'Espalda'};
+        var mascMangas  = coordsMasc.mangas  || {x1: 315, y1: 82, x2: 325, y2: 242, text_x: 332, text_y: 162, label: 'Largo Mangas'};
+        var mascPrenda  = coordsMasc.prenda  || {x1: 175, y1: 36, x2: 175, y2: 255, text_x: 186, text_y: 150, label: 'Largo Prenda'};
+        var mascCadera  = coordsMasc.cadera  || {x1: 120, y1: 266, x2: 230, y2: 266, text_y: 282, label: 'Contorno Cadera'};
+
+        var femHighlights = '' +
+            '<!-- 1. BUSTO -->' +
+            '<g class="sc-part-group" data-part="busto">' +
+                '<ellipse cx="' + femBusto.cx + '" cy="' + femBusto.cy + '" rx="' + femBusto.rx + '" ry="' + femBusto.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" class="part-highlight-stroke" />' +
+                '<line x1="' + (femBusto.cx - femBusto.rx) + '" y1="' + femBusto.cy + '" x2="' + (femBusto.cx + femBusto.rx) + '" y2="' + femBusto.cy + '" stroke="#ef4444" stroke-width="1.4" class="part-highlight-stroke" />' +
+                '<text x="' + femBusto.cx + '" y="' + (femBusto.text_y || (femBusto.cy - 6)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (femBusto.label || 'Contorno Busto') + '</text>' +
+            '</g>' +
+
+            '<!-- 2. CINTURA -->' +
+            '<g class="sc-part-group" data-part="cintura">' +
+                '<ellipse cx="' + femCintura.cx + '" cy="' + femCintura.cy + '" rx="' + femCintura.rx + '" ry="' + femCintura.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" class="part-highlight-stroke" />' +
+                '<line x1="' + (femCintura.cx - femCintura.rx) + '" y1="' + femCintura.cy + '" x2="' + (femCintura.cx + femCintura.rx) + '" y2="' + femCintura.cy + '" stroke="#ef4444" stroke-width="1.4" class="part-highlight-stroke" />' +
+                '<text x="' + femCintura.cx + '" y="' + (femCintura.text_y || (femCintura.cy - 3)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (femCintura.label || 'Cont. Cintura') + '</text>' +
+            '</g>' +
+
+            '<!-- 3. CADERA -->' +
+            '<g class="sc-part-group" data-part="cadera">' +
+                '<ellipse cx="' + femCadera.cx + '" cy="' + femCadera.cy + '" rx="' + femCadera.rx + '" ry="' + femCadera.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" class="part-highlight-stroke" />' +
+                '<line x1="' + (femCadera.cx - femCadera.rx) + '" y1="' + femCadera.cy + '" x2="' + (femCadera.cx + femCadera.rx) + '" y2="' + femCadera.cy + '" stroke="#ef4444" stroke-width="1.4" class="part-highlight-stroke" />' +
+                '<text x="' + femCadera.cx + '" y="' + (femCadera.text_y || (femCadera.cy - 3)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (femCadera.label || 'Cont. Cadera') + '</text>' +
+            '</g>' +
+
+            '<!-- 4. ESPALDA -->' +
+            '<g class="sc-part-group" data-part="espalda">' +
+                '<line x1="' + femEspalda.x1 + '" y1="' + femEspalda.y1 + '" x2="' + femEspalda.x2 + '" y2="' + femEspalda.y2 + '" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2,1" class="part-highlight-stroke" />' +
+                '<line x1="' + femEspalda.x1 + '" y1="' + (femEspalda.y1 - 4) + '" x2="' + femEspalda.x1 + '" y2="' + (femEspalda.y1 + 4) + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<line x1="' + femEspalda.x2 + '" y1="' + (femEspalda.y2 - 4) + '" x2="' + femEspalda.x2 + '" y2="' + (femEspalda.y2 + 4) + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<text x="' + ((femEspalda.x1 + femEspalda.x2) / 2) + '" y="' + (femEspalda.text_y || (femEspalda.y1 - 3)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (femEspalda.label || 'Espalda') + '</text>' +
+            '</g>' +
+
+            '<!-- 5. MANGAS -->' +
+            '<g class="sc-part-group" data-part="mangas">' +
+                '<line x1="' + femMangas.x1 + '" y1="' + femMangas.y1 + '" x2="' + femMangas.x2 + '" y2="' + femMangas.y2 + '" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2,1" class="part-highlight-stroke" />' +
+                '<line x1="' + (femMangas.x1 - 5) + '" y1="' + femMangas.y1 + '" x2="' + (femMangas.x1 + 5) + '" y2="' + femMangas.y1 + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<line x1="' + (femMangas.x2 - 5) + '" y1="' + femMangas.y2 + '" x2="' + (femMangas.x2 + 5) + '" y2="' + femMangas.y2 + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<text x="' + (femMangas.text_x || (femMangas.x2 - 8)) + '" y="' + (femMangas.text_y || ((femMangas.y1 + femMangas.y2) / 2)) + '" fill="#ef4444" font-size="5" font-weight="700" text-anchor="end">' + (femMangas.label || 'Largo Manga') + '</text>' +
+            '</g>' +
+
+            '<!-- 6. LARGO PRENDA -->' +
+            '<g class="sc-part-group" data-part="prenda">' +
+                '<line x1="' + femPrenda.x1 + '" y1="' + femPrenda.y1 + '" x2="' + femPrenda.x2 + '" y2="' + femPrenda.y2 + '" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2,1" class="part-highlight-stroke" />' +
+                '<line x1="' + (femPrenda.x1 - 5) + '" y1="' + femPrenda.y1 + '" x2="' + (femPrenda.x1 + 5) + '" y2="' + femPrenda.y1 + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<line x1="' + (femPrenda.x2 - 5) + '" y1="' + femPrenda.y2 + '" x2="' + (femPrenda.x2 + 5) + '" y2="' + femPrenda.y2 + '" stroke="#ef4444" stroke-width="1.2" class="part-indicator" />' +
+                '<text x="' + (femPrenda.text_x || (femPrenda.x1 + 7)) + '" y="' + (femPrenda.text_y || ((femPrenda.y1 + femPrenda.y2) / 2)) + '" fill="#ef4444" font-size="5" font-weight="700" text-anchor="start">' + (femPrenda.label || 'Largo Prenda') + '</text>' +
+            '</g>';
+
+        var mascHighlights = '' +
+            '<!-- 1. HOMBROS / ESPALDA -->' +
+            '<g class="sc-part-group" data-part="hombros">' +
+                '<path class="part-highlight-fill" d="M148 54 C130 68, 108 76, 92 82 L122 120 L228 120 L258 82 C242 76, 220 68, 202 54 Z" />' +
+                '<path class="part-highlight-stroke" d="M148 54 C130 68, 108 76, 92 82 M202 54 C220 68, 242 76, 258 82" fill="none" stroke="#ef4444" stroke-width="2.5" />' +
+                '<line class="part-indicator" x1="' + mascHombros.x1 + '" y1="' + mascHombros.y1 + '" x2="' + mascHombros.x2 + '" y2="' + mascHombros.y2 + '" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,3" />' +
+                '<circle cx="' + mascHombros.x1 + '" cy="' + mascHombros.y1 + '" r="3" fill="#ef4444" />' +
+                '<circle cx="' + mascHombros.x2 + '" cy="' + mascHombros.y2 + '" r="3" fill="#ef4444" />' +
+                '<text x="' + ((mascHombros.x1 + mascHombros.x2) / 2) + '" y="' + (mascHombros.text_y || (mascHombros.y1 - 6)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (mascHombros.label || 'Hombros / Espalda') + '</text>' +
+            '</g>' +
+
+            '<!-- 2. ESPALDA ALTERNATIVA -->' +
+            '<g class="sc-part-group" data-part="espalda">' +
+                '<path class="part-highlight-fill" d="M122 120 L92 82 L258 82 L228 120 Z" />' +
+                '<line class="part-highlight-stroke" x1="' + mascEspalda.x1 + '" y1="' + mascEspalda.y1 + '" x2="' + mascEspalda.x2 + '" y2="' + mascEspalda.y2 + '" stroke="#ef4444" stroke-width="2.5" />' +
+                '<line class="part-indicator" x1="' + mascEspalda.x1 + '" y1="' + (mascEspalda.y1 - 6) + '" x2="' + mascEspalda.x1 + '" y2="' + (mascEspalda.y1 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                '<line class="part-indicator" x1="' + mascEspalda.x2 + '" y1="' + (mascEspalda.y2 - 6) + '" x2="' + mascEspalda.x2 + '" y2="' + (mascEspalda.y2 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                '<text x="' + ((mascEspalda.x1 + mascEspalda.x2) / 2) + '" y="' + (mascEspalda.text_y || (mascEspalda.y1 - 4)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (mascEspalda.label || 'Espalda') + '</text>' +
+            '</g>' +
+
+            '<!-- 3. MANGAS (Izquierda y Derecha) -->' +
+            '<g class="sc-part-group" data-part="mangas">' +
+                '<!-- Left Sleeve -->' +
+                '<path class="part-highlight-fill part-highlight-stroke" d="M92 82 L42 242 L74 245 L122 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                '<path class="part-highlight-stroke" d="M66 160 L58 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
+                '<line class="part-highlight-stroke" x1="44" y1="225" x2="72" y2="228" stroke="#ef4444" stroke-width="2" />' +
+                '<!-- Right Sleeve -->' +
+                '<path class="part-highlight-fill part-highlight-stroke" d="M258 82 L308 242 L276 245 L228 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                '<path class="part-highlight-stroke" d="M284 160 L292 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
+                '<line class="part-highlight-stroke" x1="306" y1="225" x2="278" y2="228" stroke="#ef4444" stroke-width="2" />' +
+                '<!-- Dimension Indicator -->' +
+                '<path class="part-indicator" d="M' + mascMangas.x1 + ' ' + mascMangas.y1 + ' L' + mascMangas.x2 + ' ' + mascMangas.y2 + '" stroke="#ef4444" stroke-width="2" fill="none" />' +
+                '<line class="part-indicator" x1="' + (mascMangas.x1 - 7) + '" y1="' + mascMangas.y1 + '" x2="' + (mascMangas.x1 + 5) + '" y2="' + mascMangas.y1 + '" stroke="#ef4444" stroke-width="2" />' +
+                '<line class="part-indicator" x1="' + (mascMangas.x2 - 7) + '" y1="' + mascMangas.y2 + '" x2="' + (mascMangas.x2 + 5) + '" y2="' + mascMangas.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                '<text x="' + (mascMangas.text_x || (mascMangas.x2 + 7)) + '" y="' + (mascMangas.text_y || ((mascMangas.y1 + mascMangas.y2) / 2)) + '" fill="#ef4444" font-size="10" font-weight="700">' + (mascMangas.label || 'Largo Mangas') + '</text>' +
+            '</g>' +
+
+            '<!-- 4. LARGO PRENDA -->' +
+            '<g class="sc-part-group" data-part="prenda">' +
+                '<line class="part-highlight-stroke part-indicator" x1="' + mascPrenda.x1 + '" y1="' + mascPrenda.y1 + '" x2="' + mascPrenda.x2 + '" y2="' + mascPrenda.y2 + '" stroke="#ef4444" stroke-width="3" />' +
+                '<line class="part-indicator" x1="' + (mascPrenda.x1 - 10) + '" y1="' + mascPrenda.y1 + '" x2="' + (mascPrenda.x1 + 10) + '" y2="' + mascPrenda.y1 + '" stroke="#ef4444" stroke-width="2" />' +
+                '<line class="part-indicator" x1="' + (mascPrenda.x2 - 10) + '" y1="' + mascPrenda.y2 + '" x2="' + (mascPrenda.x2 + 10) + '" y2="' + mascPrenda.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                '<text x="' + (mascPrenda.text_x || (mascPrenda.x1 + 11)) + '" y="' + (mascPrenda.text_y || ((mascPrenda.y1 + mascPrenda.y2) / 2)) + '" fill="#ef4444" font-size="10" font-weight="700">' + (mascPrenda.label || 'Largo Prenda') + '</text>' +
+            '</g>' +
+
+            '<!-- 5. CONTORNO CADERA -->' +
+            '<g class="sc-part-group" data-part="cadera">' +
+                '<path class="part-highlight-fill part-highlight-stroke" d="M120 232 L120 255 L230 255 L230 232 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
+                '<line class="part-indicator" x1="' + mascCadera.x1 + '" y1="' + mascCadera.y1 + '" x2="' + mascCadera.x2 + '" y2="' + mascCadera.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                '<line class="part-indicator" x1="' + mascCadera.x1 + '" y1="' + (mascCadera.y1 - 6) + '" x2="' + mascCadera.x1 + '" y2="' + (mascCadera.y1 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                '<line class="part-indicator" x1="' + mascCadera.x2 + '" y1="' + (mascCadera.y2 - 6) + '" x2="' + mascCadera.x2 + '" y2="' + (mascCadera.y2 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                '<text x="' + ((mascCadera.x1 + mascCadera.x2) / 2) + '" y="' + (mascCadera.text_y || (mascCadera.y1 + 16)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (mascCadera.label || 'Contorno Cadera') + '</text>' +
+            '</g>';
+
         var diagramHtml = isRamona ?
             '<div class="koux-sc-diagram-wrap">' +
-                '<svg class="koux-sc-svg-diagram" viewBox="0 0 450 300" xmlns="http://www.w3.org/2000/svg">' +
-                    '<!-- VISTA FRONTAL (Femenino - Modelo Ramona) -->' +
-                    '<g transform="translate(10, 0)">' +
-                        '<!-- Cuello Mao y Botón -->' +
-                        '<path class="sc-jacket-base" d="M70 36 C80 26, 110 26, 120 36 L118 52 C103 46, 87 46, 72 52 Z" />' +
-                        '<circle cx="102" cy="42" r="2.5" fill="#ffffff" stroke="none" />' +
-                        '<!-- Cierre Central -->' +
-                        '<line class="sc-jacket-detail" x1="95" y1="52" x2="95" y2="248" stroke-width="2" />' +
-                        '<!-- Bolsillos Pecho y Manos -->' +
-                        '<line class="sc-jacket-detail" x1="58" y1="105" x2="82" y2="105" stroke-width="2" />' +
-                        '<line class="sc-jacket-detail" x1="108" y1="105" x2="132" y2="105" stroke-width="2" />' +
-                        '<line class="sc-jacket-detail" x1="68" y1="175" x2="68" y2="225" stroke-width="2" />' +
-                        '<line class="sc-jacket-detail" x1="122" y1="175" x2="122" y2="225" stroke-width="2" />' +
-                        '<!-- Cuerpo Entallado -->' +
-                        '<path class="sc-jacket-base" d="M60 115 C72 155, 72 175, 58 248 L132 248 C118 175, 118 155, 130 115 Z" />' +
-
-                        '<!-- 1. BUSTO -->' +
-                        '<g class="sc-part-group" data-part="busto">' +
-                            '<path class="part-highlight-fill" d="M60 115 C70 95, 120 95, 130 115 C118 140, 72 140, 60 115 Z" />' +
-                            '<path class="part-highlight-stroke" d="M58 108 Q95 122 132 108" fill="none" stroke="#ef4444" stroke-width="3" />' +
-                            '<text x="95" y="98" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Contorno Busto</text>' +
-                        '</g>' +
-
-                        '<!-- 2. CINTURA -->' +
-                        '<g class="sc-part-group" data-part="cintura">' +
-                            '<path class="part-highlight-fill" d="M68 155 C74 148, 116 148, 122 155 C122 178, 68 178, 68 155 Z" />' +
-                            '<path class="part-highlight-stroke" d="M68 165 Q95 175 122 165" fill="none" stroke="#ef4444" stroke-width="3" />' +
-                            '<text x="95" y="160" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Cont. Cintura</text>' +
-                        '</g>' +
-
-                        '<!-- 3. CADERA -->' +
-                        '<g class="sc-part-group" data-part="cadera">' +
-                            '<path class="part-highlight-fill" d="M58 230 L58 248 L132 248 L132 230 Z" />' +
-                            '<path class="part-highlight-stroke" d="M58 248 Q95 258 132 248" fill="none" stroke="#ef4444" stroke-width="3" />' +
-                            '<text x="95" y="270" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Cont. Cadera</text>' +
-                        '</g>' +
-
-                        '<!-- 4. MANGAS (Front View) -->' +
-                        '<g class="sc-part-group" data-part="mangas">' +
-                            '<path class="part-highlight-fill part-highlight-stroke" d="M42 75 L10 235 L38 238 L60 115 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<path class="part-highlight-stroke" d="M26 150 L20 236" stroke="#ef4444" stroke-width="1.5" fill="none" />' +
-                            '<line class="part-highlight-stroke" x1="12" y1="220" x2="36" y2="223" stroke="#ef4444" stroke-width="2" />' +
-                            '<path class="part-highlight-fill part-highlight-stroke" d="M148 75 L180 235 L152 238 L130 115 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<path class="part-highlight-stroke" d="M164 150 L170 236" stroke="#ef4444" stroke-width="1.5" fill="none" />' +
-                            '<line class="part-highlight-stroke" x1="178" y1="220" x2="154" y2="223" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="188" y1="75" x2="198" y2="235" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="202" y="160" fill="#ef4444" font-size="10" font-weight="700">Largo Manga</text>' +
-                        '</g>' +
-                    '</g>' +
-
-                    '<!-- VISTA TRASERA (Femenino - Modelo Ramona) -->' +
-                    '<g transform="translate(240, 0)">' +
-                        '<!-- Cuello Espalda -->' +
-                        '<path class="sc-jacket-base" d="M70 36 C80 28, 110 28, 120 36 L118 50 C103 45, 87 45, 72 50 Z" />' +
-                        '<!-- Canesú Espalda -->' +
-                        '<path class="sc-jacket-detail" d="M42 75 C60 62, 130 62, 148 75" stroke-width="2" />' +
-                        '<!-- Pinzas Espalda -->' +
-                        '<path class="sc-jacket-detail" d="M78 115 C83 160, 83 180, 78 248 M112 115 C107 160, 107 180, 112 248" stroke-width="1.5" />' +
-                        '<!-- Silueta Espalda Entallada -->' +
-                        '<path class="sc-jacket-base" d="M60 115 C72 155, 72 175, 58 248 L132 248 C118 175, 118 155, 130 115 Z" />' +
-
-                        '<!-- 5. ESPALDA -->' +
-                        '<g class="sc-part-group" data-part="espalda">' +
-                            '<path class="part-highlight-fill" d="M42 75 L60 115 L130 115 L148 75 Z" />' +
-                            '<line class="part-highlight-stroke" x1="42" y1="75" x2="148" y2="75" stroke="#ef4444" stroke-width="3" />' +
-                            '<line class="part-indicator" x1="42" y1="68" x2="42" y2="82" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="148" y1="68" x2="148" y2="82" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="95" y="64" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Espalda</text>' +
-                        '</g>' +
-
-                        '<!-- 6. LARGO PRENDA -->' +
-                        '<g class="sc-part-group" data-part="prenda">' +
-                            '<line class="part-highlight-stroke part-indicator" x1="95" y1="36" x2="95" y2="248" stroke="#ef4444" stroke-width="3" />' +
-                            '<line class="part-indicator" x1="85" y1="36" x2="105" y2="36" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="85" y1="248" x2="105" y2="248" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="105" y="145" fill="#ef4444" font-size="10" font-weight="700">Largo Prenda</text>' +
-                        '</g>' +
-
-                        '<!-- Mangas Espalda -->' +
-                        '<path class="sc-jacket-base" d="M42 75 L10 235 L38 238 L60 115 Z M148 75 L180 235 L152 238 L130 115 Z" opacity="0.5" />' +
-                    '</g>' +
+                '<svg class="koux-sc-svg-diagram koux-sc-fem-svg" viewBox="0 0 185 185" xmlns="http://www.w3.org/2000/svg">' +
+                    '<path class="cls-0" d="m79.9 16.8c-0.7 0.9-2.3 2.2-3.1 2.2-1-0.1-2.6 0.7-3.4 1.7-1.1-0.1-3.5 0.7-4.5 2-1.1-0.2-3.5 0.9-4.2 2v-0.1c-0.9 0-2.8 0.6-3.8 1.9-1.7-0.1-3.4 1-4.2 2.2-1.5 0.7-2.5 3.6-2.3 5-1 0.7-1.9 2.8-1.8 4.6-0.9 0.7-1.6 3.2-1.2 4.5-1 0.8-2.2 2.9-1.5 4.8-1.1 0.9-2.2 3.8-1.3 5.4-1.3 1.3-2.1 3.4-1.2 5-1 1.4-1.4 4.4-0.5 5.4 0 0-2.3 10.9-3.2 20.3-1.3 14.9-2.5 30.5-2.7 35.9-1.3 1.3-1.5 7.5-0.2 10.1-1.4 2.3-1.2 7.6 0.3 9.8-1 1.9-1.4 6.6 0.2 8.4-1.1 2.6-1.4 6.5-0.1 8.7-0.7 2-1.6 7.6-0.4 8.6 0 0 4.8 1.4 7.7 1.2l10.7-2.2 3-1.5c0.2-1.8 0.4-9.5 0.8-12.3-0.1-3.5-1-6.6-0.5-9.3s-0.4-2.1-0.1-9.7c0.4-4.4 0.4-12 0.4-12-0.3 3.5 1.8 4.9 11.4 6.5l5.7 0.9 17 0.4 4.2 0.3c13.6-0.2 29.3-1.9 29.1-9.8v-1.2"/>' +
+                    '<path class="cls-0" d="m125.4 83c-0.4 2.9-1.4 10-0.9 12.6 2.4 8.5 2.7 11.6 4.5 17.5l1.5 4.6c0.2 2.5 0.7 1.8 0.5 1.5l0.1-0.7c0-1.6-0.3 1.7-0.1 0.1l0.1-0.9v2.6-3.8c0-1.6-0.1 1.3 0 0.5s0 0.5 0 0.5"/>' +
+                    '<path class="cls-0" d="m63.3 119c-0.9-1.1-5.2-0.7-9.5 1-4.4 1.1-8.6 1.9-12.9-0.3"/>' +
+                    '<path class="cls-0" d="m64.3 108.7-1 10.1c4.3 4 12.4 6.3 21.9 6.4l10.6 0.4h2.5c6.7 0.6 27.4 0.1 31.3-8l0.6-0.8"/>' +
+                    '<path class="cls-0" d="m41.2 147.9c3.8 0.8 6.8 1.1 12.9-0.3"/>' +
+                    '<path class="cls-0" d="m41.1 139.4c2.9 0.7 6.8 0.9 12.7 0"/>' +
+                    '<path class="cls-0" d="m40.9 129.7c2.1 0.8 7.8 1 12.4 0"/>' +
+                    '<path class="cls-0" d="m41.2 156.6c3.6 1.3 7.7 1.3 13.3-0.2"/>' +
+                    '<path class="cls-0" d="m79.9 16.8c-0.3 3-9.5 16.1-10.2 20.3l1.8 3.2h3.9l8.7-16"/>' +
+                    '<path class="cls-0" d="m81.1 12.7c0.7 5.9 2.1 11 5.3 15.9 2.4 4 5 9.5 10.3 17.9 1 1.4 7.5 14.6 9 21.5l24.1-18 3.1-3 1.9-5.8-0.4 1.4v-0.3-0.1-0.1-0.2-0.2l0.1-0.1 0.9-5.9c-2.5-3.8-8.7-6.4-14.3-9.2l-8.1-10.4-1.8-2.6c-3.3-3.6-6.2-3.6-14.3-3.7-6.9 0.3-13.7-0.7-15.9 3.4l-0.3 2.2"/>' +
+                    '<path class="cls-0" d="m82.4 19c6.2-1.8 19.2-2.9 28.1 0.5"/>' +
+                    '<path class="cls-0" d="m80.9 12.7c0.6-2.2 3.1-3 6.2-3h8.9c6-0.2 12.3-0.1 15.1 3.2l-0.6 9.5c-3 5.5-6.3 17.1-11.7 28.6"/>' +
+                    '<path class="cls-0" d="m61.2 45.7c1.6 3.4 4.9 16 5.6 22.9l2.8 16.1 0.1 1.2-1.3 7.1c-0.6 2.3-3.5 7-3.7 9-0.1 2.1-0.2 9.1-0.7 9.5l0.1-6.3c-1.7-10.2 0-14.4 0-20.8 1.5-5.3 0.4-4.5 0.8-9.5 0.9-1.2 1.4-2.2 1.9-5.7"/>' +
+                    '<path class="cls-0" d="m61.2 45.7c4.4 5.2 6.7 10.1 11.7 24.4 1.4 4.4 1.3 7.6 2.1 11.8"/>' +
+                    '<path class="cls-0" d="m132.2 47.8c-6.3 8.3-10.7 15.1-13.8 31.1v0.6l-0.3 2.2"/>' +
+                    '<path class="cls-0" d="m131.6 51.5c3.6 8.2 4.6 12.9 4.3 12.5 1.6 10.1 0 34.4-1.3 60-0.2 14.1-3.5 31.7-3.6 43h0.1c2 1 6.9 2.5 10.3 0.5 0.6-0.3 1.5-1.3 1.5-1.3 0.3-0.6 0.3-0.1-0.1 0.2 0.4-0.3 0.3-5.4-0.3-9.4 1.1-1.3 1.5-6.1 0.5-8.4 1.1-1.3 1.6-4.7 0.5-7.4 1.4-1.2 1.7-5.6 0.5-8.6 1-1 1.7-7 0.5-9.6 1.1-12.9 1-22.1-1.5-57.5 0.9-0.8 0.7-3.4-0.1-5.5 0.8-1.5 0.3-4.3-0.9-5.5 1.1-1.9 0.5-3.9-0.6-5.5 0.8-1.5 0.2-3.6-0.9-4.6 0.7-1.5 0.1-3.7-0.7-4.7 0.4-1.8-0.3-3.6-1.4-4.7 0.5-1.5-0.5-4.6-1.9-5-0.4-1.4-2.8-2.5-3.5-2.4-1-1.2-2.4-2.5-4.6-2.4-1-1.1-2.4-2.1-5-1.8-1.5-1.3-2.5-2.2-4.4-1.8-0.6-0.6-2.4-1.6-2.9-1.5"/>' +
+                    '<path class="cls-0" d="m111.1 13.1c2.6 5.6 17.5 22.3 17.1 23.5l-4.4 2.9-13.7-16.9"/>' +
+                    '<path class="cls-0" d="m126 38.1 8.6 5.3c0.6 0.5 0.6 0 0.2 0.7l-29.4 23.1"/>' +
+                    '<path class="cls-0" d="m72.9 40.4-6.8 6.7v0.3c17.1 8.7 32.6 12.6 39.4 18.6v2.2l-0.8-0.8 0.8 0.3v-0.6l0.1 0.9 0.1 1 29-22-0.1-0.5v-0.1l0.2-0.2v-0.1c0.9-1 1.1-1.5-0.1-2.5l-4.5-2.7"/>' +
+                    '<path class="cls-0" d="m58.8 34.4c0.9-1.5 4.8-3.8 19.1-12.3"/>' +
+                    '<path class="cls-0" d="m134.4 46.9-2.8 10.1-5.2 18.9-0.2 3.2-0.5 2.9c0.1 3.1 1.2 14.7 1.2 15"/>' +
+                    '<path class="cls-0" d="m54.8 165-1.4-35.7 2.1-42.9c0.6-8.8 3-15.5 3.6-21.8 0.8-5 4-12.7 4-12.9l-1.1-4.8"/>' +
+                    '<path class="cls-0" d="m61.1 46-7 19.6c-0.3 0.4-0.5 0.9-1.1 0.8l-6.1-2.8"/>' +
+                    '<path class="cls-0" d="m54.9 33.6 4.2 2.4 0.7 0.3"/>' +
+                    '<polyline class="cls-0" points="52.6 38.4 60.1 41.9 60.2 41.9"/>' +
+                    '<path class="cls-0" d="m51.4 42.7 9 4.5h0.2"/>' +
+                    '<path class="cls-0" d="m49.7 47.5 9 4.1h0.1"/>' +
+                    '<path class="cls-0" d="m48.5 52.9 8.3 3.2"/>' +
+                    '<line class="cls-0" x1="47.2" x2="55.2" y1="57.9" y2="61.2"/>' +
+                    '<path class="cls-0" d="m133.5 46.9 6.1 19.5c0.3 0.6 1 0.6 1.5 0.5l1.5-0.5h0.1l0.1-0.1h0.1 0.1l0.1-0.1 0.9-0.3"/>' +
+                    '<path class="cls-0" d="m139.2 29.9"/>' +
+                    '<path class="cls-0" d="m138.3 30-3.9 12.6s-0.6 2.1 0.4 4.4"/>' +
+                    '<path class="cls-0" d="m138.4 35.1-4 1.9"/>' +
+                    '<line class="cls-0" x1="139.8" x2="133.4" y1="38.6" y2="41.5"/>' +
+                    '<path class="cls-0" d="m140.5 44.4-7.1 2.8"/>' +
+                    '<path class="cls-0" d="m141.4 49-6.9 2.7"/>' +
+                    '<path class="cls-0" d="m142 54.5-6.1 1.9"/>' +
+                    '<path class="cls-0" d="m143.1 59.7-6.2 2.2"/>' +
+                    '<path class="cls-0" d="m134.2 156.6"/>' +
+                    '<path class="cls-1" d="m52.1 120.4c0.9-14.3 1.1-29.8 2-38.5 2.6-15.8 4.7-25 8-31.9l0.4-1"/>' +
+                    '<path class="cls-1" d="m135.9 123.9c-0.5-20.3 3-34.9 1.8-54.9-0.7-7.3-3.3-14.3-6-21l0.4-1.1"/>' +
+                    '<path class="cls-1" d="m73.6 83c-0.9-5-1-7.6-1.9-10.7-2.6-7.8-5.2-16.6-8.6-22.4"/>' +
+                    '<path class="cls-1" d="m119 80c1.2-7.6 4.1-20.5 12.4-30"/>' +
+                    '<path class="cls-1" d="m95.9 127.2c2.3-19.6 8.6-41.7 8.5-57.8"/>' +
+                    '<path class="cls-1" d="m101.8 127.5 2.2-17.1 5.6-31.2c1.5-6.6 4.3-14.3 5.4-19.3"/>' +
+                    '<path class="cls-0" d="m134.2 156.6"/>' +
+                    '<path class="cls-0" d="m132.1 167.4c-2.1-0.8-4.7-2-5.2-3.2-0.5-2.2 0.3-1.8 0.8-11 0.7-6 1.9-9.3 2.3-12.3l0.9-2.8c0.8-2.2-0.4-7.4 0.2-10.5l0.3-1.9-0.3-9.3"/>' +
+                    '<path class="cls-0" d="m134.2 156.6c2.7 0.9 6.3 1.3 8.4 0.4l0.3-0.1h0.1v-0.1h0.1"/>' +
+                    '<path class="cls-0" d="m132.7 27.4-1.7 4.7h-0.1"/>' +
+                    '<line class="cls-0" x1="127.9" x2="128" y1="29" y2="29"/>' +
+                    '<path class="cls-0" d="m126.4 24-0.2-0.1"/>' +
+                    '<path class="cls-0" d="m122.1 26.6 1.3-3.2"/>' +
+                    '<path class="cls-0" d="m118.7 24c0.3-1.3 0.1-0.4 0.7-2.3v-0.1"/>' +
+                    '<path class="cls-0" d="m60.6 26.7 2.1 4.4h0.2"/>' +
+                    '<path class="cls-0" d="m56.9 28.7c0.8 1.4 1.7 4.9 2 6.7l0.2 2.1 2.1 8.2"/>' +
+                    '<polyline class="cls-0" points="64.4 24.7 66.5 28.7 66.6 29"/>' +
+                    '<path class="cls-0" d="m68.9 22.9 1.8 3.5v0.1"/>' +
+                    '<path class="cls-0" d="m73.2 20.7 1.5 3.3h0.2"/>' +
+                    '<polyline class="cls-0" points="76.9 19.1 77.9 22.1 78.1 22"/>' +
+                    '<path class="cls-1" d="m41.4 118.7c4.5 1.8 7.7 1.5 12.6 0.3 3.1-0.6 5.4-2.1 9.1-1.1"/>' +
+                    '<path class="cls-5" d="m64.4 109.1c2 3.4 8.1 6 17.1 6.8l14.6 0.6h6.9c7.4-0.1 20.9-1.4 24.1-6.9"/>' +
+                    '<path class="cls-0" d="m64.4 108.4c2.6 3 8.2 4.7 13.7 5.6l19.4 1 4.6-0.3c7.6-0.3 22.1-2.3 24.9-7.7"/>' +
+                    '<path class="cls-1" d="m63.1 119c3.8 4.1 14.3 6.4 21.4 6.2l11.4 0.4h6.3c6.5-0.1 23.7-0.6 27.2-7.7"/>' +
+                    '<path class="cls-0" d="m134.2 124.1"/>' +
+                    '<path class="cls-3" d="m134.2 124c2.8 1.6 6.3 1.2 10.3-0.6"/>' +
+                    '<path class="cls-1" d="m135.1 123.6c2.9 0.8 6.4 0 9.5-1.2"/>' +
+                    '<path class="cls-0" d="m133.9 148.4c3.2 0.8 6.2 1.1 9.3 0.3"/>' +
+                    '<path class="cls-0" d="m133.4 141.1c3 0.5 7.1 1.4 10.1 0.4"/>' +
+                    '<path class="cls-0" d="m133.6 132.7c3.9 0.7 7.5 1.2 10.5-0.1"/>' +
+                    '<path class="cls-2" d="m81.3 13.6c0.4 4.5 0.2 5.3-1.1 8l-8.3 15.3v0.1m2.5 2.3 8.8-14.8 0.2-1.5"/>' +
+                    '<path class="cls-2" d="m111.4 15.6c3.5 7.3 13.8 16.5 15.5 20.1h0.1v0.1"/>' +
+                    '<path class="cls-2" d="m110.9 20.5 3.8 5.9 8.8 11.6h0.1"/>' +
+                    '<path class="cls-5" d="m105.1 65.2c6.4-4.1 26.8-18.6 27.6-20.8l-7.3-5"/>' +
+                    '<path class="cls-2" d="m74.4 40.6-5.4 6.3c7.5 4.1 14.2 6.7 24.5 10.8 4.6 1.7 8.6 4.4 10.9 6.3"/>' +
+                    '<path class="cls-6" d="m74.1 40.3-5.1 6.6 23.9 10.8c4.7 1.7 9.5 4.2 12.1 7.3l-0.1 0.6"/>' +
+                    '<circle class="cls-6" cx="72.9" cy="46.4" r="1.6"/>' +
+                    '<circle class="cls-6" cx="73.4" cy="36.9" r="1.4"/>' +
+                    '<ellipse class="cls-4" cx="79.7" cy="25.7" rx="1.1" ry="1.1"/>' +
+                    '<circle class="cls-6" cx="116.4" cy="25.6" r="1.2"/>' +
+                    '<circle class="cls-6" cx="124.5" cy="35.7" r="1.2"/>' +
+                    '<circle class="cls-6" cx="128.4" cy="44.5" r="1.6"/>' +
+                    '<path class="cls-6" d="m70.4 49.4"/>' +
+                    '<path class="cls-7" d="m82.5 27.5c1.2-0.5 2.4 0 1.7 1.1-1.5 2.4-7.2 9.1-8.5 11.1"/>' +
+                    '<path class="cls-6" d="m113.5 27.5c-0.4 0.1-1.4 0.6-1 1.2 1 1.7 5 5.4 7.7 7.4"/>' +
+                    '<polygon class="cls-8" points="66.6 49.5 67 48.4 82.9 56 94.5 60.5 100.1 63.2 104.6 66.5 106.2 68.9 105.4 69.6 101.9 66.7 96.6 64 85.2 59.1 75.7 54"/>' +
+                    '<polygon class="cls-4" points="79.5 110.9 76.1 111.2 73.6 82.9 76.1 82.4"/>' +
+                    '<circle class="cls-6" cx="74.4" cy="87.7" r=".6"/>' +
+                    '<path class="cls-4" d="m74 86.9-0.6-4 2.2-0.3s0.5 2.5-0.1 2.8c-0.8 0-0.6-0.3-0.6-0.3l-0.2-1.4-0.5 0.2 0.3 1.8 0.7 0.4v0.7h-1l-0.2 0.1z"/>' +
+                    '<polygon class="cls-4" points="73.2 94.2 74.5 94.4 74.1 88.9 74.7 88.5 73.5 82.9 72.4 82.9"/>' +
+                    '<polygon class="cls-6" points="76.7 110.4 82.4 109.9 74.6 111.1"/>' +
+                    '<line class="cls-6" x1="74.2" x2="76.2" y1="89.4" y2="110.6"/>' +
+                    '<polygon class="cls-6" points="75.9 86.1 77.9 110.1 77.4 110.2 77.2 109.9 76.4 110 74.4 86.2"/>' +
+                    '<path class="cls-6" d="m75 88.1-0.4 2 0.3 0.1-0.2 0.7h0.3v0.6l0.1 0.2-0.1 0.2 0.1 0.2-0.1 0.3 0.2 0.1-0.1 0.5h0.1v0.5h0.3l-0.4 0.4 0.4 0.5-0.3 0.1 0.3 0.1-0.1 0.3 0.1 0.3-0.3 0.3 0.4 0.2-0.2 0.2 0.2 0.1v0.5h0.3l-0.3 0.4h0.3l-0.2 0.2 0.4 0.1-0.4 0.4 0.4 0.1-0.2 0.3 0.3 0.2-0.3 0.4 0.3 0.4v0.1l-0.2 0.1 0.1 0.5h0.3l-0.3 0.3 0.3 0.1-0.3 0.4 0.4 0.2-0.4 0.2 0.5 0.3-0.2 0.3 0.2 0.1-0.2 0.4 0.2 0.2-0.2 0.2 0.3 0.2-0.1 0.4h0.1v0.4l0.3 0.1-0.3 0.1 0.3 0.3-0.1 0.3h0.1l-0.3 0.4 0.4 0.1-0.2 0.4 0.2 0.4-0.1 0.1h0.2l-0.2 0.4 0.4 0.2-0.3 0.2 0.4 0.2-0.3 0.3 0.3 0.2-0.1 0.4h0.2l-0.2 0.2 0.2 0.3-0.1 0.4 0.4 0.1-0.3 0.4h0.5"/>' +
+                    '<polygon class="cls-4" points="113.6 109.9 117 110.4 119.9 81.5 117.1 81.1"/>' +
+                    '<circle class="cls-6" cx="118.7" cy="87.4" r=".5"/>' +
+                    '<path class="cls-4" d="m119 86.4 0.9-3.8-2-0.6s-0.7 2.6 0 2.9l0.6-0.2 0.2-1.3h0.5l-0.2 1.7-0.6 0.6 0.1 0.7h0.9z"/>' +
+                    '<polygon class="cls-4" points="119.2 93.5 117.9 93.6 118.4 87.7 118 87.5 118.4 81.5 120.5 81.7"/>' +
+                    '<polygon class="cls-6" points="115.6 109.6 110.2 109.6 117.1 109.9"/>' +
+                    '<line class="cls-6" x1="118.1" x2="116.4" y1="89.4" y2="110.9"/>' +
+                    '<polygon class="cls-6" points="117.1 85.7 115 109 116 109.1 116.2 108.9 116.6 108.9 118.6 85.9"/>' +
+                    '<path class="cls-6" d="m117.6 87.6 0.4 2.3-0.3 0.1 0.3 0.7h-0.3v0.7 0.2l0.2 0.1-0.2 0.3 0.2 0.2-0.3 0.2v0.5h-0.1v0.3l-0.1 0.2 0.2 0.2-0.2 0.5 0.1 0.1-0.1 0.4-0.3 0.1 0.3 0.3-0.3 0.2 0.3 0.3-0.3 0.2v0.4h-0.2l0.2 0.4-0.2 0.2 0.2 0.2-0.2 0.1v0.5h-0.3l0.4 0.4h-0.4l0.3 0.5-0.3 0.1 0.1 0.1-0.1 0.4-0.2 0.1 0.2 0.3-0.2 0.2 0.2 0.3-0.2 0.2v0.5l-0.2 0.1 0.2 0.4-0.3 0.3 0.5 0.1-0.5 0.2 0.1 0.3-0.1 0.4 0.3 0.2-0.4 0.1v0.4h-0.1l0.3 0.4-0.3 0.1 0.2 0.5-0.2 0.3 0.2 0.2-0.4 0.1 0.2 0.4-0.2 0.4 0.2 0.1-0.3 0.4 0.4 0.1-0.5 0.3 0.2 0.2v0.4l-0.1 0.1v0.5"/>' +
+                    '<path class="cls-4" d="m97.2 127.5 3.3-24.9 6-31.6-0.4 0.1 3.1 1.9-4.5 24-4.5 30.6"/>' +
+                    '<path class="cls-6" d="m101 112.2-0.4 4.8-0.7 7.5-1.9-0.3 0.6-6.6 1.9-14.2 4-22.7 2.2-9.3"/>' +
+                    '<polygon class="cls-6" points="107.9 75.9 106.9 77.5 107 84.5 108.5 84.5 108.6 77.9"/>' +
+                    '<path class="cls-4" d="m106.5 75.4 0.4-2.2c0-0.2 2-0.2 2-0.1s0.1 2.5-0.7 2.6h-0.3l-0.2-1.7h-0.3l-0.2 1.5-0.5 0.1v0.9h1.3l-0.1 0.5s0 0.5-0.5 0.6c-0.8 0-1-1.2-1-1.2"/>' +
+                    '<ellipse class="cls-6" cx="107.6" cy="78.5" rx=".5" ry=".5"/>' +
+                    '<polygon class="cls-6" points="98 124.2 98.1 122.6 100 122.6 99.7 124.4"/>' +
+                    '<path class="cls-6" d="m98.6 122.6 0.8-7.2 3.2-19.8 4-18 0.5-0.1-3.6 18.5-3.5 26.6"/>' +
+                    '<path class="cls-7" d="m44.4 166.1 0.1 1 0.5 0.5s1.2-0.5 1.2-0.7"/>' +
+                    '<polygon class="cls-6" points="44.1 167.7 46 167.7 45.7 173.9 43.7 173.7"/>' +
+                    '<circle class="cls-6" cx="45.1" cy="168.4" r=".5"/>' +
+                    '<circle class="cls-6" cx="45.2" cy="167" r=".6"/>' +
+                    '<path class="cls-7" d="m139.1 167.6 0.9 0.8c0.1 0.1 1.1-0.9 1.2-1.2 0.2-0.2 0-0.5 0-0.5"/>' +
+                    '<polygon class="cls-6" points="141.5 169 139.2 169 139.6 175.1 141.4 175"/>' +
+                    '<circle class="cls-6" cx="140.1" cy="169.6" r=".6"/>' +
+                    '<circle class="cls-6" cx="140.2" cy="168.1" r=".5"/>' +
+                    '<path class="cls-5" d="m108.2 73 4.8-11.3"/>' +
+                    '<polygon class="cls-6" points="106.9 72.4 106.6 72.4 111.4 63 111.9 62.5"/>' +
+                    femHighlights +
                 '</svg>' +
             '</div>'
             :
@@ -8211,63 +9157,10 @@ while (ob_get_level() > 0) {
                         '<line class="sc-jacket-detail" x1="216" y1="180" x2="216" y2="235" stroke-width="2.5" />' +
                         '<!-- Body Silhouette -->' +
                         '<path class="sc-jacket-base" d="M122 120 L120 255 L230 255 L228 120 Z" />' +
-
-                        '<!-- 1. HOMBROS / ESPALDA -->' +
-                        '<g class="sc-part-group" data-part="hombros">' +
-                            '<path class="part-highlight-fill" d="M148 54 C130 68, 108 76, 92 82 L122 120 L228 120 L258 82 C242 76, 220 68, 202 54 Z" />' +
-                            '<path class="part-highlight-stroke" d="M148 54 C130 68, 108 76, 92 82 M202 54 C220 68, 242 76, 258 82" fill="none" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<line class="part-indicator" x1="92" y1="72" x2="258" y2="72" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,3" />' +
-                            '<circle cx="92" cy="72" r="3" fill="#ef4444" />' +
-                            '<circle cx="258" cy="72" r="3" fill="#ef4444" />' +
-                            '<text x="175" y="66" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Hombros / Espalda</text>' +
-                        '</g>' +
-
-                        '<!-- 2. ESPALDA ALTERNATIVA (Línea de ancho de espalda) -->' +
-                        '<g class="sc-part-group" data-part="espalda">' +
-                            '<path class="part-highlight-fill" d="M122 120 L92 82 L258 82 L228 120 Z" />' +
-                            '<line class="part-highlight-stroke" x1="122" y1="120" x2="228" y2="120" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<line class="part-indicator" x1="122" y1="114" x2="122" y2="126" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="228" y1="114" x2="228" y2="126" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="175" y="116" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Espalda</text>' +
-                        '</g>' +
-
-                        '<!-- 3. MANGAS (Izquierda y Derecha) -->' +
-                        '<g class="sc-part-group" data-part="mangas">' +
-                            '<!-- Left Sleeve -->' +
-                            '<path class="part-highlight-fill part-highlight-stroke" d="M92 82 L42 242 L74 245 L122 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<path class="part-highlight-stroke" d="M66 160 L58 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
-                            '<line class="part-highlight-stroke" x1="44" y1="225" x2="72" y2="228" stroke="#ef4444" stroke-width="2" />' +
-                            '<!-- Right Sleeve -->' +
-                            '<path class="part-highlight-fill part-highlight-stroke" d="M258 82 L308 242 L276 245 L228 120 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<path class="part-highlight-stroke" d="M284 160 L292 243" fill="none" stroke="#ef4444" stroke-width="1.5" />' +
-                            '<line class="part-highlight-stroke" x1="306" y1="225" x2="278" y2="228" stroke="#ef4444" stroke-width="2" />' +
-                            '<!-- Dimension Indicator -->' +
-                            '<path class="part-indicator" d="M315 82 L325 242" stroke="#ef4444" stroke-width="2" fill="none" />' +
-                            '<line class="part-indicator" x1="308" y1="82" x2="320" y2="82" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="318" y1="242" x2="330" y2="242" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="332" y="162" fill="#ef4444" font-size="10" font-weight="700">Largo Mangas</text>' +
-                        '</g>' +
-
-                        '<!-- 4. LARGO PRENDA -->' +
-                        '<g class="sc-part-group" data-part="prenda">' +
-                            '<line class="part-highlight-stroke part-indicator" x1="175" y1="36" x2="175" y2="255" stroke="#ef4444" stroke-width="3" />' +
-                            '<line class="part-indicator" x1="165" y1="36" x2="185" y2="36" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="165" y1="255" x2="185" y2="255" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="186" y="150" fill="#ef4444" font-size="10" font-weight="700">Largo Prenda</text>' +
-                        '</g>' +
-
-                        '<!-- 5. CONTORNO CADERA -->' +
-                        '<g class="sc-part-group" data-part="cadera">' +
-                            '<path class="part-highlight-fill part-highlight-stroke" d="M120 232 L120 255 L230 255 L230 232 Z" fill="rgba(239, 68, 68, 0.05)" stroke="#ef4444" stroke-width="2.5" />' +
-                            '<line class="part-indicator" x1="120" y1="266" x2="230" y2="266" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="120" y1="260" x2="120" y2="272" stroke="#ef4444" stroke-width="2" />' +
-                            '<line class="part-indicator" x1="230" y1="260" x2="230" y2="272" stroke="#ef4444" stroke-width="2" />' +
-                            '<text x="175" y="282" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">Contorno Cadera</text>' +
-                        '</g>' +
+                        mascHighlights +
                     '</g>' +
                 '</svg>' +
             '</div>';
-
         return '' +
             '<div class="koux-sc-wrapper">' +
                 '<div class="koux-sc-top-bar">' +
@@ -8448,13 +9341,33 @@ while (ob_get_level() > 0) {
                     t.classList.toggle('active', t.dataset.imgUrl === url);
                 });
                 content.querySelectorAll('.cb-pv-main-img-el').forEach(function(img) {
+                    if (img.src !== url) {
+                        img.classList.remove('is-loaded');
+                    }
                     img.src = url;
                     if (srcset) img.srcset = srcset;
+                    if (img.complete && img.naturalWidth > 0) {
+                        img.classList.add('is-loaded');
+                    }
                 });
             });
         });
 
+        var contactBtn = content.querySelector('#cb-pv-m-contact-btn');
+        if (contactBtn) {
+            contactBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof window.openContactDrawer === 'function') {
+                    window.openContactDrawer();
+                }
+            });
+        }
+
         content.querySelectorAll('.cb-pv-main-img-el').forEach(function(mainImg) {
+            if (mainImg.complete && mainImg.naturalWidth > 0) {
+                mainImg.classList.add('is-loaded');
+            }
             mainImg.style.cursor = 'zoom-in';
             mainImg.addEventListener('click', function() {
                 if (typeof window.openImageZoom === 'function') {
@@ -10235,18 +11148,41 @@ while (ob_get_level() > 0) {
     var STATUS_BADGE_STYLE = <?php echo json_encode($status_badge_style); ?>;
     var STATUS_OPEN_TXT    = <?php echo json_encode($status_open_text); ?>;
     var STATUS_CLOSED_TXT  = <?php echo json_encode($status_closed_text); ?>;
+    var CONTACT_FLOAT_TEXT = <?php echo json_encode($contact_float_text); ?>;
 
     window.openContactDrawer = function() {
-        var drawer  = document.getElementById('cb-contact-drawer');
-        var overlay = document.getElementById('cb-contact-overlay');
+        var drawer   = document.getElementById('cb-contact-drawer');
+        var overlay  = document.getElementById('cb-contact-overlay');
+        var floatBtn = document.getElementById('cb-contact-float-btn');
+
+        if (drawer && floatBtn && drawer.classList.contains('cb-drawer-anim--expand')) {
+            var btnRect = floatBtn.getBoundingClientRect();
+            var drawerRect = drawer.getBoundingClientRect();
+            var originX = ((btnRect.left + btnRect.width / 2) - drawerRect.left);
+            var originY = ((btnRect.top + btnRect.height / 2) - drawerRect.top);
+            drawer.style.setProperty('--cb-drawer-origin', originX + 'px ' + originY + 'px');
+        }
+
+        document.body.classList.add('cb-contact-open');
         if (drawer) drawer.classList.add('open');
         if (overlay) overlay.classList.add('open');
         updateStoreStatus();
     };
 
     window.closeContactDrawer = function() {
-        var drawer  = document.getElementById('cb-contact-drawer');
-        var overlay = document.getElementById('cb-contact-overlay');
+        var drawer   = document.getElementById('cb-contact-drawer');
+        var overlay  = document.getElementById('cb-contact-overlay');
+        var floatBtn = document.getElementById('cb-contact-float-btn');
+
+        if (drawer && floatBtn && drawer.classList.contains('cb-drawer-anim--expand')) {
+            var btnRect = floatBtn.getBoundingClientRect();
+            var drawerRect = drawer.getBoundingClientRect();
+            var originX = ((btnRect.left + btnRect.width / 2) - drawerRect.left);
+            var originY = ((btnRect.top + btnRect.height / 2) - drawerRect.top);
+            drawer.style.setProperty('--cb-drawer-origin', originX + 'px ' + originY + 'px');
+        }
+
+        document.body.classList.remove('cb-contact-open');
         if (drawer) drawer.classList.remove('open');
         if (overlay) overlay.classList.remove('open');
         try { sessionStorage.setItem('cb_contact_dismissed', '1'); } catch(e){}
@@ -10596,6 +11532,19 @@ while (ob_get_level() > 0) {
             });
         }
 
+    // Progressive Blur-up Image Handler
+    function markImgLoaded(img) {
+        if (img && img.naturalWidth > 0) {
+            img.classList.add('is-loaded');
+        }
+    }
+    document.addEventListener('load', function(e) {
+        if (e.target && e.target.tagName === 'IMG' && (e.target.classList.contains('cb-card__image') || e.target.classList.contains('cb-pv-main-img-el'))) {
+            markImgLoaded(e.target);
+        }
+    }, true);
+    document.querySelectorAll('.cb-card__image--primary, .cb-pv-main-img-el').forEach(markImgLoaded);
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initApp);
     } else {
@@ -10660,7 +11609,7 @@ while (ob_get_level() > 0) {
 <?php if ($contact_drawer_enabled): ?>
 <!-- ─── Bottom Sheet Contact & Location Drawer HTML Structure ──────────────── -->
 <div id="cb-contact-overlay" class="cb-contact-overlay"></div>
-<aside id="cb-contact-drawer" class="cb-contact-drawer" role="dialog" aria-label="Ubicación y Contacto" aria-modal="true">
+<aside id="cb-contact-drawer" class="cb-contact-drawer cb-drawer-anim--<?php echo esc_attr($contact_drawer_effect); ?> <?php echo $contact_btn_pos === 'left' ? 'pos-left' : ''; ?>" role="dialog" aria-label="Ubicación y Contacto" aria-modal="true">
     <div class="cb-contact-drag-handle"></div>
     <div class="cb-contact-header">
         <div class="cb-contact-title-group">

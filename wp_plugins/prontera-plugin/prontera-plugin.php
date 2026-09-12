@@ -210,6 +210,27 @@ class Prontera_Plugin {
         // No se registra aquí para evitar conflictos de doble sanitización.
     }
 
+    public static function default_size_chart_coords_fem() {
+        return [
+            'busto'   => ['type' => 'ellipse', 'cx' => 92.5, 'cy' => 66.0,  'rx' => 28.0, 'ry' => 10.0, 'label' => 'Contorno Busto', 'text_y' => 60.0],
+            'cintura' => ['type' => 'ellipse', 'cx' => 92.5, 'cy' => 86.0,  'rx' => 24.0, 'ry' => 8.0,  'label' => 'Cont. Cintura',  'text_y' => 83.0],
+            'cadera'  => ['type' => 'ellipse', 'cx' => 92.5, 'cy' => 118.0, 'rx' => 31.0, 'ry' => 8.0,  'label' => 'Cont. Cadera',   'text_y' => 115.0],
+            'espalda' => ['type' => 'line',    'x1' => 60.0, 'y1' => 44.0,  'x2' => 125.0, 'y2' => 44.0, 'label' => 'Espalda',       'text_y' => 41.0],
+            'mangas'  => ['type' => 'line',    'x1' => 34.0, 'y1' => 46.0,  'x2' => 24.0,  'y2' => 164.0, 'label' => 'Largo Manga',  'text_x' => 16.0, 'text_y' => 106.0],
+            'prenda'  => ['type' => 'line',    'x1' => 153.0, 'y1' => 16.0, 'x2' => 153.0, 'y2' => 124.0, 'label' => 'Largo Prenda', 'text_x' => 160.0, 'text_y' => 72.0],
+        ];
+    }
+
+    public static function default_size_chart_coords_masc() {
+        return [
+            'hombros' => ['type' => 'line', 'x1' => 92.0,  'y1' => 72.0,  'x2' => 258.0, 'y2' => 72.0,  'label' => 'Hombros / Espalda', 'text_y' => 66.0],
+            'espalda' => ['type' => 'line', 'x1' => 122.0, 'y1' => 120.0, 'x2' => 228.0, 'y2' => 120.0, 'label' => 'Espalda',           'text_y' => 116.0],
+            'mangas'  => ['type' => 'line', 'x1' => 315.0, 'y1' => 82.0,  'x2' => 325.0, 'y2' => 242.0, 'label' => 'Largo Mangas',      'text_x' => 332.0, 'text_y' => 162.0],
+            'prenda'  => ['type' => 'line', 'x1' => 175.0, 'y1' => 36.0,  'x2' => 175.0, 'y2' => 255.0, 'label' => 'Largo Prenda',      'text_x' => 186.0, 'text_y' => 150.0],
+            'cadera'  => ['type' => 'line', 'x1' => 120.0, 'y1' => 266.0, 'x2' => 230.0, 'y2' => 266.0, 'label' => 'Contorno Cadera',  'text_y' => 282.0],
+        ];
+    }
+
     public static function get_spa_options() {
         return get_option(self::SPA_OPT_KEY, self::default_spa_options());
     }
@@ -245,6 +266,8 @@ class Prontera_Plugin {
             'size_chart_button_text'       => '📐 Tabla de Talles',
             'size_chart_button_text_color'  => '#000000',
             'size_chart_button_bg_color'    => '#eeee22',
+            'size_chart_coords_fem'        => self::default_size_chart_coords_fem(),
+            'size_chart_coords_masc'       => self::default_size_chart_coords_masc(),
             'koux_checkout_theme'          => 'dark',
             'koux_checkout_accent_color'     => '#a8f0c6',
             'koux_checkout_trust_badges'     => true,
@@ -491,6 +514,58 @@ class Prontera_Plugin {
                 }
             }
             $clean['size_chart_urls'] = $urls;
+        }
+
+        if (isset($input['size_chart_coords_fem'])) {
+            $fem_data = $input['size_chart_coords_fem'];
+            if (is_string($fem_data)) {
+                $decoded = json_decode(stripslashes($fem_data), true);
+                if (is_array($decoded)) $fem_data = $decoded;
+            }
+            if (is_array($fem_data)) {
+                $sanitized_fem = [];
+                foreach ($fem_data as $key => $props) {
+                    if (!is_array($props)) continue;
+                    $clean_props = [];
+                    foreach ($props as $pk => $pv) {
+                        if (is_numeric($pv)) {
+                            $clean_props[sanitize_key($pk)] = floatval($pv);
+                        } else {
+                            $clean_props[sanitize_key($pk)] = sanitize_text_field(strval($pv));
+                        }
+                    }
+                    $sanitized_fem[sanitize_key($key)] = $clean_props;
+                }
+                if (!empty($sanitized_fem)) {
+                    $clean['size_chart_coords_fem'] = $sanitized_fem;
+                }
+            }
+        }
+
+        if (isset($input['size_chart_coords_masc'])) {
+            $masc_data = $input['size_chart_coords_masc'];
+            if (is_string($masc_data)) {
+                $decoded = json_decode(stripslashes($masc_data), true);
+                if (is_array($decoded)) $masc_data = $decoded;
+            }
+            if (is_array($masc_data)) {
+                $sanitized_masc = [];
+                foreach ($masc_data as $key => $props) {
+                    if (!is_array($props)) continue;
+                    $clean_props = [];
+                    foreach ($props as $pk => $pv) {
+                        if (is_numeric($pv)) {
+                            $clean_props[sanitize_key($pk)] = floatval($pv);
+                        } else {
+                            $clean_props[sanitize_key($pk)] = sanitize_text_field(strval($pv));
+                        }
+                    }
+                    $sanitized_masc[sanitize_key($key)] = $clean_props;
+                }
+                if (!empty($sanitized_masc)) {
+                    $clean['size_chart_coords_masc'] = $sanitized_masc;
+                }
+            }
         }
 
         if (isset($input['wholesale_slug']) || isset($merged_input['wholesale_slug']) || isset($input['wholesale_discount_percent']) || isset($merged_input['wholesale_discount_percent']) || isset($input['wholesale_enabled']) || isset($merged_input['wholesale_enabled'])) {
@@ -1897,11 +1972,15 @@ class Prontera_Plugin {
         <?php
     }
 
-    private static function render_size_chart_tab($opts) {
+private static function render_size_chart_tab($opts) {
         $size_chart_urls = $opts['size_chart_urls'] ?? [];
         $btn_text  = $opts['size_chart_button_text'] ?? '📐 Tabla de Talles';
         $btn_color = $opts['size_chart_button_text_color'] ?? '#000000';
         $btn_bg    = $opts['size_chart_button_bg_color'] ?? '#eeee22';
+        $coords_fem  = !empty($opts['size_chart_coords_fem'])  ? $opts['size_chart_coords_fem']  : self::default_size_chart_coords_fem();
+        $coords_masc = !empty($opts['size_chart_coords_masc']) ? $opts['size_chart_coords_masc'] : self::default_size_chart_coords_masc();
+        $default_fem  = self::default_size_chart_coords_fem();
+        $default_masc = self::default_size_chart_coords_masc();
         $categories = get_terms([
             'taxonomy'   => 'product_cat',
             'hide_empty' => false,
@@ -1909,17 +1988,21 @@ class Prontera_Plugin {
             'order'      => 'ASC',
         ]);
         ?>
-        <div class="koux-split-container">
-            <div class="koux-controls-column">
-                <div class="card">
-                    <h2>📐 Tabla de Talles — Configuración</h2>
-                    <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
-                       Asigná una imagen de guía de talles a cada categoría de producto. 
-                       Si una categoría tiene una URL configurada, se mostrará el botón en la ficha individual de producto.
-                    </p>
+        <form method="post" action="options.php" id="koux-size-chart-admin-form">
+            <?php settings_fields(self::SPA_OPT_GROUP); ?>
 
-                    <form method="post" action="options.php">
-                        <?php settings_fields(self::SPA_OPT_GROUP); ?>
+            <!-- Inputs ocultos que transmiten el JSON de coordenadas al guardar -->
+            <input type="hidden" id="input_sc_coords_fem" name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_coords_fem]" value="<?php echo esc_attr(json_encode($coords_fem)); ?>" />
+            <input type="hidden" id="input_sc_coords_masc" name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[size_chart_coords_masc]" value="<?php echo esc_attr(json_encode($coords_masc)); ?>" />
+
+            <div class="koux-split-container">
+                <div class="koux-controls-column">
+                    <div class="card">
+                        <h2>📐 Tabla de Talles — Configuración</h2>
+                        <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
+                           Asigná una guía de talles (Masculina, Femenina/Ramona o personalizada) a cada categoría de producto. 
+                           Si una categoría tiene una guía configurada, se mostrará el botón en la ficha individual y modal del producto.
+                        </p>
 
                         <h3>🎨 Personalización del Botón</h3>
                         <table class="form-table" role="presentation">
@@ -2020,35 +2103,658 @@ class Prontera_Plugin {
                                 </tbody>
                             </table>
                         <?php endif; ?>
-                    </form>
-                </div>
-            </div>
-
-            <div class="koux-preview-column">
-                <div class="koux-preview-card">
-                    <div class="koux-preview-badge">
-                        <span>✨ Previsualización en Vivo</span>
                     </div>
-                    <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
-                        Así es exactamente como se verá el botón en la ficha individual de tu producto en WooCommerce / Prontera SPA:
-                    </p>
+                </div>
 
-                    <div class="koux-preview-canvas" style="background:#131525;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);">
-                        <div style="width:100%;max-width:320px;background:#0d0e1a;border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05);text-align:left;">
-                            <div style="width:100%;height:140px;background:#1a1d30;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
-                                👕
+                <div class="koux-preview-column">
+                    <div class="koux-preview-card">
+                        <div class="koux-preview-badge">
+                            <span>✨ Previsualización en Vivo</span>
+                        </div>
+                        <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
+                            Así es exactamente como se verá el botón en la ficha individual de tu producto en WooCommerce / Prontera SPA:
+                        </p>
+
+                        <div class="koux-preview-canvas" style="background:#131525;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);">
+                            <div style="width:100%;max-width:320px;background:#0d0e1a;border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05);text-align:left;">
+                                <div style="width:100%;height:140px;background:#1a1d30;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
+                                    👕
+                                </div>
+                                <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Campera de Cuero Koux</div>
+                                <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 185.000 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
+                                
+                                <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+                                    <?php echo esc_html($btn_text); ?>
+                                </button>
                             </div>
-                            <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Campera de Cuero Koux</div>
-                            <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 185.000 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
-                            
-                            <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
-                                <?php echo esc_html($btn_text); ?>
-                            </button>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+
+            <!-- ═════════════════════════════════════════════════════════════════════ -->
+            <!-- 🎛️ PANEL DE CONTROL DE LÍNEAS DE CORTE Y DESTAQUES SVG                -->
+            <!-- ═════════════════════════════════════════════════════════════════════ -->
+            <div class="card" style="margin-top:24px;background:#121526;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:24px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:20px;">
+                    <div>
+                        <h2 style="margin:0 0 6px 0;color:#fff;font-size:18px;display:flex;align-items:center;gap:8px;">
+                            <span>🎛️</span> Calibrador de Líneas de Corte y Destaques SVG
+                        </h2>
+                        <p style="color:#94a3b8;font-size:13px;margin:0;">
+                            Ajustá en tiempo real las cotas, alturas y radios de cada medida sobre los diagramas vectoriales para que calcen exacto con las prendas.
+                        </p>
+                    </div>
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <!-- Selector de Silueta -->
+                        <div class="koux-sc-model-toggle" style="background:#0a0c16;padding:4px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);display:flex;gap:4px;">
+                            <button type="button" class="sc-tab-btn active" data-model="fem" onclick="switchSizeChartModel('fem')" style="padding:7px 14px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">
+                                👗 Femenino (Ramona)
+                            </button>
+                            <button type="button" class="sc-tab-btn" data-model="masc" onclick="switchSizeChartModel('masc')" style="padding:7px 14px;border-radius:8px;border:none;background:transparent;color:#94a3b8;font-weight:700;font-size:12px;cursor:pointer;">
+                                👔 Masculino
+                            </button>
+                        </div>
+                        <button type="button" onclick="resetCurrentModelCoords()" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:#ef4444;font-size:12px;font-weight:700;cursor:pointer;">
+                            ↺ Restablecer Valores
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;" id="koux-sc-calibration-grid">
+                    <!-- Columna Izquierda: Sliders / Controles de Coordenadas -->
+                    <div id="koux-sc-controls-fem" class="sc-controls-panel" style="display:block;">
+                        <h3 style="color:#00d4aa;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
+                            Medidas Femeninas (ViewBox: 185 × 185)
+                        </h3>
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">1. Contorno de Busto (Elipse)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Centro Y: <span id="val_fem_busto_cy">66</span>
+                                    <input type="range" min="30" max="110" step="0.5" id="slider_fem_busto_cy" oninput="updateFemParam('busto', 'cy', this.value)" style="width:100%;">
+                                </label>
+                                <label>Radio X (Ancho): <span id="val_fem_busto_rx">28</span>
+                                    <input type="range" min="10" max="50" step="0.5" id="slider_fem_busto_rx" oninput="updateFemParam('busto', 'rx', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">2. Contorno de Cintura (Elipse)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Centro Y: <span id="val_fem_cintura_cy">86</span>
+                                    <input type="range" min="60" max="130" step="0.5" id="slider_fem_cintura_cy" oninput="updateFemParam('cintura', 'cy', this.value)" style="width:100%;">
+                                </label>
+                                <label>Radio X (Ancho): <span id="val_fem_cintura_rx">24</span>
+                                    <input type="range" min="10" max="50" step="0.5" id="slider_fem_cintura_rx" oninput="updateFemParam('cintura', 'rx', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">3. Contorno de Cadera (Elipse)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Centro Y: <span id="val_fem_cadera_cy">118</span>
+                                    <input type="range" min="90" max="150" step="0.5" id="slider_fem_cadera_cy" oninput="updateFemParam('cadera', 'cy', this.value)" style="width:100%;">
+                                </label>
+                                <label>Radio X (Ancho): <span id="val_fem_cadera_rx">31</span>
+                                    <input type="range" min="15" max="60" step="0.5" id="slider_fem_cadera_rx" oninput="updateFemParam('cadera', 'rx', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">4. Espalda (Línea Horizontal)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Altura Y: <span id="val_fem_espalda_y">44</span>
+                                    <input type="range" min="20" max="80" step="0.5" id="slider_fem_espalda_y" oninput="updateFemParam('espalda', 'y1', this.value); updateFemParam('espalda', 'y2', this.value);" style="width:100%;">
+                                </label>
+                                <label>Ancho (Extremos X): <span id="val_fem_espalda_w">65</span>
+                                    <input type="range" min="30" max="100" step="0.5" id="slider_fem_espalda_w" oninput="updateFemEspaldaWidth(this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">5. Largo Manga (Cota Lateral)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Extremo Superior Y1: <span id="val_fem_mangas_y1">46</span>
+                                    <input type="range" min="20" max="90" step="0.5" id="slider_fem_mangas_y1" oninput="updateFemParam('mangas', 'y1', this.value)" style="width:100%;">
+                                </label>
+                                <label>Extremo Puño Y2: <span id="val_fem_mangas_y2">164</span>
+                                    <input type="range" min="110" max="185" step="0.5" id="slider_fem_mangas_y2" oninput="updateFemParam('mangas', 'y2', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">6. Largo Prenda (Cota Vertical)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Inicio Cuello Y1: <span id="val_fem_prenda_y1">16</span>
+                                    <input type="range" min="5" max="50" step="0.5" id="slider_fem_prenda_y1" oninput="updateFemParam('prenda', 'y1', this.value)" style="width:100%;">
+                                </label>
+                                <label>Ruedo Inferior Y2: <span id="val_fem_prenda_y2">124</span>
+                                    <input type="range" min="80" max="175" step="0.5" id="slider_fem_prenda_y2" oninput="updateFemParam('prenda', 'y2', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Columna Izquierda: Sliders Masculino -->
+                    <div id="koux-sc-controls-masc" class="sc-controls-panel" style="display:none;">
+                        <h3 style="color:#00d4aa;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
+                            Medidas Masculinas (ViewBox: 360 × 300)
+                        </h3>
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">1. Hombros / Espalda</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Altura Y: <span id="val_masc_hombros_y">72</span>
+                                    <input type="range" min="40" max="120" step="1" id="slider_masc_hombros_y" oninput="updateMascParam('hombros', 'y1', this.value); updateMascParam('hombros', 'y2', this.value);" style="width:100%;">
+                                </label>
+                                <label>Ancho (Extremos X): <span id="val_masc_hombros_w">166</span>
+                                    <input type="range" min="100" max="220" step="1" id="slider_masc_hombros_w" oninput="updateMascHombrosWidth(this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">2. Espalda (Ancho de Pecho)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Altura Y: <span id="val_masc_espalda_y">120</span>
+                                    <input type="range" min="80" max="170" step="1" id="slider_masc_espalda_y" oninput="updateMascParam('espalda', 'y1', this.value); updateMascParam('espalda', 'y2', this.value);" style="width:100%;">
+                                </label>
+                                <label>Ancho (Extremos X): <span id="val_masc_espalda_w">106</span>
+                                    <input type="range" min="70" max="160" step="1" id="slider_masc_espalda_w" oninput="updateMascEspaldaWidth(this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">3. Largo Mangas (Cota Lateral)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Inicio Hombro Y1: <span id="val_masc_mangas_y1">82</span>
+                                    <input type="range" min="40" max="130" step="1" id="slider_masc_mangas_y1" oninput="updateMascParam('mangas', 'y1', this.value)" style="width:100%;">
+                                </label>
+                                <label>Puño Manga Y2: <span id="val_masc_mangas_y2">242</span>
+                                    <input type="range" min="180" max="290" step="1" id="slider_masc_mangas_y2" oninput="updateMascParam('mangas', 'y2', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">4. Largo Prenda (Cota Central)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Inicio Cuello Y1: <span id="val_masc_prenda_y1">36</span>
+                                    <input type="range" min="10" max="80" step="1" id="slider_masc_prenda_y1" oninput="updateMascParam('prenda', 'y1', this.value)" style="width:100%;">
+                                </label>
+                                <label>Ruedo Final Y2: <span id="val_masc_prenda_y2">255</span>
+                                    <input type="range" min="180" max="290" step="1" id="slider_masc_prenda_y2" oninput="updateMascParam('prenda', 'y2', this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">
+                            <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">5. Contorno Cadera (Ruedo Inferior)</strong>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
+                                <label>Altura Y: <span id="val_masc_cadera_y">266</span>
+                                    <input type="range" min="210" max="295" step="1" id="slider_masc_cadera_y" oninput="updateMascParam('cadera', 'y1', this.value); updateMascParam('cadera', 'y2', this.value);" style="width:100%;">
+                                </label>
+                                <label>Ancho (Extremos X): <span id="val_masc_cadera_w">110</span>
+                                    <input type="range" min="70" max="180" step="1" id="slider_masc_cadera_w" oninput="updateMascCaderaWidth(this.value)" style="width:100%;">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Columna Derecha: Canvas Visual Interactivo SVG -->
+                    <div style="background:#090b14;padding:20px;border-radius:14px;border:1px solid rgba(255,255,255,0.06);text-align:center;">
+                        <div style="font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px;font-weight:700;">
+                            Previsualización de Silueta & Destaques en Vivo
+                        </div>
+
+                        <!-- Visor Femenino -->
+                        <div id="sc-svg-canvas-fem" style="display:flex;justify-content:center;align-items:center;min-height:340px;">
+                            <svg id="admin_preview_svg_fem" class="koux-sc-fem-svg" viewBox="0 0 185 185" xmlns="http://www.w3.org/2000/svg" style="max-height:340px;width:100%;max-width:320px;filter:drop-shadow(0 8px 24px rgba(0,0,0,0.5));">
+                                '<path class="cls-0" d="m79.9 16.8c-0.7 0.9-2.3 2.2-3.1 2.2-1-0.1-2.6 0.7-3.4 1.7-1.1-0.1-3.5 0.7-4.5 2-1.1-0.2-3.5 0.9-4.2 2v-0.1c-0.9 0-2.8 0.6-3.8 1.9-1.7-0.1-3.4 1-4.2 2.2-1.5 0.7-2.5 3.6-2.3 5-1 0.7-1.9 2.8-1.8 4.6-0.9 0.7-1.6 3.2-1.2 4.5-1 0.8-2.2 2.9-1.5 4.8-1.1 0.9-2.2 3.8-1.3 5.4-1.3 1.3-2.1 3.4-1.2 5-1 1.4-1.4 4.4-0.5 5.4 0 0-2.3 10.9-3.2 20.3-1.3 14.9-2.5 30.5-2.7 35.9-1.3 1.3-1.5 7.5-0.2 10.1-1.4 2.3-1.2 7.6 0.3 9.8-1 1.9-1.4 6.6 0.2 8.4-1.1 2.6-1.4 6.5-0.1 8.7-0.7 2-1.6 7.6-0.4 8.6 0 0 4.8 1.4 7.7 1.2l10.7-2.2 3-1.5c0.2-1.8 0.4-9.5 0.8-12.3-0.1-3.5-1-6.6-0.5-9.3s-0.4-2.1-0.1-9.7c0.4-4.4 0.4-12 0.4-12-0.3 3.5 1.8 4.9 11.4 6.5l5.7 0.9 17 0.4 4.2 0.3c13.6-0.2 29.3-1.9 29.1-9.8v-1.2"/>' +
+'<path class="cls-0" d="m125.4 83c-0.4 2.9-1.4 10-0.9 12.6 2.4 8.5 2.7 11.6 4.5 17.5l1.5 4.6c0.2 2.5 0.7 1.8 0.5 1.5l0.1-0.7c0-1.6-0.3 1.7-0.1 0.1l0.1-0.9v2.6-3.8c0-1.6-0.1 1.3 0 0.5s0 0.5 0 0.5"/>' +
+'<path class="cls-0" d="m63.3 119c-0.9-1.1-5.2-0.7-9.5 1-4.4 1.1-8.6 1.9-12.9-0.3"/>' +
+'<path class="cls-0" d="m64.3 108.7-1 10.1c4.3 4 12.4 6.3 21.9 6.4l10.6 0.4h2.5c6.7 0.6 27.4 0.1 31.3-8l0.6-0.8"/>' +
+'<path class="cls-0" d="m41.2 147.9c3.8 0.8 6.8 1.1 12.9-0.3"/>' +
+'<path class="cls-0" d="m41.1 139.4c2.9 0.7 6.8 0.9 12.7 0"/>' +
+'<path class="cls-0" d="m40.9 129.7c2.1 0.8 7.8 1 12.4 0"/>' +
+'<path class="cls-0" d="m41.2 156.6c3.6 1.3 7.7 1.3 13.3-0.2"/>' +
+'<path class="cls-0" d="m79.9 16.8c-0.3 3-9.5 16.1-10.2 20.3l1.8 3.2h3.9l8.7-16"/>' +
+'<path class="cls-0" d="m81.1 12.7c0.7 5.9 2.1 11 5.3 15.9 2.4 4 5 9.5 10.3 17.9 1 1.4 7.5 14.6 9 21.5l24.1-18 3.1-3 1.9-5.8-0.4 1.4v-0.3-0.1-0.1-0.2-0.2l0.1-0.1 0.9-5.9c-2.5-3.8-8.7-6.4-14.3-9.2l-8.1-10.4-1.8-2.6c-3.3-3.6-6.2-3.6-14.3-3.7-6.9 0.3-13.7-0.7-15.9 3.4l-0.3 2.2"/>' +
+'<path class="cls-0" d="m82.4 19c6.2-1.8 19.2-2.9 28.1 0.5"/>' +
+'<path class="cls-0" d="m80.9 12.7c0.6-2.2 3.1-3 6.2-3h8.9c6-0.2 12.3-0.1 15.1 3.2l-0.6 9.5c-3 5.5-6.3 17.1-11.7 28.6"/>' +
+'<path class="cls-0" d="m61.2 45.7c1.6 3.4 4.9 16 5.6 22.9l2.8 16.1 0.1 1.2-1.3 7.1c-0.6 2.3-3.5 7-3.7 9-0.1 2.1-0.2 9.1-0.7 9.5l0.1-6.3c-1.7-10.2 0-14.4 0-20.8 1.5-5.3 0.4-4.5 0.8-9.5 0.9-1.2 1.4-2.2 1.9-5.7"/>' +
+'<path class="cls-0" d="m61.2 45.7c4.4 5.2 6.7 10.1 11.7 24.4 1.4 4.4 1.3 7.6 2.1 11.8"/>' +
+'<path class="cls-0" d="m132.2 47.8c-6.3 8.3-10.7 15.1-13.8 31.1v0.6l-0.3 2.2"/>' +
+'<path class="cls-0" d="m131.6 51.5c3.6 8.2 4.6 12.9 4.3 12.5 1.6 10.1 0 34.4-1.3 60-0.2 14.1-3.5 31.7-3.6 43h0.1c2 1 6.9 2.5 10.3 0.5 0.6-0.3 1.5-1.3 1.5-1.3 0.3-0.6 0.3-0.1-0.1 0.2 0.4-0.3 0.3-5.4-0.3-9.4 1.1-1.3 1.5-6.1 0.5-8.4 1.1-1.3 1.6-4.7 0.5-7.4 1.4-1.2 1.7-5.6 0.5-8.6 1-1 1.7-7 0.5-9.6 1.1-12.9 1-22.1-1.5-57.5 0.9-0.8 0.7-3.4-0.1-5.5 0.8-1.5 0.3-4.3-0.9-5.5 1.1-1.9 0.5-3.9-0.6-5.5 0.8-1.5 0.2-3.6-0.9-4.6 0.7-1.5 0.1-3.7-0.7-4.7 0.4-1.8-0.3-3.6-1.4-4.7 0.5-1.5-0.5-4.6-1.9-5-0.4-1.4-2.8-2.5-3.5-2.4-1-1.2-2.4-2.5-4.6-2.4-1-1.1-2.4-2.1-5-1.8-1.5-1.3-2.5-2.2-4.4-1.8-0.6-0.6-2.4-1.6-2.9-1.5"/>' +
+'<path class="cls-0" d="m111.1 13.1c2.6 5.6 17.5 22.3 17.1 23.5l-4.4 2.9-13.7-16.9"/>' +
+'<path class="cls-0" d="m126 38.1 8.6 5.3c0.6 0.5 0.6 0 0.2 0.7l-29.4 23.1"/>' +
+'<path class="cls-0" d="m72.9 40.4-6.8 6.7v0.3c17.1 8.7 32.6 12.6 39.4 18.6v2.2l-0.8-0.8 0.8 0.3v-0.6l0.1 0.9 0.1 1 29-22-0.1-0.5v-0.1l0.2-0.2v-0.1c0.9-1 1.1-1.5-0.1-2.5l-4.5-2.7"/>' +
+'<path class="cls-0" d="m58.8 34.4c0.9-1.5 4.8-3.8 19.1-12.3"/>' +
+'<path class="cls-0" d="m134.4 46.9-2.8 10.1-5.2 18.9-0.2 3.2-0.5 2.9c0.1 3.1 1.2 14.7 1.2 15"/>' +
+'<path class="cls-0" d="m54.8 165-1.4-35.7 2.1-42.9c0.6-8.8 3-15.5 3.6-21.8 0.8-5 4-12.7 4-12.9l-1.1-4.8"/>' +
+'<path class="cls-0" d="m61.1 46-7 19.6c-0.3 0.4-0.5 0.9-1.1 0.8l-6.1-2.8"/>' +
+'<path class="cls-0" d="m54.9 33.6 4.2 2.4 0.7 0.3"/>' +
+'<polyline class="cls-0" points="52.6 38.4 60.1 41.9 60.2 41.9"/>' +
+'<path class="cls-0" d="m51.4 42.7 9 4.5h0.2"/>' +
+'<path class="cls-0" d="m49.7 47.5 9 4.1h0.1"/>' +
+'<path class="cls-0" d="m48.5 52.9 8.3 3.2"/>' +
+'<line class="cls-0" x1="47.2" x2="55.2" y1="57.9" y2="61.2"/>' +
+'<path class="cls-0" d="m133.5 46.9 6.1 19.5c0.3 0.6 1 0.6 1.5 0.5l1.5-0.5h0.1l0.1-0.1h0.1 0.1l0.1-0.1 0.9-0.3"/>' +
+'<path class="cls-0" d="m139.2 29.9"/>' +
+'<path class="cls-0" d="m138.3 30-3.9 12.6s-0.6 2.1 0.4 4.4"/>' +
+'<path class="cls-0" d="m138.4 35.1-4 1.9"/>' +
+'<line class="cls-0" x1="139.8" x2="133.4" y1="38.6" y2="41.5"/>' +
+'<path class="cls-0" d="m140.5 44.4-7.1 2.8"/>' +
+'<path class="cls-0" d="m141.4 49-6.9 2.7"/>' +
+'<path class="cls-0" d="m142 54.5-6.1 1.9"/>' +
+'<path class="cls-0" d="m143.1 59.7-6.2 2.2"/>' +
+'<path class="cls-0" d="m134.2 156.6"/>' +
+'<path class="cls-1" d="m52.1 120.4c0.9-14.3 1.1-29.8 2-38.5 2.6-15.8 4.7-25 8-31.9l0.4-1"/>' +
+'<path class="cls-1" d="m135.9 123.9c-0.5-20.3 3-34.9 1.8-54.9-0.7-7.3-3.3-14.3-6-21l0.4-1.1"/>' +
+'<path class="cls-1" d="m73.6 83c-0.9-5-1-7.6-1.9-10.7-2.6-7.8-5.2-16.6-8.6-22.4"/>' +
+'<path class="cls-1" d="m119 80c1.2-7.6 4.1-20.5 12.4-30"/>' +
+'<path class="cls-1" d="m95.9 127.2c2.3-19.6 8.6-41.7 8.5-57.8"/>' +
+'<path class="cls-1" d="m101.8 127.5 2.2-17.1 5.6-31.2c1.5-6.6 4.3-14.3 5.4-19.3"/>' +
+'<path class="cls-0" d="m134.2 156.6"/>' +
+'<path class="cls-0" d="m132.1 167.4c-2.1-0.8-4.7-2-5.2-3.2-0.5-2.2 0.3-1.8 0.8-11 0.7-6 1.9-9.3 2.3-12.3l0.9-2.8c0.8-2.2-0.4-7.4 0.2-10.5l0.3-1.9-0.3-9.3"/>' +
+'<path class="cls-0" d="m134.2 156.6c2.7 0.9 6.3 1.3 8.4 0.4l0.3-0.1h0.1v-0.1h0.1"/>' +
+'<path class="cls-0" d="m132.7 27.4-1.7 4.7h-0.1"/>' +
+'<line class="cls-0" x1="127.9" x2="128" y1="29" y2="29"/>' +
+'<path class="cls-0" d="m126.4 24-0.2-0.1"/>' +
+'<path class="cls-0" d="m122.1 26.6 1.3-3.2"/>' +
+'<path class="cls-0" d="m118.7 24c0.3-1.3 0.1-0.4 0.7-2.3v-0.1"/>' +
+'<path class="cls-0" d="m60.6 26.7 2.1 4.4h0.2"/>' +
+'<path class="cls-0" d="m56.9 28.7c0.8 1.4 1.7 4.9 2 6.7l0.2 2.1 2.1 8.2"/>' +
+'<polyline class="cls-0" points="64.4 24.7 66.5 28.7 66.6 29"/>' +
+'<path class="cls-0" d="m68.9 22.9 1.8 3.5v0.1"/>' +
+'<path class="cls-0" d="m73.2 20.7 1.5 3.3h0.2"/>' +
+'<polyline class="cls-0" points="76.9 19.1 77.9 22.1 78.1 22"/>' +
+'<path class="cls-1" d="m41.4 118.7c4.5 1.8 7.7 1.5 12.6 0.3 3.1-0.6 5.4-2.1 9.1-1.1"/>' +
+'<path class="cls-5" d="m64.4 109.1c2 3.4 8.1 6 17.1 6.8l14.6 0.6h6.9c7.4-0.1 20.9-1.4 24.1-6.9"/>' +
+'<path class="cls-0" d="m64.4 108.4c2.6 3 8.2 4.7 13.7 5.6l19.4 1 4.6-0.3c7.6-0.3 22.1-2.3 24.9-7.7"/>' +
+'<path class="cls-1" d="m63.1 119c3.8 4.1 14.3 6.4 21.4 6.2l11.4 0.4h6.3c6.5-0.1 23.7-0.6 27.2-7.7"/>' +
+'<path class="cls-0" d="m134.2 124.1"/>' +
+'<path class="cls-3" d="m134.2 124c2.8 1.6 6.3 1.2 10.3-0.6"/>' +
+'<path class="cls-1" d="m135.1 123.6c2.9 0.8 6.4 0 9.5-1.2"/>' +
+'<path class="cls-0" d="m133.9 148.4c3.2 0.8 6.2 1.1 9.3 0.3"/>' +
+'<path class="cls-0" d="m133.4 141.1c3 0.5 7.1 1.4 10.1 0.4"/>' +
+'<path class="cls-0" d="m133.6 132.7c3.9 0.7 7.5 1.2 10.5-0.1"/>' +
+'<path class="cls-2" d="m81.3 13.6c0.4 4.5 0.2 5.3-1.1 8l-8.3 15.3v0.1m2.5 2.3 8.8-14.8 0.2-1.5"/>' +
+'<path class="cls-2" d="m111.4 15.6c3.5 7.3 13.8 16.5 15.5 20.1h0.1v0.1"/>' +
+'<path class="cls-2" d="m110.9 20.5 3.8 5.9 8.8 11.6h0.1"/>' +
+'<path class="cls-5" d="m105.1 65.2c6.4-4.1 26.8-18.6 27.6-20.8l-7.3-5"/>' +
+'<path class="cls-2" d="m74.4 40.6-5.4 6.3c7.5 4.1 14.2 6.7 24.5 10.8 4.6 1.7 8.6 4.4 10.9 6.3"/>' +
+'<path class="cls-6" d="m74.1 40.3-5.1 6.6 23.9 10.8c4.7 1.7 9.5 4.2 12.1 7.3l-0.1 0.6"/>' +
+'<circle class="cls-6" cx="72.9" cy="46.4" r="1.6"/>' +
+'<circle class="cls-6" cx="73.4" cy="36.9" r="1.4"/>' +
+'<ellipse class="cls-4" cx="79.7" cy="25.7" rx="1.1" ry="1.1"/>' +
+'<circle class="cls-6" cx="116.4" cy="25.6" r="1.2"/>' +
+'<circle class="cls-6" cx="124.5" cy="35.7" r="1.2"/>' +
+'<circle class="cls-6" cx="128.4" cy="44.5" r="1.6"/>' +
+'<path class="cls-6" d="m70.4 49.4"/>' +
+'<path class="cls-7" d="m82.5 27.5c1.2-0.5 2.4 0 1.7 1.1-1.5 2.4-7.2 9.1-8.5 11.1"/>' +
+'<path class="cls-6" d="m113.5 27.5c-0.4 0.1-1.4 0.6-1 1.2 1 1.7 5 5.4 7.7 7.4"/>' +
+'<polygon class="cls-8" points="66.6 49.5 67 48.4 82.9 56 94.5 60.5 100.1 63.2 104.6 66.5 106.2 68.9 105.4 69.6 101.9 66.7 96.6 64 85.2 59.1 75.7 54"/>' +
+'<polygon class="cls-4" points="79.5 110.9 76.1 111.2 73.6 82.9 76.1 82.4"/>' +
+'<circle class="cls-6" cx="74.4" cy="87.7" r=".6"/>' +
+'<path class="cls-4" d="m74 86.9-0.6-4 2.2-0.3s0.5 2.5-0.1 2.8c-0.8 0-0.6-0.3-0.6-0.3l-0.2-1.4-0.5 0.2 0.3 1.8 0.7 0.4v0.7h-1l-0.2 0.1z"/>' +
+'<polygon class="cls-4" points="73.2 94.2 74.5 94.4 74.1 88.9 74.7 88.5 73.5 82.9 72.4 82.9"/>' +
+'<polygon class="cls-6" points="76.7 110.4 82.4 109.9 74.6 111.1"/>' +
+'<line class="cls-6" x1="74.2" x2="76.2" y1="89.4" y2="110.6"/>' +
+'<polygon class="cls-6" points="75.9 86.1 77.9 110.1 77.4 110.2 77.2 109.9 76.4 110 74.4 86.2"/>' +
+'<path class="cls-6" d="m75 88.1-0.4 2 0.3 0.1-0.2 0.7h0.3v0.6l0.1 0.2-0.1 0.2 0.1 0.2-0.1 0.3 0.2 0.1-0.1 0.5h0.1v0.5h0.3l-0.4 0.4 0.4 0.5-0.3 0.1 0.3 0.1-0.1 0.3 0.1 0.3-0.3 0.3 0.4 0.2-0.2 0.2 0.2 0.1v0.5h0.3l-0.3 0.4h0.3l-0.2 0.2 0.4 0.1-0.4 0.4 0.4 0.1-0.2 0.3 0.3 0.2-0.3 0.4 0.3 0.4v0.1l-0.2 0.1 0.1 0.5h0.3l-0.3 0.3 0.3 0.1-0.3 0.4 0.4 0.2-0.4 0.2 0.5 0.3-0.2 0.3 0.2 0.1-0.2 0.4 0.2 0.2-0.2 0.2 0.3 0.2-0.1 0.4h0.1v0.4l0.3 0.1-0.3 0.1 0.3 0.3-0.1 0.3h0.1l-0.3 0.4 0.4 0.1-0.2 0.4 0.2 0.4-0.1 0.1h0.2l-0.2 0.4 0.4 0.2-0.3 0.2 0.4 0.2-0.3 0.3 0.3 0.2-0.1 0.4h0.2l-0.2 0.2 0.2 0.3-0.1 0.4 0.4 0.1-0.3 0.4h0.5"/>' +
+'<polygon class="cls-4" points="113.6 109.9 117 110.4 119.9 81.5 117.1 81.1"/>' +
+'<circle class="cls-6" cx="118.7" cy="87.4" r=".5"/>' +
+'<path class="cls-4" d="m119 86.4 0.9-3.8-2-0.6s-0.7 2.6 0 2.9l0.6-0.2 0.2-1.3h0.5l-0.2 1.7-0.6 0.6 0.1 0.7h0.9z"/>' +
+'<polygon class="cls-4" points="119.2 93.5 117.9 93.6 118.4 87.7 118 87.5 118.4 81.5 120.5 81.7"/>' +
+'<polygon class="cls-6" points="115.6 109.6 110.2 109.6 117.1 109.9"/>' +
+'<line class="cls-6" x1="118.1" x2="116.4" y1="89.4" y2="110.9"/>' +
+'<polygon class="cls-6" points="117.1 85.7 115 109 116 109.1 116.2 108.9 116.6 108.9 118.6 85.9"/>' +
+'<path class="cls-6" d="m117.6 87.6 0.4 2.3-0.3 0.1 0.3 0.7h-0.3v0.7 0.2l0.2 0.1-0.2 0.3 0.2 0.2-0.3 0.2v0.5h-0.1v0.3l-0.1 0.2 0.2 0.2-0.2 0.5 0.1 0.1-0.1 0.4-0.3 0.1 0.3 0.3-0.3 0.2 0.3 0.3-0.3 0.2v0.4h-0.2l0.2 0.4-0.2 0.2 0.2 0.2-0.2 0.1v0.5h-0.3l0.4 0.4h-0.4l0.3 0.5-0.3 0.1 0.1 0.1-0.1 0.4-0.2 0.1 0.2 0.3-0.2 0.2 0.2 0.3-0.2 0.2v0.5l-0.2 0.1 0.2 0.4-0.3 0.3 0.5 0.1-0.5 0.2 0.1 0.3-0.1 0.4 0.3 0.2-0.4 0.1v0.4h-0.1l0.3 0.4-0.3 0.1 0.2 0.5-0.2 0.3 0.2 0.2-0.4 0.1 0.2 0.4-0.2 0.4 0.2 0.1-0.3 0.4 0.4 0.1-0.5 0.3 0.2 0.2v0.4l-0.1 0.1v0.5"/>' +
+'<path class="cls-4" d="m97.2 127.5 3.3-24.9 6-31.6-0.4 0.1 3.1 1.9-4.5 24-4.5 30.6"/>' +
+'<path class="cls-6" d="m101 112.2-0.4 4.8-0.7 7.5-1.9-0.3 0.6-6.6 1.9-14.2 4-22.7 2.2-9.3"/>' +
+'<polygon class="cls-6" points="107.9 75.9 106.9 77.5 107 84.5 108.5 84.5 108.6 77.9"/>' +
+'<path class="cls-4" d="m106.5 75.4 0.4-2.2c0-0.2 2-0.2 2-0.1s0.1 2.5-0.7 2.6h-0.3l-0.2-1.7h-0.3l-0.2 1.5-0.5 0.1v0.9h1.3l-0.1 0.5s0 0.5-0.5 0.6c-0.8 0-1-1.2-1-1.2"/>' +
+'<ellipse class="cls-6" cx="107.6" cy="78.5" rx=".5" ry=".5"/>' +
+'<polygon class="cls-6" points="98 124.2 98.1 122.6 100 122.6 99.7 124.4"/>' +
+'<path class="cls-6" d="m98.6 122.6 0.8-7.2 3.2-19.8 4-18 0.5-0.1-3.6 18.5-3.5 26.6"/>' +
+'<path class="cls-7" d="m44.4 166.1 0.1 1 0.5 0.5s1.2-0.5 1.2-0.7"/>' +
+'<polygon class="cls-6" points="44.1 167.7 46 167.7 45.7 173.9 43.7 173.7"/>' +
+'<circle class="cls-6" cx="45.1" cy="168.4" r=".5"/>' +
+'<circle class="cls-6" cx="45.2" cy="167" r=".6"/>' +
+'<path class="cls-7" d="m139.1 167.6 0.9 0.8c0.1 0.1 1.1-0.9 1.2-1.2 0.2-0.2 0-0.5 0-0.5"/>' +
+'<polygon class="cls-6" points="141.5 169 139.2 169 139.6 175.1 141.4 175"/>' +
+'<circle class="cls-6" cx="140.1" cy="169.6" r=".6"/>' +
+'<circle class="cls-6" cx="140.2" cy="168.1" r=".5"/>' +
+'<path class="cls-5" d="m108.2 73 4.8-11.3"/>' +
+'<polygon class="cls-6" points="106.9 72.4 106.6 72.4 111.4 63 111.9 62.5"/>' +
+                                <g id="admin_fem_highlights_group"></g>
+                            </svg>
+                        </div>
+
+                        <!-- Visor Masculino -->
+                        <div id="sc-svg-canvas-masc" style="display:none;justify-content:center;align-items:center;min-height:340px;">
+                            <svg id="admin_preview_svg_masc" viewBox="0 0 360 300" xmlns="http://www.w3.org/2000/svg" style="max-height:340px;width:100%;max-width:360px;filter:drop-shadow(0 8px 24px rgba(0,0,0,0.5));">
+                                <g transform="translate(10, 0)">
+                                    <!-- Base Jacket -->
+                                    <path class="sc-jacket-base" d="M145 36 C157 24, 193 24, 205 36 L202 54 C185 47, 165 47, 148 54 Z" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
+                                    <circle cx="184" cy="42" r="3" fill="#ffffff" stroke="none" />
+                                    <line class="sc-jacket-detail" x1="175" y1="54" x2="175" y2="255" stroke="rgba(255,255,255,0.3)" stroke-width="2" />
+                                    <line class="sc-jacket-detail" x1="126" y1="110" x2="158" y2="110" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" />
+                                    <line class="sc-jacket-detail" x1="192" y1="110" x2="224" y2="110" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" />
+                                    <line class="sc-jacket-detail" x1="134" y1="180" x2="134" y2="235" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" />
+                                    <line class="sc-jacket-detail" x1="216" y1="180" x2="216" y2="235" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" />
+                                    <path class="sc-jacket-base" d="M122 120 L120 255 L230 255 L228 120 Z" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
+                                    <g id="admin_masc_highlights_group"></g>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <script>
+        var currentSCModel = 'fem';
+        var currentCoordsFem = <?php echo json_encode($coords_fem); ?>;
+        var currentCoordsMasc = <?php echo json_encode($coords_masc); ?>;
+        var defaultCoordsFem = <?php echo json_encode($default_fem); ?>;
+        var defaultCoordsMasc = <?php echo json_encode($default_masc); ?>;
+
+        function switchSizeChartModel(model) {
+            currentSCModel = model;
+            var tabBtns = document.querySelectorAll('.sc-tab-btn');
+            tabBtns.forEach(function(b) {
+                if (b.getAttribute('data-model') === model) {
+                    b.classList.add('active');
+                    b.style.background = '#2563eb';
+                    b.style.color = '#fff';
+                } else {
+                    b.classList.remove('active');
+                    b.style.background = 'transparent';
+                    b.style.color = '#94a3b8';
+                }
+            });
+            document.getElementById('koux-sc-controls-fem').style.display = model === 'fem' ? 'block' : 'none';
+            document.getElementById('koux-sc-controls-masc').style.display = model === 'masc' ? 'block' : 'none';
+            document.getElementById('sc-svg-canvas-fem').style.display = model === 'fem' ? 'flex' : 'none';
+            document.getElementById('sc-svg-canvas-masc').style.display = model === 'masc' ? 'flex' : 'none';
+            renderAdminHighlights();
+        }
+
+        function updateFemParam(part, prop, val) {
+            val = parseFloat(val);
+            if (!currentCoordsFem[part]) currentCoordsFem[part] = {};
+            currentCoordsFem[part][prop] = val;
+            var labelSpan = document.getElementById('val_fem_' + part + '_' + prop);
+            if (labelSpan) labelSpan.textContent = val;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function updateFemEspaldaWidth(w) {
+            w = parseFloat(w);
+            var center = 92.5;
+            currentCoordsFem.espalda.x1 = Math.round((center - w / 2) * 10) / 10;
+            currentCoordsFem.espalda.x2 = Math.round((center + w / 2) * 10) / 10;
+            document.getElementById('val_fem_espalda_w').textContent = w;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function updateMascParam(part, prop, val) {
+            val = parseFloat(val);
+            if (!currentCoordsMasc[part]) currentCoordsMasc[part] = {};
+            currentCoordsMasc[part][prop] = val;
+            var labelSpan = document.getElementById('val_masc_' + part + '_' + prop);
+            if (labelSpan) labelSpan.textContent = val;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function updateMascHombrosWidth(w) {
+            w = parseFloat(w);
+            var center = 175;
+            currentCoordsMasc.hombros.x1 = Math.round(center - w / 2);
+            currentCoordsMasc.hombros.x2 = Math.round(center + w / 2);
+            document.getElementById('val_masc_hombros_w').textContent = w;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function updateMascEspaldaWidth(w) {
+            w = parseFloat(w);
+            var center = 175;
+            currentCoordsMasc.espalda.x1 = Math.round(center - w / 2);
+            currentCoordsMasc.espalda.x2 = Math.round(center + w / 2);
+            document.getElementById('val_masc_espalda_w').textContent = w;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function updateMascCaderaWidth(w) {
+            w = parseFloat(w);
+            var center = 175;
+            currentCoordsMasc.cadera.x1 = Math.round(center - w / 2);
+            currentCoordsMasc.cadera.x2 = Math.round(center + w / 2);
+            document.getElementById('val_masc_cadera_w').textContent = w;
+            renderAdminHighlights();
+            syncCoordsToHiddenInputs();
+        }
+
+        function syncCoordsToHiddenInputs() {
+            document.getElementById('input_sc_coords_fem').value = JSON.stringify(currentCoordsFem);
+            document.getElementById('input_sc_coords_masc').value = JSON.stringify(currentCoordsMasc);
+        }
+
+        function resetCurrentModelCoords() {
+            if (confirm('¿Restablecer las líneas de corte a las coordenadas de fábrica?')) {
+                if (currentSCModel === 'fem') {
+                    currentCoordsFem = JSON.parse(JSON.stringify(defaultCoordsFem));
+                    initFemSliders();
+                } else {
+                    currentCoordsMasc = JSON.parse(JSON.stringify(defaultCoordsMasc));
+                    initMascSliders();
+                }
+                renderAdminHighlights();
+                syncCoordsToHiddenInputs();
+            }
+        }
+
+        function initFemSliders() {
+            var c = currentCoordsFem;
+            if (c.busto) {
+                document.getElementById('slider_fem_busto_cy').value = c.busto.cy;
+                document.getElementById('val_fem_busto_cy').textContent = c.busto.cy;
+                document.getElementById('slider_fem_busto_rx').value = c.busto.rx;
+                document.getElementById('val_fem_busto_rx').textContent = c.busto.rx;
+            }
+            if (c.cintura) {
+                document.getElementById('slider_fem_cintura_cy').value = c.cintura.cy;
+                document.getElementById('val_fem_cintura_cy').textContent = c.cintura.cy;
+                document.getElementById('slider_fem_cintura_rx').value = c.cintura.rx;
+                document.getElementById('val_fem_cintura_rx').textContent = c.cintura.rx;
+            }
+            if (c.cadera) {
+                document.getElementById('slider_fem_cadera_cy').value = c.cadera.cy;
+                document.getElementById('val_fem_cadera_cy').textContent = c.cadera.cy;
+                document.getElementById('slider_fem_cadera_rx').value = c.cadera.rx;
+                document.getElementById('val_fem_cadera_rx').textContent = c.cadera.rx;
+            }
+            if (c.espalda) {
+                document.getElementById('slider_fem_espalda_y').value = c.espalda.y1;
+                document.getElementById('val_fem_espalda_y').textContent = c.espalda.y1;
+                var w = Math.round(c.espalda.x2 - c.espalda.x1);
+                document.getElementById('slider_fem_espalda_w').value = w;
+                document.getElementById('val_fem_espalda_w').textContent = w;
+            }
+            if (c.mangas) {
+                document.getElementById('slider_fem_mangas_y1').value = c.mangas.y1;
+                document.getElementById('val_fem_mangas_y1').textContent = c.mangas.y1;
+                document.getElementById('slider_fem_mangas_y2').value = c.mangas.y2;
+                document.getElementById('val_fem_mangas_y2').textContent = c.mangas.y2;
+            }
+            if (c.prenda) {
+                document.getElementById('slider_fem_prenda_y1').value = c.prenda.y1;
+                document.getElementById('val_fem_prenda_y1').textContent = c.prenda.y1;
+                document.getElementById('slider_fem_prenda_y2').value = c.prenda.y2;
+                document.getElementById('val_fem_prenda_y2').textContent = c.prenda.y2;
+            }
+        }
+
+        function initMascSliders() {
+            var c = currentCoordsMasc;
+            if (c.hombros) {
+                document.getElementById('slider_masc_hombros_y').value = c.hombros.y1;
+                document.getElementById('val_masc_hombros_y').textContent = c.hombros.y1;
+                var w = Math.round(c.hombros.x2 - c.hombros.x1);
+                document.getElementById('slider_masc_hombros_w').value = w;
+                document.getElementById('val_masc_hombros_w').textContent = w;
+            }
+            if (c.espalda) {
+                document.getElementById('slider_masc_espalda_y').value = c.espalda.y1;
+                document.getElementById('val_masc_espalda_y').textContent = c.espalda.y1;
+                var w = Math.round(c.espalda.x2 - c.espalda.x1);
+                document.getElementById('slider_masc_espalda_w').value = w;
+                document.getElementById('val_masc_espalda_w').textContent = w;
+            }
+            if (c.mangas) {
+                document.getElementById('slider_masc_mangas_y1').value = c.mangas.y1;
+                document.getElementById('val_masc_mangas_y1').textContent = c.mangas.y1;
+                document.getElementById('slider_masc_mangas_y2').value = c.mangas.y2;
+                document.getElementById('val_masc_mangas_y2').textContent = c.mangas.y2;
+            }
+            if (c.prenda) {
+                document.getElementById('slider_masc_prenda_y1').value = c.prenda.y1;
+                document.getElementById('val_masc_prenda_y1').textContent = c.prenda.y1;
+                document.getElementById('slider_masc_prenda_y2').value = c.prenda.y2;
+                document.getElementById('val_masc_prenda_y2').textContent = c.prenda.y2;
+            }
+            if (c.cadera) {
+                document.getElementById('slider_masc_cadera_y').value = c.cadera.y1;
+                document.getElementById('val_masc_cadera_y').textContent = c.cadera.y1;
+                var w = Math.round(c.cadera.x2 - c.cadera.x1);
+                document.getElementById('slider_masc_cadera_w').value = w;
+                document.getElementById('val_masc_cadera_w').textContent = w;
+            }
+        }
+
+        function renderAdminHighlights() {
+            var femG = document.getElementById('admin_fem_highlights_group');
+            if (femG) {
+                var fb = currentCoordsFem.busto   || {cx: 92.5, cy: 66, rx: 28, ry: 10, text_y: 60, label: 'Contorno Busto'};
+                var fc = currentCoordsFem.cintura || {cx: 92.5, cy: 86, rx: 24, ry: 8,  text_y: 83, label: 'Cont. Cintura'};
+                var fcd = currentCoordsFem.cadera || {cx: 92.5, cy: 118, rx: 31, ry: 8, text_y: 115, label: 'Cont. Cadera'};
+                var fe = currentCoordsFem.espalda || {x1: 60, y1: 44, x2: 125, y2: 44, text_y: 41, label: 'Espalda'};
+                var fm = currentCoordsFem.mangas  || {x1: 34, y1: 46, x2: 24, y2: 164, text_x: 16, text_y: 106, label: 'Largo Manga'};
+                var fp = currentCoordsFem.prenda  || {x1: 153, y1: 16, x2: 153, y2: 124, text_x: 160, text_y: 72, label: 'Largo Prenda'};
+
+                femG.innerHTML =
+                    '<!-- Busto -->' +
+                    '<g>' +
+                        '<ellipse cx="' + fb.cx + '" cy="' + fb.cy + '" rx="' + fb.rx + '" ry="' + fb.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" />' +
+                        '<line x1="' + (fb.cx - fb.rx) + '" y1="' + fb.cy + '" x2="' + (fb.cx + fb.rx) + '" y2="' + fb.cy + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + fb.cx + '" y="' + (fb.text_y || (fb.cy - 6)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (fb.label || 'Contorno Busto') + '</text>' +
+                    '</g>' +
+                    '<!-- Cintura -->' +
+                    '<g>' +
+                        '<ellipse cx="' + fc.cx + '" cy="' + fc.cy + '" rx="' + fc.rx + '" ry="' + fc.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" />' +
+                        '<line x1="' + (fc.cx - fc.rx) + '" y1="' + fc.cy + '" x2="' + (fc.cx + fc.rx) + '" y2="' + fc.cy + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + fc.cx + '" y="' + (fc.text_y || (fc.cy - 5)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (fc.label || 'Cont. Cintura') + '</text>' +
+                    '</g>' +
+                    '<!-- Cadera -->' +
+                    '<g>' +
+                        '<ellipse cx="' + fcd.cx + '" cy="' + fcd.cy + '" rx="' + fcd.rx + '" ry="' + fcd.ry + '" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="2.5,1.5" />' +
+                        '<line x1="' + (fcd.cx - fcd.rx) + '" y1="' + fcd.cy + '" x2="' + (fcd.cx + fcd.rx) + '" y2="' + fcd.cy + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + fcd.cx + '" y="' + (fcd.text_y || (fcd.cy - 5)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (fcd.label || 'Cont. Cadera') + '</text>' +
+                    '</g>' +
+                    '<!-- Espalda -->' +
+                    '<g>' +
+                        '<line x1="' + fe.x1 + '" y1="' + fe.y1 + '" x2="' + fe.x2 + '" y2="' + fe.y2 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<line x1="' + fe.x1 + '" y1="' + (fe.y1 - 3) + '" x2="' + fe.x1 + '" y2="' + (fe.y1 + 3) + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<line x1="' + fe.x2 + '" y1="' + (fe.y2 - 3) + '" x2="' + fe.x2 + '" y2="' + (fe.y2 + 3) + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + ((fe.x1 + fe.x2) / 2) + '" y="' + (fe.text_y || (fe.y1 - 3)) + '" fill="#ef4444" font-size="5.5" font-weight="700" text-anchor="middle">' + (fe.label || 'Espalda') + '</text>' +
+                    '</g>' +
+                    '<!-- Manga -->' +
+                    '<g>' +
+                        '<path d="M' + fm.x1 + ' ' + fm.y1 + ' L' + fm.x2 + ' ' + fm.y2 + '" stroke="#ef4444" stroke-width="1.4" fill="none" />' +
+                        '<line x1="' + (fm.x1 - 3) + '" y1="' + fm.y1 + '" x2="' + (fm.x1 + 3) + '" y2="' + fm.y1 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<line x1="' + (fm.x2 - 3) + '" y1="' + fm.y2 + '" x2="' + (fm.x2 + 3) + '" y2="' + fm.y2 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + (fm.text_x || 16) + '" y="' + (fm.text_y || 106) + '" fill="#ef4444" font-size="5.2" font-weight="700" transform="rotate(-90 ' + (fm.text_x || 16) + ' ' + (fm.text_y || 106) + ')" text-anchor="middle">' + (fm.label || 'Largo Manga') + '</text>' +
+                    '</g>' +
+                    '<!-- Prenda -->' +
+                    '<g>' +
+                        '<line x1="' + fp.x1 + '" y1="' + fp.y1 + '" x2="' + fp.x2 + '" y2="' + fp.y2 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<line x1="' + (fp.x1 - 4) + '" y1="' + fp.y1 + '" x2="' + (fp.x1 + 4) + '" y2="' + fp.y1 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<line x1="' + (fp.x2 - 4) + '" y1="' + fp.y2 + '" x2="' + (fp.x2 + 4) + '" y2="' + fp.y2 + '" stroke="#ef4444" stroke-width="1.4" />' +
+                        '<text x="' + (fp.text_x || 160) + '" y="' + (fp.text_y || 72) + '" fill="#ef4444" font-size="5.2" font-weight="700" transform="rotate(90 ' + (fp.text_x || 160) + ' ' + (fp.text_y || 72) + ')" text-anchor="middle">' + (fp.label || 'Largo Prenda') + '</text>' +
+                    '</g>';
+            }
+
+            var mascG = document.getElementById('admin_masc_highlights_group');
+            if (mascG) {
+                var mh = currentCoordsMasc.hombros || {x1: 92, y1: 72, x2: 258, y2: 72, text_y: 66, label: 'Hombros / Espalda'};
+                var me = currentCoordsMasc.espalda || {x1: 122, y1: 120, x2: 228, y2: 120, text_y: 116, label: 'Espalda'};
+                var mm = currentCoordsMasc.mangas  || {x1: 315, y1: 82, x2: 325, y2: 242, text_x: 332, text_y: 162, label: 'Largo Mangas'};
+                var mp = currentCoordsMasc.prenda  || {x1: 175, y1: 36, x2: 175, y2: 255, text_x: 186, text_y: 150, label: 'Largo Prenda'};
+                var mc = currentCoordsMasc.cadera  || {x1: 120, y1: 266, x2: 230, y2: 266, text_y: 282, label: 'Contorno Cadera'};
+
+                mascG.innerHTML =
+                    '<!-- 1. Hombros -->' +
+                    '<g>' +
+                        '<line x1="' + mh.x1 + '" y1="' + mh.y1 + '" x2="' + mh.x2 + '" y2="' + mh.y2 + '" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,3" />' +
+                        '<circle cx="' + mh.x1 + '" cy="' + mh.y1 + '" r="3" fill="#ef4444" />' +
+                        '<circle cx="' + mh.x2 + '" cy="' + mh.y2 + '" r="3" fill="#ef4444" />' +
+                        '<text x="' + ((mh.x1 + mh.x2) / 2) + '" y="' + (mh.text_y || (mh.y1 - 6)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (mh.label || 'Hombros / Espalda') + '</text>' +
+                    '</g>' +
+                    '<!-- 2. Espalda -->' +
+                    '<g>' +
+                        '<line x1="' + me.x1 + '" y1="' + me.y1 + '" x2="' + me.x2 + '" y2="' + me.y2 + '" stroke="#ef4444" stroke-width="2.5" />' +
+                        '<line x1="' + me.x1 + '" y1="' + (me.y1 - 6) + '" x2="' + me.x1 + '" y2="' + (me.y1 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<line x1="' + me.x2 + '" y1="' + (me.y2 - 6) + '" x2="' + me.x2 + '" y2="' + (me.y2 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<text x="' + ((me.x1 + me.x2) / 2) + '" y="' + (me.text_y || (me.y1 - 4)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (me.label || 'Espalda') + '</text>' +
+                    '</g>' +
+                    '<!-- 3. Mangas -->' +
+                    '<g>' +
+                        '<path d="M' + mm.x1 + ' ' + mm.y1 + ' L' + mm.x2 + ' ' + mm.y2 + '" stroke="#ef4444" stroke-width="2" fill="none" />' +
+                        '<line x1="' + (mm.x1 - 7) + '" y1="' + mm.y1 + '" x2="' + (mm.x1 + 5) + '" y2="' + mm.y1 + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<line x1="' + (mm.x2 - 7) + '" y1="' + mm.y2 + '" x2="' + (mm.x2 + 5) + '" y2="' + mm.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<text x="' + (mm.text_x || (mm.x1 + 17)) + '" y="' + (mm.text_y || ((mm.y1 + mm.y2) / 2)) + '" fill="#ef4444" font-size="10" font-weight="700">' + (mm.label || 'Largo Mangas') + '</text>' +
+                    '</g>' +
+                    '<!-- 4. Largo Prenda -->' +
+                    '<g>' +
+                        '<line x1="' + mp.x1 + '" y1="' + mp.y1 + '" x2="' + mp.x2 + '" y2="' + mp.y2 + '" stroke="#ef4444" stroke-width="3" />' +
+                        '<line x1="' + (mp.x1 - 10) + '" y1="' + mp.y1 + '" x2="' + (mp.x1 + 10) + '" y2="' + mp.y1 + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<line x1="' + (mp.x1 - 10) + '" y1="' + mp.y2 + '" x2="' + (mp.x1 + 10) + '" y2="' + mp.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<text x="' + (mp.text_x || (mp.x1 + 11)) + '" y="' + (mp.text_y || ((mp.y1 + mp.y2) / 2)) + '" fill="#ef4444" font-size="10" font-weight="700">' + (mp.label || 'Largo Prenda') + '</text>' +
+                    '</g>' +
+                    '<!-- 5. Cadera -->' +
+                    '<g>' +
+                        '<line x1="' + mc.x1 + '" y1="' + mc.y1 + '" x2="' + mc.x2 + '" y2="' + mc.y2 + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<line x1="' + mc.x1 + '" y1="' + (mc.y1 - 6) + '" x2="' + mc.x1 + '" y2="' + (mc.y1 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<line x1="' + mc.x2 + '" y1="' + (mc.y2 - 6) + '" x2="' + mc.x2 + '" y2="' + (mc.y2 + 6) + '" stroke="#ef4444" stroke-width="2" />' +
+                        '<text x="' + ((mc.x1 + mc.x2) / 2) + '" y="' + (mc.text_y || (mc.y1 + 16)) + '" fill="#ef4444" font-size="10" font-weight="700" text-anchor="middle">' + (mc.label || 'Contorno Cadera') + '</text>' +
+                    '</g>';
+            }
+        }
+
+        // Inicialización al cargar la pestaña
+        document.addEventListener('DOMContentLoaded', function() {
+            initFemSliders();
+            initMascSliders();
+            renderAdminHighlights();
+        });
+        setTimeout(function() {
+            initFemSliders();
+            initMascSliders();
+            renderAdminHighlights();
+        }, 200);
+        </script>
         <?php
     }
 

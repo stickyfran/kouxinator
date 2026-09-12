@@ -928,7 +928,7 @@ class RegistroAuditoria(models.Model):
     @property
     def badge_accion(self):
         return {
-            'CREAR': 'bg-emerald-100 text-emerald-700',
-            'EDITAR': 'bg-amber-100 text-amber-700',
-            'ELIMINAR': 'bg-red-100 text-red-700',
-        }.get(self.accion, 'bg-slate-100 text-slate-700')
+            'CREAR': 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400',
+            'EDITAR': 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400',
+            'ELIMINAR': 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400',
+        }.get(self.accion, 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')

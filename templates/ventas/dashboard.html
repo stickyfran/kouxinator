@@ -5,28 +5,7 @@
 {% block title %}Ventas — {{ app_name }}{% endblock %}
 {% block breadcrumb %}{% endblock %}
 
-{% block header_filters %}
-<div class="flex flex-1 min-w-0 overflow-x-auto">
-    <div class="flex items-center gap-1.5">
-        <!-- Canales: toggle on/off individualmente -->
-        {% for c in por_canal %}
-        {% if canal_filter|stringformat:"s" == c.id|stringformat:"s" %}
-        <a href="?{% if estado_envio_filter %}estado_envio={{ estado_envio_filter }}{% endif %}"
-           class="inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap text-white"
-           style="background-color:{{ c.color }};border-color:{{ c.color }};">
-            <i class="fas fa-satellite-dish mr-1 text-[10px]"></i><span class="text-[9px] font-bold">{{ c.num_pedidos }}</span> {{ c.nombre }}
-        </a>
-        {% else %}
-        <a href="?canal={{ c.id }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}"
-           class="badge-tint inline-flex items-center px-2.5 py-1 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold whitespace-nowrap"
-           style="color:{{ c.color }};border-color:{{ c.color }};">
-            <i class="fas fa-satellite-dish mr-1 text-[10px]"></i><span class="text-[9px] font-bold">{{ c.num_pedidos }}</span> {{ c.nombre }}
-        </a>
-        {% endif %}
-        {% endfor %}
-    </div>
-</div>
-{% endblock %}
+{% block header_filters %}{% endblock %}
 
 {% block content %}
 <!-- Historial de Ventas -->
@@ -76,14 +55,81 @@
         {% endif %}
     </div>
     <!-- Desktop table (hidden on mobile) -->
-    <div class="hidden sm:block overflow-x-auto">
+    <div class="hidden sm:block overflow-x-auto min-h-[400px]">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>
                     <th class="px-4 py-3 text-left">Fecha</th>
                     <th class="px-4 py-3 text-left">Cliente</th>
                     <th class="px-4 py-3 text-left">Artículos</th>
-                    <th class="px-4 py-3 text-center">Canal / Pago</th>
+                    <th class="px-4 py-3 text-center relative" id="thCanalFilterContainer">
+                        <div class="relative inline-block text-center">
+                            <button type="button" onclick="toggleCanalDropdown(event)"
+                                    class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold uppercase tracking-wider transition hover:bg-slate-200/60 dark:hover:bg-slate-700/60 focus:outline-none {% if canales_filter %}text-indigo-600 bg-indigo-50 border border-indigo-200{% else %}text-slate-600 hover:text-slate-800{% endif %}"
+                                    title="Filtrar por canal de venta">
+                                <span>Canal / Pago</span>
+                                <i class="fas fa-filter text-[10px] {% if canales_filter %}text-indigo-600{% else %}text-slate-400{% endif %}"></i>
+                                {% if canales_filter %}
+                                <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold bg-indigo-600 text-white leading-none">
+                                    {{ canales_filter|length }}
+                                </span>
+                                {% endif %}
+                            </button>
+
+                            <!-- Dropdown flotante con multicheckboxes -->
+                            <div id="dropdownCanalFilter"
+                                 class="hidden absolute left-1/2 -translate-x-1/2 top-full mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 z-50 p-3 text-left normal-case font-normal">
+                                <form method="get" id="formCanalFilter" class="space-y-3">
+                                    {% if estado_envio_filter %}<input type="hidden" name="estado_envio" value="{{ estado_envio_filter }}">{% endif %}
+                                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                                    {% if year_filter %}<input type="hidden" name="year" value="{{ year_filter }}">{% endif %}
+                                    {% if month_filter %}<input type="hidden" name="month" value="{{ month_filter }}">{% endif %}
+
+                                    <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700">
+                                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Canales de venta</span>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button" onclick="selectAllCanales(true)" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium">Todos</button>
+                                            <span class="text-slate-300 dark:text-slate-600">|</span>
+                                            <button type="button" onclick="selectAllCanales(false)" class="text-[11px] text-slate-500 hover:text-slate-700 font-medium">Ninguno</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-1 max-h-60 overflow-y-auto py-1">
+                                        {% for c in por_canal %}
+                                        <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer text-xs transition">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <input type="checkbox" name="canal" value="{{ c.id }}"
+                                                       {% if c.id|stringformat:"s" in canales_filter %}checked{% endif %}
+                                                       class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 canal-filter-cb">
+                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ c.color }};"></span>
+                                                <span class="truncate text-slate-700 dark:text-slate-200 font-medium">{{ c.nombre }}</span>
+                                            </div>
+                                            <span class="text-[10px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded-full ml-2 shrink-0">
+                                                {{ c.num_pedidos }}
+                                            </span>
+                                        </label>
+                                        {% endfor %}
+                                    </div>
+
+                                    <div class="pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
+                                        {% if canales_filter %}
+                                        <a href="?{% if estado_envio_filter %}estado_envio={{ estado_envio_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+                                           class="text-xs text-rose-600 hover:text-rose-800 font-medium py-1 px-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 transition">
+                                            Limpiar
+                                        </a>
+                                        {% else %}
+                                        <button type="button" onclick="toggleCanalDropdown(event)" class="text-xs text-slate-400 hover:text-slate-600 py-1 px-1.5">
+                                            Cerrar
+                                        </button>
+                                        {% endif %}
+                                        <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+                                            Aplicar
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </th>
                     <th class="px-4 py-3 text-left">Progreso</th>
                     <th class="px-4 py-3 text-right">Monto</th>
                     <th class="px-4 py-3 text-center">Comprobante</th>
@@ -143,7 +189,7 @@
         <!-- Buscador y filtros de año/mes -->
         <form method="get" class="flex items-center gap-2 flex-wrap" onsubmit="this.submit()">
             {% if estado_envio_filter %}<input type="hidden" name="estado_envio" value="{{ estado_envio_filter }}">{% endif %}
-            {% if canal_filter %}<input type="hidden" name="canal" value="{{ canal_filter }}">{% endif %}
+            {% for cid in canales_filter %}<input type="hidden" name="canal" value="{{ cid }}">{% endfor %}
             
             <!-- Search box -->
             <div class="relative flex-1 min-w-0">
@@ -186,18 +232,18 @@
         {% if page_obj.has_other_pages %}
         <div class="flex items-center justify-center gap-2 flex-wrap mt-4">
             {% if page_obj.has_previous %}
-            <a href="?page=1{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% if canal_filter %}&canal={{ canal_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+            <a href="?page=1{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
                class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟨⟨</a>
-            <a href="?page={{ page_obj.previous_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% if canal_filter %}&canal={{ canal_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+            <a href="?page={{ page_obj.previous_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
                class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟨</a>
             {% endif %}
             
             <span class="text-xs text-slate-600">Página <strong>{{ page_obj.number }}</strong> de <strong>{{ page_obj.paginator.num_pages }}</strong></span>
             
             {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% if canal_filter %}&canal={{ canal_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+            <a href="?page={{ page_obj.next_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
                class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟩</a>
-            <a href="?page={{ page_obj.paginator.num_pages }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% if canal_filter %}&canal={{ canal_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+            <a href="?page={{ page_obj.paginator.num_pages }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
                class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟩⟩</a>
             {% endif %}
         </div>
@@ -355,6 +401,32 @@
 
 {% block extra_js %}
 <script>
+function toggleCanalDropdown(e) {
+    if (e) {
+        e.stopPropagation();
+    }
+    var dd = document.getElementById('dropdownCanalFilter');
+    if (dd) {
+        dd.classList.toggle('hidden');
+    }
+}
+
+function selectAllCanales(checked) {
+    document.querySelectorAll('.canal-filter-cb').forEach(function(cb) {
+        cb.checked = checked;
+    });
+}
+
+document.addEventListener('click', function(e) {
+    var dd = document.getElementById('dropdownCanalFilter');
+    var container = document.getElementById('thCanalFilterContainer');
+    if (dd && !dd.classList.contains('hidden')) {
+        if (container && !container.contains(e.target)) {
+            dd.classList.add('hidden');
+        }
+    }
+});
+
 function toggleProcesandoSeccion() {
     var tbodies = document.querySelectorAll('.procesando-tbody');
     var icon = document.getElementById('procesando-icon');

@@ -50,9 +50,9 @@ class EstadoPedidoForm(forms.ModelForm):
 
 
 
-_INP = 'w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition'
-_ROW_CTRL = 'w-full border border-slate-300 rounded-lg h-9 px-3 text-sm leading-snug focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition'
-_ROW_SEL = _ROW_CTRL + ' bg-white'
+_INP = 'w-full app-input text-sm'
+_ROW_CTRL = 'w-full app-input h-9 text-sm leading-snug'
+_ROW_SEL = _ROW_CTRL
 
 
 class PedidoForm(forms.ModelForm):
@@ -96,7 +96,7 @@ class PedidoForm(forms.ModelForm):
             'localidad_envio': forms.TextInput(attrs={'placeholder': 'Localidad…', 'class': _ROW_CTRL, 'id': 'id_localidad_cliente'}),
             'canal': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_canal'}),
             'cliente': forms.Select(attrs={'class': _ROW_SEL, 'id': 'id_cliente'}),
-            'requiere_envio': forms.CheckboxInput(attrs={'class': 'h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 cursor-pointer'}),
+            'requiere_envio': forms.CheckboxInput(attrs={'class': 'h-4 w-4 shrink-0 rounded border-subtle text-accent cursor-pointer'}),
         }
 
     def __init__(self, *args, **kwargs):

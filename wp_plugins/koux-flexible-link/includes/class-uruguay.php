@@ -37,6 +37,8 @@ class Koux_Uruguay {
             'delete_modelo',
             'get_nombres',
             'update_notas',
+            'marcar_franqueado',
+            'cancelar_franqueado',
         ];
         foreach ($actions as $a) {
             $hook = 'wp_ajax_koux_uruguay_' . $a;
@@ -76,14 +78,15 @@ class Koux_Uruguay {
         ) {$charset};";
         dbDelta($sql_modelos);
 
-        // Movimientos table (with ROLLBACK type)
+        // Movimientos table (with ROLLBACK, FRANQUEADO, FRANQUEO_CANCELADO, PAGO_CLIENTE types)
         $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
         $sql_mov = "CREATE TABLE IF NOT EXISTS {$table_mov} (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             modelo_id INT UNSIGNED NOT NULL,
-            tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK') NOT NULL,
+            tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK','FRANQUEADO','FRANQUEO_CANCELADO','PAGO_CLIENTE') NOT NULL,
             cantidad INT UNSIGNED NOT NULL DEFAULT 1,
             modelo_relacionado_id INT UNSIGNED NULL,
+            franqueado TINYINT(1) NOT NULL DEFAULT 0,
             fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             notas TEXT NULL,
             KEY idx_modelo_fecha (modelo_id, fecha),
@@ -91,8 +94,14 @@ class Koux_Uruguay {
         ) {$charset};";
         dbDelta($sql_mov);
 
-        // Ensure existing ENUM includes 'ROLLBACK' (migration for existing installs)
-        $wpdb->query("ALTER TABLE {$table_mov} MODIFY COLUMN tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK') NOT NULL");
+        // Ensure existing ENUM includes 'ROLLBACK', 'FRANQUEADO', 'FRANQUEO_CANCELADO', 'PAGO_CLIENTE'
+        $wpdb->query("ALTER TABLE {$table_mov} MODIFY COLUMN tipo ENUM('INCORPORACION','VENTA','CAMBIO','ROLLBACK','FRANQUEADO','FRANQUEO_CANCELADO','PAGO_CLIENTE') NOT NULL");
+
+        // Ensure franqueado column exists
+        $col = $wpdb->get_var("SHOW COLUMNS FROM {$table_mov} LIKE 'franqueado'");
+        if (!$col) {
+            $wpdb->query("ALTER TABLE {$table_mov} ADD COLUMN franqueado TINYINT(1) NOT NULL DEFAULT 0 AFTER modelo_relacionado_id");
+        }
 
         // Snapshots table
         $table_snap = $wpdb->prefix . self::SNAPSHOTS_TABLE;
@@ -416,20 +425,37 @@ class Koux_Uruguay {
         $page = max(1, absint($_GET['page'] ?? 1));
         $per_page = min(50, max(10, absint($_GET['per_page'] ?? 50)));
         $offset = ($page - 1) * $per_page;
+        $filtro = sanitize_text_field($_GET['filtro'] ?? '');
+
+        // Construir cláusula WHERE según el filtro
+        $where_sql = "1=1";
+        if ($filtro === 'carga') {
+            $where_sql = "m.tipo = 'INCORPORACION'";
+        } elseif ($filtro === 'venta') {
+            $where_sql = "m.tipo IN ('VENTA', 'CAMBIO')";
+        } elseif ($filtro === 'pagos') {
+            $where_sql = "m.tipo IN ('VENTA', 'PAGO_CLIENTE')";
+        } elseif ($filtro === 'franqueo') {
+            $where_sql = "m.tipo IN ('FRANQUEADO', 'FRANQUEO_CANCELADO')";
+        }
 
         $rows = $wpdb->get_results(
-            "SELECT m.id, m.tipo, m.cantidad, m.fecha, m.notas,
+            "SELECT m.id, m.tipo, m.cantidad, m.fecha, m.notas, m.franqueado,
+                    m.modelo_id, m.modelo_relacionado_id,
                     mo.nombre AS modelo_nombre, mo.talle AS modelo_talle,
-                    mr.nombre AS rel_nombre, mr.talle AS rel_talle
+                    mr.nombre AS rel_nombre, mr.talle AS rel_talle,
+                    vm.franqueado AS venta_franqueado
              FROM {$table_mov} m
              LEFT JOIN {$table_mod} mo ON mo.id = m.modelo_id
              LEFT JOIN {$table_mod} mr ON mr.id = m.modelo_relacionado_id
-             ORDER BY m.fecha DESC
+             LEFT JOIN {$table_mov} vm ON (m.tipo IN ('FRANQUEADO','FRANQUEO_CANCELADO') AND vm.id = m.modelo_relacionado_id)
+             WHERE {$where_sql}
+             ORDER BY m.fecha DESC, m.id DESC
              LIMIT {$per_page} OFFSET {$offset}",
             ARRAY_A
         );
 
-        $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table_mov}");
+        $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table_mov} m WHERE {$where_sql}");
 
         if ($rows === null) {
             wp_send_json_error(['error' => 'Error de base de datos']);
@@ -441,6 +467,130 @@ class Koux_Uruguay {
             'page'       => $page,
             'per_page'   => $per_page,
             'has_more'   => ($offset + $per_page) < $total,
+        ]);
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  AJAX: marcar_franqueado
+    // ────────────────────────────────────────────────────────────
+
+    public static function ajax_marcar_franqueado() {
+        if (!self::verify_pin()) {
+            wp_send_json_error(['error' => 'No autorizado'], 403);
+        }
+        global $wpdb;
+        $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
+        $table_mod = $wpdb->prefix . self::MODELOS_TABLE;
+
+        $mov_id = absint($_POST['movimiento_id'] ?? 0);
+        if (!$mov_id) {
+            wp_send_json_error(['error' => 'ID de venta inválido']);
+        }
+
+        // Buscar la venta
+        $venta = $wpdb->get_row(
+            $wpdb->prepare("SELECT * FROM {$table_mov} WHERE id = %d AND tipo = 'VENTA'", $mov_id),
+            ARRAY_A
+        );
+        if (!$venta) {
+            wp_send_json_error(['error' => 'Movimiento de venta no encontrado']);
+        }
+
+        // Marcar la venta como franqueada
+        $wpdb->update(
+            $table_mov,
+            ['franqueado' => 1],
+            ['id' => $mov_id],
+            ['%d'],
+            ['%d']
+        );
+
+        // Obtener datos del modelo para detalle
+        $modelo = $wpdb->get_row(
+            $wpdb->prepare("SELECT nombre, talle FROM {$table_mod} WHERE id = %d", (int) $venta['modelo_id']),
+            ARRAY_A
+        );
+        $mod_nombre = $modelo ? "{$modelo['nombre']} {$modelo['talle']}" : "Modelo #{$venta['modelo_id']}";
+        $nota = sprintf('Pago a casa matriz Franco por venta #%d (%s)', $mov_id, $mod_nombre);
+
+        // Registrar evento FRANQUEADO en el historial (referencia venta original en modelo_relacionado_id)
+        $nuevo_mov_id = self::registrar_movimiento(
+            (int) $venta['modelo_id'],
+            'FRANQUEADO',
+            (int) $venta['cantidad'],
+            $mov_id,
+            $nota
+        );
+
+        self::tomar_snapshot('marcar_franqueado', (int) $venta['modelo_id'], $nuevo_mov_id);
+
+        wp_send_json_success([
+            'ok'            => true,
+            'movimiento_id' => $mov_id,
+            'franqueado'    => 1,
+            'log_id'        => $nuevo_mov_id,
+        ]);
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  AJAX: cancelar_franqueado
+    // ────────────────────────────────────────────────────────────
+
+    public static function ajax_cancelar_franqueado() {
+        if (!self::verify_pin()) {
+            wp_send_json_error(['error' => 'No autorizado'], 403);
+        }
+        global $wpdb;
+        $table_mov = $wpdb->prefix . self::MOVIMIENTOS_TABLE;
+        $table_mod = $wpdb->prefix . self::MODELOS_TABLE;
+
+        $mov_id = absint($_POST['movimiento_id'] ?? 0);
+        if (!$mov_id) {
+            wp_send_json_error(['error' => 'ID de venta inválido']);
+        }
+
+        // Buscar la venta
+        $venta = $wpdb->get_row(
+            $wpdb->prepare("SELECT * FROM {$table_mov} WHERE id = %d AND tipo = 'VENTA'", $mov_id),
+            ARRAY_A
+        );
+        if (!$venta) {
+            wp_send_json_error(['error' => 'Movimiento de venta no encontrado']);
+        }
+
+        // Desmarcar la venta
+        $wpdb->update(
+            $table_mov,
+            ['franqueado' => 0],
+            ['id' => $mov_id],
+            ['%d'],
+            ['%d']
+        );
+
+        // Obtener datos del modelo para detalle
+        $modelo = $wpdb->get_row(
+            $wpdb->prepare("SELECT nombre, talle FROM {$table_mod} WHERE id = %d", (int) $venta['modelo_id']),
+            ARRAY_A
+        );
+        $mod_nombre = $modelo ? "{$modelo['nombre']} {$modelo['talle']}" : "Modelo #{$venta['modelo_id']}";
+        $nota = sprintf('Cancelación de franqueo de venta #%d (%s)', $mov_id, $mod_nombre);
+
+        // Registrar evento FRANQUEO_CANCELADO en el historial
+        $nuevo_mov_id = self::registrar_movimiento(
+            (int) $venta['modelo_id'],
+            'FRANQUEO_CANCELADO',
+            (int) $venta['cantidad'],
+            $mov_id,
+            $nota
+        );
+
+        self::tomar_snapshot('cancelar_franqueado', (int) $venta['modelo_id'], $nuevo_mov_id);
+
+        wp_send_json_success([
+            'ok'            => true,
+            'movimiento_id' => $mov_id,
+            'franqueado'    => 0,
+            'log_id'        => $nuevo_mov_id,
         ]);
     }
 
@@ -693,10 +843,11 @@ class Koux_Uruguay {
                     'tipo'                  => $mv['tipo'],
                     'cantidad'              => (int) $mv['cantidad'],
                     'modelo_relacionado_id' => !empty($mv['modelo_relacionado_id']) ? (int) $mv['modelo_relacionado_id'] : null,
+                    'franqueado'            => !empty($mv['franqueado']) ? 1 : 0,
                     'fecha'                 => $mv['fecha'],
                     'notas'                 => $mv['notas'] ?? null,
                 ],
-                ['%d', '%d', '%s', '%d', '%d', '%s', '%s']
+                ['%d', '%d', '%s', '%d', '%d', '%d', '%s', '%s']
             );
         }
 

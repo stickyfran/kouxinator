@@ -57,16 +57,24 @@ class WooError(RuntimeError):
     pass
 
 
-def _auth_kwargs(cfg: WooConfig) -> dict:
-    if cfg.username and cfg.app_password:
-        return {"auth": (cfg.username, cfg.app_password)}
-    return {}
-
-
-def _params_kwargs(cfg: WooConfig) -> dict:
+def _request_auth_kwargs(cfg: WooConfig, base_params: dict | None = None) -> dict:
+    """
+    Construye de forma exclusiva los argumentos para requests.
+    Prioridad:
+      1. Claves de API REST (consumer_key / consumer_secret) como query params.
+      2. Si no hay claves, Basic Auth con username / app_password.
+    NUNCA mezcla ambos métodos para evitar respuestas 401/403 de WooCommerce.
+    """
+    params = dict(base_params or {})
+    kwargs: dict = {}
     if cfg.consumer_key and cfg.consumer_secret:
-        return {"params": {"consumer_key": cfg.consumer_key, "consumer_secret": cfg.consumer_secret}}
-    return {"params": {}}
+        params["consumer_key"] = cfg.consumer_key
+        params["consumer_secret"] = cfg.consumer_secret
+    elif cfg.username and cfg.app_password:
+        kwargs["auth"] = (cfg.username, cfg.app_password)
+    kwargs["params"] = params
+    return kwargs
+
 
 
 def _wc_url(cfg: WooConfig, path: str) -> str:
@@ -115,9 +123,8 @@ def find_product_by_sku(cfg: WooConfig, sku: str) -> Optional[dict]:
     if not sku:
         return None
     url = _wc_url(cfg, "/products")
-    params = dict(_params_kwargs(cfg)["params"])
-    params["sku"] = sku
-    resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    req_kwargs = _request_auth_kwargs(cfg, {"sku": sku})
+    resp = requests.get(url, timeout=cfg.timeout_s, **req_kwargs)
     if resp.status_code != 200:
         raise WooError(f"Error buscando SKU {sku}: HTTP {resp.status_code} {resp.text[:200]}")
     data = _safe_json(resp)
@@ -129,7 +136,8 @@ def find_product_by_sku(cfg: WooConfig, sku: str) -> Optional[dict]:
 def update_product_regular_price(cfg: WooConfig, product_id: int, price: Decimal) -> dict:
     url = _wc_url(cfg, f"/products/{int(product_id)}")
     payload = {"regular_price": f"{Decimal(price):.2f}"}
-    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
+    req_kwargs = _request_auth_kwargs(cfg)
+    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **req_kwargs)
     if resp.status_code not in (200, 201):
         raise WooError(f"Error actualizando producto #{product_id}: HTTP {resp.status_code} {resp.text[:200]}")
     return _safe_json(resp)
@@ -154,18 +162,20 @@ def list_orders(
     after/before: ISO8601 (ej. 2026-05-01T00:00:00)
     """
     url = _wc_url(cfg, '/orders')
-    params = dict(_params_kwargs(cfg)['params'])
-    params['page'] = max(1, int(page))
-    params['per_page'] = min(100, max(1, int(per_page)))
-    params['orderby'] = orderby
-    params['order'] = order
+    params = {
+        'page': max(1, int(page)),
+        'per_page': min(100, max(1, int(per_page))),
+        'orderby': orderby,
+        'order': order,
+    }
     if status:
         params['status'] = status
     if after:
         params['after'] = after
     if before:
         params['before'] = before
-    resp = requests.get(url, params=params, timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    req_kwargs = _request_auth_kwargs(cfg, params)
+    resp = requests.get(url, timeout=cfg.timeout_s, **req_kwargs)
     if resp.status_code != 200:
         raise WooError(f"Error listando pedidos WooCommerce: HTTP {resp.status_code} {resp.text[:300]}")
     data = _safe_json(resp)
@@ -181,7 +191,8 @@ def list_orders(
 def get_order(cfg: WooConfig, order_id: int) -> dict:
     """Detalle de un pedido por ID."""
     url = _wc_url(cfg, f'/orders/{int(order_id)}')
-    resp = requests.get(url, params=_params_kwargs(cfg)['params'], timeout=cfg.timeout_s, **_auth_kwargs(cfg))
+    req_kwargs = _request_auth_kwargs(cfg)
+    resp = requests.get(url, timeout=cfg.timeout_s, **req_kwargs)
     if resp.status_code != 200:
         raise WooError(f"Error obteniendo pedido #{order_id}: HTTP {resp.status_code} {resp.text[:200]}")
     return _safe_json(resp)
@@ -191,8 +202,10 @@ def update_order_status(cfg: WooConfig, order_id: int, status: str) -> dict:
     """Actualiza el estado de un pedido en WooCommerce (ej: 'completed', 'processing')."""
     url = _wc_url(cfg, f'/orders/{int(order_id)}')
     payload = {'status': status}
-    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **_params_kwargs(cfg), **_auth_kwargs(cfg))
+    req_kwargs = _request_auth_kwargs(cfg)
+    resp = requests.put(url, json=payload, timeout=cfg.timeout_s, **req_kwargs)
     if resp.status_code not in (200, 201):
         raise WooError(f"Error actualizando pedido #{order_id} a '{status}': HTTP {resp.status_code} {resp.text[:200]}")
     return _safe_json(resp)
+
 

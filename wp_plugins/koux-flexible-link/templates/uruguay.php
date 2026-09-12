@@ -482,6 +482,37 @@ body {
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
+.historial-filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+}
+.historial-filters::-webkit-scrollbar { display: none; }
+.historial-filter-btn {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.historial-filter-btn:active { transform: scale(0.95); }
+.historial-filter-btn.active {
+    background: var(--green);
+    color: #000;
+    border-color: var(--green);
+}
 .timeline {
     position: relative;
     padding-left: 28px;
@@ -519,6 +550,10 @@ body {
 .timeline-item.tipo-INCORPORACION::before { border-color: var(--green); background: var(--green); }
 .timeline-item.tipo-VENTA::before { border-color: var(--red); background: var(--red); }
 .timeline-item.tipo-CAMBIO::before { border-color: var(--orange); background: var(--orange); }
+.timeline-item.tipo-FRANQUEADO::before { border-color: #a855f7; background: #a855f7; }
+.timeline-item.tipo-FRANQUEO_CANCELADO::before { border-color: #94a3b8; background: #94a3b8; }
+.timeline-item.tipo-PAGO_CLIENTE::before { border-color: #06b6d4; background: #06b6d4; }
+.timeline-item.tipo-ROLLBACK::before { border-color: #8b5cf6; background: #8b5cf6; }
 .timeline-item .tl-header {
     display: flex;
     align-items: center;
@@ -536,6 +571,10 @@ body {
 .tl-tipo.tipo-INCORPORACION { background: rgba(16,185,129,0.15); color: var(--green); }
 .tl-tipo.tipo-VENTA { background: rgba(239,68,68,0.15); color: var(--red); }
 .tl-tipo.tipo-CAMBIO { background: rgba(245,158,11,0.15); color: var(--orange); }
+.tl-tipo.tipo-FRANQUEADO { background: rgba(168,85,247,0.15); color: #c084fc; }
+.tl-tipo.tipo-FRANQUEO_CANCELADO { background: rgba(148,163,184,0.15); color: #94a3b8; }
+.tl-tipo.tipo-PAGO_CLIENTE { background: rgba(6,182,212,0.15); color: #22d3ee; }
+.tl-tipo.tipo-ROLLBACK { background: rgba(139,92,246,0.15); color: #a78bfa; }
 .timeline-item .tl-fecha {
     font-size: 12px;
     color: var(--muted);
@@ -549,24 +588,49 @@ body {
 .timeline-item .tl-body .arrow { color: var(--muted); margin: 0 4px; }
 .timeline-item .tl-actions {
     margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 .timeline-item .tl-actions button {
-    min-height: 36px;
+    min-height: 34px;
     border: none;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    padding: 6px 16px;
+    padding: 6px 12px;
     cursor: pointer;
     touch-action: manipulation;
     background: var(--orange);
     color: #000;
-    transition: transform 0.1s ease;
+    transition: transform 0.1s ease, opacity 0.15s ease;
 }
 .timeline-item .tl-actions button:active { transform: scale(0.95); }
 .timeline-item .tl-actions .btn-intencion {
     background: var(--blue);
     color: #fff;
+}
+.timeline-item .tl-actions .btn-franqueado {
+    background: #a855f7;
+    color: #fff;
+}
+.timeline-item .tl-actions .btn-cancelar-franqueo {
+    background: #2a2238;
+    color: #d8b4fe;
+    border: 1px solid rgba(168,85,247,0.4);
+}
+.timeline-item .tl-actions .badge-franqueado {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(168,85,247,0.18);
+    color: #d8b4fe;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(168,85,247,0.3);
 }
 .load-more {
     display: block;
@@ -938,6 +1002,13 @@ body {
         <!-- Historial -->
         <div class="historial-section" id="historial-section">
             <h3>📋 Historial</h3>
+            <div class="historial-filters" id="historial-filters">
+                <button type="button" class="historial-filter-btn active" data-filter="">Todos</button>
+                <button type="button" class="historial-filter-btn" data-filter="carga">Carga</button>
+                <button type="button" class="historial-filter-btn" data-filter="venta">Venta</button>
+                <button type="button" class="historial-filter-btn" data-filter="pagos">Pagos</button>
+                <button type="button" class="historial-filter-btn" data-filter="franqueo">Franqueo</button>
+            </div>
             <div class="timeline" id="timeline"></div>
             <button class="load-more" id="load-more" style="display:none;">Cargar más</button>
         </div>
@@ -1052,6 +1123,7 @@ body {
     let hasMoreHistorial = true;
     let isLoadingHistorial = false;
     let editandoId = 0;
+    let currentFiltro = '';
 
     // ─── DOM refs ───
     const $ = (sel) => document.querySelector(sel);
@@ -1496,8 +1568,11 @@ body {
         isLoadingHistorial = true;
         loadMore.textContent = 'Cargando...';
 
-        const url = AJAX_URL + '?action=koux_uruguay_get_historial&_ajax_nonce=' + NONCE +
+        let url = AJAX_URL + '?action=koux_uruguay_get_historial&_ajax_nonce=' + NONCE +
                     '&page=' + historialPage + '&per_page=30';
+        if (currentFiltro) {
+            url += '&filtro=' + encodeURIComponent(currentFiltro);
+        }
 
         fetch(url).then(r => r.json()).then(r => {
             if (!r.success) throw new Error(r.data?.error || 'Error');
@@ -1506,14 +1581,27 @@ body {
             loadMore.style.display = hasMoreHistorial ? 'block' : 'none';
             loadMore.textContent = hasMoreHistorial ? 'Cargar más...' : '';
 
+            if (items.length === 0 && historialPage === 1) {
+                timeline.innerHTML = '<div class="empty-state" style="padding:24px 12px;"><div class="icon">📋</div><p>No hay registros para este filtro</p></div>';
+            }
+
             items.forEach((item, i) => {
                 const el = document.createElement('div');
                 el.className = 'timeline-item tipo-' + item.tipo;
                 el.style.animationDelay = (i * 0.03) + 's';
                 el.dataset.movId = item.id;
 
-                const tipoLabel = {INCORPORACION: 'INCORPORACIÓN', VENTA: 'VENTA', CAMBIO: 'CAMBIO'}[item.tipo] || item.tipo;
-                const fecha = item.fecha ? new Date(item.fecha.replace(' ', 'T') + 'Z').toLocaleDateString('es-AR', {day:'2-digit',month:'2-digit',year:'2-digit'}) : '—';
+                const tipoLabelMap = {
+                    INCORPORACION: 'INCORPORACIÓN',
+                    VENTA: 'VENTA',
+                    CAMBIO: 'CAMBIO',
+                    FRANQUEADO: 'FRANQUEADO (MATRIZ)',
+                    FRANQUEO_CANCELADO: 'FRANQUEO CANCELADO',
+                    PAGO_CLIENTE: 'PAGO CLIENTE',
+                    ROLLBACK: 'ROLLBACK'
+                };
+                const tipoLabel = tipoLabelMap[item.tipo] || item.tipo;
+                const fecha = item.fecha ? new Date(item.fecha.replace(' ', 'T') + 'Z').toLocaleDateString('es-AR', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
 
                 let body = '';
                 let actions = '';
@@ -1521,12 +1609,28 @@ body {
 
                 if (item.tipo === 'CAMBIO') {
                     body = '<span class="modelo-name">' + escHtml(item.rel_nombre || '?') + ' ' + escHtml(item.rel_talle || '') + '</span> <span class="arrow">→</span> <span class="modelo-name">' + escHtml(item.modelo_nombre || '?') + ' ' + escHtml(item.modelo_talle || '') + '</span>';
+                } else if (item.tipo === 'FRANQUEADO') {
+                    const modName = (item.modelo_nombre || item.rel_nombre) ? (escHtml(item.modelo_nombre || item.rel_nombre || '') + ' ' + escHtml(item.modelo_talle || item.rel_talle || '')) : ('Venta #' + (item.modelo_relacionado_id || ''));
+                    body = '<span>Pago a casa matriz Franco por <span class="modelo-name">' + modName + '</span> (×' + parseInt(item.cantidad) + ')</span>';
+                } else if (item.tipo === 'FRANQUEO_CANCELADO') {
+                    const modName = (item.modelo_nombre || item.rel_nombre) ? (escHtml(item.modelo_nombre || item.rel_nombre || '') + ' ' + escHtml(item.modelo_talle || item.rel_talle || '')) : ('Venta #' + (item.modelo_relacionado_id || ''));
+                    body = '<span>Cancelación de pago a casa matriz de <span class="modelo-name">' + modName + '</span></span>';
                 } else {
                     body = '<span class="modelo-name">' + escHtml(item.modelo_nombre || '?') + ' ' + escHtml(item.modelo_talle || '') + '</span> <span style="color:var(--muted)">×' + parseInt(item.cantidad) + '</span>';
                     if (item.tipo === 'VENTA') {
+                        const isFranqueado = parseInt(item.franqueado) === 1;
+                        let franqueoBtn = '';
+                        if (isFranqueado) {
+                            franqueoBtn = '<span class="badge-franqueado">✓ Franqueado</span>' +
+                                          '<button class="btn-cancelar-franqueo" data-mov-id="' + item.id + '">Cancelar franqueo</button>';
+                        } else {
+                            franqueoBtn = '<button class="btn-franqueado" data-mov-id="' + item.id + '">Franqueado</button>';
+                        }
+
                         actions = '<div class="tl-actions">' +
                             '<button class="btn-cambiar" data-mov-id="' + item.id + '" data-modelo-id="' + item.modelo_id + '">CAMBIAR</button>' +
                             '<button class="btn-intencion" data-mov-id="' + item.id + '">INTENCIÓN</button>' +
+                            franqueoBtn +
                             '</div>';
                     }
                 }
@@ -1776,6 +1880,54 @@ body {
             loadHistorial(true);
         }).catch(e => toast(e.message, 'error'));
     });
+
+    // ─── Franqueado (Marcar / Cancelar) ───
+    timeline.addEventListener('click', (e) => {
+        const btnFranqueado = e.target.closest('.btn-franqueado');
+        if (btnFranqueado) {
+            const movId = btnFranqueado.dataset.movId;
+            if (!confirm('¿Marcar como Franqueado (pagado a casa matriz)?')) return;
+            btnFranqueado.disabled = true;
+            api('marcar_franqueado', {movimiento_id: movId}).then(r => {
+                toast('✓ Venta #' + movId + ' marcada como Franqueado', 'success');
+                loadHistorial(true);
+            }).catch(err => {
+                btnFranqueado.disabled = false;
+                toast(err.message, 'error');
+            });
+            return;
+        }
+
+        const btnCancelarFranqueo = e.target.closest('.btn-cancelar-franqueo');
+        if (btnCancelarFranqueo) {
+            const movId = btnCancelarFranqueo.dataset.movId;
+            if (!confirm('¿Cancelar franqueo de la venta #' + movId + '?')) return;
+            btnCancelarFranqueo.disabled = true;
+            api('cancelar_franqueado', {movimiento_id: movId}).then(r => {
+                toast('↺ Franqueo cancelado para venta #' + movId, 'info');
+                loadHistorial(true);
+            }).catch(err => {
+                btnCancelarFranqueo.disabled = false;
+                toast(err.message, 'error');
+            });
+            return;
+        }
+    });
+
+    // ─── Historial Filters ───
+    const filtersContainer = $('#historial-filters');
+    if (filtersContainer) {
+        filtersContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.historial-filter-btn');
+            if (!btn || btn.classList.contains('active')) return;
+
+            filtersContainer.querySelectorAll('.historial-filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            currentFiltro = btn.dataset.filter || '';
+            loadHistorial(true);
+        });
+    }
 
     // ─── Autocomplete suggestions for model name ───
     let nombresList = [];

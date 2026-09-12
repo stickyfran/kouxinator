@@ -275,8 +275,8 @@ if not DEBUG:
         SECURE_HSTS_PRELOAD = True
 
 # ─── Performance ──────────────────────────────────────────────
-# Use cache-backed sessions: reads from cache, writes to cache + DB
-SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+# Use DB sessions so all gunicorn workers share consistent session data
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 SESSION_SAVE_EVERY_REQUEST = False
 
 # In-memory cache (fastest for single-process local app)

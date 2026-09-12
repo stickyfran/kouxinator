@@ -393,6 +393,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_enable_horizontal_swipe' => true,
             'catalogo_beta_show_edge_arrows'        => true,
             'catalogo_beta_edge_arrows_autocollapse'=> true,
+            'catalogo_beta_desktop_contained'       => false,
             'catalogo_beta_intro_wiggle'            => true,
             'catalogo_beta_swipe_font_family'       => 'Montserrat',
             'catalogo_beta_swipe_font_weight'       => '400',
@@ -612,12 +613,13 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_contact_float_text'      => 'WhatsApp & Local',
             'catalogo_beta_contact_fold_delay'     => 3.5,
             'catalogo_beta_contact_fold_opacity'   => 35,
-            'catalogo_beta_contact_float_bottom_mb'=> 86,
+            'catalogo_beta_contact_float_bottom_mb'=> 20,
             'catalogo_beta_status_badge_style'     => 'pill',
             'catalogo_beta_status_open_text'        => '🟢 Abierto ahora',
             'catalogo_beta_status_closed_text'      => '🔴 Cerrado ahora',
             'catalogo_beta_contact_float_style'     => 'pill',
             'catalogo_beta_contact_btn_animation'  => 'pulse',
+            'catalogo_beta_contact_drawer_effect'   => 'expand',
             'catalogo_beta_whatsapp_chips'         => [
                 ['label' => '🛍️ Consultar Stock', 'msg' => '¡Hola! Quisiera consultar disponibilidad de un producto.'],
                 ['label' => '📐 Ayuda de Talle', 'msg' => '¡Hola! Necesito ayuda para elegir mi talle/medidas.'],
@@ -634,9 +636,12 @@ class Koux_Catalogo_Beta {
      * el array completo $clean por referencia.
      */
     public static function sanitize_into(&$clean, $opts) {
-        $raw_post = isset($_POST['prontera_spa_options']) && is_array($_POST['prontera_spa_options'])
-            ? $_POST['prontera_spa_options']
-            : (isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options']) ? $_POST['koux_wc_sync_options'] : []);
+        $post_spa  = (isset($_POST['prontera_spa_options']) && is_array($_POST['prontera_spa_options'])) ? $_POST['prontera_spa_options'] : [];
+        $post_sync = (isset($_POST['koux_wc_sync_options']) && is_array($_POST['koux_wc_sync_options'])) ? $_POST['koux_wc_sync_options'] : [];
+        $raw_post  = array_merge($post_sync, $post_spa);
+        if (empty($raw_post) && is_array($opts) && !empty($opts)) {
+            $raw_post = $opts;
+        }
         $is_tab_submit = !empty($raw_post['_catalogo_form_submitted']) || isset($raw_post['catalogo_beta_font_family']) || isset($raw_post['catalogo_beta_design']) || isset($raw_post['catalogo_beta_single_design']) || isset($raw_post['catalogo_beta_products_per_page']);
 
         $existing = get_option('prontera_spa_options', get_option('koux_wc_sync_options', []));
@@ -654,10 +659,7 @@ class Koux_Catalogo_Beta {
 
         $bool_val = function($key) use ($is_tab_submit, $raw_post, $existing, $defaults) {
             if ($is_tab_submit) {
-                if (array_key_exists($key, $raw_post)) {
-                    return !empty($raw_post[$key]);
-                }
-                return isset($existing[$key]) ? !empty($existing[$key]) : !empty($defaults[$key] ?? true);
+                return !empty($raw_post[$key]);
             }
             return isset($existing[$key]) ? !empty($existing[$key]) : !empty($defaults[$key] ?? true);
         };
@@ -721,6 +723,7 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_enable_horizontal_swipe'] = $bool_val('catalogo_beta_enable_horizontal_swipe');
         $clean['catalogo_beta_show_edge_arrows']        = $bool_val('catalogo_beta_show_edge_arrows');
         $clean['catalogo_beta_edge_arrows_autocollapse']= $bool_val('catalogo_beta_edge_arrows_autocollapse');
+        $clean['catalogo_beta_desktop_contained']       = $bool_val('catalogo_beta_desktop_contained');
         $clean['catalogo_beta_intro_wiggle']            = $bool_val('catalogo_beta_intro_wiggle');
         $swipe_font = $get_val('catalogo_beta_swipe_font_family', 'Montserrat');
         $clean['catalogo_beta_swipe_font_family']       = in_array($swipe_font, $allowed_fonts, true) ? $swipe_font : 'Montserrat';
@@ -1000,27 +1003,32 @@ class Koux_Catalogo_Beta {
 
         // Contacto, WhatsApp & Ubicación (Bottom Sheet Drawer)
         $clean['catalogo_beta_contact_drawer_enabled']  = $bool_val('catalogo_beta_contact_drawer_enabled');
-        $clean['catalogo_beta_store_name']             = sanitize_text_field($opts['catalogo_beta_store_name'] ?? 'Showroom Oficial KOUX');
-        $clean['catalogo_beta_store_address']          = sanitize_text_field($opts['catalogo_beta_store_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA');
-        $clean['catalogo_beta_store_hours']            = sanitize_text_field($opts['catalogo_beta_store_hours'] ?? 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs');
-        $clean['catalogo_beta_store_phone']            = sanitize_text_field($opts['catalogo_beta_store_phone'] ?? '(+54) 9 11 4857-2351');
-        $clean['catalogo_beta_store_email']            = sanitize_email($opts['catalogo_beta_store_email'] ?? 'cueros@koux.com.ar');
-        $clean['catalogo_beta_store_photo']            = esc_url_raw($opts['catalogo_beta_store_photo'] ?? '');
-        $clean['catalogo_beta_store_maps_query']       = sanitize_text_field($opts['catalogo_beta_store_maps_query'] ?? 'Malabia 15, Villa Crespo, Buenos Aires');
-        $clean['catalogo_beta_whatsapp_phone']         = preg_replace('/[^0-9]/', '', $opts['catalogo_beta_whatsapp_phone'] ?? '5491123977082');
-        $clean['catalogo_beta_whatsapp_default_msg']   = sanitize_textarea_field($opts['catalogo_beta_whatsapp_default_msg'] ?? '');
+        $clean['catalogo_beta_store_name']             = sanitize_text_field($get_val('catalogo_beta_store_name', 'Showroom Oficial KOUX'));
+        $clean['catalogo_beta_store_address']          = sanitize_text_field($get_val('catalogo_beta_store_address', 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA'));
+        $clean['catalogo_beta_store_hours']            = sanitize_text_field($get_val('catalogo_beta_store_hours', 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs'));
+        $clean['catalogo_beta_store_phone']            = sanitize_text_field($get_val('catalogo_beta_store_phone', '(+54) 9 11 4857-2351'));
+        $clean['catalogo_beta_store_email']            = sanitize_email($get_val('catalogo_beta_store_email', 'cueros@koux.com.ar'));
+        $clean['catalogo_beta_store_photo']            = esc_url_raw($get_val('catalogo_beta_store_photo', ''));
+        $clean['catalogo_beta_store_maps_query']       = sanitize_text_field($get_val('catalogo_beta_store_maps_query', 'Malabia 15, Villa Crespo, Buenos Aires'));
+        $clean['catalogo_beta_whatsapp_phone']         = preg_replace('/[^0-9]/', '', $get_val('catalogo_beta_whatsapp_phone', '5491123977082'));
+        $clean['catalogo_beta_whatsapp_default_msg']   = sanitize_textarea_field($get_val('catalogo_beta_whatsapp_default_msg', ''));
         $clean['catalogo_beta_contact_scroll_trigger'] = $bool_val('catalogo_beta_contact_scroll_trigger');
-        $pos = strtolower($opts['catalogo_beta_contact_btn_position'] ?? 'right');
+        $pos = strtolower($get_val('catalogo_beta_contact_btn_position', 'right'));
         $clean['catalogo_beta_contact_btn_position']   = in_array($pos, ['left', 'right'], true) ? $pos : 'right';
-        $clean['catalogo_beta_contact_float_text']       = sanitize_text_field($opts['catalogo_beta_contact_float_text'] ?? 'WhatsApp & Local');
-        $clean['catalogo_beta_contact_fold_delay']      = max(0.5, min(30, floatval($opts['catalogo_beta_contact_fold_delay'] ?? 3.5)));
-        $clean['catalogo_beta_contact_fold_opacity']    = max(5, min(100, intval($opts['catalogo_beta_contact_fold_opacity'] ?? 35)));
-        $clean['catalogo_beta_contact_float_bottom_mb'] = max(0, min(300, intval($opts['catalogo_beta_contact_float_bottom_mb'] ?? 86)));
-        $clean['catalogo_beta_status_badge_style']     = in_array($opts['catalogo_beta_status_badge_style'] ?? 'pill', ['pill', 'square', 'glass', 'minimal', 'glowing'], true) ? $opts['catalogo_beta_status_badge_style'] : 'pill';
-        $clean['catalogo_beta_status_open_text']        = sanitize_text_field($opts['catalogo_beta_status_open_text'] ?? '🟢 Abierto ahora');
-        $clean['catalogo_beta_status_closed_text']      = sanitize_text_field($opts['catalogo_beta_status_closed_text'] ?? '🔴 Cerrado ahora');
-        $clean['catalogo_beta_contact_float_style']     = in_array($opts['catalogo_beta_contact_float_style'] ?? 'pill', ['pill', 'square', 'circle', 'glass', 'gradient'], true) ? $opts['catalogo_beta_contact_float_style'] : 'pill';
-        $clean['catalogo_beta_contact_btn_animation']  = in_array($opts['catalogo_beta_contact_btn_animation'] ?? 'pulse', ['pulse', 'bounce', 'glow', 'none'], true) ? $opts['catalogo_beta_contact_btn_animation'] : 'pulse';
+        $clean['catalogo_beta_contact_float_text']       = sanitize_text_field($get_val('catalogo_beta_contact_float_text', 'WhatsApp & Local'));
+        $clean['catalogo_beta_contact_fold_delay']      = max(0.5, min(30, floatval($get_val('catalogo_beta_contact_fold_delay', 3.5))));
+        $clean['catalogo_beta_contact_fold_opacity']    = max(5, min(100, intval($get_val('catalogo_beta_contact_fold_opacity', 35))));
+        $clean['catalogo_beta_contact_float_bottom_mb'] = max(0, min(300, intval($get_val('catalogo_beta_contact_float_bottom_mb', 20))));
+        $status_badge = $get_val('catalogo_beta_status_badge_style', 'pill');
+        $clean['catalogo_beta_status_badge_style']     = in_array($status_badge, ['pill', 'square', 'glass', 'minimal', 'glowing'], true) ? $status_badge : 'pill';
+        $clean['catalogo_beta_status_open_text']        = sanitize_text_field($get_val('catalogo_beta_status_open_text', '🟢 Abierto ahora'));
+        $clean['catalogo_beta_status_closed_text']      = sanitize_text_field($get_val('catalogo_beta_status_closed_text', '🔴 Cerrado ahora'));
+        $contact_style = $get_val('catalogo_beta_contact_float_style', 'pill');
+        $clean['catalogo_beta_contact_float_style']     = in_array($contact_style, ['pill', 'square', 'circle', 'glass', 'gradient'], true) ? $contact_style : 'pill';
+        $contact_anim = $get_val('catalogo_beta_contact_btn_animation', 'pulse');
+        $clean['catalogo_beta_contact_btn_animation']  = in_array($contact_anim, ['pulse', 'bounce', 'glow', 'none'], true) ? $contact_anim : 'pulse';
+        $drawer_effect = $get_val('catalogo_beta_contact_drawer_effect', 'expand');
+        $clean['catalogo_beta_contact_drawer_effect']   = in_array($drawer_effect, ['expand', 'bottom'], true) ? $drawer_effect : 'expand';
 
         if ($is_tab_submit && isset($raw_post['catalogo_beta_whatsapp_chips']) && is_array($raw_post['catalogo_beta_whatsapp_chips'])) {
             $chips = [];
@@ -1548,8 +1556,9 @@ class Koux_Catalogo_Beta {
                         src="<?php echo esc_url($img_url); ?>"
                         <?php if ($img_srcset): ?>srcset="<?php echo esc_attr($img_srcset); ?>"<?php endif; ?>
                         alt="<?php echo esc_attr($name); ?>"
-                        loading="lazy"
+                        loading="eager"
                         decoding="async"
+                        onload="if(this.naturalWidth)this.classList.add('is-loaded');"
                     >
                     <?php if ($img2_url): ?>
                     <img
@@ -1557,8 +1566,9 @@ class Koux_Catalogo_Beta {
                         src="<?php echo esc_url($img2_url); ?>"
                         <?php if ($img2_srcset): ?>srcset="<?php echo esc_attr($img2_srcset); ?>"<?php endif; ?>
                         alt="<?php echo esc_attr($name); ?> - Foto 2"
-                        loading="lazy"
+                        loading="eager"
                         decoding="async"
+                        onload="if(this.naturalWidth)this.classList.add('is-loaded');"
                     >
                     <?php if ($img2_url && !empty($opts['catalogo_beta_show_gallery_dots'])): ?>
                     <div class="cb-card__gallery-dots" aria-hidden="true">
@@ -1646,6 +1656,19 @@ class Koux_Catalogo_Beta {
                 $is_wholesale = self::is_wholesale_mode();
             }
 
+            // Cache transient para página 1 (alivia carga masiva de DB ante múltiples visitas concurrentes)
+            $transient_key = 'koux_cat_p1_' . substr(md5($cat_slug . '_' . ($is_wholesale ? '1' : '0')), 0, 20);
+            if ($page === 1 && empty($_POST['nocache'])) {
+                $cached_payload = get_transient($transient_key);
+                if ($cached_payload && is_array($cached_payload)) {
+                    while (ob_get_level() > 0) {
+                        ob_end_clean();
+                    }
+                    wp_send_json_success($cached_payload);
+                    return;
+                }
+            }
+
             $opts        = self::get_options();
             $plugin_opts = get_option('koux_wc_sync_options', []);
             $per_page    = intval($opts['catalogo_beta_products_per_page'] ?? 24);
@@ -1671,12 +1694,18 @@ class Koux_Catalogo_Beta {
                 header('Cloudflare-CDN-Cache-Control: no-store');
             }
 
-            wp_send_json_success([
+            $payload = [
                 'html'     => $html,
                 'has_more' => $result['has_more'] ?? false,
                 'total'    => $result['total'] ?? 0,
                 'page'     => $page,
-            ]);
+            ];
+
+            if ($page === 1) {
+                set_transient($transient_key, $payload, 3 * MINUTE_IN_SECONDS);
+            }
+
+            wp_send_json_success($payload);
         } catch (\Throwable $e) {
             while (ob_get_level() > 0) {
                 ob_end_clean();
@@ -2030,6 +2059,18 @@ class Koux_Catalogo_Beta {
             $is_wholesale = self::is_wholesale_mode();
         }
 
+        $transient_key = 'koux_pdetail_' . $product_id . '_' . ($is_wholesale ? '1' : '0');
+        if (empty($_POST['nocache'])) {
+            $cached_data = get_transient($transient_key);
+            if ($cached_data && is_array($cached_data)) {
+                while (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+                wp_send_json_success($cached_data);
+                return;
+            }
+        }
+
         $plugin_opts = get_option('koux_wc_sync_options', get_option('koux_price_sync_options', []));
         $pricing = self::calculate_pricing($product, $plugin_opts, $is_wholesale);
 
@@ -2178,8 +2219,11 @@ class Koux_Catalogo_Beta {
         // Contenido / Descripción procesada con shortcodes (RevSlider)
         $raw_content = $product->get_description();
         $content_rendered = do_shortcode($raw_content);
+        // Limpiar shortcodes residuales de page builders (Visual Composer / WPBakery / etc) que no están activos
+        $content_rendered = preg_replace('/\[\/?vc_[^\]]*\]/', '', $content_rendered);
+        $content_rendered = trim($content_rendered);
 
-        wp_send_json_success([
+        $payload = [
             'id'                => $product->get_id(),
             'name'              => $product->get_name(),
             'slug'              => $product->get_slug(),
@@ -2194,7 +2238,15 @@ class Koux_Catalogo_Beta {
             'content_html'      => $content_rendered,
             'category_name'     => !empty($cats) ? get_term_field('name', $cats[0], 'product_cat') : '',
             'add_to_cart_url'   => esc_url($product->add_to_cart_url()),
-        ]);
+        ];
+
+        set_transient($transient_key, $payload, 5 * MINUTE_IN_SECONDS);
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        wp_send_json_success($payload);
     }
 
     public static function add_to_cart_fragments($fragments) {
@@ -2952,6 +3004,14 @@ class Koux_Catalogo_Beta {
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Auto-contraer texto de flechas laterales tras inactividad</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_desktop_contained]" value="1"
+                                    <?php checked(!empty($d['catalogo_beta_desktop_contained'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">🖥️ Reservar espacio lateral solo en Desktop para flechas (Contención & Sneak Peek elegante)</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
@@ -4573,20 +4633,7 @@ class Koux_Catalogo_Beta {
                                     <option value="intense" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? '') === 'intense'); ?>>Intensa</option>
                                 </select>
                             </div>
-                        </div>
                     </div>
-                </div>olor" value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#00d4aa'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
-                                <input type="text" name="koux_wc_sync_options[catalogo_beta_logo_glow_color]" value="<?php echo esc_attr($d['catalogo_beta_logo_glow_color'] ?? '#00d4aa'); ?>" maxlength="7" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 90px;">
-                            </div>
-                        </div>
-                        <div class="cb-admin-field">
-                            <label>Intensidad de la Luz</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_logo_glow_intensity]">
-                                <option value="subtle" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? '') === 'subtle'); ?>>Sutil</option>
-                                <option value="medium" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? 'medium') === 'medium'); ?>>Media</option>
-                                <option value="intense" <?php selected(($d['catalogo_beta_logo_glow_intensity'] ?? '') === 'intense'); ?>>Intensa</option>
-                            </select>
-                        </div>
                     </div>
 
                     <!-- Sub-sección Fondo, Transparencia & Glassmorphism -->
@@ -4598,25 +4645,25 @@ class Koux_Catalogo_Beta {
                             <label>Fondo Estático / Inicial</label>
                             <div class="cb-color-row">
                                 <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? '#141424'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
-                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_static]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? '#141424'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                                <input type="text" name="prontera_spa_options[catalogo_beta_header_bg_static]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_static'] ?? '#141424'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
                             </div>
                         </div>
                         <div class="cb-admin-field">
                             <label>Fondo al Hacer Scroll</label>
                             <div class="cb-color-row">
                                 <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? '#0a0a14'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
-                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_bg_scrolled]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? '#0a0a14'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                                <input type="text" name="prontera_spa_options[catalogo_beta_header_bg_scrolled]" value="<?php echo esc_attr($d['catalogo_beta_header_bg_scrolled'] ?? '#0a0a14'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
                             </div>
                         </div>
                         <div class="cb-admin-field">
                             <label>Blur / Desenfoque Estático (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_blur_static]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_blur_static]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_blur_static'] ?? 16); ?>"
                                    min="0" max="50" step="1">
                         </div>
                         <div class="cb-admin-field">
                             <label>Blur / Desenfoque al Scroll (px)</label>
-                            <input type="number" name="koux_wc_sync_options[catalogo_beta_header_blur_scrolled]"
+                            <input type="number" name="prontera_spa_options[catalogo_beta_header_blur_scrolled]"
                                    value="<?php echo esc_attr($d['catalogo_beta_header_blur_scrolled'] ?? 20); ?>"
                                    min="0" max="50" step="1">
                         </div>
@@ -4624,7 +4671,7 @@ class Koux_Catalogo_Beta {
                             <label>Color Borde Inferior</label>
                             <div class="cb-color-row">
                                 <input type="color" value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? '#282844'); ?>" oninput="this.nextElementSibling.value=this.value; updateCBPreview();">
-                                <input type="text" name="koux_wc_sync_options[catalogo_beta_header_border_color]" value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? '#282844'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
+                                <input type="text" name="prontera_spa_options[catalogo_beta_header_border_color]" value="<?php echo esc_attr($d['catalogo_beta_header_border_color'] ?? '#282844'); ?>" maxlength="25" oninput="this.previousElementSibling.value=this.value; updateCBPreview();" style="width: 110px;">
                             </div>
                         </div>
                     </div>
@@ -4632,7 +4679,7 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:16px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_header_border_bottom]" value="1" <?php checked(!empty($d['catalogo_beta_header_border_bottom'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_header_border_bottom]" value="1" <?php checked(!empty($d['catalogo_beta_header_border_bottom'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Mostrar Borde Inferior en el Header</span>
@@ -5912,21 +5959,21 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:18px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_footer_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_footer_enabled'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_footer_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_footer_enabled'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Mostrar Footer en el Catálogo</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_footer_show_payments]" value="1" <?php checked(!empty($d['catalogo_beta_footer_show_payments'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_footer_show_payments]" value="1" <?php checked(!empty($d['catalogo_beta_footer_show_payments'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Mostrar Badges de Medios de Pago (Mercado Pago, Cuotas)</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_footer_show_shipping]" value="1" <?php checked(!empty($d['catalogo_beta_footer_show_shipping'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_footer_show_shipping]" value="1" <?php checked(!empty($d['catalogo_beta_footer_show_shipping'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Mostrar Información de Envíos a todo el país</span>
@@ -5936,7 +5983,7 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid" style="margin-bottom:16px;">
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Texto de Copyright / Pie</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_footer_copyright]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_footer_copyright]"
                                    value="<?php echo esc_attr($d['catalogo_beta_footer_copyright'] ?? ''); ?>">
                         </div>
                     </div>
@@ -5968,7 +6015,7 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:center; margin-bottom:20px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_home_mode]" value="native" <?php checked(($d['catalogo_beta_home_mode'] ?? 'native') === 'native'); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_home_mode]" value="native" <?php checked(($d['catalogo_beta_home_mode'] ?? 'native') === 'native'); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Activar Inicio SPA Nativa (Desactivar iframe / WordPress estático)</span>
@@ -5976,7 +6023,7 @@ class Koux_Catalogo_Beta {
 
                         <div class="cb-admin-field" style="min-width:280px; margin:0;">
                             <label style="font-size:12px; margin-bottom:4px; display:block;">Indicadores de Swipe Vertical (Pelotitas / Dots)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_home_dots_display]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:6px 10px; font-size:13px;">
+                            <select name="prontera_spa_options[catalogo_beta_home_dots_display]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:6px 10px; font-size:13px;">
                                 <option value="all" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'all'); ?>>Visibles en Desktop y Móvil</option>
                                 <option value="desktop" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'desktop'); ?>>Solo Visibles en Desktop (Ocultar en Móvil)</option>
                                 <option value="mobile" <?php selected(($d['catalogo_beta_home_dots_display'] ?? 'all') === 'mobile'); ?>>Solo Visibles en Móvil (Ocultar en Desktop)</option>
@@ -6946,14 +6993,14 @@ class Koux_Catalogo_Beta {
                     <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:20px;">
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_contact_drawer_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_contact_drawer_enabled'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_contact_drawer_enabled]" value="1" <?php checked(!empty($d['catalogo_beta_contact_drawer_enabled'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Activar Drawer Inferior de Contacto & Local</span>
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
-                                <input type="checkbox" name="koux_wc_sync_options[catalogo_beta_contact_scroll_trigger]" value="1" <?php checked(!empty($d['catalogo_beta_contact_scroll_trigger'])); ?>>
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_contact_scroll_trigger]" value="1" <?php checked(!empty($d['catalogo_beta_contact_scroll_trigger'])); ?>>
                                 <span class="cb-toggle-slider"></span>
                             </label>
                             <span class="cb-toggle-label">Desplegar automáticamente al scrollear al fondo de la página</span>
@@ -6963,60 +7010,60 @@ class Koux_Catalogo_Beta {
                     <div class="cb-admin-grid">
                         <div class="cb-admin-field">
                             <label>Nombre del Local / Showroom</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_name]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_name]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_name'] ?? 'Showroom Oficial KOUX'); ?>">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Número de WhatsApp (con código de país)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_phone]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_whatsapp_phone]"
                                    value="<?php echo esc_attr($d['catalogo_beta_whatsapp_phone'] ?? '5491123977082'); ?>" placeholder="5491123977082">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Dirección Física del Local</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_address]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_address]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_address'] ?? 'Malabia 15, Villa Crespo, C.A.B.A., C1414DLA'); ?>">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Horarios de Atención</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_hours]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_hours]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_hours'] ?? 'Lun a Vie: 10:00 a 19:00 hs | Sáb: 10:00 a 14:00 hs'); ?>">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Teléfono de Contacto Directo</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_phone]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_phone]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_phone'] ?? '(+54) 9 11 4857-2351'); ?>">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Correo Electrónico</label>
-                            <input type="email" name="koux_wc_sync_options[catalogo_beta_store_email]"
+                            <input type="email" name="prontera_spa_options[catalogo_beta_store_email]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_email'] ?? 'cueros@koux.com.ar'); ?>">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Búsqueda para Google Maps (Dirección o Coordenadas)</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_maps_query]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_maps_query]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_maps_query'] ?? 'Malabia 15, Villa Crespo, Buenos Aires'); ?>">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>URL Foto del Showroom / Local</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_store_photo]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_store_photo]"
                                    value="<?php echo esc_attr($d['catalogo_beta_store_photo'] ?? ''); ?>" placeholder="https://koux.com.ar/wp-content/uploads/...">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2;">
                             <label>Mensaje Predeterminado de WhatsApp</label>
-                            <textarea name="koux_wc_sync_options[catalogo_beta_whatsapp_default_msg]" rows="2" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;"><?php echo esc_textarea($d['catalogo_beta_whatsapp_default_msg'] ?? '¡Hola KOUX! Quisiera hacer una consulta...'); ?></textarea>
+                            <textarea name="prontera_spa_options[catalogo_beta_whatsapp_default_msg]" rows="2" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;"><?php echo esc_textarea($d['catalogo_beta_whatsapp_default_msg'] ?? '¡Hola KOUX! Quisiera hacer una consulta...'); ?></textarea>
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Estilo / Forma del Badge del Local (Abierto/Cerrado)</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_status_badge_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                            <select name="prontera_spa_options[catalogo_beta_status_badge_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
                                 <option value="pill" <?php selected(($d['catalogo_beta_status_badge_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Redondeada (Clásico)</option>
                                 <option value="square" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Suave</option>
                                 <option value="glass" <?php selected(($d['catalogo_beta_status_badge_style'] ?? '') === 'glass'); ?>>💎 Difuminado Glassmorphism</option>
@@ -7027,19 +7074,19 @@ class Koux_Catalogo_Beta {
 
                         <div class="cb-admin-field">
                             <label>Texto cuando el Local está Abierto</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_status_open_text]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_status_open_text]"
                                    value="<?php echo esc_attr($d['catalogo_beta_status_open_text'] ?? '🟢 Abierto ahora'); ?>" placeholder="🟢 Abierto ahora">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Texto cuando el Local está Cerrado</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_status_closed_text]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_status_closed_text]"
                                    value="<?php echo esc_attr($d['catalogo_beta_status_closed_text'] ?? '🔴 Cerrado ahora'); ?>" placeholder="🔴 Cerrado ahora">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Estilo / Diseño del Botón Flotante</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_contact_float_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                            <select name="prontera_spa_options[catalogo_beta_contact_float_style]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
                                 <option value="pill" <?php selected(($d['catalogo_beta_contact_float_style'] ?? 'pill') === 'pill'); ?>>💊 Píldora Completa (Icono + Texto)</option>
                                 <option value="square" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'square'); ?>>🔲 Rectángulo Moderno</option>
                                 <option value="circle" <?php selected(($d['catalogo_beta_contact_float_style'] ?? '') === 'circle'); ?>>🔴 Círculo Icono Puro (Sin texto)</option>
@@ -7050,7 +7097,7 @@ class Koux_Catalogo_Beta {
 
                         <div class="cb-admin-field">
                             <label>Animación del Botón Flotante</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_contact_btn_animation]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                            <select name="prontera_spa_options[catalogo_beta_contact_btn_animation]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
                                 <option value="pulse" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? 'pulse') === 'pulse'); ?>>🌊 Pulso Suave (Onda Expansiva)</option>
                                 <option value="bounce" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? '') === 'bounce'); ?>>🏀 Rebote Suave al Cargar</option>
                                 <option value="glow" <?php selected(($d['catalogo_beta_contact_btn_animation'] ?? '') === 'glow'); ?>>✨ Resplandor Neón Continuo</option>
@@ -7059,14 +7106,22 @@ class Koux_Catalogo_Beta {
                         </div>
 
                         <div class="cb-admin-field">
+                            <label>Efecto al Abrir y Cerrar la Ventana de Contacto</label>
+                            <select name="prontera_spa_options[catalogo_beta_contact_drawer_effect]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                                <option value="expand" <?php selected(($d['catalogo_beta_contact_drawer_effect'] ?? 'expand') === 'expand'); ?>>✨ Expansión y Contracción desde el Botón</option>
+                                <option value="bottom" <?php selected(($d['catalogo_beta_contact_drawer_effect'] ?? 'expand') === 'bottom'); ?>>⬆️ Deslizar desde el Fondo Inferior (Bottom Sheet tradicional)</option>
+                            </select>
+                        </div>
+
+                        <div class="cb-admin-field">
                             <label>Texto del Botón Flotante</label>
-                            <input type="text" name="koux_wc_sync_options[catalogo_beta_contact_float_text]"
+                            <input type="text" name="prontera_spa_options[catalogo_beta_contact_float_text]"
                                    value="<?php echo esc_attr($d['catalogo_beta_contact_float_text'] ?? 'WhatsApp & Local'); ?>" placeholder="WhatsApp & Local">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Posición del Botón Flotante</label>
-                            <select name="koux_wc_sync_options[catalogo_beta_contact_btn_position]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
+                            <select name="prontera_spa_options[catalogo_beta_contact_btn_position]" style="width:100%; background:#141424; color:#fff; border:1px solid #333; border-radius:6px; padding:8px;">
                                 <option value="right" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'right'); ?>>Esquina Inferior Derecha</option>
                                 <option value="left" <?php selected(($d['catalogo_beta_contact_btn_position'] ?? 'right') === 'left'); ?>>Esquina Inferior Izquierda</option>
                             </select>
@@ -7074,20 +7129,20 @@ class Koux_Catalogo_Beta {
 
                         <div class="cb-admin-field">
                             <label>Tiempo Inactividad para Plegado (segundos)</label>
-                            <input type="number" step="0.5" min="0.5" max="30" name="koux_wc_sync_options[catalogo_beta_contact_fold_delay]"
+                            <input type="number" step="0.5" min="0.5" max="30" name="prontera_spa_options[catalogo_beta_contact_fold_delay]"
                                    value="<?php echo esc_attr($d['catalogo_beta_contact_fold_delay'] ?? 3.5); ?>">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Opacidad al Plegar en Icono (%)</label>
-                            <input type="number" min="5" max="100" name="koux_wc_sync_options[catalogo_beta_contact_fold_opacity]"
+                            <input type="number" min="5" max="100" name="prontera_spa_options[catalogo_beta_contact_fold_opacity]"
                                    value="<?php echo esc_attr($d['catalogo_beta_contact_fold_opacity'] ?? 35); ?>">
                         </div>
 
                         <div class="cb-admin-field">
                             <label>Elevación Vertical en Móvil (bottom px)</label>
-                            <input type="number" min="0" max="300" name="koux_wc_sync_options[catalogo_beta_contact_float_bottom_mb]"
-                                   value="<?php echo esc_attr($d['catalogo_beta_contact_float_bottom_mb'] ?? 86); ?>">
+                            <input type="number" min="0" max="300" name="prontera_spa_options[catalogo_beta_contact_float_bottom_mb]"
+                                   value="<?php echo esc_attr($d['catalogo_beta_contact_float_bottom_mb'] ?? 20); ?>">
                         </div>
 
                         <div class="cb-admin-field" style="grid-column: span 2; margin-top: 15px; background: #0c0c18; padding: 16px; border-radius: 8px; border: 1px solid #282840;">
@@ -7119,11 +7174,11 @@ class Koux_Catalogo_Beta {
                                 <div class="cb-wa-chip-row" style="display:flex; gap:10px; align-items:center; background:#141424; border:1px solid #282844; padding:10px; border-radius:8px;">
                                     <div style="flex:1;">
                                         <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto del Badge / Chip (con emoji)</label>
-                                        <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][label]" value="<?php echo esc_attr($chip['label'] ?? ''); ?>" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                                        <input type="text" name="prontera_spa_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][label]" value="<?php echo esc_attr($chip['label'] ?? ''); ?>" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
                                     </div>
                                     <div style="flex:2;">
                                         <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto explicativo / mensaje al hacer clic</label>
-                                        <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][msg]" value="<?php echo esc_attr($chip['msg'] ?? ''); ?>" placeholder="ej: ¡Hola! Quisiera consultar disponibilidad..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                                        <input type="text" name="prontera_spa_options[catalogo_beta_whatsapp_chips][<?php echo $c_idx; ?>][msg]" value="<?php echo esc_attr($chip['msg'] ?? ''); ?>" placeholder="ej: ¡Hola! Quisiera consultar disponibilidad..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
                                     </div>
                                     <button type="button" onclick="this.closest('.cb-wa-chip-row').remove();" style="background:#ef4444; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:12px; height:34px; align-self:flex-end;" title="Eliminar este badge">🗑️</button>
                                 </div>
@@ -7454,10 +7509,12 @@ class Koux_Catalogo_Beta {
 
             // Update Main Live Simulator Canvas Grid
             const simGrid = document.getElementById('cb-sim-grid');
+            const dtContained = document.querySelector('[name="prontera_spa_options[catalogo_beta_desktop_contained]"]')?.checked ?? false;
             if (simGrid) {
                 const isMobile = document.getElementById('cb-sim-device')?.classList.contains('cb-sim-mode--mobile');
                 const cols = isMobile ? colsMb : colsDt;
                 simGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+                simGrid.style.padding = (!isMobile && dtContained) ? '8px 48px' : '6px';
             }
 
             const simTitles = [document.getElementById('cb-sim-title1'), document.getElementById('cb-sim-title2')];
@@ -7699,7 +7756,7 @@ class Koux_Catalogo_Beta {
                 'catalogo_beta_image_bg':          '#1a1a2e',
             };
             Object.entries(defaults).forEach(([key, val]) => {
-                const row = document.querySelector(`[name="koux_wc_sync_options[${key}]"]`);
+                const row = document.querySelector(`[name="prontera_spa_options[${key}]"]`) || document.querySelector(`[name="koux_wc_sync_options[${key}]"]`);
                 if (row) {
                     row.value = val;
                     const picker = row.previousElementSibling;
@@ -7838,11 +7895,11 @@ class Koux_Catalogo_Beta {
             row.innerHTML = `
                 <div style="flex:1;">
                     <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto del Badge / Chip (con emoji)</label>
-                    <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][${idx}][label]" value="" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                    <input type="text" name="prontera_spa_options[catalogo_beta_whatsapp_chips][${idx}][label]" value="" placeholder="ej: 🛍️ Consultar Stock" style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
                 </div>
                 <div style="flex:2;">
                     <label style="font-size:11px; color:#aaa; display:block; margin-bottom:4px;">Texto explicativo / mensaje al hacer clic</label>
-                    <input type="text" name="koux_wc_sync_options[catalogo_beta_whatsapp_chips][${idx}][msg]" value="" placeholder="ej: ¡Hola! Quisiera consultar..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
+                    <input type="text" name="prontera_spa_options[catalogo_beta_whatsapp_chips][${idx}][msg]" value="" placeholder="ej: ¡Hola! Quisiera consultar..." style="width:100%; background:#0c0c18; color:#fff; border:1px solid #333; border-radius:4px; padding:6px;">
                 </div>
                 <button type="button" onclick="this.closest('.cb-wa-chip-row').remove();" style="background:#ef4444; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:12px; height:34px; align-self:flex-end;" title="Eliminar este badge">🗑️</button>
             `;
@@ -7900,7 +7957,7 @@ class Koux_Catalogo_Beta {
                     card.innerHTML = `
                         <span class="cb-order-card-badge">#${idx + 1}</span>
                         <span class="cb-order-card-drag-handle" title="Arrastrar para mover">⠿</span>
-                        <input type="hidden" name="koux_wc_sync_options[catalogo_beta_product_order][${currentCategory}][]" value="${p.id}">
+                        <input type="hidden" name="prontera_spa_options[catalogo_beta_product_order][${currentCategory}][]" value="${p.id}">
                         <div class="cb-order-card-img-frame">
                             <img src="${imgSrc}" alt="${p.title}" loading="lazy">
                         </div>
