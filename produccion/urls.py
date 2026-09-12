@@ -19,6 +19,7 @@ urlpatterns = [
     path('talleres/pago/<int:pk>/eliminar/', views.pago_taller_delete, name='pago_taller_delete'),
     path('talleres/<int:pk>/remitos/nuevo/', views.taller_remito_create, name='taller_remito_create'),
     path('talleres/remitos/<int:pk>/ver/', views.taller_remito_ver, name='taller_remito_ver'),
+    path('talleres/remitos/<int:pk>/snippet/', views.taller_remito_snippet, name='taller_remito_snippet'),
     path('talleres/remitos/<int:pk>/editar/', views.taller_remito_edit, name='taller_remito_edit'),
     path('talleres/remitos/<int:pk>/eliminar/', views.taller_remito_delete, name='taller_remito_delete'),
     path('unidades/<int:pk>/imprimir-corte/', views.imprimir_corte, name='imprimir_corte'),

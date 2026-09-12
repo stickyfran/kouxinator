@@ -2220,6 +2220,7 @@ def taller_list(request):
         modelo = get_object_or_404(Modelo, pk=modelo_id)
         unidad = UnidadFisica.objects.create(modelo=modelo, estado_produccion='PENDIENTE')
         audit_crear(request, unidad)
+        cache.delete('sugerencias_corte')
         return _ajax_or_redirect(request, f'Sugerencia confirmada: se envió a cortar {modelo.nombre} (Talle: {modelo.talle}, Color: {modelo.color}).', 'produccion:taller_list')
 
     if request.method == 'POST' and 'ignorar_sugerencia' in request.POST:
@@ -2235,6 +2236,7 @@ def taller_list(request):
         ).first()
         if unidad_vendida:
             SugerenciaCorteIgnorada.objects.create(unidad_vendida=unidad_vendida)
+            cache.delete('sugerencias_corte')
             return _ajax_or_redirect(request, f'Sugerencia ignorada para {modelo.nombre} (Talle: {modelo.talle}, Color: {modelo.color}).', 'produccion:taller_list')
         return redirect('produccion:taller_list')
 
@@ -2625,86 +2627,84 @@ def taller_list(request):
         except (ValueError, TypeError):
             pass
     
-    # Materializamos los selectors (se iteran 1+ vez en el template).
-    # ActiveManager ya filtra is_deleted=False, no hace falta repetirlo.
-    talleres_corte = list(
-        Taller.objects.filter(tipo__in=['CORTE', 'AMBOS']).order_by('nombre')
+    # Materializamos los selectors en una única consulta combinada
+    all_talleres = list(
+        Taller.objects.filter(tipo__in=['CORTE', 'CONFECCION', 'AMBOS']).order_by('nombre')
     )
-    talleres_confeccion = list(
-        Taller.objects.filter(tipo__in=['CONFECCION', 'AMBOS']).order_by('nombre')
-    )
+    talleres_corte = [t for t in all_talleres if t.tipo in ('CORTE', 'AMBOS')]
+    talleres_confeccion = [t for t in all_talleres if t.tipo in ('CONFECCION', 'AMBOS')]
 
-    # Calcular sugerencias de corte dynamically
-    from .models import SugerenciaCorteIgnorada
-    from django.db.models import Count, Q
-    
-    ventas_qs = (
-        UnidadFisica.objects.filter(
-            estado_produccion='VENDIDO',
-            is_deleted=False,
-            es_arreglo=False,
-            sugerencia_ignorada__isnull=True
-        )
-        .values('modelo')
-        .annotate(total_ventas=Count('id'))
-    )
-    ventas_por_modelo = {item['modelo']: item['total_ventas'] for item in ventas_qs if item['modelo']}
-    
-    produccion_qs = (
-        UnidadFisica.objects.filter(
-            estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
-            is_deleted=False
-        )
-        .values('modelo')
-        .annotate(total_produccion=Count('id'))
-    )
-    produccion_por_modelo = {item['modelo']: item['total_produccion'] for item in produccion_qs if item['modelo']}
-    
-    sugerencias = []
-    modelo_ids_candidatos = set(ventas_por_modelo.keys())
-    if modelo_ids_candidatos:
-        modelos_dict = {m.pk: m for m in Modelo.objects.filter(pk__in=modelo_ids_candidatos, is_deleted=False)}
-        
-        # Obtener existencias actuales para los modelos candidatos
-        existencias_qs = (
+    # Calcular sugerencias de corte con cache de 90s (se invalida al confirmar/ignorar)
+    sugerencias = cache.get('sugerencias_corte')
+    if sugerencias is None:
+        ventas_qs = (
             UnidadFisica.objects.filter(
-                modelo__in=modelo_ids_candidatos,
+                estado_produccion='VENDIDO',
+                is_deleted=False,
+                es_arreglo=False,
+                sugerencia_ignorada__isnull=True
+            )
+            .values('modelo')
+            .annotate(total_ventas=Count('id'))
+        )
+        ventas_por_modelo = {item['modelo']: item['total_ventas'] for item in ventas_qs if item['modelo']}
+        
+        produccion_qs = (
+            UnidadFisica.objects.filter(
+                estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO', 'CONFECCION'],
                 is_deleted=False
             )
-            .values('modelo', 'estado_produccion')
-            .annotate(count=Count('id'))
+            .values('modelo')
+            .annotate(total_produccion=Count('id'))
         )
+        produccion_por_modelo = {item['modelo']: item['total_produccion'] for item in produccion_qs if item['modelo']}
         
-        existencias = {}
-        for item in existencias_qs:
-            m_id = item['modelo']
-            est = item['estado_produccion']
-            cnt = item['count']
-            if m_id not in existencias:
-                existencias[m_id] = {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0}
+        sugerencias = []
+        modelo_ids_candidatos = set(ventas_por_modelo.keys())
+        if modelo_ids_candidatos:
+            modelos_dict = {m.pk: m for m in Modelo.objects.filter(pk__in=modelo_ids_candidatos, is_deleted=False)}
             
-            if est == 'STOCK':
-                existencias[m_id]['STOCK'] += cnt
-            elif est in ['PENDIENTE', 'CORTE', 'CORTE_LISTO']:
-                existencias[m_id]['CORTE'] += cnt
-            elif est == 'CONFECCION':
-                existencias[m_id]['CONFECCION'] += cnt
+            # Obtener existencias actuales para los modelos candidatos
+            existencias_qs = (
+                UnidadFisica.objects.filter(
+                    modelo__in=modelo_ids_candidatos,
+                    is_deleted=False
+                )
+                .values('modelo', 'estado_produccion')
+                .annotate(count=Count('id'))
+            )
+            
+            existencias = {}
+            for item in existencias_qs:
+                m_id = item['modelo']
+                est = item['estado_produccion']
+                cnt = item['count']
+                if m_id not in existencias:
+                    existencias[m_id] = {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0}
+                
+                if est == 'STOCK':
+                    existencias[m_id]['STOCK'] += cnt
+                elif est in ['PENDIENTE', 'CORTE', 'CORTE_LISTO']:
+                    existencias[m_id]['CORTE'] += cnt
+                elif est == 'CONFECCION':
+                    existencias[m_id]['CONFECCION'] += cnt
 
-        for m_id, v_count in ventas_por_modelo.items():
-            p_count = produccion_por_modelo.get(m_id, 0)
-            if v_count > p_count:
-                modelo_obj = modelos_dict.get(m_id)
-                if modelo_obj:
-                    model_ex = existencias.get(m_id, {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0})
-                    total_ex = sum(model_ex.values())
-                    sugerencias.append({
-                        'modelo': modelo_obj,
-                        'cantidad': v_count - p_count,
-                        'stock_count': model_ex['STOCK'],
-                        'corte_count': model_ex['CORTE'],
-                        'confeccion_count': model_ex['CONFECCION'],
-                        'tiene_existencias': total_ex > 0
-                    })
+            for m_id, v_count in ventas_por_modelo.items():
+                p_count = produccion_por_modelo.get(m_id, 0)
+                if v_count > p_count:
+                    modelo_obj = modelos_dict.get(m_id)
+                    if modelo_obj:
+                        model_ex = existencias.get(m_id, {'STOCK': 0, 'CORTE': 0, 'CONFECCION': 0})
+                        total_ex = sum(model_ex.values())
+                        sugerencias.append({
+                            'modelo': modelo_obj,
+                            'cantidad': v_count - p_count,
+                            'stock_count': model_ex['STOCK'],
+                            'corte_count': model_ex['CORTE'],
+                            'confeccion_count': model_ex['CONFECCION'],
+                            'tiene_existencias': total_ex > 0
+                        })
+        cache.set('sugerencias_corte', sugerencias, 90)
 
     return render(request, 'produccion/taller_list.html', {
         'q': q,
@@ -3271,6 +3271,7 @@ def taller_detail(request, pk):
     desde = timezone.now() - timezone.timedelta(days=30)
     pagos_qs = (
         PagoTaller.objects.filter(taller=taller, fecha__gte=desde)
+        .select_related('registrado_por', 'remito_taller')
         .prefetch_related('unidades__modelo')
         .order_by('-fecha')
     )
@@ -3279,17 +3280,12 @@ def taller_detail(request, pk):
     historial_pagos_total = pagos_paginator.count
 
     # Historial de remitos del taller — agrupados por mes.
-    # Prefetch unidades con sus pagos para evitar N+1 en el accordion expandido.
+    # No precargamos todas las unidades de los remitos históricos; se cargan bajo demanda (on click).
     remitos_qs = list(
         RemitoTaller.objects.filter(taller=taller)
-        .prefetch_related(
-            'unidades__modelo',
-            'unidades__pagos_taller',
-            'pagos_del_remito',
-        )
+        .select_related('registrado_por')
         .annotate(
             unidades_count=Count('unidades'),
-            pagos_count=Count('pagos_del_remito'),
         )
         .order_by('-fecha', '-pk')
     )
@@ -3457,6 +3453,29 @@ def taller_remito_ver(request, pk):
         'total_abonado_remito': total_abonado_remito,
         'app_nombre': app_nombre,
         'app_logo_url': app_logo_url,
+    })
+
+
+@login_required
+@permiso_required('talleres.ver')
+def taller_remito_snippet(request, pk):
+    """Retorna el fragmento HTML del acordeón de un remito específico para carga diferida."""
+    remito = get_object_or_404(
+        RemitoTaller.objects.select_related('taller', 'registrado_por').prefetch_related(
+            'unidades__modelo',
+            'unidades__pagos_taller',
+            'pagos_del_remito',
+        ),
+        pk=pk,
+    )
+    unidades_qs = list(remito.unidades.all())
+    monto_por = _monto_suma_pagos_taller_por_remito_ids(remito.taller_id, [remito.pk])
+    monto_pagos_taller = monto_por.get(remito.pk, Decimal('0'))
+
+    return render(request, 'produccion/includes/remito_detail_snippet.html', {
+        'remito': remito,
+        'unidades': unidades_qs,
+        'monto_pagos_taller': monto_pagos_taller,
     })
 
 
@@ -4020,8 +4039,6 @@ def modelo_list(request):
     from django.db.models import Q as DJQ
     modelos_qs = Modelo.objects.select_related(
         'taller_corte', 'taller_confeccion'
-    ).prefetch_related(
-        'modelo_insumos__insumo'
     ).annotate(
         num_unidades=Count('unidades', filter=Q(unidades__is_deleted=False, unidades__pedido__isnull=True)),
         # Stock disponible: excluir unidades con DetallePedido activo (vendidas/reservadas).
@@ -4081,15 +4098,25 @@ def modelo_list(request):
     # Cache exchange rate once for cost calculations
     dolar = TipoCambio.dolar_actual()
     
+    # Cargar insumos únicamente para el modelo representativo de cada grupo (evita 4700 instanciaciones)
+    rep_first_pks = {}
+    for m in filtered:
+        if m.nombre not in rep_first_pks:
+            rep_first_pks[m.nombre] = m.pk
+    insumos_por_modelo_id = {}
+    if rep_first_pks:
+        for mi in ModeloInsumo.objects.filter(modelo_id__in=list(rep_first_pks.values())).select_related('insumo'):
+            insumos_por_modelo_id.setdefault(mi.modelo_id, []).append(mi)
+
     # Agrupar por nombre (una sola tarjeta) y adentro una fila por color.
     talles_order = Modelo.TALLES_STANDARD
     grupos = OrderedDict()
     for m in filtered:
         key = m.nombre
         if key not in grupos:
-            # Costos desde el primero que aparece (mismo insumo/taller normalmente)
+            # Costos desde el primer modelo representativo del grupo
             costo_ins = Decimal('0')
-            for mi in m.modelo_insumos.all():
+            for mi in insumos_por_modelo_id.get(m.pk, []):
                 if mi.insumo.moneda == 'USD':
                     costo_ins += mi.cantidad * mi.insumo.costo_unitario * dolar
                 else:
@@ -4184,25 +4211,29 @@ def modelo_list(request):
         grupos_list.append(g)
     
     # ── Pseudo-modelo: Personalizadas (unidades sin modelo / custom) ──
-    # Se muestra como "gran modelo" para tener visibilidad y acceso rápido.
+    # Se muestra como "gran modelo" para tener visibilidad y acceso rápido (cacheado 60s).
     personal_base = DJQ(is_deleted=False) & (DJQ(es_personalizada=True) | DJQ(modelo__isnull=True))
-    personal_agg = UnidadFisica.objects.filter(personal_base).aggregate(
-        total=Count('id'),
-        en_stock=Count('id', filter=DJQ(estado_produccion='STOCK')),
-        en_corte=Count('id', filter=DJQ(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'])),
-        en_confeccion=Count('id', filter=DJQ(estado_produccion='CONFECCION')),
-        en_personalizada=Count('id', filter=DJQ(estado_produccion='PERSONALIZADA')),
-        vendidas=Count('id', filter=DJQ(estado_produccion='VENDIDO')),
-        con_pedido=Count('id', filter=DJQ(pedido__isnull=False)),
-        en_deposito=Count('id', filter=DJQ(deposito__isnull=False)),
-        sin_modelo=Count('id', filter=DJQ(modelo__isnull=True)),
-    )
+    personal_agg = cache.get('personal_agg_summary')
+    if personal_agg is None:
+        personal_agg = UnidadFisica.objects.filter(personal_base).aggregate(
+            total=Count('id'),
+            en_stock=Count('id', filter=DJQ(estado_produccion='STOCK')),
+            en_corte=Count('id', filter=DJQ(estado_produccion__in=['PENDIENTE', 'CORTE', 'CORTE_LISTO'])),
+            en_confeccion=Count('id', filter=DJQ(estado_produccion='CONFECCION')),
+            en_personalizada=Count('id', filter=DJQ(estado_produccion='PERSONALIZADA')),
+            vendidas=Count('id', filter=DJQ(estado_produccion='VENDIDO')),
+            con_pedido=Count('id', filter=DJQ(pedido__isnull=False)),
+            en_deposito=Count('id', filter=DJQ(deposito__isnull=False)),
+            sin_modelo=Count('id', filter=DJQ(modelo__isnull=True)),
+        )
+        cache.set('personal_agg_summary', personal_agg, 60)
 
     # Lista corta para el pie de página (tipografía chica; no listar cientos)
     personal_list_max = 10
     personal_qs = (
         UnidadFisica.objects.filter(personal_base)
         .select_related('modelo')
+        .only('pk', 'estado_produccion', 'notas_medidas', 'modelo__id', 'modelo__nombre', 'modelo__talle', 'modelo__color')
         .order_by('-pk')[:personal_list_max]
     )
     personalizadas_items = []

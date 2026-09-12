@@ -239,9 +239,7 @@
                                 {% if u.taller_confeccion %}{{ u.taller_confeccion.nombre }}{% else %}<span class="text-slate-300">—</span>{% endif %}
                             </td>
                             <td class="px-4 py-2 text-center font-semibold text-slate-700">
-                                {% for det in pd.pedido.items.all %}
-                                    {% if det.unidad_fisica_id == u.pk %}${{ det.precio_final_cobrado|pesos }}{% endif %}
-                                {% endfor %}
+                                {% if u.precio_cobrado %}${{ u.precio_cobrado|pesos }}{% else %}<span class="text-slate-300">—</span>{% endif %}
                             </td>
                         </tr>
                         {% endfor %}

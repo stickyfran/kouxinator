@@ -21,7 +21,7 @@ import csv, json, io
 import logging
 import socket
 from PIL import Image
-from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito
+from .models import CanalVenta, EstadoPedido, Pedido, DetallePedido, Cliente, CostoTramoEnvio, MovimientoEnvio, MetodoPago, EsquemaPrecioCanal, TRANSICIONES_ENVIO, ESTADO_ENVIO_DICT, ESTADO_ENVIO_CHOICES, sincronizar_estado_logistico, ImagenPedido, PagoPedido, RemitoMayorista, DetalleRemito, PedidoExternoVinculo
 from .pedido_canal_cliente import canal_modo_cliente, cliente_mayorista_uruguay
 from .pedido_deposito_sync import sincronizar_deposito_unidades_stock_pedido
 from .pedido_produccion_cancel import cancelar_produccion_pedido
@@ -305,7 +305,15 @@ def dashboard(request):
 
     # Get filter params
     estado_envio_filter = request.GET.get('estado_envio', '').strip()
-    canal_filter = request.GET.get('canal', '').strip()
+    raw_canales = request.GET.getlist('canal')
+    parsed_canales = []
+    for c in raw_canales:
+        for item in str(c).split(','):
+            item = item.strip()
+            if item:
+                parsed_canales.append(item)
+    canales_filter = list(dict.fromkeys(parsed_canales))
+    canal_filter = ','.join(canales_filter) if canales_filter else ''
     q = request.GET.get('q', '').strip()
     year_filter = request.GET.get('year', '').strip()
     month_filter = request.GET.get('month', '').strip()
@@ -335,9 +343,9 @@ def dashboard(request):
             pedidos_qs = pedidos_qs.filter(estado_envio=estado_envio_filter)
             base_for_canal_badges = base_for_canal_badges.filter(estado_envio=estado_envio_filter)
     
-    if canal_filter:
-        pedidos_qs = pedidos_qs.filter(canal_id=canal_filter)
-        base_for_envio_badges = base_for_envio_badges.filter(canal_id=canal_filter)
+    if canales_filter:
+        pedidos_qs = pedidos_qs.filter(canal_id__in=canales_filter)
+        base_for_envio_badges = base_for_envio_badges.filter(canal_id__in=canales_filter)
     
     # Busqueda
     if q:
@@ -350,7 +358,8 @@ def dashboard(request):
     
     # Stats block — cacheado 60s por combo de filtros (salvo con búsqueda de texto)
     # Versionado del cache key para evitar servir stats viejas si cambia la lógica
-    stats_cache_key = f'dash_stats_v2__{canal_filter}__{estado_envio_filter}'
+    canales_cache_token = '_'.join(sorted(canales_filter))
+    stats_cache_key = f'dash_stats_v3__{canales_cache_token}__{estado_envio_filter}'
     cached_stats = cache.get(stats_cache_key) if not q else None
     if cached_stats:
         total_pedidos = cached_stats['total_pedidos']
@@ -372,17 +381,26 @@ def dashboard(request):
             )
             total_pedidos = agg['total_pedidos'] or 0
             monto_total = agg['monto_total'] or 0
-        # Materializar IDs de pedidos para badges: evita subqueries costosas
-        # con pedido__in=<queryset> que el ORM traduce como sub-SELECT.
-        canal_badge_pids = list(base_for_canal_badges.values_list('pk', flat=True))
-        por_canal = list(CanalVenta.objects.annotate(
-            num_pedidos=Count('pedido', filter=Q(pedido__in=canal_badge_pids)),
-            total_ventas=Sum('pedido__monto_total', filter=Q(pedido__in=canal_badge_pids)),
-        ))
-        estado_badge_pids = list(pedidos_qs.values_list('pk', flat=True))
-        por_estado = list(EstadoPedido.objects.annotate(
-            num_pedidos=Count('pedido', filter=Q(pedido__in=estado_badge_pids)),
-        ))
+        # Agrupación directa en SQL: evita materializar cientos de IDs de pedidos en Python
+        # y elimina el filtro WHERE pedido_id IN (...)
+        canal_stats_map = {
+            row['canal_id']: row
+            for row in base_for_canal_badges.values('canal_id')
+            .annotate(c=Count('id'), s=Coalesce(Sum('monto_total'), Decimal('0'), output_field=DFDecimalField()))
+        }
+        por_canal = list(CanalVenta.objects.all())
+        for c in por_canal:
+            info = canal_stats_map.get(c.pk, {})
+            c.num_pedidos = info.get('c', 0)
+            c.total_ventas = info.get('s', Decimal('0'))
+
+        estado_stats_map = dict(
+            pedidos_qs.values_list('estado_logistico_id')
+            .annotate(c=Count('id'))
+        )
+        por_estado = list(EstadoPedido.objects.all())
+        for e in por_estado:
+            e.num_pedidos = estado_stats_map.get(e.pk, 0)
         procesando_count = base_for_envio_badges.filter(
             (
                 Q(estado_envio__in=procesando_states)
@@ -545,15 +563,24 @@ def dashboard(request):
         for p in page_pedidos
     )
     unidades_disponibles_cambio = []
+    unidades_cambio_options_html = mark_safe('<option value="">— No cambiar —</option>')
     if tiene_cambio_enviar:
         unidades_con_pedido = DetallePedido.objects.filter(
             is_deleted=False
         ).values_list('unidad_fisica_id', flat=True)
-        unidades_disponibles_cambio = UnidadFisica.objects.filter(
+        unidades_disponibles_cambio = list(UnidadFisica.objects.filter(
             estado_produccion__in=['STOCK', 'PERSONALIZADA']
         ).exclude(
             id__in=unidades_con_pedido
-        ).select_related('modelo').order_by('modelo__nombre')
+        ).select_related('modelo').order_by('modelo__nombre'))
+
+        opts_parts = ['<option value="">— No cambiar —</option>']
+        for u in unidades_disponibles_cambio:
+            m_nom = getattr(u.modelo, 'nombre', '') or 'S/M'
+            m_tal = getattr(u.modelo, 'talle', '') or ''
+            m_col = getattr(u.modelo, 'color', '') or ''
+            opts_parts.append(f'<option value="{u.pk}">#{u.pk} {m_nom} {m_tal} {m_col}</option>')
+        unidades_cambio_options_html = mark_safe(''.join(opts_parts))
     
     # Procesando color (cached 5 min)
     procesando_color = cache.get('procesando_color')
@@ -617,7 +644,9 @@ def dashboard(request):
         'procesando_color': procesando_color,
         'procesando_states': procesando_states,
         'canal_filter': canal_filter,
+        'canales_filter': [str(c) for c in canales_filter],
         'unidades_disponibles_cambio': unidades_disponibles_cambio,
+        'unidades_cambio_options_html': unidades_cambio_options_html,
         'metodos_pago': _metodos_pago_cached(),
         'q': q,
         'year_filter': year_filter,
@@ -3248,20 +3277,25 @@ def venta_rapida(request, modelo_pk=None):
     prefill_fields = {}
     prefill_canal_pk = None
     has_venta_prefill = False
+    prefill_source = ''
     prefill_source_label = ''
     prefill_external_id = ''
     prefill_reference_items: list[dict] = []
     prefill_reference_items_json = '[]'
 
     if request.method == 'GET':
-        if modelo_pk:
+        if request.GET.get('limpiar_prefill') == '1':
+            request.session.pop('venta_rapida_prefill', None)
+        elif modelo_pk:
             request.session.pop('venta_rapida_prefill', None)
         else:
-            raw = request.session.pop('venta_rapida_prefill', None)
+            # Leer sin pop para que no se pierda al recargar la página o al navegar
+            raw = request.session.get('venta_rapida_prefill')
             if raw:
                 from ventas.external_import_services import _resolve_canal_mercadolibre, _resolve_canal_web
 
                 src = (raw.get('source') or '').strip()
+                prefill_source = src
                 cw = _resolve_canal_mercadolibre() if src == 'mercadolibre' else _resolve_canal_web()
                 prefill_canal_pk = cw.pk if cw else None
                 prefill_source_label = 'Mercado Libre' if src == 'mercadolibre' else 'WooCommerce'
@@ -3276,6 +3310,7 @@ def venta_rapida(request, modelo_pk=None):
                     'notas': raw.get('notas') or '',
                     'requiere_envio': bool(raw.get('requiere_envio')),
                 }
+                has_venta_prefill = True
                 for it in raw.get('items') or []:
                     modelo_ref = None
                     mpk = it.get('modelo_pk')
@@ -3826,6 +3861,27 @@ def venta_rapida(request, modelo_pk=None):
                 except Exception:
                     pass  # Skip invalid images silently
 
+            # Vincular a WooCommerce / Mercado Libre si la venta provino de un prefill
+            post_source = (request.POST.get('prefill_source') or '').strip()
+            post_ext_id = (request.POST.get('prefill_external_id') or '').strip()
+            if not post_source and not post_ext_id:
+                # Fallback a la sesión por si no vino en el POST
+                sess_raw = request.session.get('venta_rapida_prefill') or {}
+                post_source = (sess_raw.get('source') or '').strip()
+                post_ext_id = str(sess_raw.get('external_id') or '').strip()
+
+            if post_source and post_ext_id:
+                PedidoExternoVinculo.objects.get_or_create(
+                    source=post_source,
+                    external_id=post_ext_id,
+                    defaults={'pedido': pedido},
+                )
+                request.session.pop('venta_rapida_prefill', None)
+                if post_source == 'woocommerce':
+                    cache.delete('woo_pending_count')
+                elif post_source == 'mercadolibre':
+                    cache.delete('ml_pending_count')
+
         if _stock_error:
             messages.error(request, _stock_error)
             return _redirect_back()
@@ -3867,6 +3923,7 @@ def venta_rapida(request, modelo_pk=None):
         'prefill_fields': prefill_fields,
         'prefill_canal_pk': prefill_canal_pk,
         'has_venta_prefill': has_venta_prefill,
+        'prefill_source': prefill_source,
         'prefill_source_label': prefill_source_label,
         'prefill_external_id': prefill_external_id,
         'prefill_reference_items': prefill_reference_items,
@@ -3888,80 +3945,110 @@ def venta_rapida(request, modelo_pk=None):
 @permiso_required('ventas.ver')
 def pedidos_produccion(request):
     """Lista pedidos que tienen unidades en producción."""
+    from collections import defaultdict
+    from produccion.models import UnidadFisica
+
     estado_filter = request.GET.get('estado', 'procesando').strip()  # Default: 'procesando'
     cliente_filter = request.GET.get('cliente', '').strip()
 
-    pedidos = Pedido.objects.filter(
-        unidades_produccion__isnull=False,
-    ).distinct().select_related(
-        'canal', 'estado_logistico', 'cliente', 'metodo_pago'
-    ).prefetch_related(
-        'items__unidad_fisica__modelo',
-        'unidades_produccion__modelo',
-        'unidades_produccion__taller_corte',
-        'unidades_produccion__taller_confeccion',
-        'imagenes',
-    ).order_by('-fecha_creacion')
+    # 1. Agrupación rápida en memoria de todas las unidades asociadas a pedidos (valores mínimos)
+    units_by_pid = defaultdict(list)
+    for u in UnidadFisica.objects.filter(pedido__isnull=False, is_deleted=False).values(
+        'id', 'pedido_id', 'estado_produccion', 'es_arreglo'
+    ):
+        units_by_pid[u['pedido_id']].append(u)
 
-    # Annotate production progress per pedido (single loop, no extra queries)
-    pedidos_data = []
     badge_counts = {'procesando': 0, 'corte': 0, 'confeccion': 0, 'stock': 0, 'completado': 0}
+    pids_by_state = {
+        'procesando': set(),
+        'corte': set(),
+        'confeccion': set(),
+        'stock': set(),
+        'completado': set(),
+    }
+
+    for pid, ulist in units_by_pid.items():
+        total_u = len(ulist)
+        terminadas = sum(
+            1 for u in ulist
+            if u['estado_produccion'] == 'VENDIDO' or (u['estado_produccion'] == 'STOCK' and not u['es_arreglo'])
+        )
+        progreso = round(terminadas / total_u * 100) if total_u else 0
+        has_corte = any(u['estado_produccion'] in ('CORTE', 'CORTE_LISTO') for u in ulist)
+        has_confeccion = any(u['estado_produccion'] == 'CONFECCION' for u in ulist)
+        has_stock = any(u['estado_produccion'] == 'STOCK' for u in ulist)
+        is_comp = progreso == 100
+        is_proc = (has_corte or has_confeccion or has_stock) and not is_comp
+
+        if is_proc:
+            badge_counts['procesando'] += 1
+            pids_by_state['procesando'].add(pid)
+        if has_corte:
+            badge_counts['corte'] += 1
+            pids_by_state['corte'].add(pid)
+        if has_confeccion:
+            badge_counts['confeccion'] += 1
+            pids_by_state['confeccion'].add(pid)
+        if has_stock:
+            badge_counts['stock'] += 1
+            pids_by_state['stock'].add(pid)
+        if is_comp:
+            badge_counts['completado'] += 1
+            pids_by_state['completado'].add(pid)
+
+    # 2. Filtrar solo los pedidos relevantes según el filtro de estado actual
+    if estado_filter == 'todos':
+        target_pids = set(units_by_pid.keys())
+    elif estado_filter in pids_by_state:
+        target_pids = pids_by_state[estado_filter]
+    else:
+        target_pids = pids_by_state['procesando']
+
+    pedidos_qs = Pedido.objects.filter(id__in=target_pids)
+    if cliente_filter:
+        pedidos_qs = pedidos_qs.filter(cliente_id=cliente_filter)
+
+    pedidos = list(
+        pedidos_qs.select_related(
+            'canal', 'estado_logistico', 'cliente', 'metodo_pago'
+        ).prefetch_related(
+            'unidades_produccion__modelo',
+            'unidades_produccion__taller_corte',
+            'unidades_produccion__taller_confeccion',
+            'imagenes',
+        ).order_by('-fecha_creacion')
+    )
+
+    # 3. Mapear precios cobrados por unidad directamente desde DetallePedido (evita prefetch masivo de items)
+    all_u_ids = [u.pk for p in pedidos for u in p.unidades_produccion.all() if not u.is_deleted]
+    precios = dict(
+        DetallePedido.objects.filter(unidad_fisica_id__in=all_u_ids, is_deleted=False)
+        .values_list('unidad_fisica_id', 'precio_final_cobrado')
+    )
+
+    pedidos_data = []
     for p in pedidos:
-        # Use Python filtering on prefetched data (avoid .filter() that triggers N+1 queries)
         all_units = p.unidades_produccion.all()
         unidades = [u for u in all_units if not u.is_deleted]
+        for u in unidades:
+            u.precio_cobrado = precios.get(u.pk)
+
         total_unidades = len(unidades)
         estados_count = {}
         for u in unidades:
             label = u.get_estado_produccion_display()
             estados_count[label] = estados_count.get(label, 0) + 1
-        # Para arreglo: STOCK no se considera terminada hasta ser entregada (VENDIDO)
+
         def _es_terminada(u):
             if u.estado_produccion == 'VENDIDO':
                 return True
             if u.estado_produccion == 'STOCK' and not u.es_arreglo:
                 return True
             return False
+
         terminadas = sum(1 for u in unidades if _es_terminada(u))
         progreso = round(terminadas / total_unidades * 100) if total_unidades else 0
 
-        # Determinar estado principal para filtro
-        has_corte = any(u.estado_produccion in ('CORTE', 'CORTE_LISTO') for u in unidades)
-        has_confeccion = any(u.estado_produccion == 'CONFECCION' for u in unidades)
-        has_stock = any(u.estado_produccion == 'STOCK' for u in unidades)
-        is_completado = progreso == 100
-        is_procesando = (has_corte or has_confeccion or has_stock) and not is_completado
-
-        # Badge counts (accumulate while iterating, no second loop)
-        if is_procesando:
-            badge_counts['procesando'] += 1
-        if has_corte:
-            badge_counts['corte'] += 1
-        if has_confeccion:
-            badge_counts['confeccion'] += 1
-        if has_stock:
-            badge_counts['stock'] += 1
-        if is_completado:
-            badge_counts['completado'] += 1
-
-        # Aplicar filtros
-        if estado_filter and estado_filter != 'todos':
-            if estado_filter == 'procesando' and not is_procesando:
-                continue
-            elif estado_filter == 'corte' and not has_corte:
-                continue
-            elif estado_filter == 'confeccion' and not has_confeccion:
-                continue
-            elif estado_filter == 'stock' and not has_stock:
-                continue
-            elif estado_filter == 'completado' and not is_completado:
-                continue
-        if cliente_filter:
-            cliente_id = p.cliente_id
-            if not cliente_id or str(cliente_id) != cliente_filter:
-                continue
-
-        # Primera imagen (Python slicing, no extra query)
         primera_imagen = None
         imgs = list(p.imagenes.all())
         if imgs:
@@ -3977,48 +4064,50 @@ def pedidos_produccion(request):
             'primera_imagen': primera_imagen,
         })
 
-    # Clientes mayoristas — con pedidos pendientes y deuda
-    _pagos_sq = PagoPedido.objects.filter(
-        pedido__cliente=OuterRef('pk'),
-        pedido__is_deleted=False,
-    ).order_by().values('pedido__cliente').annotate(s=Sum('monto')).values('s')
-    clientes_mayoristas = list(
-        Cliente.objects.filter(es_mayorista=True).annotate(
-            num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)),
-            num_pendientes=Count(
-                'pedido',
-                filter=Q(pedido__is_deleted=False)
-                & ~Q(pedido__estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
-            ),
-            total_monto=Coalesce(
-                Sum('pedido__monto_total', filter=Q(pedido__is_deleted=False)),
-                Decimal('0')
-            ),
-            total_sena_legacy=Coalesce(
-                Sum('pedido__monto_sena', filter=Q(pedido__is_deleted=False)),
-                Decimal('0')
-            ),
-            total_pagos_nuevos=Coalesce(
-                Subquery(_pagos_sq, output_field=DFDecimalField(max_digits=15, decimal_places=2)),
-                Decimal('0')
-            ),
+    # 4. Clientes mayoristas — con cache de 60s
+    clientes_mayoristas = cache.get('clientes_mayoristas_produccion_summary')
+    if clientes_mayoristas is None:
+        _pagos_sq = PagoPedido.objects.filter(
+            pedido__cliente=OuterRef('pk'),
+            pedido__is_deleted=False,
+        ).order_by().values('pedido__cliente').annotate(s=Sum('monto')).values('s')
+        clientes_mayoristas = list(
+            Cliente.objects.filter(es_mayorista=True).annotate(
+                num_pedidos=Count('pedido', filter=Q(pedido__is_deleted=False)),
+                num_pendientes=Count(
+                    'pedido',
+                    filter=Q(pedido__is_deleted=False)
+                    & ~Q(pedido__estado_logistico__nombre__in=['Finalizado', 'Cancelado'])
+                ),
+                total_monto=Coalesce(
+                    Sum('pedido__monto_total', filter=Q(pedido__is_deleted=False)),
+                    Decimal('0')
+                ),
+                total_sena_legacy=Coalesce(
+                    Sum('pedido__monto_sena', filter=Q(pedido__is_deleted=False)),
+                    Decimal('0')
+                ),
+                total_pagos_nuevos=Coalesce(
+                    Subquery(_pagos_sq, output_field=DFDecimalField(max_digits=15, decimal_places=2)),
+                    Decimal('0')
+                ),
+            )
         )
-    )
-    for _c in clientes_mayoristas:
-        _c.deuda_pendiente = _c.total_monto - _c.total_sena_legacy - _c.total_pagos_nuevos
+        for _c in clientes_mayoristas:
+            _c.deuda_pendiente = _c.total_monto - _c.total_sena_legacy - _c.total_pagos_nuevos
+        cache.set('clientes_mayoristas_produccion_summary', clientes_mayoristas, 60)
 
-    # Número de pedidos en producción por mayorista (para badges de cliente)
-    produccion_pks = set(p['pedido'].pk for p in pedidos_data) if cliente_filter else None
-    # Recalcular sin filtro de cliente para los conteos de badges de cliente
+    # Conteo de pedidos activos en producción por mayorista (solo pedidos no terminados)
+    active_pids = pids_by_state['procesando'] | pids_by_state['corte'] | pids_by_state['confeccion'] | pids_by_state['stock']
     clientes_con_produccion = {}
-    for p in Pedido.objects.filter(
-        unidades_produccion__isnull=False, cliente__es_mayorista=True
-    ).distinct().select_related('cliente').values('cliente_id', 'cliente__nombre'):
-        cid = p['cliente_id']
-        if cid:
-            clientes_con_produccion[cid] = clientes_con_produccion.get(cid, 0) + 1
+    if active_pids:
+        for p in Pedido.objects.filter(
+            id__in=active_pids, cliente__es_mayorista=True, is_deleted=False
+        ).values('cliente_id').annotate(total=Count('id')):
+            cid = p['cliente_id']
+            if cid:
+                clientes_con_produccion[cid] = p['total']
 
-    # Anotar conteo de producción a cada cliente mayorista
     for _c in clientes_mayoristas:
         _c.num_produccion = clientes_con_produccion.get(_c.pk, 0)
 

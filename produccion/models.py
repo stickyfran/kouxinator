@@ -921,6 +921,12 @@ class UnidadFisica(SoftDeleteMixin):
         verbose_name = 'Unidad Física'
         verbose_name_plural = 'Unidades Físicas'
         ordering = ['-fecha_creacion']
+        indexes = [
+            models.Index(fields=['is_deleted', 'estado_produccion', 'modelo'], name='idx_uf_del_est_mod'),
+            models.Index(fields=['is_deleted', 'estado_produccion', 'taller_corte'], name='idx_uf_del_est_tcorte'),
+            models.Index(fields=['is_deleted', 'estado_produccion', 'taller_confeccion'], name='idx_uf_del_est_tconf'),
+            models.Index(fields=['is_deleted', 'pedido', 'estado_produccion'], name='idx_uf_del_ped_est'),
+        ]
 
     def __str__(self):
         modelo_str = str(self.modelo) if self.modelo else (self.notas_medidas or 'Personalizada')
@@ -1176,6 +1182,10 @@ class RemitoTaller(models.Model):
             models.Index(
                 fields=['taller', 'fecha_cierre', 'es_automatico'],
                 name='idx_remito_taller_fecha_auto',
+            ),
+            models.Index(
+                fields=['taller', 'fecha'],
+                name='idx_remito_taller_fecha',
             ),
         ]
 
