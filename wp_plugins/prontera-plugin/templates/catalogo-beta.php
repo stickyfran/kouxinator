@@ -692,8 +692,8 @@ while (ob_get_level() > 0) {
     #cb-app {
         display: flex;
         flex-direction: column;
-        height: 100dvh;
         height: 100vh; /* fallback */
+        height: 100dvh;
         overflow: hidden;
     }
 
@@ -2853,8 +2853,8 @@ while (ob_get_level() > 0) {
             width: 100%;
         }
         .cb-pv-stage {
-            min-height: calc(100dvh - var(--cb-header-h));
             min-height: calc(100vh - var(--cb-header-h));
+            min-height: calc(100dvh - var(--cb-header-h));
         }
         .cb-product-close-btn {
             position: fixed;
@@ -6212,9 +6212,7 @@ while (ob_get_level() > 0) {
         <?php endforeach; ?>
 
         <!-- Sentinel para infinite scroll -->
-        <?php if ($has_more): ?>
-        <div id="cb-sentinel" style="height: 1px; visibility: hidden;"></div>
-        <?php endif; ?>
+        <div id="cb-sentinel" style="height: 1px; visibility: hidden; <?php if (!$has_more) echo 'display: none;'; ?>"></div>
 
         <!-- Loader -->
         <div id="cb-loader" <?php if (!$has_more) echo 'style="display:none"'; ?>>
@@ -6289,7 +6287,7 @@ while (ob_get_level() > 0) {
 
 <?php wp_footer(); ?>
 
-<script>
+<script data-cfasync="false">
 (function() {
     'use strict';
 
@@ -6672,6 +6670,13 @@ while (ob_get_level() > 0) {
     var progress = document.getElementById('cb-progress');
     var toast    = document.getElementById('cb-toast');
     var sentinel = document.getElementById('cb-sentinel');
+    if (!sentinel && catalog) {
+        sentinel = document.createElement('div');
+        sentinel.id = 'cb-sentinel';
+        sentinel.style.height = '1px';
+        sentinel.style.visibility = 'hidden';
+        catalog.appendChild(sentinel);
+    }
     var spinner  = document.getElementById('cb-spinner');
     var loader   = document.getElementById('cb-loader');
 
@@ -7166,6 +7171,7 @@ while (ob_get_level() > 0) {
 
                 state.currentCategory = targetSlug;
                 state.page = 1;
+                state.currentRow = 0;
                 state.hasMore = true;
                 lastMergedRow = -1;
 
@@ -7230,6 +7236,7 @@ while (ob_get_level() > 0) {
 
         state.currentCategory = slug || 'all';
         state.page = 1;
+        state.currentRow = 0;
         state.hasMore = true;
         lastMergedRow = -1;
 
@@ -7414,6 +7421,9 @@ while (ob_get_level() > 0) {
 
         if (!state.hasMore && loader) {
             loader.style.display = 'none';
+        }
+        if (sentinel) {
+            sentinel.style.display = state.hasMore ? 'block' : 'none';
         }
     }
 
@@ -7715,6 +7725,21 @@ while (ob_get_level() > 0) {
 
             containerEl.addEventListener('touchstart', function(e) {
                 if (e.touches.length === 1) {
+                    var targetEl = e.target;
+                    if (targetEl && (
+                        targetEl.closest('#cb-header') ||
+                        targetEl.closest('#cb-categories') ||
+                        targetEl.closest('#cb-size-chart-modal') ||
+                        targetEl.closest('#cb-product-view') ||
+                        targetEl.closest('.koux-sc-table-container') ||
+                        targetEl.closest('.cb-modal') ||
+                        targetEl.closest('#cb-side-cart') ||
+                        targetEl.closest('#cb-side-page') ||
+                        targetEl.closest('#cb-contact-drawer')
+                    )) {
+                        isVerticalLocked = true;
+                        return;
+                    }
                     touchStartX = e.touches[0].clientX;
                     touchStartY = e.touches[0].clientY;
                     lastDiffX = 0;
@@ -7742,7 +7767,7 @@ while (ob_get_level() > 0) {
                         isVerticalLocked = true;
                         return;
                     }
-                    if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
+                    if (Math.abs(diffX) > 24 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
                         isHorizontalDrag = true;
                     }
                 }
@@ -7767,7 +7792,7 @@ while (ob_get_level() > 0) {
 
                     if (inactiveEdge) inactiveEdge.classList.remove('cb-edge-drag-target', 'cb-edge-drag-ready');
 
-                    var rawThreshold = 25;
+                    var rawThreshold = Math.max(70, window.innerWidth * 0.18);
                     var isReady = Math.abs(diffX) > rawThreshold;
 
                     if (activeEdge) {
@@ -7797,7 +7822,7 @@ while (ob_get_level() > 0) {
                         lightHapticFired = true; // Saltear light
                         thresholdFired = true;
                         triggerHaptic('medium');
-                    } else if (Math.abs(diffX) > 12 && !lightHapticFired) {
+                    } else if (Math.abs(diffX) > 20 && !lightHapticFired) {
                         lightHapticFired = true;
                         triggerHaptic('light');
                     }
@@ -7826,7 +7851,8 @@ while (ob_get_level() > 0) {
                 var diffX = endX - touchStartX;
                 if (diffX === 0 && lastDiffX !== 0) diffX = lastDiffX;
 
-                var didTrigger = thresholdFired || (Math.abs(diffX) > 25);
+                var rawThreshold = Math.max(70, window.innerWidth * 0.18);
+                var didTrigger = thresholdFired || (Math.abs(diffX) > rawThreshold);
 
                 if (didTrigger) {
                     triggerHaptic('switch');
@@ -9217,7 +9243,7 @@ while (ob_get_level() > 0) {
             overlay.innerHTML = '<div class="koux-sc-modal">' +
                 '<button type="button" class="koux-sc-close" aria-label="Cerrar">&times;</button>' +
                 '<div id="koux-sc-body"></div>' +
-            '</div>';
+                '</div>';
             document.body.appendChild(overlay);
 
             overlay.querySelector('.koux-sc-close').addEventListener('click', function() {
@@ -9226,6 +9252,13 @@ while (ob_get_level() > 0) {
             overlay.addEventListener('click', function(e) {
                 if (e.target === overlay) overlay.classList.remove('koux-sc-visible');
             });
+
+            // Evitar que el desplazamiento horizontal de tablas dentro del modal active el swipe de categorías
+            ['touchstart', 'touchmove', 'touchend'].forEach(function(evt) {
+                overlay.addEventListener(evt, function(e) {
+                    e.stopPropagation();
+                }, { passive: true });
+            });
         }
 
         var body = overlay.querySelector('#koux-sc-body');
@@ -9233,13 +9266,13 @@ while (ob_get_level() > 0) {
             var inputStr = String(urlOrHtml || '').trim();
             var lowerStr = inputStr.toLowerCase();
 
-            if (lowerStr === 'html_masculino' || lowerStr === 'masculino' || lowerStr === 'hombre' || lowerStr.indexOf('tabladetallesmasculina') !== -1) {
+            if (lowerStr === 'html_masculino' || lowerStr === 'masculino' || lowerStr === 'hombre' || lowerStr.indexOf('tabladetallesmasculina') !== -1 || lowerStr === 'remeras' || lowerStr === 'pantalones' || lowerStr === 'buzos' || lowerStr === 'camperas' || lowerStr === 'hoodie' || lowerStr === 'chomba') {
                 body.innerHTML = window.getSizeChartPresetHTML('html_masculino');
-            } else if (lowerStr === 'html_ramona' || lowerStr === 'ramona' || lowerStr === 'femenino' || lowerStr === 'mujer' || lowerStr.indexOf('tabladetallesramona') !== -1) {
+            } else if (lowerStr === 'html_ramona' || lowerStr === 'ramona' || lowerStr === 'femenino' || lowerStr === 'femenina' || lowerStr === 'mujer' || lowerStr.indexOf('tabladetallesramona') !== -1) {
                 body.innerHTML = window.getSizeChartPresetHTML('html_ramona');
             } else if (inputStr.startsWith('http://') || inputStr.startsWith('https://') || inputStr.startsWith('/')) {
                 body.innerHTML = '<img src="' + inputStr + '" alt="Tabla de Talles" style="max-width:100%; border-radius:12px; display:block; margin:0 auto; box-shadow:0 10px 30px rgba(0,0,0,0.5);">';
-            } else if (inputStr) {
+            } else if (inputStr && inputStr.indexOf('<') !== -1 && inputStr.indexOf('>') !== -1) {
                 body.innerHTML = inputStr;
             } else {
                 body.innerHTML = window.getSizeChartPresetHTML('html_masculino');
@@ -9247,6 +9280,10 @@ while (ob_get_level() > 0) {
         }
 
         overlay.classList.add('koux-sc-visible');
+
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ cbModal: 'size_chart' }, '', window.location.href);
+        }
 
         // Unit toggles inside size guide modal
         overlay.querySelectorAll('.koux-sg-unit-btn').forEach(function(btn) {
@@ -9327,6 +9364,10 @@ while (ob_get_level() > 0) {
         // Trigger reflow
         void overlay.offsetWidth;
         overlay.classList.add('active');
+
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ cbModal: 'image_zoom' }, '', window.location.href);
+        }
     };
 
     function bindProductViewEvents(data) {
@@ -9483,6 +9524,30 @@ while (ob_get_level() > 0) {
 
                     if (bestVar) {
                         currentActiveVariationId = bestVar.variation_id;
+                        var addBtns = content.querySelectorAll('.cb-pv-add-cart-btn');
+                        if (bestVar.is_in_stock === false) {
+                            addBtns.forEach(function(b) { b.disabled = true; b.textContent = 'SIN STOCK'; });
+                        } else {
+                            addBtns.forEach(function(b) { b.disabled = false; b.textContent = 'AÑADIR AL CARRITO'; });
+                        }
+                        if (bestVar.image && bestVar.image.url) {
+                            content.querySelectorAll('.cb-pv-main-img-el').forEach(function(img) {
+                                if (img.src !== bestVar.image.url) {
+                                    img.src = bestVar.image.url;
+                                    if (bestVar.image.srcset) img.srcset = bestVar.image.srcset;
+                                }
+                            });
+                        }
+                        if (bestVar.pricing && bestVar.pricing.cash_price) {
+                            content.querySelectorAll('.cb-pv-price-cash').forEach(function(el) {
+                                el.textContent = '$' + bestVar.pricing.cash_price;
+                            });
+                            if (bestVar.pricing.installment_amount) {
+                                content.querySelectorAll('.cb-pv-inst-amount').forEach(function(el) {
+                                    el.textContent = '$' + bestVar.pricing.installment_amount;
+                                });
+                            }
+                        }
                     } else {
                         currentActiveVariationId = null;
                     }
@@ -9557,7 +9622,20 @@ while (ob_get_level() > 0) {
                 allAddBtns.forEach(function(b) { b.disabled = true; b.textContent = 'AÑADIENDO...'; });
 
                 fetchWithRetry(AJAX_URL, { method: 'POST', body: formData })
-                    .then(function(r) { return r.json(); })
+                    .then(function(r) {
+                        return r.text().then(function(text) {
+                            try {
+                                return JSON.parse(text);
+                            } catch(e) {
+                                var jsonStart = text.indexOf('{');
+                                var jsonEnd = text.lastIndexOf('}');
+                                if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                                    return JSON.parse(text.substring(jsonStart, jsonEnd + 1));
+                                }
+                                throw e;
+                            }
+                        });
+                    })
                     .then(function(res) {
                         if (res.success && res.data) {
                             if (typeof window.KouxAnalytics === 'object' && typeof window.KouxAnalytics.track === 'function') {
@@ -9668,6 +9746,9 @@ while (ob_get_level() > 0) {
 
             viewDrawer.addEventListener('touchstart', function(e) {
                 if (e.touches.length === 1) {
+                    if (e.target.closest('.cb-pv-size-pills, .cb-pv-thumbs, .cb-pv-desc-text, .koux-sc-table-container, #koux-size-chart-overlay, #cb-img-zoom-overlay')) {
+                        return;
+                    }
                     pvTouchStartX = e.touches[0].clientX;
                     pvTouchStartY = e.touches[0].clientY;
                     pvIsHorizontal = false;
@@ -9737,7 +9818,7 @@ while (ob_get_level() > 0) {
                 if (pId) {
                     e.preventDefault();
                     var pUrl = cardLink.getAttribute('href') || '';
-                    var titleEl = cardLink.querySelector('.cb-card__title');
+                    var titleEl = cardLink.querySelector('.cb-card__name') || cardLink.querySelector('.cb-card__title') || cardLink.querySelector('h2');
                     var pName = titleEl ? titleEl.textContent.trim() : '';
                     openProductView(pId, pUrl, pName);
                 }
@@ -9745,9 +9826,35 @@ while (ob_get_level() > 0) {
         });
 
         window.addEventListener('popstate', function(e) {
+            var imgZoom = document.getElementById('cb-img-zoom-overlay');
+            if (imgZoom && imgZoom.classList.contains('active')) {
+                imgZoom.classList.remove('active');
+                return;
+            }
+            var scOverlay = document.getElementById('koux-size-chart-overlay');
+            if (scOverlay && scOverlay.classList.contains('koux-sc-visible')) {
+                scOverlay.classList.remove('koux-sc-visible');
+                return;
+            }
+            var contactDrawer = document.getElementById('cb-contact-drawer');
+            if (contactDrawer && contactDrawer.classList.contains('open')) {
+                if (typeof closeContactDrawer === 'function') closeContactDrawer();
+                return;
+            }
+            var sideCart = document.getElementById('cb-side-cart');
+            if (sideCart && sideCart.classList.contains('open')) {
+                if (typeof closeSideCart === 'function') closeSideCart();
+                return;
+            }
+            var sidePage = document.getElementById('cb-side-page');
+            if (sidePage && sidePage.classList.contains('open')) {
+                if (typeof closeSidePage === 'function') closeSidePage();
+                return;
+            }
             var view = document.getElementById('cb-product-view');
             if (view && view.classList.contains('open')) {
                 closeProductView(true);
+                return;
             }
             if (e.state && typeof e.state.cbCategory !== 'undefined') {
                 var targetCat = e.state.cbCategory || 'all';
@@ -9764,7 +9871,6 @@ while (ob_get_level() > 0) {
         });
     }
 
-    // ─── Side Page Drawer (Páginas Estáticas de WP & Índice) ──────────────────
     // ─── Side Page Drawer (Páginas Estáticas de WP & Índice) ──────────────────
     window.openSidePage = function(pageUrl) {
         var sidePage    = document.getElementById('cb-side-page');
@@ -9837,6 +9943,9 @@ while (ob_get_level() > 0) {
         if (sidePage) sidePage.classList.add('open');
         if (pageOverlay) pageOverlay.classList.add('open');
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ cbModal: 'side_page' }, '', window.location.href);
+        }
     };
 
     window.closeSidePage = function() {
@@ -10916,18 +11025,19 @@ while (ob_get_level() > 0) {
                                     docVerticalLocked = true;
                                     return;
                                 }
-                                if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
+                                if (Math.abs(diffX) > 20 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
                                     docHorizontalDrag = true;
                                 }
                             }
 
                             if (docHorizontalDrag) {
-                                var isReady = Math.abs(diffX) > 25;
+                                var threshold = Math.max(65, window.innerWidth * 0.15);
+                                var isReady = Math.abs(diffX) > threshold;
                                 if (isReady && !docReadyFired) {
                                     docReadyFired = true;
                                     docLightFired = true;
                                     triggerHaptic('medium');
-                                } else if (Math.abs(diffX) > 12 && !docLightFired) {
+                                } else if (Math.abs(diffX) > (threshold * 0.5) && !docLightFired) {
                                     docLightFired = true;
                                     triggerHaptic('light');
                                 }
@@ -10935,12 +11045,13 @@ while (ob_get_level() > 0) {
                         }, { passive: true });
 
                         doc.addEventListener('touchend', function(e) {
-                            if (e.changedTouches.length === 1) {
+                            if (e.changedTouches.length === 1 && docHorizontalDrag) {
                                 var endX = e.changedTouches[0].clientX;
                                 var endY = e.changedTouches[0].clientY;
                                 var diffX = endX - docTouchStartX;
+                                var threshold = Math.max(65, window.innerWidth * 0.15);
                                 
-                                if (Math.abs(diffX) > 25) {
+                                if (Math.abs(diffX) > threshold) {
                                     triggerHaptic('switch');
                                     var seq = getNavigationSequence();
                                     if (seq.length > 0) {
@@ -10991,18 +11102,19 @@ while (ob_get_level() > 0) {
                         pageVerticalLocked = true;
                         return;
                     }
-                    if (Math.abs(diffX) > 12 && Math.abs(diffX) > Math.abs(diffY) * 0.8) {
+                    if (Math.abs(diffX) > 20 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
                         pageHorizontalDrag = true;
                     }
                 }
 
                 if (pageHorizontalDrag) {
-                    var isReady = Math.abs(diffX) > 25;
+                    var threshold = Math.max(65, window.innerWidth * 0.15);
+                    var isReady = Math.abs(diffX) > threshold;
                     if (isReady && !pageReadyFired) {
                         pageReadyFired = true;
                         pageLightFired = true;
                         triggerHaptic('medium');
-                    } else if (Math.abs(diffX) > 12 && !pageLightFired) {
+                    } else if (Math.abs(diffX) > (threshold * 0.5) && !pageLightFired) {
                         pageLightFired = true;
                         triggerHaptic('light');
                     }
@@ -11010,12 +11122,13 @@ while (ob_get_level() > 0) {
             }, { passive: true });
 
             sidePage.addEventListener('touchend', function(e) {
-                if (e.changedTouches.length === 1) {
+                if (e.changedTouches.length === 1 && pageHorizontalDrag) {
                     var endX = e.changedTouches[0].clientX;
                     var endY = e.changedTouches[0].clientY;
                     var diffX = endX - pageTouchStartX;
+                    var threshold = Math.max(65, window.innerWidth * 0.15);
 
-                    if (Math.abs(diffX) > 25) {
+                    if (Math.abs(diffX) > threshold) {
                         triggerHaptic('switch');
                         var seq = getNavigationSequence();
                         if (seq.length > 0) {
@@ -11041,6 +11154,9 @@ while (ob_get_level() > 0) {
         if (sideCart) sideCart.classList.add('open');
         if (cartOverlay) cartOverlay.classList.add('open');
         if (cartBtn) cartBtn.classList.add('active');
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ cbModal: 'cart' }, '', window.location.href);
+        }
     };
 
     window.closeSideCart = function() {
@@ -11160,6 +11276,10 @@ while (ob_get_level() > 0) {
             var drawerRect = drawer.getBoundingClientRect();
             var originX = ((btnRect.left + btnRect.width / 2) - drawerRect.left);
             var originY = ((btnRect.top + btnRect.height / 2) - drawerRect.top);
+            if (btnRect.width === 0 && btnRect.height === 0) {
+                originX = drawerRect.width ? (drawerRect.width - 40) : (window.innerWidth - 60);
+                originY = drawerRect.height ? (drawerRect.height - 40) : (window.innerHeight - 60);
+            }
             drawer.style.setProperty('--cb-drawer-origin', originX + 'px ' + originY + 'px');
         }
 
@@ -11167,6 +11287,9 @@ while (ob_get_level() > 0) {
         if (drawer) drawer.classList.add('open');
         if (overlay) overlay.classList.add('open');
         updateStoreStatus();
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ cbModal: 'contact' }, '', window.location.href);
+        }
     };
 
     window.closeContactDrawer = function() {
@@ -11179,6 +11302,10 @@ while (ob_get_level() > 0) {
             var drawerRect = drawer.getBoundingClientRect();
             var originX = ((btnRect.left + btnRect.width / 2) - drawerRect.left);
             var originY = ((btnRect.top + btnRect.height / 2) - drawerRect.top);
+            if (btnRect.width === 0 && btnRect.height === 0) {
+                originX = drawerRect.width ? (drawerRect.width - 40) : (window.innerWidth - 60);
+                originY = drawerRect.height ? (drawerRect.height - 40) : (window.innerHeight - 60);
+            }
             drawer.style.setProperty('--cb-drawer-origin', originX + 'px ' + originY + 'px');
         }
 
@@ -11328,9 +11455,10 @@ while (ob_get_level() > 0) {
         function updateWaLink(msg) {
             if (!waBtn) return;
             var text = (typeof msg !== 'undefined') ? msg : selectedWaMsg;
-            var url = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(WA_PHONE);
+            var cleanPhone = String(WA_PHONE || '').replace(/[^0-9]/g, '');
+            var url = 'https://wa.me/' + cleanPhone;
             if (text && text.trim() !== '') {
-                url += '&text=' + encodeURIComponent(text.trim());
+                url += '?text=' + encodeURIComponent(text.trim());
             }
             waBtn.href = url;
         }
@@ -11759,7 +11887,7 @@ while (ob_get_level() > 0) {
 </button>
 <?php endif; ?>
 
-<script>
+<script data-cfasync="false">
 /* JS Efecto Gravitacional para Píldoras del Menú (Prontera SPA) */
 (function() {
     var nav = document.getElementById('cb-categories');

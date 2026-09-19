@@ -228,6 +228,14 @@ class Koux_Checkout {
     // ═══════════════════════════════════════════════════════════
 
     public static function ajax_get_totals() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
+
         $opts         = get_option(self::OPT_KEY, []);
         $factor       = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
         $installments = intval($opts['pricing_installments'] ?? 6);
@@ -241,7 +249,17 @@ class Koux_Checkout {
         // Calcular totales base (sin inflación) desde los precios almacenados
         $cash_total = 0;
         foreach (WC()->cart->get_cart() as $item) {
-            $cash_total += floatval($item['data']->get_price()) * intval($item['quantity']);
+            if (!empty($item['data'])) {
+                $c_unit = class_exists('Koux_Catalogo_Beta') ? Koux_Catalogo_Beta::get_base_cash_price($item['data']) : floatval($item['data']->get_price());
+                $cash_total += $c_unit * intval($item['quantity']);
+            }
+        }
+
+        if (method_exists(WC()->cart, 'get_discount_total')) {
+            $discount = floatval(WC()->cart->get_discount_total());
+            if ($discount > 0) {
+                $cash_total = max(0, $cash_total - $discount);
+            }
         }
 
         $card_total      = $cash_total * $factor;
@@ -263,6 +281,14 @@ class Koux_Checkout {
     }
 
     public static function ajax_get_checkout_html() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
+
         if (class_exists('Koux_Catalogo_Beta')) {
             Koux_Catalogo_Beta::ensure_wc_session();
         }
@@ -332,6 +358,12 @@ class Koux_Checkout {
                 if (!empty($item['data'])) {
                     $c_unit = class_exists('Koux_Catalogo_Beta') ? Koux_Catalogo_Beta::get_base_cash_price($item['data']) : floatval($item['data']->get_price());
                     $cash_total += $c_unit * intval($item['quantity']);
+                }
+            }
+            if (method_exists(WC()->cart, 'get_discount_total')) {
+                $discount = floatval(WC()->cart->get_discount_total());
+                if ($discount > 0) {
+                    $cash_total = max(0, $cash_total - $discount);
                 }
             }
         }

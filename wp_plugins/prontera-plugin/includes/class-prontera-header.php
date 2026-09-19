@@ -235,11 +235,11 @@ class Prontera_Header {
                 $logo_dt_col_type, $logo_dt_col_img_url, $logo_dt_col_text, $logo_dt_col_size,
                 $logo_mb_type, $logo_mb_img_url, $logo_mb_text, $logo_mb_tagline, $logo_mb_size,
                 $logo_mb_col_type, $logo_mb_col_img_url, $logo_mb_col_text, $logo_mb_col_size,
-                $is_spa_mode
+                $is_spa_mode, $initial_cat_slug
             ) {
                 $is_home_active = is_front_page() || is_home();
                 $logo_container_class = ($logo_dt_merge || $logo_mb_merge) ? 'has-merge' : '';
-                if ($is_home_active && !$is_spa_mode) {
+                if ($is_home_active && (!$is_spa_mode || empty($initial_cat_slug) || $initial_cat_slug === 'index')) {
                     $logo_container_class .= ' active';
                 }
                 ?>
@@ -354,7 +354,7 @@ class Prontera_Header {
 
                 $is_active = false;
                 if ($is_spa_mode) {
-                    $is_active = ($slug === $initial_cat_slug);
+                    $is_active = ($slug === $initial_cat_slug) || (empty($initial_cat_slug) && ($slug === 'all' || $slug === 'index'));
                 } else {
                     $cur_id = is_page() ? get_the_ID() : 0;
                     $qo     = get_queried_object();
@@ -377,7 +377,7 @@ class Prontera_Header {
 
                 if ($is_spa_mode) {
                     ?>
-                    <button class="cb-cat-pill<?php echo esc_attr($pill_type_class . $active_class); ?>"
+                    <button type="button" class="cb-cat-pill<?php echo esc_attr($pill_type_class . $active_class); ?>"
                             data-slug="<?php echo esc_attr($slug); ?>"
                             data-post-name="<?php echo esc_attr($item->post_name ?? $slug); ?>"
                             data-order="<?php echo intval($order); ?>"

@@ -3,6 +3,15 @@
  * KouxCheckout — Componente interno para SPA Catálogo Beta.
  */
 if (!defined('ABSPATH')) { exit; }
+
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
+}
+
 if (!function_exists('WC') || !WC()->cart) { echo '<div style="padding:40px; text-align:center;">Carrito no disponible</div>'; return; }
 if (WC()->cart->is_empty()) { echo '<div style="padding:40px; text-align:center;">Tu carrito está vacío</div>'; return; }
 
@@ -642,90 +651,22 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
     .kc-mobile-method-tag {
         font-size: 9px !important;
-.kc-stepper { display: none; }
-
-/* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
-.kc-mobile-summary {
-    display: none !important;
-    background: var(--kc-sidebar);
-    border-bottom: 1px solid var(--kc-border);
-}
-.kc-mobile-summary-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 18px;
-    font-size: 13px;
-    color: var(--kc-text);
-    cursor: pointer;
-    user-select: none;
-}
-.kc-summary-chevron {
-    font-size: 10px;
-    margin-left: 4px;
-    transition: transform 0.25s ease;
-    color: var(--kc-muted);
-}
-.kc-mobile-summary-content {
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-    background: var(--kc-card);
-}
-.kc-mobile-summary-content.is-open {
-    max-height: 600px;
-}
-
-@media (max-width: 900px) {
-    .kc-main {
-        grid-template-columns: 1fr;
-        max-width: 100%;
-    }
-    .kc-form-col {
-        padding: 16px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
-        border-right: none;
-        order: 1;
-    }
-    .kc-sidebar {
-        position: static;
-        height: auto;
-        padding: 24px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
-        order: 2;
-        border-top: 1px solid var(--kc-border);
-    }
-    .kc-mobile-summary {
-        display: block;
-    }
-
-    .kc-mobile-bottom-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 500;
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
-        background: var(--kc-bg);
-        border-top: 1px solid var(--kc-border);
-        backdrop-filter: blur(12px);
     }
 }
 
 @media (max-width: 540px) {
     .kc-field-grid {
         grid-template-columns: 1fr !important;
-        gap: 10px !important;
+        gap: 8px !important;
     }
     .kc-field input,
     .kc-field select {
-        font-size: 16px !important;
-        min-height: 48px !important;
-        padding: 12px 14px !important;
+        font-size: 16px !important; /* Previene auto-zoom de iOS Safari */
+        min-height: 44px !important;
+        padding: 10px 12px !important;
     }
     .kc-radio-card {
-        padding: 14px 14px !important;
+        padding: 12px 12px !important;
     }
 }
 
@@ -748,12 +689,294 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
 }
 
+/* ═══════════════════════════════════════════════════
+   DESKTOP RESPONSIVE ENGINE (720p to 8K — ZERO SCROLL)
+   ═══════════════════════════════════════════════════ */
 @media (min-width: 901px) {
-    [data-step] { display: block !important; }
-    .kc-submit-wrap { display: block !important; }
-    .kc-mobile-bottom-bar { display: none !important; }
-    .kc-mobile-summary { display: none !important; }
-    .kc-stepper { display: none !important; }
+    .kc-step-nav,
+    .kc-mobile-summary,
+    .kc-stepper,
+    .kc-mobile-bottom-bar {
+        display: none !important;
+    }
+    [data-step] {
+        display: block !important;
+    }
+    .kc-submit-wrap {
+        display: block !important;
+    }
+
+    /* Layout general en Desktop */
+    .kc-main {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(310px, clamp(320px, 23vw, 390px)) !important;
+        max-width: min(1680px, 95vw) !important;
+        margin: 0 auto !important;
+        min-height: calc(100vh - var(--cb-header-h, 52px)) !important;
+        height: calc(100vh - var(--cb-header-h, 52px)) !important;
+        align-items: center !important;
+        gap: clamp(16px, 1.8vw, 36px) !important;
+        padding: 0 clamp(16px, 2vw, 36px) !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+    }
+
+    /* Columna Formulario */
+    .kc-form-col {
+        padding: clamp(10px, 1.6vh, 24px) clamp(16px, 1.8vw, 32px) clamp(10px, 1.6vh, 24px) 0 !important;
+        border-right: 1px solid var(--kc-border) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        max-height: 100% !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Formulario en Grid de 2 Columnas (Paso 1 y Paso 2 Lado a Lado) */
+    #kcCheckoutForm {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: clamp(12px, 1.2vw, 20px) !important;
+        align-items: stretch !important;
+        width: 100% !important;
+    }
+
+    #kcStep1,
+    #kcStep2,
+    #kcStep2 .kc-card-group {
+        margin-bottom: 0 !important;
+        height: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    #kcStep2 {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    /* Tarjetas contenedoras */
+    .kc-card-group {
+        position: relative !important;
+        border: 1.5px solid var(--kc-border) !important;
+        border-radius: clamp(10px, 0.8vw, 14px) !important;
+        padding: clamp(14px, 1.6vh, 20px) clamp(12px, 1.2vw, 18px) clamp(10px, 1.4vh, 16px) !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(255,255,255,0.015)' : 'rgba(0,0,0,0.01)'; ?> !important;
+        transition: border-color 0.2s, box-shadow 0.2s !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
+    }
+
+    /* Títulos de sección */
+    .kc-section-title {
+        position: absolute !important;
+        top: -10px !important;
+        left: 12px !important;
+        font-size: clamp(10px, 0.72vw, 11.5px) !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.05em !important;
+        color: var(--kc-text) !important;
+        background: var(--kc-bg) !important;
+        padding: 2px 9px !important;
+        border: 1.5px solid var(--kc-border) !important;
+        border-radius: 20px !important;
+        margin-bottom: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        z-index: 5 !important;
+    }
+
+    /* Grid de campos Paso 1 */
+    .kc-field-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: clamp(7px, 0.9vh, 10px) !important;
+        flex: 1 !important;
+        align-content: space-between !important;
+    }
+    .kc-field-grid .kc-field-full {
+        grid-column: 1 / -1 !important;
+    }
+
+    .kc-field {
+        position: relative !important;
+        margin-top: 2px !important;
+    }
+    .kc-field input,
+    .kc-field select,
+    .kc-field textarea {
+        padding: clamp(10px, 1.2vh, 13px) clamp(12px, 1vw, 15px) clamp(8px, 1vh, 11px) !important;
+        font-size: clamp(12px, 0.85vw, 13.5px) !important;
+        border-radius: 9px !important;
+        box-sizing: border-box !important;
+    }
+    .kc-field label {
+        font-size: clamp(11px, 0.78vw, 12px) !important;
+        top: clamp(9px, 1.1vh, 12px) !important;
+        left: 12px !important;
+    }
+    .kc-field input:focus ~ label,
+    .kc-field input:not(:placeholder-shown) ~ label,
+    .kc-field select:focus ~ label,
+    .kc-field select.has-value ~ label,
+    .kc-field textarea:focus ~ label,
+    .kc-field textarea:not(:placeholder-shown) ~ label,
+    .kc-field.has-value label {
+        top: -8px !important;
+        font-size: clamp(9px, 0.68vw, 10.5px) !important;
+        padding: 0 4px !important;
+        left: 8px !important;
+    }
+
+    /* Métodos de envío */
+    #kcShippingMethods {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: clamp(6px, 0.8vw, 10px) !important;
+        margin-bottom: clamp(8px, 1vh, 12px) !important;
+    }
+    #kcShippingMethods .kc-radio-card {
+        padding: clamp(8px, 1vh, 11px) clamp(10px, 1vw, 14px) !important;
+    }
+    #kcShippingMethods .kc-radio-title {
+        font-size: clamp(11.5px, 0.78vw, 12.5px) !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 2px !important;
+    }
+    #kcShippingMethods .kc-radio-desc {
+        font-size: clamp(9.5px, 0.68vw, 10.5px) !important;
+        margin-top: 1px !important;
+        line-height: 1.2 !important;
+    }
+
+    /* Métodos de pago */
+    .kc-radio-group {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: clamp(6px, 0.8vh, 9px) !important;
+        flex: 1 !important;
+        justify-content: flex-start !important;
+    }
+    .kc-radio-card {
+        padding: clamp(7px, 1vh, 11px) clamp(10px, 1vw, 14px) !important;
+        border-radius: 9px !important;
+    }
+    .kc-radio-inner {
+        gap: clamp(8px, 0.8vw, 12px) !important;
+    }
+    .kc-radio-dot {
+        width: clamp(14px, 0.9vw, 16px) !important;
+        height: clamp(14px, 0.9vw, 16px) !important;
+        margin-top: 2px !important;
+    }
+    .kc-radio-dot::after {
+        width: 5px !important;
+        height: 5px !important;
+    }
+    .kc-radio-title {
+        font-size: clamp(11.5px, 0.82vw, 13px) !important;
+    }
+    .kc-radio-price {
+        font-size: clamp(11.5px, 0.82vw, 13px) !important;
+    }
+    .kc-radio-desc {
+        font-size: clamp(10px, 0.7vw, 11px) !important;
+        margin-top: 1px !important;
+    }
+    .kc-radio-extra {
+        margin-top: clamp(6px, 0.7vh, 8px) !important;
+        padding: clamp(7px, 0.9vh, 10px) !important;
+        border-radius: 7px !important;
+    }
+
+    /* Columna Sidebar (Resumen y Botón) */
+    .kc-sidebar {
+        position: relative !important;
+        top: 0 !important;
+        height: auto !important;
+        max-height: 100% !important;
+        padding: clamp(10px, 1.6vh, 24px) 0 clamp(10px, 1.6vh, 24px) clamp(16px, 1.8vw, 32px) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        background: transparent !important;
+    }
+    .kc-sidebar-title {
+        font-size: clamp(12px, 0.82vw, 13.5px) !important;
+        margin-bottom: clamp(6px, 1vh, 12px) !important;
+    }
+    .kc-items-list {
+        max-height: clamp(80px, 18vh, 200px) !important;
+        overflow-y: auto !important;
+        scrollbar-width: thin !important;
+        padding-right: 4px !important;
+    }
+    .kc-item {
+        padding: clamp(5px, 0.8vh, 9px) 0 !important;
+        gap: clamp(8px, 0.9vw, 12px) !important;
+    }
+    .kc-item-thumb img {
+        width: clamp(38px, 2.8vw, 48px) !important;
+        height: clamp(38px, 2.8vw, 48px) !important;
+        border-radius: 6px !important;
+    }
+    .kc-item-name {
+        font-size: clamp(11px, 0.78vw, 12.5px) !important;
+    }
+    .kc-item-cash {
+        font-size: clamp(11.5px, 0.82vw, 13px) !important;
+    }
+    .kc-item-card {
+        font-size: clamp(9.5px, 0.68vw, 10.5px) !important;
+    }
+    .kc-totals {
+        margin-top: clamp(6px, 1vh, 12px) !important;
+        padding-top: clamp(6px, 1vh, 12px) !important;
+    }
+    .kc-total-row {
+        padding: 2px 0 !important;
+        font-size: clamp(10.5px, 0.75vw, 12px) !important;
+    }
+    .kc-total-row.is-main {
+        font-size: clamp(13.5px, 0.95vw, 16px) !important;
+        padding-top: clamp(5px, 0.8vh, 8px) !important;
+        margin-top: clamp(3px, 0.6vh, 6px) !important;
+    }
+    .kc-submit-wrap {
+        margin-top: clamp(10px, 1.5vh, 18px) !important;
+    }
+    .kc-submit-btn {
+        padding: clamp(10px, 1.3vh, 14px) clamp(16px, 1.4vw, 22px) !important;
+        font-size: clamp(13px, 0.9vw, 14.5px) !important;
+        border-radius: 9px !important;
+    }
+    .kc-trust {
+        margin-top: clamp(8px, 1vh, 14px) !important;
+        gap: 4px !important;
+    }
+    .kc-trust-item {
+        font-size: clamp(9.5px, 0.68vw, 11px) !important;
+        gap: 6px !important;
+    }
+}
+
+/* Fallback seguro para pantallas con altura menor a 550px */
+@media (min-width: 901px) and (max-height: 549px) {
+    .kc-main {
+        height: auto !important;
+        min-height: calc(100vh - var(--cb-header-h, 52px)) !important;
+        overflow-y: auto !important;
+        align-items: start !important;
+        padding-top: 14px !important;
+        padding-bottom: 20px !important;
+    }
+    #cb-checkout-content {
+        overflow-y: auto !important;
+    }
 }
 </style>
 
@@ -1056,6 +1279,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
             <span style="font-size:12px; color:var(--kc-muted); font-weight:400;"><?php echo count($items); ?> artículo<?php echo count($items) !== 1 ? 's' : ''; ?></span>
         </div>
 
+        <div class="kc-items-list">
         <?php foreach ($items as $item): ?>
         <div class="kc-item">
             <div class="kc-item-thumb">
@@ -1071,6 +1295,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
             </div>
         </div>
         <?php endforeach; ?>
+        </div>
 
         <div class="kc-totals">
             <div class="kc-total-row">
@@ -1150,7 +1375,7 @@ $item_count = count($items);
     </div>
 </div>
 
-<script>
+<script data-cfasync="false">
 (function() {
 'use strict';
 
@@ -1436,7 +1661,20 @@ function submitCheckout() {
         method: 'POST',
         body: formData,
     })
-    .then(function(r) { return r.json(); })
+    .then(function(r) {
+        return r.text().then(function(text) {
+            try {
+                return JSON.parse(text);
+            } catch(e) {
+                var jsonStart = text.indexOf('{');
+                var jsonEnd = text.lastIndexOf('}');
+                if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                    return JSON.parse(text.substring(jsonStart, jsonEnd + 1));
+                }
+                throw e;
+            }
+        });
+    })
     .then(function(data) {
         if (data.result === 'success') {
             var orderIdMatch = (data.redirect && typeof data.redirect === 'string') ? data.redirect.match(/order-received\/(\d+)/) : null;

@@ -1927,6 +1927,13 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_cart_update_qty() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
         if (!empty($_POST['nonce'])) {
             wp_verify_nonce($_POST['nonce'], 'koux_catalogo_nonce');
         }
@@ -1951,6 +1958,13 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_cart_remove_item() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
         if (!empty($_POST['nonce'])) {
             wp_verify_nonce($_POST['nonce'], 'koux_catalogo_nonce');
         }
@@ -1985,6 +1999,13 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_add_to_cart() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
         self::ensure_wc_session();
         if (!empty($_POST['nonce'])) {
             wp_verify_nonce($_POST['nonce'], 'koux_catalogo_nonce');
@@ -2028,6 +2049,13 @@ class Koux_Catalogo_Beta {
     }
 
     public static function ajax_get_side_cart() {
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+        }
         $cart_count = (function_exists('WC') && WC()->cart) ? WC()->cart->get_cart_contents_count() : 0;
         $html       = self::render_side_cart_html();
 
@@ -2065,6 +2093,13 @@ class Koux_Catalogo_Beta {
             if ($cached_data && is_array($cached_data)) {
                 while (ob_get_level() > 0) {
                     ob_end_clean();
+                }
+                if (!headers_sent()) {
+                    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                    header('Pragma: no-cache');
+                    header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+                    header('CDN-Cache-Control: no-store');
+                    header('Cloudflare-CDN-Cache-Control: no-store');
                 }
                 wp_send_json_success($cached_data);
                 return;
@@ -2195,20 +2230,25 @@ class Koux_Catalogo_Beta {
                     if ($term && !is_wp_error($term)) {
                         $slug = strtolower($term->slug);
                         $name = strtolower($term->name);
-                        if (strpos($slug, 'pantalon') !== false || strpos($name, 'pantalon') !== false ||
+                        if (strpos($slug, 'femenin') !== false || strpos($name, 'femenin') !== false ||
+                            strpos($slug, 'ramona') !== false || strpos($name, 'ramona') !== false ||
+                            strpos($slug, 'mujer') !== false || strpos($name, 'mujer') !== false) {
+                            $size_chart_url = 'html_ramona';
+                            break;
+                        } elseif (strpos($slug, 'pantalon') !== false || strpos($name, 'pantalon') !== false ||
                             strpos($slug, 'jean') !== false || strpos($name, 'jean') !== false ||
                             strpos($slug, 'cargo') !== false || strpos($name, 'cargo') !== false ||
                             strpos($slug, 'bermuda') !== false || strpos($name, 'bermuda') !== false ||
-                            strpos($slug, 'short') !== false || strpos($name, 'short') !== false) {
-                            $size_chart_url = 'pantalones';
-                            break;
-                        } elseif (strpos($slug, 'remera') !== false || strpos($name, 'remera') !== false ||
-                                  strpos($slug, 'buzo') !== false || strpos($name, 'buzo') !== false ||
-                                  strpos($slug, 'campera') !== false || strpos($name, 'campera') !== false ||
-                                  strpos($slug, 'hoodie') !== false || strpos($name, 'hoodie') !== false ||
-                                  strpos($slug, 'sweater') !== false || strpos($name, 'sweater') !== false ||
-                                  strpos($slug, 'chomba') !== false || strpos($name, 'chomba') !== false) {
-                            $size_chart_url = 'remeras';
+                            strpos($slug, 'short') !== false || strpos($name, 'short') !== false ||
+                            strpos($slug, 'remera') !== false || strpos($name, 'remera') !== false ||
+                            strpos($slug, 'buzo') !== false || strpos($name, 'buzo') !== false ||
+                            strpos($slug, 'campera') !== false || strpos($name, 'campera') !== false ||
+                            strpos($slug, 'hoodie') !== false || strpos($name, 'hoodie') !== false ||
+                            strpos($slug, 'sweater') !== false || strpos($name, 'sweater') !== false ||
+                            strpos($slug, 'chomba') !== false || strpos($name, 'chomba') !== false ||
+                            strpos($slug, 'masculin') !== false || strpos($name, 'masculin') !== false ||
+                            strpos($slug, 'hombre') !== false || strpos($name, 'hombre') !== false) {
+                            $size_chart_url = 'html_masculino';
                             break;
                         }
                     }
@@ -2244,6 +2284,14 @@ class Koux_Catalogo_Beta {
 
         while (ob_get_level() > 0) {
             ob_end_clean();
+        }
+
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+            header('CDN-Cache-Control: no-store');
+            header('Cloudflare-CDN-Cache-Control: no-store');
         }
 
         wp_send_json_success($payload);

@@ -5,6 +5,16 @@
  * Mobile:  Stepper 3 pasos (Datos → Envío → Pago)
  */
 if (!defined('ABSPATH')) { exit; }
+
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
+    header('Pragma: no-cache');
+    header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
+}
+
 if (!function_exists('WC') || !WC()->cart) { wp_redirect(home_url('/')); exit; }
 if (WC()->cart->is_empty()) { wp_redirect(wc_get_cart_url()); exit; }
 
@@ -877,11 +887,180 @@ html, body {
     }
 }
 
+/* ═══════════════════════════════════════════════════
+   DESKTOP RESPONSIVE ENGINE (720p to 8K — ZERO SCROLL)
+   ═══════════════════════════════════════════════════ */
 @media (min-width: 901px) {
-    .kc-step-nav { display: none !important; }
-    [data-step] { display: block !important; }
-    .kc-mobile-summary { display: none !important; }
-    .kc-stepper { display: none !important; }
+    .kc-step-nav,
+    .kc-mobile-summary,
+    .kc-stepper,
+    .kc-mobile-bottom-bar {
+        display: none !important;
+    }
+    [data-step] {
+        display: block !important;
+    }
+    .kc-submit-wrap {
+        display: block !important;
+    }
+
+    /* Layout general en Desktop */
+    .kc-main {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(310px, clamp(320px, 23vw, 390px)) !important;
+        max-width: min(1680px, 95vw) !important;
+        margin: 0 auto !important;
+        min-height: calc(100vh - 60px) !important;
+        height: calc(100vh - 60px) !important;
+        align-items: center !important;
+        gap: clamp(16px, 1.8vw, 36px) !important;
+        padding: 0 clamp(16px, 2vw, 36px) !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+    }
+
+    /* Columna Formulario */
+    .kc-form-col {
+        padding: clamp(10px, 1.6vh, 24px) clamp(16px, 1.8vw, 32px) clamp(10px, 1.6vh, 24px) 0 !important;
+        border-right: 1px solid var(--kc-border) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        max-height: 100% !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+    }
+
+    #kcCheckoutForm {
+        width: 100% !important;
+    }
+
+    /* Tarjetas de pasos */
+    .kc-section {
+        margin-bottom: clamp(10px, 1.5vh, 18px) !important;
+    }
+    .kc-section:last-child {
+        margin-bottom: 0 !important;
+    }
+    .kc-section-title {
+        font-size: clamp(11px, 0.78vw, 12px) !important;
+        margin-bottom: clamp(8px, 1vh, 12px) !important;
+    }
+    .kc-field-grid {
+        gap: clamp(7px, 0.9vh, 10px) !important;
+    }
+    .kc-field input,
+    .kc-field select {
+        padding: clamp(10px, 1.2vh, 13px) clamp(12px, 1vw, 15px) !important;
+        font-size: clamp(12.5px, 0.85vw, 13.5px) !important;
+        border-radius: 9px !important;
+    }
+
+    #kcShippingMethods {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: clamp(6px, 0.8vw, 10px) !important;
+    }
+    #kcShippingMethods .kc-radio-card {
+        padding: clamp(8px, 1vh, 11px) clamp(10px, 1vw, 14px) !important;
+    }
+
+    .kc-radio-card {
+        padding: clamp(8px, 1vh, 12px) clamp(10px, 1vw, 14px) !important;
+        border-radius: 9px !important;
+    }
+    .kc-radio-title {
+        font-size: clamp(12px, 0.82vw, 13px) !important;
+    }
+    .kc-radio-price {
+        font-size: clamp(12px, 0.82vw, 13px) !important;
+    }
+    .kc-radio-desc {
+        font-size: clamp(10px, 0.7vw, 11px) !important;
+    }
+
+    /* Columna Sidebar (Resumen y Botón) */
+    .kc-sidebar {
+        position: relative !important;
+        top: 0 !important;
+        height: auto !important;
+        max-height: 100% !important;
+        padding: clamp(10px, 1.6vh, 24px) 0 clamp(10px, 1.6vh, 24px) clamp(16px, 1.8vw, 32px) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        background: transparent !important;
+    }
+    .kc-sidebar-title {
+        font-size: clamp(12px, 0.82vw, 13.5px) !important;
+        margin-bottom: clamp(6px, 1vh, 12px) !important;
+    }
+    .kc-items-list {
+        max-height: clamp(80px, 18vh, 200px) !important;
+        overflow-y: auto !important;
+        scrollbar-width: thin !important;
+        padding-right: 4px !important;
+    }
+    .kc-item {
+        padding: clamp(5px, 0.8vh, 9px) 0 !important;
+        gap: clamp(8px, 0.9vw, 12px) !important;
+    }
+    .kc-item-thumb img {
+        width: clamp(38px, 2.8vw, 48px) !important;
+        height: clamp(38px, 2.8vw, 48px) !important;
+        border-radius: 6px !important;
+    }
+    .kc-item-name {
+        font-size: clamp(11px, 0.78vw, 12.5px) !important;
+    }
+    .kc-item-cash {
+        font-size: clamp(11.5px, 0.82vw, 13px) !important;
+    }
+    .kc-item-card {
+        font-size: clamp(9.5px, 0.68vw, 10.5px) !important;
+    }
+    .kc-totals {
+        margin-top: clamp(6px, 1vh, 12px) !important;
+        padding-top: clamp(6px, 1vh, 12px) !important;
+    }
+    .kc-total-row {
+        padding: 2px 0 !important;
+        font-size: clamp(10.5px, 0.75vw, 12px) !important;
+    }
+    .kc-total-row.is-main {
+        font-size: clamp(13.5px, 0.95vw, 16px) !important;
+        padding-top: clamp(5px, 0.8vh, 8px) !important;
+        margin-top: clamp(3px, 0.6vh, 6px) !important;
+    }
+    .kc-submit-wrap {
+        margin-top: clamp(10px, 1.5vh, 18px) !important;
+    }
+    .kc-submit-btn {
+        padding: clamp(10px, 1.3vh, 14px) clamp(16px, 1.4vw, 22px) !important;
+        font-size: clamp(13px, 0.9vw, 14.5px) !important;
+        border-radius: 9px !important;
+    }
+    .kc-trust {
+        margin-top: clamp(8px, 1vh, 14px) !important;
+        gap: 4px !important;
+    }
+    .kc-trust-item {
+        font-size: clamp(9.5px, 0.68vw, 11px) !important;
+        gap: 6px !important;
+    }
+}
+
+/* Fallback seguro para pantallas con altura menor a 550px */
+@media (min-width: 901px) and (max-height: 549px) {
+    .kc-main {
+        height: auto !important;
+        min-height: calc(100vh - 60px) !important;
+        overflow-y: auto !important;
+        align-items: start !important;
+        padding-top: 14px !important;
+        padding-bottom: 20px !important;
+    }
 }
 </style>
 </head>
@@ -1261,6 +1440,7 @@ html, body {
         </div>
 
         <!-- Items -->
+        <div class="kc-items-list">
         <?php foreach ($items as $item): ?>
         <div class="kc-item">
             <div class="kc-item-thumb">
@@ -1276,6 +1456,7 @@ html, body {
             </div>
         </div>
         <?php endforeach; ?>
+        </div>
 
         <!-- Totals -->
         <div class="kc-totals">
@@ -1340,7 +1521,7 @@ html, body {
     </button>
 </div>
 
-<script>
+<script data-cfasync="false">
 (function() {
 'use strict';
 
@@ -1679,7 +1860,20 @@ function submitCheckout() {
         method: 'POST',
         body: formData,
     })
-    .then(function(r) { return r.json(); })
+    .then(function(r) {
+        return r.text().then(function(text) {
+            try {
+                return JSON.parse(text);
+            } catch(e) {
+                var jsonStart = text.indexOf('{');
+                var jsonEnd = text.lastIndexOf('}');
+                if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                    return JSON.parse(text.substring(jsonStart, jsonEnd + 1));
+                }
+                throw e;
+            }
+        });
+    })
     .then(function(data) {
         if (data.result === 'success') {
             var orderIdMatch = (data.redirect && typeof data.redirect === 'string') ? data.redirect.match(/order-received\/(\d+)/) : null;

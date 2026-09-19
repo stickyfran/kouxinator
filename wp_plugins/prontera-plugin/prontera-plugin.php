@@ -1433,6 +1433,12 @@ class Prontera_Plugin {
         if (class_exists('AutoptimizeCache')) {
             AutoptimizeCache::clearall();
         }
+        if (function_exists('cloudflare_purge_cache')) {
+            try { cloudflare_purge_cache(); } catch (\Throwable $e) {}
+        }
+        if (has_action('cloudflare_purge_everything')) {
+            do_action('cloudflare_purge_everything');
+        }
 
         // 7. Prontera Internal Transients
         delete_transient('koux_cat_beta_categories');
@@ -2761,24 +2767,29 @@ private static function render_size_chart_tab($opts) {
     private static function ensure_default_size_charts() {
         $opts = self::get_spa_options();
         $size_chart_urls = $opts['size_chart_urls'] ?? [];
-        if (!empty($size_chart_urls)) return;
 
         $defaults = [
+            'femenino'  => 'html_ramona',
             'femenina'  => 'html_ramona',
             'ramona'    => 'html_ramona',
             'mujer'     => 'html_ramona',
+            'masculino' => 'html_masculino',
             'masculina' => 'html_masculino',
             'hombre'    => 'html_masculino',
+            'remeras'   => 'html_masculino',
+            'pantalones'=> 'html_masculino',
         ];
 
+        $changed = false;
         foreach ($defaults as $slug => $url) {
             $term = get_term_by('slug', $slug, 'product_cat');
-            if ($term && !is_wp_error($term)) {
+            if ($term && !is_wp_error($term) && empty($size_chart_urls[$term->term_id])) {
                 $size_chart_urls[$term->term_id] = $url;
+                $changed = true;
             }
         }
 
-        if (!empty($size_chart_urls)) {
+        if ($changed || empty($opts['size_chart_urls'])) {
             $opts['size_chart_urls'] = $size_chart_urls;
             update_option(self::SPA_OPT_KEY, $opts);
         }

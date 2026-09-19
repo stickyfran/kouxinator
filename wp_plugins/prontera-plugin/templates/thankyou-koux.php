@@ -5,6 +5,14 @@
  */
 if (!defined('ABSPATH')) { exit; }
 
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
+}
+
 $order_id = 0;
 if (!empty($_GET['key']) && function_exists('wc_get_order_id_by_order_key')) {
     $order_id = wc_get_order_id_by_order_key(wc_clean(wp_unslash($_GET['key'])));
@@ -421,21 +429,43 @@ html, body {
 
 </div><!-- /.kc-ty-main -->
 
-<script>
+<script data-cfasync="false">
 try {
     localStorage.removeItem('koux_checkout_draft');
     localStorage.removeItem('koux_pending_order_id');
 } catch(e) {}
 
 function copyToClipboard(text, el) {
-    navigator.clipboard.writeText(text).then(function() {
+    function setSuccess() {
         var btn = el.querySelector('.kc-copy-btn');
         if (btn) {
             var orig = btn.textContent;
             btn.textContent = '✓ Copiado!';
             setTimeout(function() { btn.textContent = orig; }, 2000);
         }
-    });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(setSuccess).catch(function() {
+            fallbackCopy(text);
+        });
+    } else {
+        fallbackCopy(text);
+    }
+    function fallbackCopy(val) {
+        var ta = document.createElement('textarea');
+        ta.value = val;
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+            if (document.execCommand('copy')) {
+                setSuccess();
+            }
+        } catch(e) {}
+        document.body.removeChild(ta);
+    }
 }
 </script>
 
@@ -454,7 +484,7 @@ if ($an_enabled && $order):
         ];
     }
 ?>
-<script>
+<script data-cfasync="false">
 (function() {
     var orderData = {
         order_id: <?php echo intval($order->get_id()); ?>,

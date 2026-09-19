@@ -161,7 +161,16 @@ class Prontera_Analytics {
             return $cached;
         }
 
-        $res = ['country' => 'Argentina', 'region' => 'Buenos Aires', 'city' => 'Desconocido'];
+        // Detectar país directamente desde headers de Cloudflare si está disponible
+        $cf_country = !empty($_SERVER['HTTP_CF_IPCOUNTRY']) ? strtoupper(trim($_SERVER['HTTP_CF_IPCOUNTRY'])) : '';
+        $country_names = [
+            'AR' => 'Argentina', 'UY' => 'Uruguay', 'CL' => 'Chile', 'BR' => 'Brasil',
+            'PY' => 'Paraguay', 'BO' => 'Bolivia', 'PE' => 'Perú', 'US' => 'Estados Unidos',
+            'ES' => 'España', 'MX' => 'México', 'CO' => 'Colombia'
+        ];
+        $detected_country = isset($country_names[$cf_country]) ? $country_names[$cf_country] : ($cf_country ?: 'Argentina');
+
+        $res = ['country' => $detected_country, 'region' => 'Buenos Aires', 'city' => 'Desconocido'];
 
         // Consulta ultra-rápida y no bloqueante a ip-api.com (formato JSON)
         $response = wp_remote_get("http://ip-api.com/json/{$ip}?fields=status,country,regionName,city", [
@@ -173,7 +182,7 @@ class Prontera_Analytics {
             $data = json_decode(wp_remote_retrieve_body($response), true);
             if (!empty($data) && ($data['status'] ?? '') === 'success') {
                 $res = [
-                    'country' => sanitize_text_field($data['country'] ?? 'Argentina'),
+                    'country' => sanitize_text_field($data['country'] ?? $detected_country),
                     'region'  => sanitize_text_field($data['regionName'] ?? 'Buenos Aires'),
                     'city'    => sanitize_text_field($data['city'] ?? 'CABA'),
                 ];
