@@ -165,10 +165,26 @@ class Prontera_Analytics {
         $cf_country = !empty($_SERVER['HTTP_CF_IPCOUNTRY']) ? strtoupper(trim($_SERVER['HTTP_CF_IPCOUNTRY'])) : '';
         $country_names = [
             'AR' => 'Argentina', 'UY' => 'Uruguay', 'CL' => 'Chile', 'BR' => 'Brasil',
-            'PY' => 'Paraguay', 'BO' => 'Bolivia', 'PE' => 'Perú', 'US' => 'Estados Unidos',
-            'ES' => 'España', 'MX' => 'México', 'CO' => 'Colombia'
+            'PY' => 'Paraguay', 'BO' => 'Bolivia', 'PE' => 'Perú', 'CO' => 'Colombia',
+            'VE' => 'Venezuela', 'EC' => 'Ecuador', 'MX' => 'México', 'PA' => 'Panamá',
+            'CR' => 'Costa Rica', 'DO' => 'República Dominicana', 'GT' => 'Guatemala',
+            'HN' => 'Honduras', 'SV' => 'El Salvador', 'NI' => 'Nicaragua', 'CU' => 'Cuba',
+            'PR' => 'Puerto Rico', 'US' => 'Estados Unidos', 'ES' => 'España', 'IT' => 'Italia',
+            'FR' => 'Francia', 'DE' => 'Alemania', 'GB' => 'Reino Unido', 'CA' => 'Canadá',
+            'PT' => 'Portugal', 'CH' => 'Suiza', 'NL' => 'Países Bajos', 'IL' => 'Israel',
+            'AU' => 'Australia', 'JP' => 'Japón', 'CN' => 'China', 'KR' => 'Corea del Sur'
         ];
-        $detected_country = isset($country_names[$cf_country]) ? $country_names[$cf_country] : ($cf_country ?: 'Argentina');
+        $detected_country = 'Argentina';
+        if ($cf_country) {
+            if (isset($country_names[$cf_country])) {
+                $detected_country = $country_names[$cf_country];
+            } elseif (class_exists('Locale')) {
+                $locale_name = \Locale::getDisplayRegion('-' . $cf_country, 'es');
+                $detected_country = !empty($locale_name) ? $locale_name : $cf_country;
+            } else {
+                $detected_country = $cf_country;
+            }
+        }
 
         $res = ['country' => $detected_country, 'region' => 'Buenos Aires', 'city' => 'Desconocido'];
 

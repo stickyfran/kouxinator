@@ -8323,8 +8323,12 @@ while (ob_get_level() > 0) {
 
         resetHeaderBreadcrumbPill();
 
-        if (!skipHistory && window.history && window.history.pushState) {
-            window.history.pushState(null, '', HOME_URL);
+        if (!skipHistory && window.history) {
+            if (window.history.state && window.history.state.cbCheckoutView) {
+                window.history.back();
+            } else if (window.history.pushState) {
+                window.history.pushState(null, '', HOME_URL);
+            }
         }
 
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
@@ -9825,7 +9829,12 @@ while (ob_get_level() > 0) {
             }
         });
 
+        var isPopstateHandling = false;
         window.addEventListener('popstate', function(e) {
+            if (isPopstateHandling) return;
+            isPopstateHandling = true;
+            setTimeout(function() { isPopstateHandling = false; }, 80);
+
             var imgZoom = document.getElementById('cb-img-zoom-overlay');
             if (imgZoom && imgZoom.classList.contains('active')) {
                 imgZoom.classList.remove('active');
@@ -9844,6 +9853,11 @@ while (ob_get_level() > 0) {
             var sideCart = document.getElementById('cb-side-cart');
             if (sideCart && sideCart.classList.contains('open')) {
                 if (typeof closeSideCart === 'function') closeSideCart();
+                return;
+            }
+            var checkoutView = document.getElementById('cb-checkout-view');
+            if (checkoutView && checkoutView.classList.contains('open')) {
+                if (typeof closeCheckoutView === 'function') closeCheckoutView(true);
                 return;
             }
             var sidePage = document.getElementById('cb-side-page');
@@ -11175,6 +11189,12 @@ while (ob_get_level() > 0) {
 
         if (cartBtn) {
             cartBtn.addEventListener('click', function(e) {
+                var checkoutDrawer = document.getElementById('cb-checkout-view');
+                if (checkoutDrawer && checkoutDrawer.classList.contains('open')) {
+                    e.preventDefault();
+                    if (typeof closeCheckoutView === 'function') closeCheckoutView();
+                    return;
+                }
                 var action = this.dataset.action || 'cart';
                 if (action === 'cart') {
                     e.preventDefault();

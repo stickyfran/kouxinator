@@ -257,7 +257,11 @@ class Koux_Checkout {
 
         if (method_exists(WC()->cart, 'get_discount_total')) {
             $discount = floatval(WC()->cart->get_discount_total());
+            $cart_subtotal = method_exists(WC()->cart, 'get_subtotal') ? floatval(WC()->cart->get_subtotal()) : 0;
             if ($discount > 0) {
+                if ($cart_subtotal > 0 && abs($cart_subtotal - $cash_total) > 0.01) {
+                    $discount = ($discount / $cart_subtotal) * $cash_total;
+                }
                 $cash_total = max(0, $cash_total - $discount);
             }
         }
@@ -362,7 +366,11 @@ class Koux_Checkout {
             }
             if (method_exists(WC()->cart, 'get_discount_total')) {
                 $discount = floatval(WC()->cart->get_discount_total());
+                $cart_subtotal = method_exists(WC()->cart, 'get_subtotal') ? floatval(WC()->cart->get_subtotal()) : 0;
                 if ($discount > 0) {
+                    if ($cart_subtotal > 0 && abs($cart_subtotal - $cash_total) > 0.01) {
+                        $discount = ($discount / $cart_subtotal) * $cash_total;
+                    }
                     $cash_total = max(0, $cash_total - $discount);
                 }
             }
