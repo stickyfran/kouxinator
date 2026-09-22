@@ -810,6 +810,25 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         -webkit-backdrop-filter: blur(24px) !important;
         box-sizing: border-box !important;
     }
+
+    /* En Catálogo Beta: anclado directamente al drawer de la pasarela */
+    #cb-checkout-view .kc-mobile-bottom-bar {
+        position: absolute !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        z-index: 100 !important;
+    }
+
+    /* Ocultar incondicionalmente si la pasarela de pagos no está abierta */
+    #cb-checkout-view:not(.open) .kc-mobile-bottom-bar,
+    body:not(.cb-checkout-open):not(.woocommerce-checkout) > .kc-mobile-bottom-bar {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
     .kc-mobile-bar-top {
         display: flex !important;
         align-items: center !important;
@@ -2324,11 +2343,16 @@ if (defaultCard) {
         syncFullName();
     }
 
-    // Mount floating bar to document.body with max z-index to track screen viewport
+    // Mount floating bar directly to checkout drawer (Catálogo Beta) or container
     function mountFloatingBar() {
         var mobileBar = document.getElementById('kcMobileBottomBar');
-        if (mobileBar && mobileBar.parentNode !== document.body) {
-            document.body.appendChild(mobileBar);
+        if (!mobileBar) return;
+        var drawer = document.getElementById('cb-checkout-view');
+        if (drawer) {
+            // En Catálogo Beta: anclar al drawer para que pertenezca a la pasarela y no se escape al body
+            if (mobileBar.parentNode !== drawer) {
+                drawer.appendChild(mobileBar);
+            }
         }
     }
     mountFloatingBar();

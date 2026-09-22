@@ -1638,6 +1638,35 @@ while (ob_get_level() > 0) {
         display: none !important;
     }
 
+    /* ─── Blindaje Total: Barra Inferior Móvil de Checkout ───────────────
+       NUNCA visible en Home, Catálogo, Producto ni Carrito.
+       SÓLO visible en móvil cuando la pasarela de pagos está abierta */
+    #kcMobileBottomBar,
+    .kc-mobile-bottom-bar {
+        display: none !important;
+    }
+    @media (max-width: 900px) {
+        #cb-checkout-view.open #kcMobileBottomBar,
+        #cb-checkout-view.open .kc-mobile-bottom-bar,
+        body.cb-checkout-open #kcMobileBottomBar,
+        body.cb-checkout-open .kc-mobile-bottom-bar,
+        body.woocommerce-checkout #kcMobileBottomBar,
+        body.woocommerce-checkout .kc-mobile-bottom-bar,
+        .kc-wrap #kcMobileBottomBar {
+            display: flex !important;
+        }
+
+        #cb-checkout-view:not(.open) #kcMobileBottomBar,
+        #cb-checkout-view:not(.open) .kc-mobile-bottom-bar,
+        body:not(.cb-checkout-open):not(.woocommerce-checkout) > #kcMobileBottomBar,
+        body:not(.cb-checkout-open):not(.woocommerce-checkout) > .kc-mobile-bottom-bar {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+    }
+
     /* ─── Carrito WooCommerce ────────────────────────────────────────────── */
     #cb-cart {
         flex-shrink: 0;
@@ -8257,6 +8286,8 @@ while (ob_get_level() > 0) {
     }
 
     // ─── Checkout SPA Drawer ──────────────────────────────────────────────────
+    window._kouxCartNeedsRefresh = false;
+
     window.openCheckoutView = function() {
         var drawer  = document.getElementById('cb-checkout-view');
         var overlay = document.getElementById('cb-checkout-overlay');
@@ -8289,12 +8320,14 @@ while (ob_get_level() > 0) {
             window.history.pushState({ cbCheckoutView: true }, '', '<?php echo esc_js(wc_get_checkout_url()); ?>');
         }
 
+        document.body.classList.add('cb-checkout-open');
         if (drawer) drawer.classList.add('open');
         if (overlay) overlay.classList.add('open');
 
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
 
-        if (!content.innerHTML.trim()) {
+        if (!content.innerHTML.trim() || window._kouxCartNeedsRefresh) {
+            window._kouxCartNeedsRefresh = false;
             content.innerHTML = '<div style="padding:80px 20px; text-align:center; color:var(--cb-text); opacity:0.6; font-size:14px;">Cargando pasarela de pagos...</div>';
             var formData = new FormData();
             formData.append('action', 'koux_checkout_get_html');
@@ -8314,6 +8347,8 @@ while (ob_get_level() > 0) {
                         html = rawText;
                     }
                     if (html) {
+                        var prevBar = drawer.querySelector('#kcMobileBottomBar');
+                        if (prevBar) prevBar.remove();
                         content.innerHTML = html;
                         var scripts = content.querySelectorAll('script');
                         scripts.forEach(function(s) {
@@ -8321,11 +8356,20 @@ while (ob_get_level() > 0) {
                             newScript.textContent = s.textContent;
                             document.body.appendChild(newScript);
                         });
+                        var newBar = content.querySelector('#kcMobileBottomBar');
+                        if (newBar && newBar.parentNode !== drawer) {
+                            drawer.appendChild(newBar);
+                        }
                     }
                 })
                 .catch(function(e) {
                     console.error('Error al cargar checkout:', e);
                 });
+        } else {
+            var existingBar = document.getElementById('kcMobileBottomBar');
+            if (existingBar && existingBar.parentNode !== drawer) {
+                drawer.appendChild(existingBar);
+            }
         }
     };
 
@@ -8352,6 +8396,8 @@ while (ob_get_level() > 0) {
                     html = rawText;
                 }
                 if (html) {
+                    var prevBar = drawer.querySelector('#kcMobileBottomBar');
+                    if (prevBar) prevBar.remove();
                     content.innerHTML = html;
                     var scripts = content.querySelectorAll('script');
                     scripts.forEach(function(s) {
@@ -8359,6 +8405,10 @@ while (ob_get_level() > 0) {
                         newScript.textContent = s.textContent;
                         document.body.appendChild(newScript);
                     });
+                    var newBar = content.querySelector('#kcMobileBottomBar');
+                    if (newBar && newBar.parentNode !== drawer) {
+                        drawer.appendChild(newBar);
+                    }
                 }
             })
             .catch(function(e) {
@@ -8370,8 +8420,11 @@ while (ob_get_level() > 0) {
         var drawer  = document.getElementById('cb-checkout-view');
         var overlay = document.getElementById('cb-checkout-overlay');
 
-        var bar = document.getElementById('kcMobileBottomBar');
-        if (bar) bar.remove();
+        document.body.classList.remove('cb-checkout-open');
+
+        // Retirar inmediatamente cualquier barra flotante que haya quedado huérfana en el body
+        var orphanedBar = document.body.querySelector(':scope > #kcMobileBottomBar');
+        if (orphanedBar) orphanedBar.remove();
 
         if (drawer) drawer.classList.remove('open');
         if (overlay) overlay.classList.remove('open');
@@ -11722,6 +11775,7 @@ while (ob_get_level() > 0) {
         }
 
         window.updateCartBadgeGlobal = function(count) {
+            window._kouxCartNeedsRefresh = true;
             var cartBtn = document.getElementById('cb-cart');
             if (!cartBtn) return;
             var badge = cartBtn.querySelector('.cb-cart-badge');
@@ -11743,6 +11797,7 @@ while (ob_get_level() > 0) {
 
         if (window.jQuery) {
             jQuery(document.body).on('wc_fragment_refresh', function() {
+                window._kouxCartNeedsRefresh = true;
                 if (typeof window.refreshCheckoutView === 'function') {
                     window.refreshCheckoutView();
                 }

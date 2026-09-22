@@ -1314,7 +1314,7 @@ html, body {
 }
 </style>
 </head>
-<body>
+<body class="kc-standalone-checkout woocommerce-checkout">
 
 <!-- ─── HEADER (CATALOGO BETA STYLE) ────────────────────────── -->
 <header id="cb-header">
