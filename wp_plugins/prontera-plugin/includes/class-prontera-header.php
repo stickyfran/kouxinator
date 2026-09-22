@@ -344,7 +344,8 @@ class Prontera_Header {
             };
 
             // Helper para renderizar un item de píldora
-            $render_pill_item = function($item) use ($is_spa_mode, $initial_cat_slug) {
+            $first_nav_slug = !empty($nav_items) ? reset($nav_items)->slug : '';
+            $render_pill_item = function($item) use ($is_spa_mode, $initial_cat_slug, $first_nav_slug) {
                 $is_page  = !empty($item->is_page);
                 $is_index = !empty($item->is_index) || $item->slug === 'index';
                 $label    = !empty($item->custom_label) ? $item->custom_label : ($item->name ?? '');
@@ -354,7 +355,11 @@ class Prontera_Header {
 
                 $is_active = false;
                 if ($is_spa_mode) {
-                    $is_active = ($slug === $initial_cat_slug) || (empty($initial_cat_slug) && ($slug === 'all' || $slug === 'index'));
+                    if (!empty($initial_cat_slug)) {
+                        $is_active = ($slug === $initial_cat_slug);
+                    } else {
+                        $is_active = ($slug === 'all' || $slug === 'index' || $slug === $first_nav_slug);
+                    }
                 } else {
                     $cur_id = is_page() ? get_the_ID() : 0;
                     $qo     = get_queried_object();

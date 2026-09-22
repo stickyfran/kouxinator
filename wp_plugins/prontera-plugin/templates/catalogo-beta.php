@@ -6687,6 +6687,25 @@ while (ob_get_level() > 0) {
     var spinner  = document.getElementById('cb-spinner');
     var loader   = document.getElementById('cb-loader');
 
+    // ─── SSR Cache Hydration ──────────────────────────────────────────────────
+    // Hidratar la caché en memoria con los productos renderizados por PHP en la carga inicial
+    (function hydrateInitialCategory() {
+        var initCat = <?php echo json_encode(!empty($initial_cat_slug) ? $initial_cat_slug : (!empty($nav_items) ? reset($nav_items)->slug : 'all')); ?>;
+        if (!initCat) initCat = 'all';
+        if (!catalog) return;
+        var rows = catalog.querySelectorAll('.cb-row');
+        if (rows.length > 0) {
+            var tempContainer = document.createElement('div');
+            rows.forEach(function(r) {
+                tempContainer.appendChild(r.cloneNode(true));
+            });
+            categoryProductsCache[initCat] = {
+                html: tempContainer.innerHTML,
+                hasMore: <?php echo $has_more ? 'true' : 'false'; ?>
+            };
+        }
+    })();
+
     // ─── Toast & HUD ──────────────────────────────────────────────────────────
     var toastTimer;
     function showToast(msg) {
@@ -7436,9 +7455,23 @@ while (ob_get_level() > 0) {
 
     // ─── Fallback de Error con Reintento ──────────────────────────────────────
     function renderCatalogFallback(catSlug, errorMsg) {
+        var cleanCat = catSlug === 'all' ? 'el catálogo' : ('"' + catSlug + '"');
+        var existingRows = catalog ? catalog.querySelectorAll('.cb-row:not(.cb-fallback-row)') : [];
+
+        // Si ya hay productos visibles en pantalla, NUNCA romper la vista ni borrar el catálogo
+        if (existingRows.length > 0) {
+            existingRows.forEach(function(r) {
+                r.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease';
+                r.style.transform = 'translateX(0)';
+                r.style.opacity = '1';
+            });
+            showToast('⚠️ Sin conexión para ' + cleanCat + '. Tocá la categoría para reintentar.');
+            return;
+        }
+
+        // Si la pantalla estaba 100% vacía, mostrar fallback centrado
         catalog.querySelectorAll('.cb-row').forEach(function(r) { r.remove(); });
         catalog.scrollTop = 0;
-        var cleanCat = catSlug === 'all' ? 'el catálogo' : ('"' + catSlug + '"');
         var errHtml = '<div class="cb-row cb-fallback-row" data-row="0" style="min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;">' +
             '<div style="font-size:24px;opacity:0.8;">⚠️</div>' +
             '<div style="font-size:15px;font-weight:600;letter-spacing:0.02em;">No pudimos cargar los productos de ' + cleanCat + '</div>' +
