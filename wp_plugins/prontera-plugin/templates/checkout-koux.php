@@ -998,13 +998,17 @@ html, body {
         box-sizing: border-box !important;
     }
 
-    /* Ocultar incondicionalmente si la pasarela de pagos no está abierta */
-    #cb-checkout-view:not(.open) .kc-mobile-bottom-bar,
-    body:not(.cb-checkout-open):not(.woocommerce-checkout) > .kc-mobile-bottom-bar {
+    /* Visibilidad de la barra inferior según estado del checkout */
+    body:not(.cb-checkout-open):not(.woocommerce-checkout) .kc-mobile-bottom-bar {
         display: none !important;
         visibility: hidden !important;
         opacity: 0 !important;
         pointer-events: none !important;
+    }
+    body.cb-checkout-open .kc-mobile-bottom-bar,
+    body.woocommerce-checkout .kc-mobile-bottom-bar,
+    #cb-checkout-view.open .kc-mobile-bottom-bar {
+        display: flex !important;
     }
 
     .kc-mobile-bar-top {

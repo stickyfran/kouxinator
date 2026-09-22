@@ -1627,10 +1627,16 @@ while (ob_get_level() > 0) {
         -webkit-overflow-scrolling: touch;
         box-sizing: border-box;
     }
-    .cb-checkout-view-drawer.open {
-        transform: translateY(0);
-        opacity: 1;
-        pointer-events: auto;
+    .cb-checkout-view-drawer.open,
+    body.cb-checkout-open .cb-checkout-view-drawer {
+        transform: translateY(0) !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+    body.cb-checkout-open #cb-categories {
+        opacity: 0.35 !important;
+        pointer-events: none !important;
+        transition: opacity 0.3s ease !important;
     }
     #cb-checkout-content {
         width: 100%;
@@ -1655,6 +1661,7 @@ while (ob_get_level() > 0) {
     body.cb-checkout-open #cb-cat-hud,
     body.cb-checkout-open .cb-scroll-indicator,
     body.cb-checkout-open #cb-scroll-indicator,
+    body.cb-checkout-open #cb-progress,
     body.cb-checkout-open .cb-contact-float-btn,
     body.cb-checkout-open #cb-home-dots,
     body.cb-checkout-open .cb-quick-contact-pills,
@@ -8356,7 +8363,7 @@ while (ob_get_level() > 0) {
 
         if (!content.innerHTML.trim() || window._kouxCartNeedsRefresh) {
             window._kouxCartNeedsRefresh = false;
-            content.innerHTML = '<div style="padding:80px 20px; text-align:center; color:var(--cb-text); opacity:0.6; font-size:14px;">Cargando pasarela de pagos...</div>';
+            content.innerHTML = '<div style="padding: 20px 14px; max-width: 480px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;"><div style="height: 160px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);"></div><div style="height: 44px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);"></div><div style="height: 44px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);"></div></div>';
             var formData = new FormData();
             formData.append('action', 'koux_checkout_get_html');
 
