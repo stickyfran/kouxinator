@@ -700,9 +700,9 @@ html, body {
         display: none !important;
     }
 
-    /* Contenedor del formulario: padding equilibrado con respiración natural */
+    /* Contenedor del formulario: escala armónicamente sin vacíos */
     .kc-form-col {
-        padding: clamp(6px, 1.2vh, 10px) 14px 0 14px !important;
+        padding: clamp(6px, 1.2vh, 10px) 14px clamp(6px, 1.2vh, 10px) 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 520px !important;
@@ -710,15 +710,14 @@ html, body {
         box-sizing: border-box !important;
         border-right: none !important;
         height: 100% !important;
+        min-height: 100% !important;
         display: flex !important;
         flex-direction: column !important;
-        justify-content: space-between !important;
     }
 
     #kcCheckoutForm {
         display: flex !important;
         flex-direction: column !important;
-        justify-content: space-between !important;
         gap: clamp(6px, 1.2vh, 10px) !important;
         width: 100% !important;
         flex: 1 1 auto !important;
@@ -731,20 +730,33 @@ html, body {
     }
 
     #kcStep1 {
-        flex: 0 0 auto !important;
+        flex: 2 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
     }
 
     #kcStep2 {
         display: flex !important;
         flex-direction: column !important;
         gap: clamp(6px, 1.2vh, 10px) !important;
-        flex: 0 0 auto !important;
-        margin-bottom: clamp(2px, 0.6vh, 6px) !important;
+        flex: 2 1 auto !important;
+        min-height: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    #kcStep2 .kc-card-group {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
     }
 
     /* Tarjetas de lujo con profundidad sutil */
     .kc-card-group {
-        padding: clamp(10px, 1.4vh, 13px) 12px clamp(8px, 1.1vh, 11px) 12px !important;
+        padding: clamp(8px, 1.2vh, 11px) 12px clamp(6px, 1vh, 9px) 12px !important;
         margin-bottom: 0 !important;
         border-radius: 12px !important;
         border: 1px solid rgba(255, 255, 255, 0.09) !important;
@@ -782,7 +794,9 @@ html, body {
     .kc-field-grid {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
-        gap: clamp(5px, 0.8vh, 8px) 8px !important;
+        gap: clamp(4px, 0.8vh, 7px) 8px !important;
+        flex: 1 1 auto !important;
+        align-content: space-between !important;
     }
 
     /* Dirección y Notas en 100% ancho para máxima comodidad de lectura y tipeo */
@@ -881,11 +895,14 @@ html, body {
         grid-template-columns: 1fr 1fr !important;
         gap: 8px !important;
         margin-bottom: 0 !important;
+        flex: 1 1 auto !important;
+        align-items: stretch !important;
     }
 
     .kc-radio-card {
-        padding: clamp(6px, 0.9vh, 9px) 10px !important;
-        min-height: clamp(40px, 5vh, 46px) !important;
+        padding: clamp(5px, 0.8vh, 8px) 10px !important;
+        min-height: clamp(38px, 4.8vh, 46px) !important;
+        height: 100% !important;
         border-radius: 10px !important;
         border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
         background: rgba(14, 14, 14, 0.8) !important;
