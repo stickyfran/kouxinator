@@ -1607,6 +1607,7 @@ while (ob_get_level() > 0) {
     }
 
     /* ─── Checkout SPA View Drawer ───────────────────────────────────── */
+    /* ─── Checkout SPA View Drawer ───────────────────────────────────── */
     .cb-checkout-view-drawer {
         position: fixed;
         top: var(--cb-header-h, 52px);
@@ -1614,8 +1615,8 @@ while (ob_get_level() > 0) {
         height: calc(100% - var(--cb-header-h, 52px));
         height: calc(100dvh - var(--cb-header-h, 52px));
         max-height: calc(100dvh - var(--cb-header-h, 52px));
-        z-index: 99980;
-        background: var(--cb-bg, #0a0a0a);
+        z-index: 99990;
+        background: #0a0a0a !important;
         overflow: hidden;
         display: flex !important;
         flex-direction: column !important;
@@ -1636,7 +1637,9 @@ while (ob_get_level() > 0) {
         flex: 1 1 auto !important;
         min-height: 0 !important;
         overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch;
+        -webkit-overflow-scrolling: touch !important;
+        display: flex !important;
+        flex-direction: column !important;
     }
     #cb-checkout-content .kc-mobile-summary,
     .kc-mobile-summary,
@@ -1645,9 +1648,24 @@ while (ob_get_level() > 0) {
         display: none !important;
     }
 
-    /* ─── Blindaje Total: Barra Inferior Móvil de Checkout ───────────────
-       NUNCA visible en Home, Catálogo, Producto ni Carrito.
-       SÓLO visible en móvil cuando la pasarela de pagos está abierta */
+    /* ─── Blindaje Total: Ocultar todo elemento flotante del catálogo en Checkout ─── */
+    body.cb-checkout-open .cb-edge-arrow,
+    body.cb-checkout-open #cb-edge-prev,
+    body.cb-checkout-open #cb-edge-next,
+    body.cb-checkout-open #cb-cat-hud,
+    body.cb-checkout-open .cb-scroll-indicator,
+    body.cb-checkout-open #cb-scroll-indicator,
+    body.cb-checkout-open .cb-contact-float-btn,
+    body.cb-checkout-open #cb-home-dots,
+    body.cb-checkout-open .cb-quick-contact-pills,
+    body.cb-checkout-open .cb-side-cart-toggle {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
+
+    /* ─── Blindaje Total: Barra Inferior Móvil de Checkout (Docked natural flex) ─── */
     #kcMobileBottomBar,
     .kc-mobile-bottom-bar {
         display: none !important;
@@ -1656,7 +1674,10 @@ while (ob_get_level() > 0) {
         #cb-checkout-content {
             display: flex !important;
             flex-direction: column !important;
-            overflow: hidden !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
         }
 
         #cb-checkout-view.open #kcMobileBottomBar,
@@ -1664,9 +1685,16 @@ while (ob_get_level() > 0) {
         body.cb-checkout-open #kcMobileBottomBar,
         body.cb-checkout-open .kc-mobile-bottom-bar,
         body.woocommerce-checkout #kcMobileBottomBar,
-        body.woocommerce-checkout .kc-mobile-bottom-bar,
-        .kc-wrap #kcMobileBottomBar {
+        body.woocommerce-checkout .kc-mobile-bottom-bar {
             display: flex !important;
+            flex-direction: column !important;
+            flex: 0 0 auto !important;
+            position: relative !important;
+            bottom: auto !important;
+            left: auto !important;
+            right: auto !important;
+            width: 100% !important;
+            z-index: 100 !important;
         }
 
         #cb-checkout-view:not(.open) #kcMobileBottomBar,
@@ -6759,7 +6787,7 @@ while (ob_get_level() > 0) {
 
     var SHOW_CAT_HUD = <?php echo $show_category_hud ? 'true' : 'false'; ?>;
     function showCategoryHUD(name) {
-        if (!SHOW_CAT_HUD) return;
+        if (!SHOW_CAT_HUD || document.body.classList.contains('cb-checkout-open')) return;
         var hud = document.getElementById('cb-cat-hud');
         if (!hud) return;
         hud.textContent = name;
@@ -6904,15 +6932,8 @@ while (ob_get_level() > 0) {
         var isCheckoutOpen = checkoutDrawer && checkoutDrawer.classList.contains('open');
 
         if (isCheckoutOpen) {
-            var prevLbl = prevBtn.querySelector('.cb-edge-label');
-            if (prevLbl) prevLbl.textContent = 'Carrito';
-            prevBtn.classList.remove('hidden');
-
-            var nextLbl = nextBtn.querySelector('.cb-edge-label');
-            if (nextLbl) nextLbl.textContent = 'Carrito';
-            nextBtn.classList.remove('hidden');
-
-            resetEdgeArrowCollapseTimer(wasCollapsed);
+            prevBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
             return;
         }
 
@@ -7366,9 +7387,6 @@ while (ob_get_level() > 0) {
         var isCartOpen = sideCart && sideCart.classList.contains('open');
 
         if (isCheckoutOpen) {
-            closeCheckoutView(true);
-            openSideCart();
-            updateEdgeArrows();
             return;
         }
 
@@ -7395,9 +7413,6 @@ while (ob_get_level() > 0) {
         var isCartOpen = sideCart && sideCart.classList.contains('open');
 
         if (isCheckoutOpen) {
-            closeCheckoutView(true);
-            openSideCart();
-            updateEdgeArrows();
             return;
         }
 
