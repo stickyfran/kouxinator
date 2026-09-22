@@ -505,7 +505,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 .kc-mobile-bottom-bar { display: none; }
 
 /* ═══════════════════════════════════════════════════
-   MOBILE LUXURY BALANCED CHECKOUT ENGINE (<= 900px)
+   MOBILE FULL-SCREEN IMMERSIVE CHECKOUT (<= 900px)
    ═══════════════════════════════════════════════════ */
 @media (max-width: 900px) {
     .kc-stepper,
@@ -530,32 +530,32 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     .kc-main {
         display: flex !important;
         flex-direction: column !important;
-        justify-content: center !important;
+        justify-content: flex-start !important;
         max-width: 100% !important;
         width: 100% !important;
-        margin: 0 auto !important;
+        margin: 0 !important;
         flex: 1 1 auto !important;
         min-height: 0 !important;
         height: auto !important;
         padding: 0 !important;
         gap: 0 !important;
-        overflow-y: auto !important;
+        overflow-y: visible !important;
         -webkit-overflow-scrolling: touch !important;
         box-sizing: border-box !important;
     }
 
-    /* Columna del formulario: centrada verticalmente sin espacios artificiales */
+    /* Columna del formulario: fluida a pantalla completa */
     .kc-form-col {
-        padding: clamp(4px, 0.8vh, 8px) 12px clamp(4px, 0.8vh, 8px) 12px !important;
+        padding: 12px 14px 20px 14px !important;
         order: 1 !important;
         width: 100% !important;
-        max-width: 480px !important;
-        margin: auto auto !important;
+        max-width: 100% !important;
+        margin: 0 !important;
         box-sizing: border-box !important;
         border-right: none !important;
         height: auto !important;
         min-height: 0 !important;
-        flex: 0 0 auto !important;
+        flex: 1 1 auto !important;
         display: flex !important;
         flex-direction: column !important;
     }
@@ -563,15 +563,18 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     #kcCheckoutForm {
         display: flex !important;
         flex-direction: column !important;
-        gap: clamp(5px, 0.8vh, 7px) !important;
+        gap: 12px !important;
         width: 100% !important;
-        flex: 0 0 auto !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        flex: 1 1 auto !important;
         min-height: 0 !important;
     }
 
     [data-step] {
         display: block !important;
         margin-bottom: 0 !important;
+        width: 100% !important;
     }
 
     #kcStep1 {
@@ -579,65 +582,70 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         min-height: 0 !important;
         display: block !important;
         margin-bottom: 0 !important;
+        width: 100% !important;
     }
 
     #kcStep2 {
         display: flex !important;
         flex-direction: column !important;
-        gap: clamp(5px, 0.8vh, 7px) !important;
+        gap: 12px !important;
         flex: 0 0 auto !important;
         min-height: 0 !important;
         margin-bottom: 0 !important;
+        width: 100% !important;
     }
 
     #kcStep2 .kc-card-group {
         flex: 0 0 auto !important;
         min-height: 0 !important;
         display: block !important;
+        width: 100% !important;
     }
 
-    /* Tarjetas de lujo compactas y proporcionadas */
+    /* Tarjetas de lujo a pantalla completa con márgenes limpios */
     .kc-card-group {
-        padding: 9px 10px 6px 10px !important;
+        padding: 14px 12px 12px 12px !important;
         margin-bottom: 0 !important;
-        border-radius: 10px !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
-        background: <?php echo $theme === 'dark' ? 'rgba(22, 22, 22, 0.85)' : 'rgba(255,255,255,0.95)'; ?> !important;
-        backdrop-filter: blur(12px) !important;
-        -webkit-backdrop-filter: blur(12px) !important;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(20, 20, 20, 0.92)' : 'rgba(255,255,255,0.96)'; ?> !important;
+        backdrop-filter: blur(14px) !important;
+        -webkit-backdrop-filter: blur(14px) !important;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4) !important;
         position: relative !important;
         box-sizing: border-box !important;
+        width: 100% !important;
     }
 
-    /* Títulos de sección con micro-insignia refinada */
+    /* Títulos de sección con insignia refinada y legible */
     .kc-section-title {
         position: absolute !important;
-        top: -8px !important;
-        left: 10px !important;
-        font-size: 9px !important;
+        top: -9px !important;
+        left: 12px !important;
+        font-size: 10.5px !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
         letter-spacing: 0.05em !important;
-        padding: 1px 7px !important;
-        border-radius: 12px !important;
+        padding: 2px 9px !important;
+        border-radius: 6px !important;
         margin-bottom: 0 !important;
-        line-height: 1.2 !important;
-        background: #0d0d0d !important;
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        line-height: 1.25 !important;
+        background: #111111 !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         z-index: 5 !important;
         display: inline-flex !important;
         align-items: center !important;
-        gap: 4px !important;
+        gap: 5px !important;
     }
 
-    /* Grid de campos en 2 columnas */
+    /* Grid de campos: 2 columnas con espacio touch cómodo */
     .kc-field-grid {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
-        gap: 5px 8px !important;
+        gap: 8px 10px !important;
         flex: 0 0 auto !important;
+        width: 100% !important;
     }
 
     .kc-field-grid .kc-field-full,
@@ -647,50 +655,50 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 
     .kc-field {
         position: relative !important;
-        margin-top: 1px !important;
+        margin-top: 2px !important;
     }
 
     .kc-field input,
     .kc-field select {
         width: 100% !important;
-        height: 34px !important;
-        min-height: 34px !important;
-        max-height: 34px !important;
-        padding: 0 10px !important;
-        font-size: 12px !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        max-height: 42px !important;
+        padding: 0 12px !important;
+        font-size: 13.5px !important;
         font-family: inherit !important;
-        border-radius: 7px !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
-        background: <?php echo $theme === 'dark' ? 'rgba(12, 12, 12, 0.95)' : 'rgba(245,245,245,0.95)'; ?> !important;
+        border-radius: 9px !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(14, 14, 14, 0.95)' : 'rgba(245,245,245,0.95)'; ?> !important;
         color: var(--kc-text) !important;
         box-sizing: border-box !important;
-        line-height: 34px !important;
+        line-height: 42px !important;
         transition: border-color 0.2s, box-shadow 0.2s, background 0.2s !important;
         outline: none !important;
     }
 
     .kc-field input::placeholder {
         color: rgba(255, 255, 255, 0.3) !important;
-        font-size: 11.5px !important;
+        font-size: 12.5px !important;
     }
 
     .kc-field input:focus,
     .kc-field select:focus {
         border-color: var(--kc-accent, #00d4aa) !important;
-        box-shadow: 0 0 0 2px rgba(0, 212, 170, 0.2) !important;
+        box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.22) !important;
         background: #080808 !important;
     }
 
     .kc-field label {
         position: absolute !important;
-        top: -6px !important;
-        left: 8px !important;
-        font-size: 9px !important;
-        font-weight: 600 !important;
-        color: rgba(255, 255, 255, 0.6) !important;
+        top: -7px !important;
+        left: 10px !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        color: rgba(255, 255, 255, 0.65) !important;
         pointer-events: none !important;
         background: #141414 !important;
-        padding: 0 4px !important;
+        padding: 0 5px !important;
         line-height: 1 !important;
         border-radius: 3px !important;
         z-index: 2 !important;
@@ -710,34 +718,35 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         right: 0 !important;
         width: 100% !important;
         z-index: 1000 !important;
-        max-height: 160px !important;
+        max-height: 180px !important;
         overflow-y: auto !important;
         background: #161616 !important;
         border: 1.5px solid rgba(0, 212, 170, 0.3) !important;
-        border-radius: 9px !important;
+        border-radius: 10px !important;
         box-shadow: 0 10px 30px rgba(0,0,0,0.85) !important;
     }
 
-    /* Tarjetas de Envío y Pago: 2 columnas alineadas */
+    /* Tarjetas de Envío y Pago: Cómodas, proporcionadas y legibles */
     #kcShippingMethods,
     #kcPaymentMethods,
     .kc-payment-methods {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
-        gap: 6px !important;
+        gap: 8px !important;
         margin-bottom: 0 !important;
         flex: 0 0 auto !important;
         align-items: stretch !important;
+        width: 100% !important;
     }
 
     .kc-radio-card {
-        padding: 4px 7px !important;
-        min-height: 36px !important;
-        max-height: 39px !important;
+        padding: 8px 10px !important;
+        min-height: 50px !important;
+        max-height: none !important;
         height: auto !important;
-        border-radius: 8px !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
-        background: rgba(14, 14, 14, 0.8) !important;
+        border-radius: 10px !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+        background: rgba(16, 16, 16, 0.85) !important;
         box-sizing: border-box !important;
         display: flex !important;
         flex-direction: column !important;
@@ -748,20 +757,20 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     .kc-radio-card.is-selected {
         border-color: var(--kc-accent, #00d4aa) !important;
         background: rgba(0, 212, 170, 0.08) !important;
-        box-shadow: 0 2px 10px rgba(0, 212, 170, 0.15) !important;
+        box-shadow: 0 2px 12px rgba(0, 212, 170, 0.18) !important;
     }
 
     .kc-radio-inner {
         display: flex !important;
         align-items: center !important;
-        gap: 6px !important;
+        gap: 8px !important;
         width: 100% !important;
     }
     .kc-radio-dot {
-        width: 12px !important;
-        height: 12px !important;
+        width: 15px !important;
+        height: 15px !important;
         border-radius: 50% !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.3) !important;
+        border: 2px solid rgba(255, 255, 255, 0.35) !important;
         flex-shrink: 0 !important;
         position: relative !important;
     }
@@ -774,39 +783,47 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         min-width: 0 !important;
     }
     .kc-radio-title {
-        font-size: 10.5px !important;
+        font-size: 12px !important;
         font-weight: 700 !important;
-        line-height: 1.15 !important;
+        line-height: 1.25 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 4px !important;
+        gap: 6px !important;
         color: #ffffff !important;
     }
+    .kc-radio-title svg {
+        display: inline-block !important;
+        width: 13px !important;
+        height: 13px !important;
+        vertical-align: middle !important;
+        margin-right: 4px !important;
+    }
     .kc-radio-price {
-        font-size: 10.5px !important;
+        font-size: 12px !important;
         font-weight: 800 !important;
         color: var(--kc-accent, #00d4aa) !important;
         flex-shrink: 0 !important;
     }
     .kc-radio-desc {
-        font-size: 8px !important;
-        line-height: 1.1 !important;
-        color: rgba(255, 255, 255, 0.45) !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
+        font-size: 10px !important;
+        line-height: 1.25 !important;
+        color: rgba(255, 255, 255, 0.55) !important;
+        margin-top: 2px !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
     }
     .kc-radio-extra {
         display: none !important;
     }
 
-    /* Barra inferior fijada al pie de la vista (docked, natural flex item) */
+    /* Barra inferior fijada al pie de la vista (docked, natural flex item a ancho completo) */
     .kc-mobile-bottom-bar,
     #cb-checkout-view .kc-mobile-bottom-bar {
         display: flex !important;
         flex-direction: column !important;
-        gap: 4px !important;
+        gap: 6px !important;
         position: relative !important;
         bottom: auto !important;
         left: auto !important;
@@ -815,14 +832,14 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         max-width: 100% !important;
         flex: 0 0 auto !important;
         z-index: 100 !important;
-        padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)) 14px !important;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px !important;
         background: rgba(14, 14, 14, 0.98) !important;
-        border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-left: none !important;
         border-right: none !important;
         border-bottom: none !important;
-        border-radius: 14px 14px 0 0 !important;
-        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.6) !important;
+        border-radius: 16px 16px 0 0 !important;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.7) !important;
         backdrop-filter: blur(20px) !important;
         -webkit-backdrop-filter: blur(20px) !important;
         box-sizing: border-box !important;
@@ -845,7 +862,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        height: 18px !important;
+        height: 20px !important;
     }
     .kc-mobile-items-line {
         display: flex !important;
@@ -865,8 +882,8 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         justify-content: center !important;
     }
     .kc-mobile-thumb-img {
-        width: 18px !important;
-        height: 18px !important;
+        width: 20px !important;
+        height: 20px !important;
         border-radius: 50% !important;
         object-fit: cover !important;
         border: 1.5px solid var(--kc-accent, #00d4aa) !important;
@@ -881,22 +898,22 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         font-size: 8px !important;
         font-weight: 800 !important;
         border-radius: 50% !important;
-        width: 11px !important;
-        height: 11px !important;
+        width: 12px !important;
+        height: 12px !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         line-height: 1 !important;
     }
     .kc-mobile-items-label {
-        font-size: 9.5px !important;
+        font-size: 10.5px !important;
         font-weight: 700 !important;
         color: #ffffff !important;
         white-space: nowrap !important;
     }
     .kc-mobile-items-names {
-        font-size: 9px !important;
-        color: rgba(255, 255, 255, 0.45) !important;
+        font-size: 9.5px !important;
+        color: rgba(255, 255, 255, 0.5) !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
@@ -908,8 +925,9 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 10px !important;
-        height: 36px !important;
+        gap: 12px !important;
+        height: auto !important;
+        min-height: 44px !important;
     }
     .kc-mobile-price-box {
         display: flex !important;
@@ -918,7 +936,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         min-width: 0 !important;
     }
     .kc-mobile-method-tag {
-        font-size: 8px !important;
+        font-size: 9px !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
         letter-spacing: 0.04em !important;
@@ -926,32 +944,34 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         line-height: 1 !important;
     }
     .kc-mobile-total-val {
-        font-size: 15px !important;
+        font-size: 17px !important;
         font-weight: 800 !important;
         color: #ffffff !important;
         line-height: 1.15 !important;
         letter-spacing: -0.02em !important;
     }
     .kc-mobile-subtext {
-        font-size: 8px !important;
-        color: rgba(255, 255, 255, 0.45) !important;
-        line-height: 1 !important;
+        font-size: 9.5px !important;
+        color: rgba(255, 255, 255, 0.55) !important;
+        line-height: 1.2 !important;
         white-space: nowrap !important;
     }
     .kc-mobile-submit-btn {
         background: var(--kc-accent, #00d4aa) !important;
         color: #061a10 !important;
-        font-size: 12px !important;
+        font-size: 13.5px !important;
         font-weight: 800 !important;
         letter-spacing: -0.01em !important;
         border: none !important;
-        border-radius: 9px !important;
-        padding: 8px 15px !important;
+        border-radius: 10px !important;
+        padding: 10px 20px !important;
+        height: 44px !important;
+        min-height: 44px !important;
         cursor: pointer !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        gap: 5px !important;
+        gap: 6px !important;
         box-shadow: 0 4px 16px rgba(0, 212, 170, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
         transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease !important;
         -webkit-appearance: none !important;
