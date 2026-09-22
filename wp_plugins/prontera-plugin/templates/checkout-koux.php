@@ -653,193 +653,382 @@ html, body {
     left: 0;
 }
 
-/* ─── MOBILE STEPPER ──────────────────────────────── */
-.kc-stepper { display: none; }
-
-/* ─── MOBILE SUMMARY TOGGLE ───────────────────────── */
-.kc-mobile-summary {
+/* ─── MOBILE HIDE SUPERIOR SUMMARY & STEPPER ──────── */
+.kc-stepper,
+.kc-step-nav,
+.kc-mobile-summary,
+#kcMobileSummaryContainer {
     display: none !important;
-    background: var(--kc-sidebar);
-    border-bottom: 1px solid var(--kc-border);
 }
-.kc-mobile-summary-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 18px;
-    font-size: 13px;
-    color: var(--kc-text);
-    cursor: pointer;
-    user-select: none;
-}
-.kc-summary-chevron {
-    font-size: 10px;
-    margin-left: 4px;
-    transition: transform 0.25s ease;
-    color: var(--kc-muted);
-}
-.kc-mobile-summary-content {
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-    background: var(--kc-card);
-}
-.kc-mobile-summary-content.is-open {
-    max-height: 600px;
-}
+.kc-mobile-bottom-bar { display: none; }
 
-/* ─── RESPONSIVE ──────────────────────────────────── */
+/* ═══════════════════════════════════════════════════
+   MOBILE ZERO-SCROLL CHECKOUT ENGINE (<= 900px)
+   ═══════════════════════════════════════════════════ */
 @media (max-width: 900px) {
+    .kc-stepper,
+    .kc-step-nav,
+    .kc-mobile-summary,
+    #kcMobileSummaryContainer {
+        display: none !important;
+    }
+
     .kc-main {
-        grid-template-columns: 1fr;
-        max-width: 100%;
+        grid-template-columns: 1fr !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        min-height: auto !important;
+        height: auto !important;
+        padding: 0 !important;
+        gap: 0 !important;
     }
+    .kc-sidebar,
+    .kc-submit-wrap {
+        display: none !important;
+    }
+
+    /* Contenedor del formulario: padding optimizado sin espacio desperdiciado */
     .kc-form-col {
-        padding: 16px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
-        border-right: none;
-        order: 1;
-    }
-    .kc-sidebar {
-        position: static;
-        height: auto;
-        padding: 24px 16px calc(110px + env(safe-area-inset-bottom, 0px)) 16px;
-        order: 2;
-        border-top: 1px solid var(--kc-border);
-    }
-    .kc-mobile-summary {
-        display: block;
+        padding: 6px 10px calc(76px + env(safe-area-inset-bottom, 0px)) 10px !important;
+        order: 1 !important;
+        width: 100% !important;
+        max-width: 480px !important;
+        margin: 0 auto !important;
+        box-sizing: border-box !important;
+        border-right: none !important;
     }
 
-    /* Mobile stepper */
-    .kc-stepper {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0;
-        padding: 12px 12px;
-        background: var(--kc-bg);
-        border-bottom: 1px solid var(--kc-border);
-        position: sticky;
-        top: 60px;
-        z-index: 100;
-    }
-    .kc-step {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--kc-muted);
-        cursor: pointer;
-    }
-    .kc-step.is-active { color: var(--kc-text); }
-    .kc-step.is-done { color: var(--kc-accent); }
-    .kc-step-num {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        border: 1.5px solid var(--kc-border);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 11px;
-        font-weight: 700;
-        transition: all 0.2s;
-    }
-    .kc-step.is-active .kc-step-num {
-        border-color: var(--kc-text);
-        background: var(--kc-text);
-        color: var(--kc-bg);
-    }
-    .kc-step.is-done .kc-step-num {
-        border-color: var(--kc-accent);
-        background: var(--kc-accent);
-        color: #0d0d0d;
-    }
-    .kc-step-sep {
-        width: 24px;
-        height: 1px;
-        background: var(--kc-border);
-        margin: 0 4px;
+    #kcCheckoutForm {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        width: 100% !important;
     }
 
-    /* Secciones por paso */
-    .kc-section[data-step] { display: none; }
-    .kc-section[data-step].is-active-step { display: block; }
-
-    /* Navigation buttons */
-    .kc-step-nav {
-        display: flex;
-        gap: 10px;
-        margin-top: 24px;
-    }
-    .kc-step-btn {
-        flex: 1;
-        padding: 13px;
-        border-radius: 8px;
-        font-family: 'Inter', sans-serif;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        border: none;
-        transition: opacity 0.2s;
-    }
-    .kc-step-btn-back {
-        background: var(--kc-card);
-        color: var(--kc-text);
-        border: 1px solid var(--kc-border);
-    }
-    .kc-step-btn-next {
-        background: var(--kc-accent);
-        color: #0d0d0d;
+    [data-step] {
+        display: block !important;
+        margin-bottom: 0 !important;
     }
 
+    /* Tarjetas ultra-compactas */
+    .kc-card-group {
+        padding: 10px 10px 8px 10px !important;
+        margin-bottom: 0 !important;
+        border-radius: 10px !important;
+        border: 1px solid var(--kc-border) !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.015)'; ?> !important;
+        position: relative !important;
+    }
+
+    /* Títulos de sección compactos */
+    .kc-section-title {
+        position: absolute !important;
+        top: -8px !important;
+        left: 10px !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.04em !important;
+        padding: 1px 7px !important;
+        border-radius: 12px !important;
+        margin-bottom: 0 !important;
+        line-height: 1.2 !important;
+    }
+
+    /* Grid de campos: 2 Columnas SIEMPRE en móvil para que todo quepa en 3 filas */
+    .kc-field-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px 8px !important;
+    }
+
+    /* En móvil, Dirección y Piso/Dpto se reparten las 2 columnas */
+    .kc-field-grid .kc-field-full {
+        grid-column: span 1 !important;
+    }
+
+    /* Si sólo hay nombre (sin documento), el nombre toma las 2 columnas */
+    .kc-field-grid .kc-field-full-solo {
+        grid-column: 1 / -1 !important;
+    }
+
+    .kc-field {
+        position: relative !important;
+        margin-top: 1px !important;
+    }
+
+    .kc-field input,
+    .kc-field select {
+        padding: 8px 9px 4px 9px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        font-size: 12.5px !important;
+        font-family: inherit !important;
+        border-radius: 7px !important;
+        border: 1.5px solid var(--kc-border) !important;
+        background: var(--kc-input) !important;
+        color: var(--kc-text) !important;
+        box-sizing: border-box !important;
+        line-height: 1.2 !important;
+    }
+
+    .kc-field label {
+        font-size: 10.5px !important;
+        top: 9px !important;
+        left: 9px !important;
+        color: var(--kc-muted) !important;
+        line-height: 1 !important;
+        padding: 0 2px !important;
+        max-width: calc(100% - 14px) !important;
+    }
+
+    .kc-field input:focus ~ label,
+    .kc-field input:not(:placeholder-shown) ~ label,
+    .kc-field select:focus ~ label,
+    .kc-field select.has-value ~ label,
+    .kc-field.has-value label,
+    .kc-field.has-error label {
+        top: -6px !important;
+        font-size: 9px !important;
+        padding: 0 3px !important;
+        left: 7px !important;
+        background: var(--kc-bg) !important;
+    }
+
+    /* Desplegable OSM optimizado para 2 columnas */
+    .kc-osm-results {
+        position: absolute !important;
+        top: 100% !important;
+        left: 0 !important;
+        width: calc(200% + 8px) !important;
+        max-width: calc(100vw - 32px) !important;
+        z-index: 1000 !important;
+        max-height: 150px !important;
+        overflow-y: auto !important;
+        background: var(--kc-sidebar, #141414) !important;
+        border: 1px solid var(--kc-border) !important;
+        border-radius: 8px !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.6) !important;
+    }
+
+    /* ─── ENVÍO COMPACTO (Lado a lado 2 columnas) ─── */
+    #kcShippingMethods {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+        margin-bottom: 6px !important;
+    }
+
+    /* ─── PAGO COMPACTO (Lado a lado 2 columnas) ─── */
+    #kcPaymentMethods,
+    .kc-payment-methods {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+        margin-bottom: 0 !important;
+    }
+
+    .kc-radio-card {
+        padding: 5px 8px !important;
+        min-height: 38px !important;
+        border-radius: 8px !important;
+        border: 1.5px solid var(--kc-border) !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        align-items: center !important;
+        cursor: pointer !important;
+    }
+    .kc-radio-card.is-selected {
+        border-color: var(--kc-accent) !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(0, 212, 170, 0.08)' : 'rgba(0, 212, 170, 0.06)'; ?> !important;
+    }
+
+    .kc-radio-inner {
+        gap: 5px !important;
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+    .kc-radio-dot {
+        width: 13px !important;
+        height: 13px !important;
+        margin-top: 0 !important;
+        flex-shrink: 0 !important;
+    }
+    .kc-radio-dot::after {
+        width: 5px !important;
+        height: 5px !important;
+    }
+    .kc-radio-body {
+        flex: 1 !important;
+        min-width: 0 !important;
+    }
+    .kc-radio-title {
+        font-size: 10.5px !important;
+        font-weight: 700 !important;
+        line-height: 1.15 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
+    }
+    .kc-radio-title svg {
+        display: none !important;
+    }
+    .kc-radio-price {
+        font-size: 10.5px !important;
+        font-weight: 800 !important;
+        flex-shrink: 0 !important;
+    }
+    .kc-radio-desc {
+        font-size: 9px !important;
+        margin-top: 1px !important;
+        line-height: 1.1 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        color: var(--kc-muted) !important;
+    }
+    .kc-radio-extra {
+        display: none !important;
+    }
+
+    /* ─── BARRA INFERIOR FLOTANTE CON MINIATURAS Y BOTÓN ESTILIZADO ─── */
     .kc-mobile-bottom-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 500;
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
-        background: var(--kc-bg);
-        border-top: 1px solid var(--kc-border);
-        backdrop-filter: blur(12px);
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 4px !important;
+        position: fixed !important;
+        bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: calc(100% - 16px) !important;
+        max-width: 440px !important;
+        z-index: 999999 !important;
+        padding: 7px 12px 8px !important;
+        background: <?php echo $theme === 'dark' ? 'rgba(18,18,18,0.96)' : 'rgba(255,255,255,0.96)'; ?> !important;
+        border: 1.5px solid <?php echo $theme === 'dark' ? 'rgba(0, 245, 160, 0.4)' : 'rgba(0,0,0,0.15)'; ?> !important;
+        border-radius: 14px !important;
+        box-shadow: 0 8px 28px <?php echo $theme === 'dark' ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.2)'; ?> !important;
+        backdrop-filter: blur(20px) !important;
+        -webkit-backdrop-filter: blur(20px) !important;
+        box-sizing: border-box !important;
     }
-    .kc-mobile-total {
-        display: flex;
-        flex-direction: column;
+    .kc-mobile-bar-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        overflow: hidden !important;
+        height: 22px !important;
     }
-    .kc-mobile-total-label {
-        font-size: 10px;
-        color: var(--kc-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+    .kc-mobile-items-line {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+    }
+    .kc-mobile-thumbs-list {
+        display: flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+    }
+    .kc-mobile-thumb-wrap {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    .kc-mobile-thumb-img {
+        width: 22px !important;
+        height: 22px !important;
+        border-radius: 50% !important;
+        object-fit: cover !important;
+        border: 1.5px solid var(--kc-accent, #00d4aa) !important;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.4) !important;
+        flex-shrink: 0 !important;
+    }
+    .kc-mobile-thumb-qty {
+        position: absolute !important;
+        top: -3px !important;
+        right: -3px !important;
+        background: var(--kc-accent, #00d4aa) !important;
+        color: #000 !important;
+        font-size: 8px !important;
+        font-weight: 800 !important;
+        border-radius: 50% !important;
+        width: 12px !important;
+        height: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1 !important;
+    }
+    .kc-mobile-items-names {
+        display: none !important;
+    }
+    .kc-mobile-bar-main {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+    }
+    .kc-mobile-price-box {
+        display: flex !important;
+        flex-direction: column !important;
+        line-height: 1.15 !important;
+    }
+    .kc-mobile-method-tag {
+        font-size: 9px !important;
+        font-weight: 600 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.04em !important;
+        color: var(--kc-muted) !important;
     }
     .kc-mobile-total-val {
-        font-size: 18px;
-        font-weight: 700;
-        color: var(--kc-accent);
-        line-height: 1.2;
+        font-size: 16px !important;
+        font-weight: 800 !important;
+        color: var(--kc-price-cash, #a8f0c6) !important;
+        letter-spacing: -0.02em !important;
     }
-    .kc-mobile-submit-btn {
-        background: var(--kc-accent);
-        color: #0d0d0d;
-        border: none;
-        border-radius: 10px;
-        padding: 12px 22px;
-        font-size: 14px;
-        font-weight: 700;
-        font-family: 'Inter', sans-serif;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 8px;
+    .kc-mobile-subtext {
+        font-size: 9px !important;
+        color: var(--kc-muted) !important;
     }
 
-    .kc-submit-wrap { display: none; }
+    /* BOTÓN FINALIZAR PAGO: COLOR VIBRANTE, CONTRASTE Y EFECTOS */
+    .kc-mobile-submit-btn {
+        background: linear-gradient(135deg, #a8f0c6 0%, #00d4aa 100%) !important;
+        background-color: #00d4aa !important;
+        color: #061a10 !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        font-size: 13px !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.01em !important;
+        border: none !important;
+        border-radius: 10px !important;
+        padding: 9px 16px !important;
+        cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
+        box-shadow: 0 4px 14px rgba(0, 212, 170, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease !important;
+        -webkit-appearance: none !important;
+        appearance: none !important;
+        -webkit-tap-highlight-color: transparent !important;
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+    }
+    .kc-mobile-submit-btn:active {
+        transform: scale(0.97) !important;
+        box-shadow: 0 2px 8px rgba(0, 212, 170, 0.3) !important;
+    }
+    .kc-mobile-submit-btn:disabled,
+    .kc-mobile-submit-btn.is-loading {
+        opacity: 0.6 !important;
+        cursor: not-allowed !important;
+        transform: none !important;
+    }
+}
 }
 
 @media (max-width: 600px) {
@@ -1511,14 +1700,36 @@ html, body {
 </div><!-- /.kc-main -->
 
 <!-- ─── MOBILE STICKY BAR ────────────────────────────────────── -->
-<div class="kc-mobile-bottom-bar">
-    <div class="kc-mobile-total">
-        <span class="kc-mobile-total-label" id="kcMobileBarLabel">Transferencia</span>
-        <span class="kc-mobile-total-val" id="kcMobileBarTotal"><?php echo $totals['cash_total']; ?></span>
+<?php
+$total_qty  = array_sum(array_column($items, 'qty'));
+$item_names = implode(', ', array_map(function($i) { return $i['name']; }, $items));
+?>
+<div class="kc-mobile-bottom-bar" id="kcMobileBottomBar">
+    <div class="kc-mobile-bar-top">
+        <div class="kc-mobile-items-line">
+            <div class="kc-mobile-thumbs-list">
+                <?php foreach ($items as $it): ?>
+                    <div class="kc-mobile-thumb-wrap">
+                        <img src="<?php echo esc_url($it['thumb']); ?>" alt="<?php echo esc_attr($it['name']); ?>" class="kc-mobile-thumb-img">
+                        <?php if (($it['qty'] ?? 1) > 1): ?>
+                            <span class="kc-mobile-thumb-qty"><?php echo $it['qty']; ?></span>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <span class="kc-mobile-items-names"><?php echo esc_html($item_names); ?></span>
+        </div>
     </div>
-    <button type="button" class="kc-mobile-submit-btn" id="kcMobileSubmit">
-        🔒 Confirmar
-    </button>
+    <div class="kc-mobile-bar-main">
+        <div class="kc-mobile-price-box">
+            <div class="kc-mobile-method-tag" id="kcMobileBarLabel">Transferencia (-15%)</div>
+            <div class="kc-mobile-total-val" id="kcMobileBarTotal"><?php echo $totals['cash_total']; ?></div>
+            <div class="kc-mobile-subtext" id="kcMobileBarSubtext">o <?php echo $installments; ?>x <?php echo $totals['inst_amount']; ?> c/ tarjeta</div>
+        </div>
+        <button type="button" class="kc-mobile-submit-btn" id="kcMobileSubmit" onclick="submitCheckout();">
+            <span>🔒 Confirmar Compra</span>
+        </button>
+    </div>
 </div>
 
 <script data-cfasync="false">

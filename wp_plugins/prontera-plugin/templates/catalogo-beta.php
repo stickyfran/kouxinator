@@ -1631,11 +1631,11 @@ while (ob_get_level() > 0) {
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
     }
-    @media (min-width: 901px) {
-        #cb-checkout-content .kc-mobile-summary,
-        .kc-mobile-summary {
-            display: none !important;
-        }
+    #cb-checkout-content .kc-mobile-summary,
+    .kc-mobile-summary,
+    #cb-checkout-content .kc-stepper,
+    .kc-stepper {
+        display: none !important;
     }
 
     /* ─── Carrito WooCommerce ────────────────────────────────────────────── */
