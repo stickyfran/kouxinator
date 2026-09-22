@@ -1653,6 +1653,12 @@ while (ob_get_level() > 0) {
         display: none !important;
     }
     @media (max-width: 900px) {
+        #cb-checkout-content {
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+
         #cb-checkout-view.open #kcMobileBottomBar,
         #cb-checkout-view.open .kc-mobile-bottom-bar,
         body.cb-checkout-open #kcMobileBottomBar,
