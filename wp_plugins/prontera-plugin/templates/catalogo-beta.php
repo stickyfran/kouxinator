@@ -6688,16 +6688,16 @@ while (ob_get_level() > 0) {
     var loader   = document.getElementById('cb-loader');
 
     // ─── SSR Cache Hydration ──────────────────────────────────────────────────
-    // Hidratar la caché en memoria con los productos renderizados por PHP en la carga inicial
+    // Hidratar la caché en memoria con las tarjetas de productos renderizadas por PHP en la carga inicial
     (function hydrateInitialCategory() {
         var initCat = <?php echo json_encode(!empty($initial_cat_slug) ? $initial_cat_slug : (!empty($nav_items) ? reset($nav_items)->slug : 'all')); ?>;
         if (!initCat) initCat = 'all';
         if (!catalog) return;
-        var rows = catalog.querySelectorAll('.cb-row');
-        if (rows.length > 0) {
+        var cards = catalog.querySelectorAll('.cb-card');
+        if (cards.length > 0) {
             var tempContainer = document.createElement('div');
-            rows.forEach(function(r) {
-                tempContainer.appendChild(r.cloneNode(true));
+            cards.forEach(function(c) {
+                tempContainer.appendChild(c.cloneNode(true));
             });
             categoryProductsCache[initCat] = {
                 html: tempContainer.innerHTML,
@@ -7384,7 +7384,10 @@ while (ob_get_level() > 0) {
 
         var tmpDiv = document.createElement('div');
         tmpDiv.innerHTML = html || '';
-        var cards = Array.from(tmpDiv.children);
+        var cards = Array.from(tmpDiv.querySelectorAll('.cb-card'));
+        if (cards.length === 0) {
+            cards = Array.from(tmpDiv.children);
+        }
 
         if (cards.length === 0) {
             if (reset) {
