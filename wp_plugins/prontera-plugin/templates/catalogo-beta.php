@@ -1611,14 +1611,20 @@ while (ob_get_level() > 0) {
         position: fixed;
         top: var(--cb-header-h, 52px);
         left: 0; right: 0; bottom: 0;
+        height: calc(100% - var(--cb-header-h, 52px));
+        height: calc(100dvh - var(--cb-header-h, 52px));
+        max-height: calc(100dvh - var(--cb-header-h, 52px));
         z-index: 99980;
         background: var(--cb-bg, #0a0a0a);
         overflow: hidden;
+        display: flex !important;
+        flex-direction: column !important;
         transform: translateY(100%);
         transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
         opacity: 0;
         pointer-events: none;
         -webkit-overflow-scrolling: touch;
+        box-sizing: border-box;
     }
     .cb-checkout-view-drawer.open {
         transform: translateY(0);
@@ -1627,8 +1633,9 @@ while (ob_get_level() > 0) {
     }
     #cb-checkout-content {
         width: 100%;
-        height: 100%;
-        overflow-y: auto;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
     }
     #cb-checkout-content .kc-mobile-summary,
@@ -8356,7 +8363,7 @@ while (ob_get_level() > 0) {
                             newScript.textContent = s.textContent;
                             document.body.appendChild(newScript);
                         });
-                        var newBar = content.querySelector('#kcMobileBottomBar');
+                        var newBar = content.querySelector('#kcMobileBottomBar') || drawer.querySelector('#kcMobileBottomBar') || document.getElementById('kcMobileBottomBar');
                         if (newBar && newBar.parentNode !== drawer) {
                             drawer.appendChild(newBar);
                         }
@@ -8366,7 +8373,7 @@ while (ob_get_level() > 0) {
                     console.error('Error al cargar checkout:', e);
                 });
         } else {
-            var existingBar = document.getElementById('kcMobileBottomBar');
+            var existingBar = drawer.querySelector('#kcMobileBottomBar') || content.querySelector('#kcMobileBottomBar') || document.getElementById('kcMobileBottomBar');
             if (existingBar && existingBar.parentNode !== drawer) {
                 drawer.appendChild(existingBar);
             }
@@ -8405,7 +8412,7 @@ while (ob_get_level() > 0) {
                         newScript.textContent = s.textContent;
                         document.body.appendChild(newScript);
                     });
-                    var newBar = content.querySelector('#kcMobileBottomBar');
+                    var newBar = content.querySelector('#kcMobileBottomBar') || drawer.querySelector('#kcMobileBottomBar') || document.getElementById('kcMobileBottomBar');
                     if (newBar && newBar.parentNode !== drawer) {
                         drawer.appendChild(newBar);
                     }
@@ -11875,7 +11882,7 @@ while (ob_get_level() > 0) {
 <!-- ─── Off-Canvas Checkout SPA View Structure ──────────────────────── -->
 <div id="cb-checkout-overlay" class="cb-overlay" onclick="window.closeCheckoutView();"></div>
 <aside id="cb-checkout-view" class="cb-checkout-view-drawer" role="dialog" aria-label="Pasarela de Pagos" aria-modal="true">
-    <div id="cb-checkout-content" style="width:100%; min-height:100%;"></div>
+    <div id="cb-checkout-content"></div>
 </aside>
 
 <?php if ($contact_drawer_enabled): ?>

@@ -673,13 +673,25 @@ html, body {
         display: none !important;
     }
 
+    body.kc-standalone-checkout {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    body.kc-standalone-checkout #cb-header {
+        flex: 0 0 auto !important;
+    }
     .kc-main {
         display: block !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
         grid-template-columns: 1fr !important;
         max-width: 100% !important;
         margin: 0 auto !important;
-        min-height: auto !important;
-        height: auto !important;
         padding: 0 !important;
         gap: 0 !important;
     }
@@ -690,7 +702,7 @@ html, body {
 
     /* Contenedor del formulario: padding equilibrado con respiración natural */
     .kc-form-col {
-        padding: 12px 14px calc(118px + env(safe-area-inset-bottom, 0px)) 14px !important;
+        padding: 14px 14px 20px 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 520px !important;
@@ -946,27 +958,28 @@ html, body {
         display: none !important;
     }
 
-    /* ─── DOCKED LUXURY BOTTOM BAR ─── */
+    /* ─── DOCKED LUXURY BOTTOM BAR (NO FLOTANTE, SIEMPRE PRESENTE) ─── */
     .kc-mobile-bottom-bar {
         display: flex !important;
         flex-direction: column !important;
         gap: 6px !important;
-        position: fixed !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
+        flex: 0 0 auto !important;
+        position: relative !important;
+        bottom: auto !important;
+        left: auto !important;
+        right: auto !important;
         width: 100% !important;
         max-width: 100% !important;
         transform: none !important;
-        z-index: 999999 !important;
+        z-index: 100 !important;
         padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px !important;
-        background: rgba(14, 14, 14, 0.95) !important;
-        border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: rgba(14, 14, 14, 0.98) !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-left: none !important;
         border-right: none !important;
         border-bottom: none !important;
         border-radius: 18px 18px 0 0 !important;
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
+        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.95) !important;
         backdrop-filter: blur(24px) !important;
         -webkit-backdrop-filter: blur(24px) !important;
         box-sizing: border-box !important;

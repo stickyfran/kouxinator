@@ -86,7 +86,10 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     color: var(--kc-text);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     width: 100%;
-    min-height: 100vh;
+    height: 100%;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
 }
 
 /* ─── MAIN LAYOUT ─────────────────────────────────── */
@@ -529,7 +532,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 
     /* Contenedor del formulario: padding equilibrado con respiración natural */
     .kc-form-col {
-        padding: 12px 14px calc(118px + env(safe-area-inset-bottom, 0px)) 14px !important;
+        padding: 14px 14px 20px 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 520px !important;
@@ -785,40 +788,32 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: none !important;
     }
 
-    /* ─── DOCKED LUXURY BOTTOM BAR ─── */
-    .kc-mobile-bottom-bar {
+    /* ─── DOCKED LUXURY BOTTOM BAR (NO FLOTANTE, SIEMPRE PRESENTE) ─── */
+    .kc-mobile-bottom-bar,
+    #cb-checkout-view .kc-mobile-bottom-bar {
         display: flex !important;
         flex-direction: column !important;
         gap: 6px !important;
-        position: fixed !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
+        flex: 0 0 auto !important;
+        position: relative !important;
+        bottom: auto !important;
+        left: auto !important;
+        right: auto !important;
         width: 100% !important;
         max-width: 100% !important;
         transform: none !important;
-        z-index: 999999 !important;
+        z-index: 100 !important;
         padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px !important;
-        background: rgba(14, 14, 14, 0.95) !important;
-        border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: rgba(14, 14, 14, 0.98) !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-left: none !important;
         border-right: none !important;
         border-bottom: none !important;
         border-radius: 18px 18px 0 0 !important;
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
+        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.95) !important;
         backdrop-filter: blur(24px) !important;
         -webkit-backdrop-filter: blur(24px) !important;
         box-sizing: border-box !important;
-    }
-
-    /* En Catálogo Beta: anclado directamente al drawer de la pasarela */
-    #cb-checkout-view .kc-mobile-bottom-bar {
-        position: absolute !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
-        width: 100% !important;
-        z-index: 100 !important;
     }
 
     /* Ocultar incondicionalmente si la pasarela de pagos no está abierta */
@@ -1650,7 +1645,7 @@ $item_count = count($items);
             <div class="kc-mobile-total-val" id="kcMobileBarTotal"><?php echo $totals['cash_total']; ?></div>
             <div class="kc-mobile-subtext" id="kcMobileBarSubtext">o <?php echo $installments; ?>x <?php echo $totals['inst_amount']; ?> c/ tarjeta</div>
         </div>
-        <button type="button" class="kc-mobile-submit-btn" id="kcMobileSubmit">
+        <button type="button" class="kc-mobile-submit-btn" id="kcMobileSubmit" onclick="if (typeof submitCheckout === 'function') submitCheckout();">
             <span>🔒 Confirmar Compra</span>
         </button>
     </div>
