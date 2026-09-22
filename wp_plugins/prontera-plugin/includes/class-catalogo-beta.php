@@ -1664,6 +1664,13 @@ class Koux_Catalogo_Beta {
                     while (ob_get_level() > 0) {
                         ob_end_clean();
                     }
+                    if (!headers_sent()) {
+                        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                        header('Pragma: no-cache');
+                        header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+                        header('CDN-Cache-Control: no-store');
+                        header('Cloudflare-CDN-Cache-Control: no-store');
+                    }
                     wp_send_json_success($cached_payload);
                     return;
                 }

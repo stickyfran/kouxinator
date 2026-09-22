@@ -6296,11 +6296,18 @@ while (ob_get_level() > 0) {
 
     window.fetchWithRetry = function(url, options, retries) {
         retries = typeof retries !== 'undefined' ? retries : 5;
-        var delay = 1000;
+        var delay = 800;
         return new Promise(function(resolve, reject) {
             function attempt(n) {
                 fetch(url, options)
-                    .then(resolve)
+                    .then(function(response) {
+                        var isAborted = (options && options.signal && options.signal.aborted);
+                        if (!response.ok && response.status >= 500 && n > 1 && !isAborted) {
+                            setTimeout(function() { attempt(n - 1); }, delay);
+                            return;
+                        }
+                        resolve(response);
+                    })
                     .catch(function(err) {
                         var isAborted = false;
                         if (options && options.signal && options.signal.aborted) isAborted = true;
@@ -7446,7 +7453,7 @@ while (ob_get_level() > 0) {
         var retryBtn = document.getElementById('cb-retry-btn');
         if (retryBtn) {
             retryBtn.onclick = function() {
-                loadProducts(true);
+                loadProducts(true, null, true);
             };
         }
         var allBtn = document.getElementById('cb-view-all-btn');
@@ -7458,7 +7465,7 @@ while (ob_get_level() > 0) {
     }
 
     // ─── Carga de productos (AJAX con AbortController, Caché en memoria y Fallback) ──
-    function loadProducts(reset, direction) {
+    function loadProducts(reset, direction, bypassCache) {
         if (reset && currentAbortController) {
             try {
                 currentAbortController.abort();
@@ -7472,12 +7479,16 @@ while (ob_get_level() > 0) {
         var catToLoad = state.currentCategory || 'all';
 
         // Si es reset y ya tenemos la página 1 de esta categoría en caché de memoria, render inmediato
-        if (reset && categoryProductsCache && categoryProductsCache[catToLoad]) {
+        if (reset && !bypassCache && categoryProductsCache && categoryProductsCache[catToLoad]) {
             var cached = categoryProductsCache[catToLoad];
             state.page = 1;
             state.hasMore = cached.hasMore;
             renderProductCardsFromHtml(cached.html, true, direction);
             return;
+        }
+
+        if (bypassCache && categoryProductsCache) {
+            delete categoryProductsCache[catToLoad];
         }
 
         currentAbortController = new AbortController();
@@ -7509,6 +7520,9 @@ while (ob_get_level() > 0) {
         fd.append('category',     catToLoad);
         fd.append('is_wholesale', IS_WHOLESALE ? '1' : '0');
         fd.append('_t',           Date.now().toString());
+        if (bypassCache) {
+            fd.append('nocache',  '1');
+        }
 
         fetchWithRetry(AJAX_URL, { method: 'POST', body: fd, signal: signal })
             .then(function(r) {
@@ -7519,6 +7533,13 @@ while (ob_get_level() > 0) {
                     try {
                         return JSON.parse(text);
                     } catch(e) {
+                        var jsonStart = text.indexOf('{');
+                        var jsonEnd = text.lastIndexOf('}');
+                        if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                            try {
+                                return JSON.parse(text.substring(jsonStart, jsonEnd + 1));
+                            } catch(e2) {}
+                        }
                         console.error('AJAX load_more parse error. Response was:', text);
                         throw new Error('Formato de respuesta no reconocido');
                     }
@@ -7560,6 +7581,13 @@ while (ob_get_level() > 0) {
                 }
                 console.error('Error in loadProducts:', err);
                 if (reset) {
+                    // Auto-reintento silencioso saltando caché antes de mostrar cartel
+                    if (!bypassCache) {
+                        setTimeout(function() {
+                            loadProducts(true, direction, true);
+                        }, 500);
+                        return;
+                    }
                     var msg = (err.message === 'rate_limited') 
                         ? 'Servidor temporalmente ocupado. Por favor, aguarde unos instantes y reintente.'
                         : 'Error de red al cargar el catálogo.';
