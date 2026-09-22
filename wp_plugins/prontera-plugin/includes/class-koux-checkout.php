@@ -236,6 +236,10 @@ class Koux_Checkout {
             header('Cloudflare-CDN-Cache-Control: no-store');
         }
 
+        if (class_exists('Koux_Catalogo_Beta')) {
+            Koux_Catalogo_Beta::ensure_wc_session();
+        }
+
         $opts         = get_option(self::OPT_KEY, []);
         $factor       = floatval($opts['pricing_inflation_factor'] ?? 1.42857);
         $installments = intval($opts['pricing_installments'] ?? 6);

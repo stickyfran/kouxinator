@@ -8166,8 +8166,13 @@ while (ob_get_level() > 0) {
         scheduleLogoMobileCollapse();
         if (typeof updateEdgeArrows === 'function') updateEdgeArrows();
 
+        var isDirectCheckout = <?php echo !empty($is_direct_checkout) ? 'true' : 'false'; ?>;
         var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
-        if (pIdToOpen > 0) {
+        if (isDirectCheckout || (window.location.pathname && window.location.pathname.indexOf('/checkout') !== -1)) {
+            setTimeout(function() {
+                if (typeof openCheckoutView === 'function') openCheckoutView();
+            }, 60);
+        } else if (pIdToOpen > 0) {
             setTimeout(function() {
                 openProductView(pIdToOpen, window.location.pathname, 'Producto');
             }, 50);
@@ -11880,6 +11885,7 @@ while (ob_get_level() > 0) {
             <?php endif; ?>
 
             <?php if (!empty($store_email)): ?>
+            <!--email_off-->
             <a href="mailto:<?php echo esc_attr($store_email); ?>" class="cb-direct-btn">
                 <div class="cb-direct-icon">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -11889,6 +11895,7 @@ while (ob_get_level() > 0) {
                     <span class="cb-direct-text-val"><?php echo esc_html($store_email); ?></span>
                 </div>
             </a>
+            <!--/email_off-->
             <?php endif; ?>
         </div>
 

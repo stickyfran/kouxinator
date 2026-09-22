@@ -59,7 +59,7 @@ $cash_total = 0;
 foreach ($order->get_items() as $item) {
     $product = $item->get_product();
     if ($product) {
-        $price_raw = floatval(get_post_meta($product->get_id(), '_price', true));
+        $price_raw = class_exists('Koux_Catalogo_Beta') ? Koux_Catalogo_Beta::get_base_cash_price($product) : floatval(get_post_meta($product->get_id(), '_price', true));
         $cash_total += $price_raw * $item->get_quantity();
     }
 }
