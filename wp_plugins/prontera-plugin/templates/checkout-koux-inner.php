@@ -524,9 +524,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
 
     .kc-main {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: flex-start !important;
+        display: block !important;
         grid-template-columns: 1fr !important;
         max-width: 100% !important;
         width: 100% !important;
@@ -545,13 +543,13 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: none !important;
     }
 
-    /* Contenedor del formulario: centrado natural sin vacíos ni desbordes */
+    /* Contenedor del formulario: sin huecos muertos y con resguardo para la barra fija */
     .kc-form-col {
-        padding: clamp(6px, 1.2vh, 10px) 14px clamp(6px, 1.2vh, 10px) 14px !important;
+        padding: clamp(6px, 1.2vh, 10px) 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 520px !important;
-        margin: auto auto !important;
+        margin: 0 auto !important;
         box-sizing: border-box !important;
         border-right: none !important;
         height: auto !important;
@@ -838,15 +836,14 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: flex !important;
         flex-direction: column !important;
         gap: clamp(4px, 0.8vh, 6px) !important;
-        flex: 0 0 auto !important;
-        position: relative !important;
-        bottom: auto !important;
-        left: auto !important;
-        right: auto !important;
+        position: fixed !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
         transform: none !important;
-        z-index: 100 !important;
+        z-index: 99999 !important;
         padding: clamp(6px, 1vh, 8px) 14px calc(8px + env(safe-area-inset-bottom, 0px)) 14px !important;
         background: rgba(14, 14, 14, 0.98) !important;
         border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
