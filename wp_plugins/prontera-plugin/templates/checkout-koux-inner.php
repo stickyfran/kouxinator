@@ -524,9 +524,12 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
 
     .kc-main {
-        display: block !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: flex-start !important;
         grid-template-columns: 1fr !important;
         max-width: 100% !important;
+        width: 100% !important;
         margin: 0 auto !important;
         flex: 1 1 auto !important;
         min-height: 0 !important;
@@ -535,23 +538,25 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         gap: 0 !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
+        box-sizing: border-box !important;
     }
     .kc-sidebar,
     .kc-submit-wrap {
         display: none !important;
     }
 
-    /* Contenedor del formulario: escala armónicamente sin vacíos */
+    /* Contenedor del formulario: centrado natural sin vacíos ni desbordes */
     .kc-form-col {
         padding: clamp(6px, 1.2vh, 10px) 14px clamp(6px, 1.2vh, 10px) 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 520px !important;
-        margin: 0 auto !important;
+        margin: auto auto !important;
         box-sizing: border-box !important;
         border-right: none !important;
-        height: 100% !important;
-        min-height: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex: 0 0 auto !important;
         display: flex !important;
         flex-direction: column !important;
     }
@@ -559,9 +564,9 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     #kcCheckoutForm {
         display: flex !important;
         flex-direction: column !important;
-        gap: clamp(6px, 1.2vh, 10px) !important;
+        gap: clamp(6px, 1.1vh, 9px) !important;
         width: 100% !important;
-        flex: 1 1 auto !important;
+        flex: 0 0 auto !important;
         min-height: 0 !important;
     }
 
@@ -571,28 +576,25 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
     }
 
     #kcStep1 {
-        flex: 2 1 auto !important;
+        flex: 0 0 auto !important;
         min-height: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: center !important;
+        display: block !important;
+        margin-bottom: 0 !important;
     }
 
     #kcStep2 {
         display: flex !important;
         flex-direction: column !important;
-        gap: clamp(6px, 1.2vh, 10px) !important;
-        flex: 2 1 auto !important;
+        gap: clamp(6px, 1.1vh, 9px) !important;
+        flex: 0 0 auto !important;
         min-height: 0 !important;
         margin-bottom: 0 !important;
     }
 
     #kcStep2 .kc-card-group {
-        flex: 1 1 auto !important;
+        flex: 0 0 auto !important;
         min-height: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: center !important;
+        display: block !important;
     }
 
     /* Tarjetas de lujo con profundidad sutil */
@@ -636,8 +638,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
         gap: clamp(4px, 0.8vh, 7px) 8px !important;
-        flex: 1 1 auto !important;
-        align-content: space-between !important;
+        flex: 0 0 auto !important;
     }
 
     /* Dirección y Notas en 100% ancho para máxima comodidad de lectura y tipeo */
@@ -659,6 +660,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         width: 100% !important;
         height: clamp(34px, 4.2vh, 39px) !important;
         min-height: clamp(34px, 4.2vh, 39px) !important;
+        max-height: 39px !important;
         padding: 10px 12px 2px 12px !important;
         font-size: 12.5px !important;
         font-family: inherit !important;
@@ -736,14 +738,15 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
         grid-template-columns: 1fr 1fr !important;
         gap: 8px !important;
         margin-bottom: 0 !important;
-        flex: 1 1 auto !important;
+        flex: 0 0 auto !important;
         align-items: stretch !important;
     }
 
     .kc-radio-card {
-        padding: clamp(5px, 0.8vh, 8px) 10px !important;
-        min-height: clamp(38px, 4.8vh, 46px) !important;
-        height: 100% !important;
+        padding: clamp(4px, 0.7vh, 7px) 8px !important;
+        min-height: clamp(36px, 4.6vh, 42px) !important;
+        max-height: 44px !important;
+        height: auto !important;
         border-radius: 10px !important;
         border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
         background: rgba(14, 14, 14, 0.8) !important;
