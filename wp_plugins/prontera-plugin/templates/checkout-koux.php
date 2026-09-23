@@ -682,8 +682,7 @@ html, body {
         overflow-x: hidden !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
-        display: flex !important;
-        flex-direction: column !important;
+        display: block !important;
         position: relative !important;
     }
     body.kc-standalone-checkout #cb-header {
@@ -695,25 +694,21 @@ html, body {
     }
 
     .kc-main {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: flex-start !important;
-        max-width: 100% !important;
+        display: block !important;
         width: 100% !important;
+        max-width: 100% !important;
         margin: 0 !important;
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        height: auto !important;
         padding: 0 !important;
-        gap: 0 !important;
-        overflow-y: visible !important;
-        -webkit-overflow-scrolling: touch !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex: none !important;
         box-sizing: border-box !important;
     }
 
     /* Columna del formulario: fluida a pantalla completa */
     .kc-form-col {
-        padding: 12px 14px 20px 14px !important;
+        display: block !important;
+        padding: 12px 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -722,9 +717,7 @@ html, body {
         border-right: none !important;
         height: auto !important;
         min-height: 0 !important;
-        flex: 1 1 auto !important;
-        display: flex !important;
-        flex-direction: column !important;
+        flex: none !important;
     }
 
     #kcCheckoutForm {
@@ -734,8 +727,9 @@ html, body {
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
-        flex: 1 1 auto !important;
+        height: auto !important;
         min-height: 0 !important;
+        flex: none !important;
     }
 
     [data-step] {
@@ -985,20 +979,19 @@ html, body {
         display: none !important;
     }
 
-    /* Barra inferior fijada al pie de la vista (docked, natural flex item a ancho completo) */
+    /* Barra inferior fijada al pie de la vista (docked, siempre visible a ancho completo) */
     .kc-mobile-bottom-bar,
     #cb-checkout-view .kc-mobile-bottom-bar {
         display: flex !important;
         flex-direction: column !important;
         gap: 6px !important;
-        position: relative !important;
-        bottom: auto !important;
-        left: auto !important;
-        right: auto !important;
+        position: fixed !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        flex: 0 0 auto !important;
-        z-index: 100 !important;
+        z-index: 99999 !important;
         padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px !important;
         background: rgba(14, 14, 14, 0.98) !important;
         border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
@@ -1006,7 +999,7 @@ html, body {
         border-right: none !important;
         border-bottom: none !important;
         border-radius: 16px 16px 0 0 !important;
-        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.7) !important;
+        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
         backdrop-filter: blur(20px) !important;
         -webkit-backdrop-filter: blur(20px) !important;
         box-sizing: border-box !important;

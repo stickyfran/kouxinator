@@ -1679,12 +1679,11 @@ while (ob_get_level() > 0) {
     }
     @media (max-width: 900px) {
         #cb-checkout-content {
-            display: flex !important;
-            flex-direction: column !important;
-            flex: 1 1 auto !important;
-            min-height: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
             overflow-y: auto !important;
             -webkit-overflow-scrolling: touch !important;
+            display: block !important;
         }
 
         #cb-checkout-view.open #kcMobileBottomBar,
@@ -1695,19 +1694,22 @@ while (ob_get_level() > 0) {
         body.woocommerce-checkout .kc-mobile-bottom-bar {
             display: flex !important;
             flex-direction: column !important;
-            flex: 0 0 auto !important;
-            position: relative !important;
-            bottom: auto !important;
-            left: auto !important;
-            right: auto !important;
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
             width: 100% !important;
-            z-index: 100 !important;
+            max-width: 100% !important;
+            z-index: 99999 !important;
+            box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
         }
 
         #cb-checkout-view:not(.open) #kcMobileBottomBar,
         #cb-checkout-view:not(.open) .kc-mobile-bottom-bar,
         body:not(.cb-checkout-open):not(.woocommerce-checkout) > #kcMobileBottomBar,
-        body:not(.cb-checkout-open):not(.woocommerce-checkout) > .kc-mobile-bottom-bar {
+        body:not(.cb-checkout-open):not(.woocommerce-checkout) > .kc-mobile-bottom-bar,
+        body:not(.cb-checkout-open):not(.woocommerce-checkout) #kcMobileBottomBar,
+        body:not(.cb-checkout-open):not(.woocommerce-checkout) .kc-mobile-bottom-bar {
             display: none !important;
             visibility: hidden !important;
             opacity: 0 !important;
