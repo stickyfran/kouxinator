@@ -1612,9 +1612,8 @@ while (ob_get_level() > 0) {
         position: fixed;
         top: var(--cb-header-h, 52px);
         left: 0; right: 0; bottom: 0;
-        height: calc(100% - var(--cb-header-h, 52px));
-        height: calc(100dvh - var(--cb-header-h, 52px));
-        max-height: calc(100dvh - var(--cb-header-h, 52px));
+        height: auto !important;
+        max-height: none !important;
         z-index: 99990;
         background: #0a0a0a !important;
         overflow: hidden;
@@ -1663,6 +1662,11 @@ while (ob_get_level() > 0) {
     body.cb-checkout-open #cb-scroll-indicator,
     body.cb-checkout-open #cb-progress,
     body.cb-checkout-open .cb-contact-float-btn,
+    body.woocommerce-checkout .cb-contact-float-btn,
+    body.cb-checkout-open [class*="whatsapp"],
+    body.woocommerce-checkout [class*="whatsapp"],
+    body.cb-checkout-open .joinchat,
+    body.woocommerce-checkout .joinchat,
     body.cb-checkout-open #cb-home-dots,
     body.cb-checkout-open .cb-quick-contact-pills,
     body.cb-checkout-open .cb-side-cart-toggle {
@@ -1680,10 +1684,13 @@ while (ob_get_level() > 0) {
     @media (max-width: 900px) {
         #cb-checkout-content {
             width: 100% !important;
-            height: 100% !important;
+            height: auto !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
             overflow-y: auto !important;
             -webkit-overflow-scrolling: touch !important;
-            display: block !important;
+            display: flex !important;
+            flex-direction: column !important;
         }
 
         #cb-checkout-view.open #kcMobileBottomBar,
@@ -1694,14 +1701,15 @@ while (ob_get_level() > 0) {
         body.woocommerce-checkout .kc-mobile-bottom-bar {
             display: flex !important;
             flex-direction: column !important;
-            position: fixed !important;
-            bottom: 0 !important;
-            left: 0 !important;
-            right: 0 !important;
+            flex: 0 0 auto !important;
+            position: relative !important;
+            bottom: auto !important;
+            left: auto !important;
+            right: auto !important;
             width: 100% !important;
             max-width: 100% !important;
-            z-index: 99999 !important;
-            box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
+            z-index: 100 !important;
+            box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.85) !important;
         }
 
         #cb-checkout-view:not(.open) #kcMobileBottomBar,

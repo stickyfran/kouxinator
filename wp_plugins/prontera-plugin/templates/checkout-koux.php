@@ -675,40 +675,53 @@ html, body {
         display: none !important;
     }
 
-    body.kc-standalone-checkout {
-        min-height: 100vh !important;
-        min-height: 100dvh !important;
+    html, body.kc-standalone-checkout {
         height: 100% !important;
-        overflow-x: hidden !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-        display: block !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+        margin: 0 !important;
+        padding: 0 !important;
         position: relative !important;
     }
     body.kc-standalone-checkout #cb-header {
-        position: sticky !important;
-        top: 0 !important;
+        position: relative !important;
+        top: auto !important;
         z-index: 1000 !important;
         flex: 0 0 auto !important;
         width: 100% !important;
     }
 
+    body.kc-standalone-checkout .cb-contact-float-btn,
+    body.kc-standalone-checkout [class*="whatsapp"],
+    body.kc-standalone-checkout .joinchat {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
+
     .kc-main {
-        display: block !important;
+        display: flex !important;
+        flex-direction: column !important;
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
         height: auto !important;
         min-height: 0 !important;
-        flex: none !important;
+        flex: 1 1 auto !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
         box-sizing: border-box !important;
     }
 
-    /* Columna del formulario: fluida a pantalla completa */
+    /* Columna del formulario: fluida a pantalla completa y proporcional */
     .kc-form-col {
         display: block !important;
-        padding: 12px 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px !important;
+        padding: clamp(6px, 1vh, 10px) clamp(10px, 2.5vw, 14px) clamp(8px, 1.2vh, 12px) clamp(10px, 2.5vw, 14px) !important;
         order: 1 !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -723,7 +736,7 @@ html, body {
     #kcCheckoutForm {
         display: flex !important;
         flex-direction: column !important;
-        gap: 12px !important;
+        gap: clamp(6px, 0.9vh, 9px) !important;
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
@@ -749,7 +762,7 @@ html, body {
     #kcStep2 {
         display: flex !important;
         flex-direction: column !important;
-        gap: 12px !important;
+        gap: clamp(6px, 0.9vh, 9px) !important;
         flex: 0 0 auto !important;
         min-height: 0 !important;
         margin-bottom: 0 !important;
@@ -763,16 +776,16 @@ html, body {
         width: 100% !important;
     }
 
-    /* Tarjetas de lujo a pantalla completa con márgenes limpios */
+    /* Tarjetas de lujo a pantalla completa compactas y proporcionadas */
     .kc-card-group {
-        padding: 14px 12px 12px 12px !important;
+        padding: clamp(8px, 1.2vh, 12px) clamp(8px, 2vw, 12px) clamp(6px, 1vh, 10px) clamp(8px, 2vw, 12px) !important;
         margin-bottom: 0 !important;
-        border-radius: 12px !important;
+        border-radius: 10px !important;
         border: 1px solid rgba(255, 255, 255, 0.12) !important;
         background: <?php echo $theme === 'dark' ? 'rgba(20, 20, 20, 0.92)' : 'rgba(255,255,255,0.96)'; ?> !important;
         backdrop-filter: blur(14px) !important;
         -webkit-backdrop-filter: blur(14px) !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4) !important;
+        box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35) !important;
         position: relative !important;
         box-sizing: border-box !important;
         width: 100% !important;
@@ -781,30 +794,30 @@ html, body {
     /* Títulos de sección con insignia refinada y legible */
     .kc-section-title {
         position: absolute !important;
-        top: -9px !important;
-        left: 12px !important;
-        font-size: 10.5px !important;
+        top: -8px !important;
+        left: 10px !important;
+        font-size: clamp(9px, 2.4vw, 10px) !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
-        letter-spacing: 0.05em !important;
-        padding: 2px 9px !important;
-        border-radius: 6px !important;
+        letter-spacing: 0.04em !important;
+        padding: 1.5px 7px !important;
+        border-radius: 5px !important;
         margin-bottom: 0 !important;
-        line-height: 1.25 !important;
+        line-height: 1.2 !important;
         background: #111111 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         z-index: 5 !important;
         display: inline-flex !important;
         align-items: center !important;
-        gap: 5px !important;
+        gap: 4px !important;
     }
 
     /* Grid de campos: 2 columnas con espacio touch cómodo */
     .kc-field-grid {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
-        gap: 8px 10px !important;
+        gap: clamp(5px, 0.8vh, 7px) clamp(6px, 1.8vw, 9px) !important;
         flex: 0 0 auto !important;
         width: 100% !important;
     }
@@ -822,44 +835,44 @@ html, body {
     .kc-field input,
     .kc-field select {
         width: 100% !important;
-        height: 42px !important;
-        min-height: 42px !important;
-        max-height: 42px !important;
-        padding: 0 12px !important;
-        font-size: 13.5px !important;
+        height: clamp(34px, 4.2vh, 38px) !important;
+        min-height: clamp(34px, 4.2vh, 38px) !important;
+        max-height: clamp(34px, 4.2vh, 38px) !important;
+        padding: 0 clamp(8px, 2vw, 10px) !important;
+        font-size: clamp(12px, 3.1vw, 13px) !important;
         font-family: inherit !important;
-        border-radius: 9px !important;
+        border-radius: 8px !important;
         border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
         background: <?php echo $theme === 'dark' ? 'rgba(14, 14, 14, 0.95)' : 'rgba(245,245,245,0.95)'; ?> !important;
         color: var(--kc-text) !important;
         box-sizing: border-box !important;
-        line-height: 42px !important;
+        line-height: clamp(34px, 4.2vh, 38px) !important;
         transition: border-color 0.2s, box-shadow 0.2s, background 0.2s !important;
         outline: none !important;
     }
 
     .kc-field input::placeholder {
         color: rgba(255, 255, 255, 0.3) !important;
-        font-size: 12.5px !important;
+        font-size: clamp(11px, 2.8vw, 12px) !important;
     }
 
     .kc-field input:focus,
     .kc-field select:focus {
         border-color: var(--kc-accent, #00d4aa) !important;
-        box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.22) !important;
+        box-shadow: 0 0 0 2.5px rgba(0, 212, 170, 0.22) !important;
         background: #080808 !important;
     }
 
     .kc-field label {
         position: absolute !important;
-        top: -7px !important;
-        left: 10px !important;
-        font-size: 10px !important;
+        top: -6px !important;
+        left: 8px !important;
+        font-size: clamp(8.5px, 2.2vw, 9.5px) !important;
         font-weight: 700 !important;
         color: rgba(255, 255, 255, 0.65) !important;
         pointer-events: none !important;
         background: #141414 !important;
-        padding: 0 5px !important;
+        padding: 0 4px !important;
         line-height: 1 !important;
         border-radius: 3px !important;
         z-index: 2 !important;
@@ -893,7 +906,7 @@ html, body {
     .kc-payment-methods {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
-        gap: 8px !important;
+        gap: clamp(5px, 1.5vw, 8px) !important;
         margin-bottom: 0 !important;
         flex: 0 0 auto !important;
         align-items: stretch !important;
@@ -901,11 +914,11 @@ html, body {
     }
 
     .kc-radio-card {
-        padding: 8px 10px !important;
-        min-height: 50px !important;
+        padding: clamp(4px, 0.6vh, 6px) clamp(6px, 1.8vw, 8px) !important;
+        min-height: clamp(38px, 4.6vh, 44px) !important;
         max-height: none !important;
         height: auto !important;
-        border-radius: 10px !important;
+        border-radius: 9px !important;
         border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
         background: rgba(16, 16, 16, 0.85) !important;
         box-sizing: border-box !important;
@@ -918,18 +931,18 @@ html, body {
     .kc-radio-card.is-selected {
         border-color: var(--kc-accent, #00d4aa) !important;
         background: rgba(0, 212, 170, 0.08) !important;
-        box-shadow: 0 2px 12px rgba(0, 212, 170, 0.18) !important;
+        box-shadow: 0 2px 10px rgba(0, 212, 170, 0.16) !important;
     }
 
     .kc-radio-inner {
         display: flex !important;
         align-items: center !important;
-        gap: 8px !important;
+        gap: clamp(5px, 1.5vw, 7px) !important;
         width: 100% !important;
     }
     .kc-radio-dot {
-        width: 15px !important;
-        height: 15px !important;
+        width: 13px !important;
+        height: 13px !important;
         border-radius: 50% !important;
         border: 2px solid rgba(255, 255, 255, 0.35) !important;
         flex-shrink: 0 !important;
@@ -944,33 +957,33 @@ html, body {
         min-width: 0 !important;
     }
     .kc-radio-title {
-        font-size: 12px !important;
+        font-size: clamp(10.5px, 2.7vw, 11.5px) !important;
         font-weight: 700 !important;
-        line-height: 1.25 !important;
+        line-height: 1.2 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 6px !important;
+        gap: 4px !important;
         color: #ffffff !important;
     }
     .kc-radio-title svg {
         display: inline-block !important;
-        width: 13px !important;
-        height: 13px !important;
+        width: 12px !important;
+        height: 12px !important;
         vertical-align: middle !important;
-        margin-right: 4px !important;
+        margin-right: 3px !important;
     }
     .kc-radio-price {
-        font-size: 12px !important;
+        font-size: clamp(10.5px, 2.7vw, 11.5px) !important;
         font-weight: 800 !important;
         color: var(--kc-accent, #00d4aa) !important;
         flex-shrink: 0 !important;
     }
     .kc-radio-desc {
-        font-size: 10px !important;
-        line-height: 1.25 !important;
+        font-size: clamp(8.5px, 2.2vw, 9.5px) !important;
+        line-height: 1.2 !important;
         color: rgba(255, 255, 255, 0.55) !important;
-        margin-top: 2px !important;
+        margin-top: 1px !important;
         white-space: normal !important;
         overflow: visible !important;
         text-overflow: clip !important;
@@ -979,27 +992,28 @@ html, body {
         display: none !important;
     }
 
-    /* Barra inferior fijada al pie de la vista (docked, siempre visible a ancho completo) */
+    /* Barra inferior fijada al pie de la vista (docked, natural flex item a ancho completo) */
     .kc-mobile-bottom-bar,
     #cb-checkout-view .kc-mobile-bottom-bar {
         display: flex !important;
         flex-direction: column !important;
-        gap: 6px !important;
-        position: fixed !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
+        gap: 4px !important;
+        flex: 0 0 auto !important;
+        position: relative !important;
+        bottom: auto !important;
+        left: auto !important;
+        right: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        z-index: 99999 !important;
-        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px !important;
+        z-index: 100 !important;
+        padding: clamp(5px, 0.8vh, 8px) clamp(10px, 2.5vw, 14px) calc(clamp(5px, 0.8vh, 8px) + env(safe-area-inset-bottom, 0px)) clamp(10px, 2.5vw, 14px) !important;
         background: rgba(14, 14, 14, 0.98) !important;
         border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-left: none !important;
         border-right: none !important;
         border-bottom: none !important;
-        border-radius: 16px 16px 0 0 !important;
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.85) !important;
+        border-radius: 14px 14px 0 0 !important;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.85) !important;
         backdrop-filter: blur(20px) !important;
         -webkit-backdrop-filter: blur(20px) !important;
         box-sizing: border-box !important;
@@ -1022,18 +1036,18 @@ html, body {
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        height: 20px !important;
+        height: clamp(16px, 2.2vh, 18px) !important;
     }
     .kc-mobile-items-line {
         display: flex !important;
         align-items: center !important;
-        gap: 6px !important;
+        gap: 5px !important;
         width: 100% !important;
     }
     .kc-mobile-thumbs-list {
         display: flex !important;
         align-items: center !important;
-        gap: 4px !important;
+        gap: 3px !important;
     }
     .kc-mobile-thumb-wrap {
         position: relative !important;
@@ -1042,8 +1056,8 @@ html, body {
         justify-content: center !important;
     }
     .kc-mobile-thumb-img {
-        width: 20px !important;
-        height: 20px !important;
+        width: 18px !important;
+        height: 18px !important;
         border-radius: 50% !important;
         object-fit: cover !important;
         border: 1.5px solid var(--kc-accent, #00d4aa) !important;
@@ -1051,43 +1065,43 @@ html, body {
     }
     .kc-mobile-thumb-qty {
         position: absolute !important;
-        top: -3px !important;
-        right: -3px !important;
+        top: -2px !important;
+        right: -2px !important;
         background: var(--kc-accent, #00d4aa) !important;
         color: #051a0e !important;
-        font-size: 8px !important;
+        font-size: 7.5px !important;
         font-weight: 800 !important;
         border-radius: 50% !important;
-        width: 12px !important;
-        height: 12px !important;
+        width: 11px !important;
+        height: 11px !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         line-height: 1 !important;
     }
     .kc-mobile-items-label {
-        font-size: 10.5px !important;
+        font-size: clamp(9.5px, 2.5vw, 10px) !important;
         font-weight: 700 !important;
         color: #ffffff !important;
         white-space: nowrap !important;
     }
     .kc-mobile-items-names {
-        font-size: 9.5px !important;
+        font-size: clamp(8.5px, 2.2vw, 9px) !important;
         color: rgba(255, 255, 255, 0.5) !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
         flex: 1 !important;
         min-width: 0 !important;
-        margin-left: 4px !important;
+        margin-left: 3px !important;
     }
     .kc-mobile-bar-main {
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 12px !important;
+        gap: 8px !important;
         height: auto !important;
-        min-height: 44px !important;
+        min-height: clamp(36px, 4.5vh, 40px) !important;
     }
     .kc-mobile-price-box {
         display: flex !important;
@@ -1096,7 +1110,7 @@ html, body {
         min-width: 0 !important;
     }
     .kc-mobile-method-tag {
-        font-size: 9px !important;
+        font-size: clamp(8px, 2vw, 8.5px) !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
         letter-spacing: 0.04em !important;
@@ -1104,35 +1118,35 @@ html, body {
         line-height: 1 !important;
     }
     .kc-mobile-total-val {
-        font-size: 17px !important;
+        font-size: clamp(14px, 3.6vw, 16px) !important;
         font-weight: 800 !important;
         color: #ffffff !important;
         line-height: 1.15 !important;
         letter-spacing: -0.02em !important;
     }
     .kc-mobile-subtext {
-        font-size: 9.5px !important;
+        font-size: clamp(8.5px, 2.2vw, 9px) !important;
         color: rgba(255, 255, 255, 0.55) !important;
-        line-height: 1.2 !important;
+        line-height: 1.15 !important;
         white-space: nowrap !important;
     }
     .kc-mobile-submit-btn {
         background: var(--kc-accent, #00d4aa) !important;
         color: #061a10 !important;
-        font-size: 13.5px !important;
+        font-size: clamp(12px, 3vw, 13px) !important;
         font-weight: 800 !important;
         letter-spacing: -0.01em !important;
         border: none !important;
-        border-radius: 10px !important;
-        padding: 10px 20px !important;
-        height: 44px !important;
-        min-height: 44px !important;
+        border-radius: 9px !important;
+        padding: 0 clamp(12px, 3vw, 18px) !important;
+        height: clamp(36px, 4.5vh, 40px) !important;
+        min-height: clamp(36px, 4.5vh, 40px) !important;
         cursor: pointer !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        gap: 6px !important;
-        box-shadow: 0 4px 16px rgba(0, 212, 170, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+        gap: 5px !important;
+        box-shadow: 0 3px 14px rgba(0, 212, 170, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
         transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease !important;
         -webkit-appearance: none !important;
         appearance: none !important;
