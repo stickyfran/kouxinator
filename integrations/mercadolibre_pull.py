@@ -9,12 +9,15 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass
 from typing import Any, Optional
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 
 class MLPullError(RuntimeError):
@@ -439,6 +442,91 @@ def pull_shipment_label(cfg: MLPullConfig, shipment_id: str) -> dict:
         return resp.json()
     except Exception:
         raise MLPullError(f"WP plugin devolvió JSON inválido al obtener la etiqueta del envío {shipment_id}.")
+
+
+def parse_ml_label_error(err: Exception | str) -> str:
+    """Extrae un mensaje legible y amigable a partir de un error devuelto por ML/WP."""
+    err_str = str(err)
+    if "status is delivered" in err_str:
+        return "El envío ya figura como entregado en Mercado Libre y su etiqueta no está disponible para impresión."
+    if "NOT_PRINTABLE" in err_str:
+        return "Mercado Libre indica que este envío no se encuentra en estado disponible para imprimir etiquetas."
+    try:
+        import re
+        m = re.search(r'\{.*\}', err_str)
+        if m:
+            d = json.loads(m.group(0))
+            if "message" in d and isinstance(d["message"], str) and "{" in d["message"]:
+                in_m = re.search(r'\{.*\}', d["message"])
+                if in_m:
+                    in_d = json.loads(in_m.group(0))
+                    failed = in_d.get("failed_shipments", [])
+                    if failed and "message" in failed[0]:
+                        return f"Mercado Libre: {failed[0]['message']}"
+            elif "message" in d and isinstance(d["message"], str):
+                return f"Mercado Libre: {d['message']}"
+    except Exception:
+        pass
+    return err_str
+
+
+def fetch_and_process_shipment_label(cfg: MLPullConfig, shipment_id: str | int) -> tuple[bytes, str, str]:
+    """Descarga la etiqueta de Mercado Libre consumiendo el plugin WP,
+    y recorta el PDF para adaptarlo a impresoras térmicas (100x150mm) si es A4.
+
+    Returns:
+        (pdf_bytes, filename, content_type)
+    """
+    import base64
+    import io
+
+    try:
+        from pypdf import PdfReader, PdfWriter
+        has_pypdf = True
+    except ImportError:
+        has_pypdf = False
+
+    label_res = pull_shipment_label(cfg, str(shipment_id))
+    if not label_res.get("ok"):
+        raise MLPullError("Error al descargar etiqueta: " + str(label_res.get("error", "")))
+
+    b64 = label_res.get("base64_data")
+    if not b64:
+        raise MLPullError("La etiqueta vino vacía desde WP.")
+
+    pdf_bytes = base64.b64decode(b64)
+    content_type = label_res.get("content_type", "application/pdf")
+
+    # Si es PDF, recortar para formato térmico (100x150mm)
+    if has_pypdf and content_type == "application/pdf":
+        try:
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            writer = PdfWriter()
+
+            for page in reader.pages:
+                box = page.mediabox
+                width = float(box.upper_right[0]) - float(box.lower_left[0])
+                height = float(box.upper_right[1]) - float(box.lower_left[1])
+
+                # Si es A4 (> 350x500)
+                if width > 350 and height > 500:
+                    target_w = 283.46  # 100 mm
+                    target_h = 425.20  # 150 mm
+
+                    page.cropbox.lower_left = (0, height - target_h)
+                    page.cropbox.upper_right = (target_w, height)
+                    page.rotate(90)
+
+                writer.add_page(page)
+
+            out = io.BytesIO()
+            writer.write(out)
+            pdf_bytes = out.getvalue()
+        except Exception as e:
+            logger.warning(f"Error al recortar PDF de etiqueta ML {shipment_id}: {e}")
+
+    filename = label_res.get("filename", f"etiqueta_ml_{shipment_id}.pdf")
+    return pdf_bytes, filename, content_type
 
 
 # ─────────────────────────────────────────────────────────────

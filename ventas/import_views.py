@@ -20,7 +20,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db.models import F
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.utils import timezone
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 from integrations.mercadolibre_pull import (
     MLPullConfig,
     MLPullError,
+    fetch_and_process_shipment_label,
+    parse_ml_label_error,
     pull_order_detail as ml_pull_order_detail,
     pull_orders as ml_pull_orders,
     trigger_sync,
@@ -442,6 +444,20 @@ def mercadolibre_orders_list(request):
         else:
             badge_counts['pending'] += 1
 
+        # Datos de envío Mercado Envíos
+        shipping = r.get('shipping') or (raw_json.get('shipping') if isinstance(raw_json, dict) else None) or {}
+        shipment_id = None
+        shipping_status = None
+        shipping_substatus = None
+        if isinstance(shipping, dict):
+            shipment_id = shipping.get('id')
+            shipping_status = shipping.get('status')
+            shipping_substatus = shipping.get('substatus')
+        elif isinstance(shipping, (int, str)) and shipping:
+            shipment_id = str(shipping)
+
+        has_shipping = bool(shipment_id)
+
         rows.append({
             'id': oid,
             'status': status_ml,
@@ -454,6 +470,10 @@ def mercadolibre_orders_list(request):
             'items_count': len(items),
             'already_imported': already,
             'pedido_id': vinculos.get(oid),
+            'shipment_id': shipment_id,
+            'shipping_status': shipping_status,
+            'shipping_substatus': shipping_substatus,
+            'has_shipping': has_shipping,
             'open_claims_count': len(open_claims),
             'total_claims_count': len(order_claims),
         })
@@ -515,6 +535,46 @@ def mercadolibre_order_prefill(request, order_id):
         request, 'Datos de la orden Mercado Libre cargados en Venta rápida. Agregá los items manualmente.'
     )
     return redirect('ventas:venta_rapida')
+
+
+@login_required
+@permiso_required('ventas.crear', 'envios.gestionar')
+def mercadolibre_order_label(request, ml_order_id):
+    """Descarga e imprime directamente la etiqueta de envío de Mercado Libre para una orden ML."""
+    shipment_id = request.GET.get('shipment_id', '').strip()
+
+    try:
+        cfg = MLPullConfig.from_db()
+
+        if not shipment_id:
+            order_detail = ml_pull_order_detail(cfg, str(ml_order_id))
+            if not order_detail.get('ok'):
+                messages.error(request, "No se pudo obtener el detalle de la orden en Mercado Libre.")
+                return redirect(request.META.get('HTTP_REFERER') or 'ventas:mercadolibre_orders')
+
+            shipping = order_detail.get('order', {}).get('shipping', {})
+            shipment_id = shipping.get('id') if isinstance(shipping, dict) else None
+
+            if not shipment_id:
+                messages.error(
+                    request,
+                    f"La orden ML #{ml_order_id} no posee un envío (shipment) registrado en Mercado Libre.",
+                )
+                return redirect(request.META.get('HTTP_REFERER') or 'ventas:mercadolibre_orders')
+
+        pdf_bytes, filename, content_type = fetch_and_process_shipment_label(cfg, shipment_id)
+
+        response = HttpResponse(pdf_bytes, content_type=content_type)
+        response['Content-Disposition'] = f'inline; filename="{filename}"'
+        return response
+
+    except MLPullError as e:
+        messages.error(request, parse_ml_label_error(e))
+        return redirect(request.META.get('HTTP_REFERER') or 'ventas:mercadolibre_orders')
+    except Exception as e:
+        logger.exception(f"Error al descargar etiqueta ML para orden {ml_order_id}")
+        messages.error(request, "Ocurrió un error inesperado al descargar la etiqueta de Mercado Libre.")
+        return redirect(request.META.get('HTTP_REFERER') or 'ventas:mercadolibre_orders')
 
 
 @login_required

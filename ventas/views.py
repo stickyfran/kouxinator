@@ -29,6 +29,13 @@ from .forms import CanalVentaForm, EstadoPedidoForm, PedidoForm, ClienteForm, Me
 from produccion.models import UnidadFisica, Modelo, DepositoMovimiento, Taller, q_stock_disponible_local
 from auditoria.utils import audit_crear, audit_editar, audit_eliminar, snapshot
 from koux_flexible.roles import permiso_required, tiene_permiso
+from koux_flexible.theme_tokens import (
+    BADGE_CREATED, BADGE_EDITED, BADGE_DELETED,
+    BADGE_ITEM_ADDED, BADGE_ITEM_DELETED, BADGE_ITEM_RESTORED, BADGE_ITEM_MODIFIED,
+    BADGE_PAYMENT, BADGE_PAYMENT_DELETED, BADGE_SHIPPING,
+    FASE_DEFAULTS, SUBFASE_CORTE_COLOR, SUBFASE_CONFECCION_COLOR,
+    SUBFASE_LISTO_COLOR, SUBFASE_PROCESANDO_FALLBACK, ESTADO_DEFAULTS
+)
 
 
 logger = logging.getLogger('ventas.views')
@@ -250,6 +257,7 @@ def _prepare_pedido_detalle_updates_from_post(request, pedido):
 def _flush_pedido_detalle_updates(request, pedido, updates):
     """Persiste líneas preparadas y recalcula total."""
     if not updates:
+        pedido._history_user = request.user
         pedido.calcular_total()
         return
     ids = [u['detalle_id'] for u in updates]
@@ -267,11 +275,13 @@ def _flush_pedido_detalle_updates(request, pedido, updates):
         detalle.costo_insumos_manual = u['costo_insumos']
         detalle.costo_corte_manual = u['costo_corte']
         detalle.costo_confeccion_manual = u['costo_confeccion']
+        detalle._history_user = request.user
         detalle.save(update_fields=[
             'precio_final_cobrado', 'metodo_pago_id', 'moneda_pago',
             'costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual',
         ])
         audit_editar(request, detalle, antes)
+    pedido._history_user = request.user
     pedido.calcular_total()
 
 
@@ -298,7 +308,7 @@ def dashboard(request):
         if pedidos_listos_ids:
             estado_listo, _ = EstadoPedido.objects.get_or_create(
                 nombre='Listo para Entregar',
-                defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+                defaults=ESTADO_DEFAULTS['Listo para Entregar'],
             )
             Pedido.objects.filter(pk__in=pedidos_listos_ids).update(estado_logistico=estado_listo)
         cache.set('_dashboard_autocorrect', True, 30)
@@ -585,7 +595,7 @@ def dashboard(request):
     # Procesando color (cached 5 min)
     procesando_color = cache.get('procesando_color')
     if procesando_color is None:
-        procesando_color = '#f97316'
+        procesando_color = SUBFASE_PROCESANDO_FALLBACK
         en_cambio = EstadoPedido.objects.filter(nombre='En Cambio').values_list('color', flat=True).first()
         if en_cambio:
             procesando_color = en_cambio
@@ -895,14 +905,7 @@ def estado_delete(request, pk):
 
 
 # ─── Helper: Compute unified "Progreso" column data ───────────
-PROGRESO_FASES = {
-    'PRODUCCION': {'label': 'Producción', 'color': '#f59e0b', 'icono': 'fa-industry'},
-    'ENVIO':      {'label': 'Envío',      'color': '#3b82f6', 'icono': 'fa-truck'},
-    'CAMBIO':     {'label': 'Cambio',     'color': '#f97316', 'icono': 'fa-exchange-alt'},
-    'DEVOLUCION': {'label': 'Devolución', 'color': '#8b5cf6', 'icono': 'fa-undo'},
-    'FINALIZADO': {'label': 'Finalizado', 'color': '#374151', 'icono': 'fa-flag-checkered'},
-    'CANCELADO':  {'label': 'Cancelado',  'color': '#ef4444', 'icono': 'fa-ban'},
-}
+PROGRESO_FASES = FASE_DEFAULTS
 
 PROD_LABELS_CORTOS = {
     'PENDIENTE': 'Corte pendiente a asignar',
@@ -1034,15 +1037,15 @@ def compute_progreso(pedido):
             all_confeccion = all(est == 'CONFECCION' for est in estados_activos)
             if all_corte:
                 fase_icono = 'fa-scissors'
-                fase_color = '#d97706'
+                fase_color = SUBFASE_CORTE_COLOR
                 fase_label = 'Corte'
             elif all_confeccion:
                 fase_icono = 'fa-tshirt'
-                fase_color = '#2563eb'
+                fase_color = SUBFASE_CONFECCION_COLOR
                 fase_label = 'Confección'
 
     if log_nombre == 'Listo para Entregar':
-        fase_color = '#10b981'
+        fase_color = SUBFASE_LISTO_COLOR
         fase_label = 'Listo para Entregar'
     return {
         'fase': fase,
@@ -1167,7 +1170,7 @@ def pedido_create(request):
         if not pedido.estado_logistico_id:
             estado_ini, _ = EstadoPedido.objects.get_or_create(
                 nombre='Finalizado',
-                defaults={'color': '#374151', 'icono': 'fa-flag-checkered'},
+                defaults=ESTADO_DEFAULTS['Finalizado'],
             )
             pedido.estado_logistico = estado_ini
         pedido.save()
@@ -1226,6 +1229,348 @@ def _obtener_historiales_produccion(unidades_ids):
     return resultado
 
 
+def _format_money(val):
+    if val is None or val == '':
+        return '—'
+    try:
+        d = Decimal(str(val))
+        if d == d.to_integral():
+            s = f"{int(d):,}".replace(',', '.')
+        else:
+            s = f"{d:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
+        return f"${s}"
+    except Exception:
+        return str(val)
+
+
+def _compilar_historial_unificado_pedido(pedido):
+    """Compila un historial cronológico unificado con:
+    1. Modificaciones de cabecera del pedido (Pedido.history)
+    2. Modificaciones de ítems (DetallePedido.history: agregados, editados, eliminados, restaurados)
+    3. Pagos del pedido (PagoPedido.history + fallback a RegistroAuditoria)
+    4. Movimientos de envío (MovimientoEnvio)
+    """
+    events = []
+
+    PEDIDO_FIELD_LABELS = {
+        'canal': 'Canal',
+        'canal_id': 'Canal',
+        'estado_logistico': 'Estado',
+        'estado_logistico_id': 'Estado',
+        'cliente': 'Mayorista',
+        'cliente_id': 'Mayorista',
+        'nombre_comprador': 'Cliente / Minorista',
+        'dni_cuit_cuil': 'DNI / CUIT / CUIL',
+        'metodo_pago': 'Método de pago',
+        'metodo_pago_id': 'Método de pago',
+        'moneda_pago': 'Moneda',
+        'monto_sena': 'Seña',
+        'moneda_sena': 'Moneda de seña',
+        'monto_total': 'Monto total',
+        'telefono_envio': 'Teléfono',
+        'email_envio': 'Email',
+        'direccion_envio': 'Dirección',
+        'localidad_envio': 'Localidad',
+        'requiere_envio': 'Requiere envío',
+        'notas': 'Notas',
+        'estado_envio': 'Estado de envío',
+    }
+    _canal_qs = getattr(CanalVenta, 'all_objects', CanalVenta.objects).all()
+    _cliente_qs = getattr(Cliente, 'all_objects', Cliente.objects).all()
+    _mp_qs = getattr(MetodoPago, 'all_objects', MetodoPago.objects).all()
+    _est_qs = getattr(EstadoPedido, 'all_objects', EstadoPedido.objects).all()
+    _FK_LOOKUPS = {
+        'canal': {c.pk: str(c) for c in _canal_qs},
+        'canal_id': {c.pk: str(c) for c in _canal_qs},
+        'cliente': {c.pk: str(c) for c in _cliente_qs},
+        'cliente_id': {c.pk: str(c) for c in _cliente_qs},
+        'metodo_pago': {m.pk: str(m) for m in _mp_qs},
+        'metodo_pago_id': {m.pk: str(m) for m in _mp_qs},
+        'estado_logistico': {e.pk: str(e) for e in _est_qs},
+        'estado_logistico_id': {e.pk: str(e) for e in _est_qs},
+    }
+
+    def _humanize_value(field, value):
+        if value is None or value == '':
+            return '—'
+        if field in _FK_LOOKUPS:
+            return _FK_LOOKUPS[field].get(value, f'#{value}')
+        if field in {'monto_total', 'monto_sena'}:
+            return _format_money(value)
+        if field == 'estado_envio':
+            return ESTADO_ENVIO_DICT.get(value, str(value))
+        if isinstance(value, bool):
+            return 'Sí' if value else 'No'
+        return str(value)
+
+    # 1. Historial de datos de cabecera de Pedido
+    try:
+        pedido_records = list(pedido.history.all().order_by('history_date')[:100])
+        for i, record in enumerate(pedido_records):
+            prev = pedido_records[i - 1] if i > 0 else None
+            if record.history_type == '+':
+                events.append({
+                    'history_date': record.history_date,
+                    'history_user': record.history_user,
+                    'badge': 'Creado',
+                    'badge_class': BADGE_CREATED,
+                    'icon': 'fa-plus',
+                    'description': f'Pedido #{pedido.pk} creado.',
+                    'changes': [],
+                })
+            elif record.history_type == '~' and prev is not None:
+                changes = []
+                try:
+                    delta = record.diff_against(prev)
+                    for ch in delta.changes:
+                        fld = ch.field
+                        if fld in {'fecha_creacion', 'last_modified', 'is_deleted', 'deleted_at', 'deleted_by'}:
+                            continue
+                        changes.append({
+                            'field': fld,
+                            'label': PEDIDO_FIELD_LABELS.get(fld, fld.replace('_id', '').replace('_', ' ').capitalize()),
+                            'old_display': _humanize_value(fld, ch.old),
+                            'new_display': _humanize_value(fld, ch.new),
+                        })
+                except Exception:
+                    changes = []
+                if changes:
+                    events.append({
+                        'history_date': record.history_date,
+                        'history_user': record.history_user,
+                        'badge': 'Editado',
+                        'badge_class': BADGE_EDITED,
+                        'icon': 'fa-pen',
+                        'description': '',
+                        'changes': changes,
+                    })
+            elif record.history_type == '-':
+                events.append({
+                    'history_date': record.history_date,
+                    'history_user': record.history_user,
+                    'badge': 'Eliminado',
+                    'badge_class': BADGE_DELETED,
+                    'icon': 'fa-trash',
+                    'description': f'Pedido #{pedido.pk} eliminado.',
+                    'changes': [],
+                })
+    except Exception:
+        pass
+
+    # 2. Historial de ítems (DetallePedido)
+    try:
+        det_recs = list(DetallePedido.history.filter(pedido_id=pedido.pk).order_by('history_date')[:150])
+        u_ids = [d.unidad_fisica_id for d in det_recs if d.unidad_fisica_id]
+        from produccion.models import UnidadFisica
+        unidades = {u.pk: u for u in UnidadFisica.objects.filter(pk__in=u_ids).select_related('modelo')}
+        metodos = {m.pk: m.nombre for m in _mp_qs}
+
+        def _get_item_desc(rec):
+            if rec.unidad_fisica_id and rec.unidad_fisica_id in unidades:
+                u = unidades[rec.unidad_fisica_id]
+                if u.modelo:
+                    m = u.modelo
+                    return f"#{u.pk} {m.nombre} ({m.talle} · {m.color})"
+                return f"#{u.pk} {rec.descripcion or 'Personalizada'}"
+            return rec.descripcion or f"Ítem #{rec.id}"
+
+        for i, rec in enumerate(det_recs):
+            prev = None
+            for j in range(i - 1, -1, -1):
+                if det_recs[j].id == rec.id:
+                    prev = det_recs[j]
+                    break
+            item_desc = _get_item_desc(rec)
+            price_str = _format_money(rec.precio_final_cobrado)
+            mp_name = metodos.get(rec.metodo_pago_id, '') or 'Sin método'
+            mon_name = rec.moneda_pago or 'ARS'
+
+            if rec.history_type == '+':
+                events.append({
+                    'history_date': rec.history_date,
+                    'history_user': rec.history_user,
+                    'badge': 'Ítem agregado',
+                    'badge_class': BADGE_ITEM_ADDED,
+                    'icon': 'fa-box',
+                    'description': f"Agregado: {item_desc} — {price_str} ({mp_name} · {mon_name})",
+                    'changes': [],
+                })
+            elif rec.history_type == '~' and prev is not None:
+                try:
+                    delta = rec.diff_against(prev)
+                    diffs = {c.field: (c.old, c.new) for c in delta.changes}
+                except Exception:
+                    diffs = {}
+                if 'is_deleted' in diffs and diffs['is_deleted'][1] is True:
+                    events.append({
+                        'history_date': rec.history_date,
+                        'history_user': rec.history_user or getattr(rec, 'deleted_by', None),
+                        'badge': 'Ítem eliminado',
+                        'badge_class': BADGE_ITEM_DELETED,
+                        'icon': 'fa-trash',
+                        'description': f"Eliminado: {item_desc} — {price_str}",
+                        'changes': [],
+                    })
+                elif 'is_deleted' in diffs and diffs['is_deleted'][0] is True and diffs['is_deleted'][1] is False:
+                    events.append({
+                        'history_date': rec.history_date,
+                        'history_user': rec.history_user,
+                        'badge': 'Ítem restaurado',
+                        'badge_class': BADGE_ITEM_RESTORED,
+                        'icon': 'fa-undo',
+                        'description': f"Restaurado: {item_desc} — {price_str}",
+                        'changes': [],
+                    })
+                else:
+                    item_changes = []
+                    for fld, (o, n) in diffs.items():
+                        if fld in {'deleted_at', 'deleted_by', 'is_deleted'}:
+                            continue
+                        if fld == 'precio_final_cobrado':
+                            item_changes.append({
+                                'field': fld,
+                                'label': 'Precio cobrado',
+                                'old_display': _format_money(o),
+                                'new_display': _format_money(n),
+                            })
+                        elif fld in {'metodo_pago_id', 'metodo_pago'}:
+                            item_changes.append({
+                                'field': fld,
+                                'label': 'Método de pago',
+                                'old_display': metodos.get(o, '—'),
+                                'new_display': metodos.get(n, '—'),
+                            })
+                        elif fld == 'moneda_pago':
+                            item_changes.append({
+                                'field': fld,
+                                'label': 'Moneda',
+                                'old_display': str(o or '—'),
+                                'new_display': str(n or '—'),
+                            })
+                        elif fld in {'costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual'}:
+                            lbl = fld.replace('_manual', '').replace('_', ' ').capitalize()
+                            item_changes.append({
+                                'field': fld,
+                                'label': lbl,
+                                'old_display': _format_money(o),
+                                'new_display': _format_money(n),
+                            })
+                        elif fld == 'unidad_fisica_id':
+                            item_changes.append({
+                                'field': fld,
+                                'label': 'Unidad física',
+                                'old_display': f'#{o}' if o else '—',
+                                'new_display': f'#{n}' if n else '—',
+                            })
+                    if item_changes:
+                        events.append({
+                            'history_date': rec.history_date,
+                            'history_user': rec.history_user,
+                            'badge': 'Ítem modificado',
+                            'badge_class': BADGE_ITEM_MODIFIED,
+                            'icon': 'fa-pen',
+                            'description': f"Modificado: {item_desc}",
+                            'changes': item_changes,
+                        })
+            elif rec.history_type == '-':
+                events.append({
+                    'history_date': rec.history_date,
+                    'history_user': rec.history_user,
+                    'badge': 'Ítem eliminado',
+                    'badge_class': BADGE_ITEM_DELETED,
+                    'icon': 'fa-trash',
+                    'description': f"Eliminado: {item_desc} — {price_str}",
+                    'changes': [],
+                })
+    except Exception:
+        pass
+
+    # 3. Pagos (PagoPedido.history + fallback a RegistroAuditoria)
+    recorded_pago_timestamps = set()
+    try:
+        metodos = {m.pk: m.nombre for m in _mp_qs}
+        for p_hist in PagoPedido.history.filter(pedido_id=pedido.pk).order_by('history_date')[:60]:
+            p_monto = _format_money(p_hist.monto)
+            p_mon = p_hist.moneda or 'ARS'
+            p_met = metodos.get(p_hist.metodo_pago_id, '') or 'Sin método'
+            recorded_pago_timestamps.add(p_hist.history_date.strftime('%Y%m%d%H%M%S'))
+            if p_hist.history_type == '+':
+                events.append({
+                    'history_date': p_hist.history_date,
+                    'history_user': p_hist.history_user,
+                    'badge': 'Pago registrado',
+                    'badge_class': BADGE_PAYMENT,
+                    'icon': 'fa-money-bill-wave',
+                    'description': f"{p_monto} ({p_mon}) — {p_met}{f' · {p_hist.notas}' if p_hist.notas else ''}",
+                    'changes': [],
+                })
+            elif p_hist.history_type == '-':
+                events.append({
+                    'history_date': p_hist.history_date,
+                    'history_user': p_hist.history_user,
+                    'badge': 'Pago eliminado',
+                    'badge_class': BADGE_PAYMENT_DELETED,
+                    'icon': 'fa-times-circle',
+                    'description': f"{p_monto} ({p_mon}) — {p_met}",
+                    'changes': [],
+                })
+    except Exception:
+        pass
+
+    # Fallback de pagos históricos registrados antes de la migración
+    try:
+        from auditoria.models import RegistroAuditoria
+        pagos_audit = RegistroAuditoria.objects.filter(modelo__iexact='pago de pedido').order_by('fecha')
+        for r in pagos_audit:
+            pid = r.cambios.get('pedido', {}).get('new') or r.cambios.get('pedido', {}).get('old')
+            if pid == pedido.pk or (r.objeto_repr and f"Pedido #{pedido.pk}" in r.objeto_repr):
+                ts_key = r.fecha.strftime('%Y%m%d%H%M%S')
+                if ts_key not in recorded_pago_timestamps:
+                    monto_val = r.cambios.get('monto', {}).get('new') or r.cambios.get('monto', {}).get('old')
+                    moneda_val = r.cambios.get('moneda', {}).get('new') or r.cambios.get('moneda', {}).get('old') or 'ARS'
+                    is_del = r.accion == 'ELIMINAR'
+                    events.append({
+                        'history_date': r.fecha,
+                        'history_user': r.usuario,
+                        'badge': 'Pago eliminado' if is_del else 'Pago registrado',
+                        'badge_class': BADGE_PAYMENT_DELETED if is_del else BADGE_PAYMENT,
+                        'icon': 'fa-times-circle' if is_del else 'fa-money-bill-wave',
+                        'description': f"{_format_money(monto_val)} ({moneda_val}) — {r.objeto_repr.split('—')[0].strip()}",
+                        'changes': [],
+                    })
+    except Exception:
+        pass
+
+    # 4. Movimientos de envío
+    try:
+        for mov in pedido.movimientos_envio.all().order_by('fecha')[:40]:
+            info_extra = []
+            if mov.tramo:
+                info_extra.append(f"Tramo: {mov.tramo}")
+            if mov.numero_seguimiento:
+                info_extra.append(f"Guía: {mov.numero_seguimiento}")
+            if mov.notas:
+                info_extra.append(f"Notas: {mov.notas}")
+            extra_str = f" ({' · '.join(info_extra)})" if info_extra else ""
+            est_ant = ESTADO_ENVIO_DICT.get(mov.estado_anterior, mov.estado_anterior or 'Inicio')
+            est_nue = ESTADO_ENVIO_DICT.get(mov.estado_nuevo, mov.estado_nuevo)
+            events.append({
+                'history_date': mov.fecha,
+                'history_user': mov.usuario,
+                'badge': 'Envío',
+                'badge_class': BADGE_SHIPPING,
+                'icon': 'fa-truck',
+                'description': f"Estado de envío: {est_ant} → {est_nue}{extra_str}",
+                'changes': [],
+            })
+    except Exception:
+        pass
+
+    # Ordenar por fecha descendente (más recientes primero)
+    events.sort(key=lambda x: x['history_date'], reverse=True)
+    return events[:120]
+
+
 @login_required
 @permiso_required('ventas.ver')
 def pedido_detail(request, pk):
@@ -1243,7 +1588,7 @@ def pedido_detail(request, pk):
         if total == listos:
             estado_listo, _ = EstadoPedido.objects.get_or_create(
                 nombre='Listo para Entregar',
-                defaults={'color': '#10b981', 'icono': 'fa-box-open'},
+                defaults=ESTADO_DEFAULTS['Listo para Entregar'],
             )
             pedido.estado_logistico = estado_listo
             pedido.save(update_fields=['estado_logistico'])
@@ -1291,6 +1636,7 @@ def pedido_detail(request, pk):
         if edit_form.is_valid() and not line_errors:
             with transaction.atomic():
                 pedido = edit_form.save(commit=False)
+                pedido._history_user = request.user
                 # Sin envío no debe quedar colgado el flujo fiscal de estado_envio
                 if not pedido.requiere_envio:
                     pedido.estado_envio = ''
@@ -1335,7 +1681,7 @@ def pedido_detail(request, pk):
                         mp_line, mon_line = _resolve_metodo_moneda_from_post(item['metodo_pago'], item['moneda'])
                         for unidad in unidades_a_asignar:
                             DetallePedido.all_objects.filter(unidad_fisica=unidad).delete()
-                            detalle = DetallePedido.objects.create(
+                            detalle = DetallePedido(
                                 pedido=pedido,
                                 unidad_fisica=unidad,
                                 precio_final_cobrado=item['precio'],
@@ -1343,6 +1689,8 @@ def pedido_detail(request, pk):
                                 metodo_pago=mp_line,
                                 moneda_pago=mon_line,
                             )
+                            detalle._history_user = request.user
+                            detalle.save()
                             if pedido.cliente and pedido.cliente.es_mayorista and pedido.cliente.deposito_id:
                                 deposito_mayorista = pedido.cliente.deposito
                                 if unidad.deposito_id != deposito_mayorista.pk:
@@ -1442,7 +1790,7 @@ def pedido_detail(request, pk):
                                 pedido=pedido,
                                 notas_produccion=pitem['notas'],
                             )
-                            detalle = DetallePedido.objects.create(
+                            detalle = DetallePedido(
                                 pedido=pedido,
                                 unidad_fisica=unidad,
                                 precio_final_cobrado=pitem['precio'],
@@ -1450,6 +1798,8 @@ def pedido_detail(request, pk):
                                 metodo_pago=mp_line,
                                 moneda_pago=mon_line,
                             )
+                            detalle._history_user = request.user
+                            detalle.save()
                             audit_crear(request, unidad)
                             audit_crear(request, detalle)
                         estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
@@ -1491,7 +1841,7 @@ def pedido_detail(request, pk):
                             estado_produccion='PENDIENTE',
                             pedido=pedido,
                         )
-                        detalle = DetallePedido.objects.create(
+                        detalle = DetallePedido(
                             pedido=pedido,
                             unidad_fisica=unidad,
                             descripcion=citem['descripcion'],
@@ -1500,6 +1850,8 @@ def pedido_detail(request, pk):
                             metodo_pago=mp_line,
                             moneda_pago=mon_line,
                         )
+                        detalle._history_user = request.user
+                        detalle.save()
                         audit_crear(request, unidad)
                         audit_crear(request, detalle)
                     estado_prod, _ = EstadoPedido.objects.get_or_create(nombre='En Producción')
@@ -1556,7 +1908,7 @@ def pedido_detail(request, pk):
                                 fecha_confeccion=timezone.now() if taller_conf else None,
                                 pedido=pedido,
                             )
-                            detalle = DetallePedido.objects.create(
+                            detalle = DetallePedido(
                                 pedido=pedido,
                                 unidad_fisica=unidad,
                                 descripcion=aitem['descripcion'],
@@ -1566,6 +1918,8 @@ def pedido_detail(request, pk):
                                 metodo_pago=mp_a,
                                 moneda_pago=mon_a,
                             )
+                            detalle._history_user = request.user
+                            detalle.save()
                             audit_crear(request, unidad)
                             audit_crear(request, detalle)
                         if taller_conf:
@@ -1573,6 +1927,7 @@ def pedido_detail(request, pk):
                             pedido.estado_logistico = estado_prod
                             pedido.save(update_fields=['estado_logistico'])
 
+                pedido._history_user = request.user
                 pedido.calcular_total()
             audit_editar(request, pedido, antes)
             # Si el pedido pasa a Cancelado, cancelar producción no fabricada (PENDIENTE/CORTE/PERSONALIZADA)
@@ -1790,80 +2145,8 @@ def pedido_detail(request, pk):
         )
     )
 
-    # Historial del pedido con diffs (cambios anteriores → nuevos por campo)
-    # Mostramos los últimos 50 registros para no inflar la página.
-    PEDIDO_FIELD_LABELS = {
-        'canal': 'Canal',
-        'canal_id': 'Canal',
-        'estado_logistico': 'Estado',
-        'estado_logistico_id': 'Estado',
-        'cliente': 'Mayorista',
-        'cliente_id': 'Mayorista',
-        'nombre_comprador': 'Cliente / Minorista',
-        'metodo_pago': 'Método de pago',
-        'metodo_pago_id': 'Método de pago',
-        'moneda_pago': 'Moneda',
-        'monto_sena': 'Seña',
-        'monto_total': 'Monto total',
-        'telefono_envio': 'Teléfono',
-        'email_envio': 'Email',
-        'direccion_envio': 'Dirección',
-        'localidad_envio': 'Localidad',
-        'requiere_envio': 'Requiere envío',
-        'notas': 'Notas',
-        'estado_envio': 'Estado de envío',
-    }
-    # Mapas para resolver IDs de FK a nombres (incluyen soft-deleted cuando aplica).
-    _canal_qs = getattr(CanalVenta, 'all_objects', CanalVenta.objects).all()
-    _cliente_qs = getattr(Cliente, 'all_objects', Cliente.objects).all()
-    _mp_qs = getattr(MetodoPago, 'all_objects', MetodoPago.objects).all()
-    _est_qs = getattr(EstadoPedido, 'all_objects', EstadoPedido.objects).all()
-    _FK_LOOKUPS = {
-        'canal_id': {c.pk: str(c) for c in _canal_qs},
-        'cliente_id': {c.pk: str(c) for c in _cliente_qs},
-        'metodo_pago_id': {m.pk: str(m) for m in _mp_qs},
-        'estado_logistico_id': {e.pk: str(e) for e in _est_qs},
-    }
-
-    def _humanize_value(field, value):
-        if value is None or value == '':
-            return '—'
-        if field in _FK_LOOKUPS:
-            return _FK_LOOKUPS[field].get(value, f'#{value}')
-        if isinstance(value, bool):
-            return 'Sí' if value else 'No'
-        return str(value)
-
-    pedido_records = list(pedido.history.all().order_by('history_date')[:80])
-    pedido_historial_diff = []
-    for i, record in enumerate(pedido_records):
-        prev = pedido_records[i - 1] if i > 0 else None
-        changes = []
-        if prev is not None:
-            try:
-                delta = record.diff_against(prev)
-                for ch in delta.changes:
-                    fld = ch.field
-                    # Saltar campos internos / muy ruidosos
-                    if fld in {'fecha_creacion', 'last_modified', 'is_deleted', 'deleted_at', 'deleted_by'}:
-                        continue
-                    changes.append({
-                        'field': fld,
-                        'label': PEDIDO_FIELD_LABELS.get(fld, fld.replace('_id', '').replace('_', ' ').capitalize()),
-                        'old_display': _humanize_value(fld, ch.old),
-                        'new_display': _humanize_value(fld, ch.new),
-                    })
-            except Exception:
-                changes = []
-        pedido_historial_diff.append({
-            'history_id': record.history_id,
-            'history_date': record.history_date,
-            'history_user': record.history_user,
-            'history_type': record.history_type,
-            'changes': changes,
-        })
-    # Más recientes primero
-    pedido_historial_diff.reverse()
+    # Historial unificado del pedido (datos generales, ítems, pagos, envíos)
+    pedido_historial_diff = _compilar_historial_unificado_pedido(pedido)
 
     # Historial de precios por ítems (solo modificaciones)
     historial_precios = []
@@ -2379,7 +2662,7 @@ def pedido_marcar_entregado(request, pk):
     antes = snapshot(pedido)
     finalizado, _ = EstadoPedido.objects.get_or_create(
         nombre='Finalizado',
-        defaults={'color': '#374151', 'icono': 'fa-flag-checkered'},
+        defaults=ESTADO_DEFAULTS['Finalizado'],
     )
 
     saldo = pedido.saldo_pendiente
@@ -2392,7 +2675,7 @@ def pedido_marcar_entregado(request, pk):
                     metodo_pago = item.metodo_pago
                     break
         
-        pago_obj = PagoPedido.objects.create(
+        pago_obj = PagoPedido(
             pedido=pedido,
             monto=saldo,
             metodo_pago=metodo_pago,
@@ -2400,10 +2683,13 @@ def pedido_marcar_entregado(request, pk):
             notas='Registrado automáticamente al entregar',
             registrado_por=request.user,
         )
+        pago_obj._history_user = request.user
+        pago_obj.save()
         audit_crear(request, pago_obj)
         pago_creado = True
 
     pedido.estado_logistico = finalizado
+    pedido._history_user = request.user
     pedido.save(update_fields=['estado_logistico'])
     audit_editar(request, pedido, antes)
 
@@ -2594,7 +2880,9 @@ def detalle_delete(request, pk):
             unidad.estado_produccion = detalle.estado_previo or 'STOCK'
             unidad.save()
         audit_eliminar(request, detalle)
+        detalle._history_user = request.user
         detalle.soft_delete(user=request.user)
+        pedido._history_user = request.user
         pedido.calcular_total()
         return _ajax_or_redirect(request, 'Detalle eliminado.', ('ventas:pedido_detail', pedido.pk))
     return render(request, 'ventas/confirm_delete.html', {'objeto': detalle, 'tipo': 'Detalle de Pedido'})
@@ -2636,6 +2924,7 @@ def detalle_costos_update(request, pk):
     detalle.costo_insumos_manual = costo_insumos
     detalle.costo_corte_manual = costo_corte
     detalle.costo_confeccion_manual = costo_confeccion
+    detalle._history_user = request.user
     detalle.save(update_fields=['costo_insumos_manual', 'costo_corte_manual', 'costo_confeccion_manual'])
     audit_editar(request, detalle, antes)
     messages.success(request, 'Costos asignados al item.')
@@ -2680,8 +2969,10 @@ def detalle_precio_update(request, pk):
     detalle.precio_final_cobrado = nuevo_precio
     detalle.metodo_pago = mp
     detalle.moneda_pago = mon
+    detalle._history_user = request.user
     detalle.save(update_fields=['precio_final_cobrado', 'metodo_pago_id', 'moneda_pago'])
     audit_editar(request, detalle, antes)
+    pedido._history_user = request.user
     pedido.calcular_total()
 
     messages.success(request, 'Precio actualizado.')
@@ -2750,7 +3041,7 @@ def detalle_arreglo(request, pk):
         # Actualizar estado del pedido a "En Producción"
         estado_prod, _ = EstadoPedido.objects.get_or_create(
             nombre='En Producción',
-            defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+            defaults=ESTADO_DEFAULTS['En Producción'],
         )
         pedido.estado_logistico = estado_prod
         pedido.save(update_fields=['estado_logistico'])
@@ -2905,7 +3196,7 @@ def pedido_convertir_arreglo(request, pk):
         # Actualizar estado del pedido a "En Producción"
         estado_prod, _ = EstadoPedido.objects.get_or_create(
             nombre='En Producción',
-            defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+            defaults=ESTADO_DEFAULTS['En Producción'],
         )
         pedido.estado_logistico = estado_prod
         pedido.save(update_fields=['estado_logistico'])
@@ -2978,7 +3269,7 @@ def detalle_enviar_a_corte(request, pk):
             antes_pedido = snapshot(pedido)
             estado_prod, _ = EstadoPedido.objects.get_or_create(
                 nombre='En Producción',
-                defaults={'color': '#f59e0b', 'icono': 'fa-industry'},
+                defaults=ESTADO_DEFAULTS['En Producción'],
             )
             pedido.estado_logistico = estado_prod
             pedido.save(update_fields=['estado_logistico'])
@@ -4280,6 +4571,8 @@ def envio_avanzar(request, pk):
             # ── Soft-delete el detalle original (preserva historial) ──
             antes_d = snapshot(detalle)
             detalle.is_deleted = True
+            if hasattr(request, 'user') and request.user.is_authenticated:
+                detalle._history_user = request.user
             detalle.save(update_fields=['is_deleted'])
             audit_editar(request, detalle, antes_d)
 
@@ -4297,7 +4590,7 @@ def envio_avanzar(request, pk):
             # ── Crear nuevo DetallePedido con la unidad de reemplazo ──
             precio = unidad_cambio.modelo.precio_lista if unidad_cambio.modelo.precio_lista else Decimal('0')
             try:
-                DetallePedido.objects.create(
+                nuevo_detalle_cambio = DetallePedido(
                     pedido=pedido,
                     unidad_fisica=unidad_cambio,
                     precio_final_cobrado=precio,
@@ -4305,6 +4598,9 @@ def envio_avanzar(request, pk):
                     metodo_pago_id=detalle.metodo_pago_id or pedido.metodo_pago_id,
                     moneda_pago=detalle.moneda_pago or pedido.moneda_pago or 'ARS',
                 )
+                if hasattr(request, 'user') and request.user.is_authenticated:
+                    nuevo_detalle_cambio._history_user = request.user
+                nuevo_detalle_cambio.save()
             except Exception as e:
                 messages.error(request, f'Error al asignar unidad de cambio #{unidad_cambio.pk}: {str(e)}')
                 continue
@@ -4748,6 +5044,7 @@ def pago_pedido_add(request, pedido_pk):
             pago = form.save(commit=False)
             pago.pedido = pedido
             pago.registrado_por = request.user
+            pago._history_user = request.user
             pago.save()
             audit_crear(request, pago)
             msg = f'Pago de ${pago.monto} registrado.'
@@ -4771,6 +5068,7 @@ def pago_pedido_delete(request, pk):
     pedido_pk = pago.pedido_id
     if request.method == 'POST':
         audit_eliminar(request, pago)
+        pago._history_user = request.user
         pago.delete()
         messages.success(request, 'Pago eliminado.')
         next_url = request.POST.get('next', '')
@@ -5527,24 +5825,21 @@ def api_offline_sale(request):
 
 
 @login_required
-@permiso_required('envios.gestionar')
+@permiso_required('envios.gestionar', 'ventas.crear')
 def descargar_etiqueta_ml(request, pk):
     """
     Descarga la etiqueta de Mercado Libre consumiendo el plugin WP,
     y recorta el PDF para adaptarlo a impresoras térmicas (100x150mm).
     """
-    import base64
-    import io
-    from django.http import HttpResponse, Http404
-    from integrations.mercadolibre_pull import MLPullConfig, pull_shipment_label, MLPullError
+    from django.http import HttpResponse
+    from integrations.mercadolibre_pull import (
+        MLPullConfig,
+        MLPullError,
+        fetch_and_process_shipment_label,
+        parse_ml_label_error,
+        pull_order_detail,
+    )
     from .models import PedidoExternoVinculo
-    
-    # Import pypdf for cropping
-    try:
-        from pypdf import PdfReader, PdfWriter
-        has_pypdf = True
-    except ImportError:
-        has_pypdf = False
 
     pedido = get_object_or_404(Pedido, pk=pk)
     
@@ -5560,7 +5855,6 @@ def descargar_etiqueta_ml(request, pk):
         
     try:
         cfg = MLPullConfig.from_db()
-        from integrations.mercadolibre_pull import pull_order_detail
         
         order_detail = pull_order_detail(cfg, vinculo.external_id)
         if not order_detail.get('ok'):
@@ -5568,68 +5862,20 @@ def descargar_etiqueta_ml(request, pk):
             return redirect('ventas:pedido_detail', pk=pk)
             
         shipping = order_detail.get('order', {}).get('shipping', {})
-        shipment_id = shipping.get('id')
+        shipment_id = shipping.get('id') if isinstance(shipping, dict) else None
         
         if not shipment_id:
             messages.error(request, "Mercado Libre no generó un ID de envío (shipment) para este pedido aún.")
             return redirect('ventas:pedido_detail', pk=pk)
             
-        label_res = pull_shipment_label(cfg, shipment_id)
-        if not label_res.get('ok'):
-            messages.error(request, "Error al descargar etiqueta: " + str(label_res.get('error', '')))
-            return redirect('ventas:pedido_detail', pk=pk)
-            
-        b64 = label_res.get('base64_data')
-        if not b64:
-            messages.error(request, "La etiqueta vino vacía desde WP.")
-            return redirect('ventas:pedido_detail', pk=pk)
-            
-        pdf_bytes = base64.b64decode(b64)
-        
-        # --- CROP THE PDF ---
-        # Mercado Libre A4 labels have the label in the top-left quadrant.
-        # We crop it to 100x150mm (283x425 pts)
-        if has_pypdf and label_res.get('content_type') == 'application/pdf':
-            try:
-                reader = PdfReader(io.BytesIO(pdf_bytes))
-                writer = PdfWriter()
-                
-                for page in reader.pages:
-                    box = page.mediabox
-                    width = float(box.upper_right[0]) - float(box.lower_left[0])
-                    height = float(box.upper_right[1]) - float(box.lower_left[1])
-                    
-                    # If it's larger than thermal size (like A4 which is ~595x842)
-                    if width > 350 and height > 500:
-                        target_w = 283.46  # 100 mm
-                        target_h = 425.20  # 150 mm
-                        
-                        # Origin is bottom-left. Crop top-left.
-                        page.cropbox.lower_left = (0, height - target_h)
-                        page.cropbox.upper_right = (target_w, height)
-                        
-                        # Rotate to match the landscape format used in imprimir-corte
-                        # if the user wants exactly that, we can rotate 90. 
-                        # Usually the print dialog will auto-rotate, but let's rotate 90 degrees to make it landscape 150x100
-                        page.rotate(90)
-                        
-                    writer.add_page(page)
-                    
-                out = io.BytesIO()
-                writer.write(out)
-                pdf_bytes = out.getvalue()
-            except Exception as e:
-                logger.exception("Error cropping ML label PDF")
+        pdf_bytes, filename, content_type = fetch_and_process_shipment_label(cfg, shipment_id)
 
-        filename = label_res.get('filename', f'etiqueta_ml_{shipment_id}.pdf')
-        content_type = label_res.get('content_type', 'application/pdf')
-        
         response = HttpResponse(pdf_bytes, content_type=content_type)
         response['Content-Disposition'] = f'inline; filename="{filename}"'
         return response
         
     except MLPullError as e:
-        messages.error(request, str(e))
+        messages.error(request, parse_ml_label_error(e))
         return redirect('ventas:pedido_detail', pk=pk)
     except Exception as e:
         logger.exception("Error al descargar etiqueta de ML")

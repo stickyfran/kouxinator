@@ -101,6 +101,11 @@ urlpatterns = [
         import_views.mercadolibre_order_prefill,
         name='mercadolibre_order_prefill',
     ),
+    path(
+        'importaciones/mercadolibre/<str:ml_order_id>/etiqueta/',
+        import_views.mercadolibre_order_label,
+        name='mercadolibre_order_label',
+    ),
     path('importaciones/mercadolibre/', import_views.mercadolibre_orders_list, name='mercadolibre_orders'),
     path('importaciones/mercadolibre/bulk/', import_views.mercadolibre_bulk_action, name='mercadolibre_bulk_action'),
     path('importaciones/mercadolibre/reclamos/', import_views.mercadolibre_claims_list, name='mercadolibre_claims'),

@@ -29,23 +29,19 @@
         <!-- Filter badges (client-side, no reload) -->
         <div class="hidden sm:flex items-center gap-1.5 flex-wrap" id="filterBadges">
             <button type="button" data-badge="pending"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
-                    style="background-color:#f59e0b;border-color:#f59e0b;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.pending }}</span> <i class="fas fa-clock mr-0.5"></i> Pendientes
             </button>
             <button type="button" data-badge="completed"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#10b981;border-color:#10b981;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.completed }}</span> <i class="fas fa-check-circle mr-0.5"></i> Completados
             </button>
             <button type="button" data-badge="cancelled"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#ef4444;border-color:#ef4444;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.cancelled }}</span> <i class="fas fa-times-circle mr-0.5"></i> Cancelados
             </button>
             <button type="button" data-badge="imported"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#64748b;border-color:#64748b;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.imported }}</span> <i class="fas fa-archive mr-0.5"></i> Ya importados
             </button>
         </div>
@@ -122,6 +118,11 @@
                             {% else %}bg-slate-100 text-slate-600{% endif %}">
                             {{ o.status|default:"—" }}
                         </span>
+                        {% if o.shipping_status %}
+                        <div class="text-[10px] text-slate-400 mt-1 flex items-center justify-center gap-1 font-medium" title="Estado del envío: {{ o.shipping_status }}{% if o.shipping_substatus %} ({{ o.shipping_substatus }}){% endif %}">
+                            <i class="fas fa-truck text-[9px] text-slate-400"></i> {{ o.shipping_status }}
+                        </div>
+                        {% endif %}
                     </td>
                     <td class="px-4 py-3 text-center text-slate-600">{{ o.items_count|default:"—" }}</td>
                     <td class="px-4 py-3 text-center">
@@ -140,20 +141,32 @@
                         {{ o.total|floatformat:2 }}
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                        {% if o.already_imported %}
-                            {% if o.pedido_id %}
-                            <a href="{% url 'ventas:pedido_detail' o.pedido_id %}" class="text-xs text-emerald-600 font-semibold hover:underline">
-                                <i class="fas fa-check-circle mr-1"></i>Pedido #{{ o.pedido_id }}
+                        <div class="flex items-center justify-end gap-2">
+                            {% if o.status != 'cancelled' and o.has_shipping %}
+                            <a href="{% url 'ventas:mercadolibre_order_label' o.id %}{% if o.shipment_id %}?shipment_id={{ o.shipment_id }}{% endif %}"
+                               target="_blank"
+                               title="Imprimir etiqueta de envío Mercado Libre{% if o.shipment_id %} (Envío #{{ o.shipment_id }}){% endif %}"
+                               class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-sm transition">
+                                <i class="fas fa-print text-[11px]"></i>
+                                <span>Etiqueta</span>
                             </a>
-                            {% else %}
-                            <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Importado</span>
                             {% endif %}
-                        {% else %}
-                        <a href="#" onclick="importOrder('{{ o.id }}'); return false;"
-                           class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                            <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
-                        </a>
-                        {% endif %}
+
+                            {% if o.already_imported %}
+                                {% if o.pedido_id %}
+                                <a href="{% url 'ventas:pedido_detail' o.pedido_id %}" class="text-xs text-emerald-600 font-semibold hover:underline">
+                                    <i class="fas fa-check-circle mr-1"></i>Pedido #{{ o.pedido_id }}
+                                </a>
+                                {% else %}
+                                <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Importado</span>
+                                {% endif %}
+                            {% else %}
+                            <a href="#" onclick="importOrder('{{ o.id }}'); return false;"
+                               class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-bolt mr-1"></i>Importar a Venta rápida
+                            </a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}
