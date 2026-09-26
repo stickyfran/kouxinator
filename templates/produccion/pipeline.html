@@ -13,7 +13,7 @@
         <a href="{% url 'produccion:unidad_list' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
             <i class="fas fa-list"></i> Lista
         </a>
-        <a href="{% url 'produccion:unidad_create' %}" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+        <a href="{% url 'produccion:unidad_create' %}" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
             <i class="fas fa-plus"></i> Nueva Unidad
         </a>
     </div>
@@ -34,7 +34,7 @@
             <option value="{{ m.pk }}" {% if modelo_actual == m.pk|stringformat:"d" %}selected{% endif %}>{{ m }}</option>
             {% endfor %}
         </select>
-        <button type="submit" class="bg-slate-100 px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">
+        <button type="submit" class="btn-action-slate px-4 py-2 rounded-xl text-sm font-semibold transition">
             Filtrar
         </button>
     </form>
@@ -169,7 +169,7 @@
                             {% elif col.estado == 'STOCK' %}
                             <input type="hidden" name="nuevo_estado" value="VENDIDO">
                             {% endif %}
-                            <button type="submit" class="w-full bg-indigo-600 text-white text-xs font-bold py-1.5 rounded-lg hover:bg-indigo-700 transition">
+                            <button type="submit" class="w-full btn-action-indigo text-xs font-bold py-1.5 rounded-lg transition">
                                 <i class="fas fa-forward mr-1"></i> Avanzar
                             </button>
                         </div>
@@ -272,7 +272,7 @@
 
             <div class="flex gap-3 mt-6">
                 <button type="submit" id="modal-submit-btn"
-                        class="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white font-bold py-2.5 rounded-xl hover:bg-indigo-700 transition">
+                        class="flex-1 flex items-center justify-center gap-2 btn-action-indigo font-bold py-2.5 rounded-xl transition">
                     <i class="fas fa-arrow-right"></i> <span id="modal-btn-text">Avanzar</span>
                 </button>
                 <button type="button" onclick="closeAdvanceModal()"

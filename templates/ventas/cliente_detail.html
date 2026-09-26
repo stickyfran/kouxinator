@@ -61,29 +61,29 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 </style>
 
 <!-- Header del Cliente -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6 print-card">
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 mb-6 print-card">
     <div class="sm:flex sm:items-start sm:justify-between">
         <div class="flex items-center gap-4">
-            <div class="h-14 w-14 rounded-xl {% if cliente.es_mayorista %}bg-amber-100{% else %}bg-indigo-100{% endif %} flex items-center justify-center shrink-0">
-                <i class="fas {% if cliente.es_mayorista %}fa-building text-amber-600{% else %}fa-user text-indigo-600{% endif %} text-xl"></i>
+            <div class="h-14 w-14 rounded-xl {% if cliente.es_mayorista %}bg-amber-100 dark:bg-amber-950/60{% else %}bg-indigo-100 dark:bg-indigo-950/60{% endif %} flex items-center justify-center shrink-0">
+                <i class="fas {% if cliente.es_mayorista %}fa-building text-amber-600 dark:text-amber-400{% else %}fa-user text-indigo-600 dark:text-indigo-400{% endif %} text-xl"></i>
             </div>
             <div>
-                <h1 class="text-2xl font-bold text-slate-800">{{ cliente.nombre }}</h1>
+                <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ cliente.nombre }}</h1>
                 <div class="flex flex-wrap gap-2 mt-1">
                     {% if cliente.es_mayorista %}
-                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Mayorista</span>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">Mayorista</span>
                     {% endif %}
-                    {% if cliente.telefono %}<span class="text-sm text-slate-500"><i class="fas fa-phone mr-1"></i>{{ cliente.telefono }}</span>{% endif %}
-                    {% if cliente.email %}<span class="text-sm text-slate-500"><i class="fas fa-envelope mr-1"></i>{{ cliente.email }}</span>{% endif %}
+                    {% if cliente.telefono %}<span class="text-sm text-slate-500 dark:text-slate-400"><i class="fas fa-phone mr-1"></i>{{ cliente.telefono }}</span>{% endif %}
+                    {% if cliente.email %}<span class="text-sm text-slate-500 dark:text-slate-400"><i class="fas fa-envelope mr-1"></i>{{ cliente.email }}</span>{% endif %}
                 </div>
                 {% if cliente.direccion %}
-                <p class="text-sm text-slate-500 mt-1"><i class="fas fa-map-marker-alt mr-1"></i>{{ cliente.direccion }}</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1"><i class="fas fa-map-marker-alt mr-1"></i>{{ cliente.direccion }}</p>
                 {% endif %}
             </div>
         </div>
         <div class="mt-4 sm:mt-0 flex items-center gap-2 no-print">
             {% if cliente.es_mayorista and cliente.deposito %}
-            <a href="{% url 'produccion:deposito_detail' cliente.deposito.pk %}" class="inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-900 font-semibold border border-amber-300 bg-amber-50 px-3 py-1.5 rounded-lg transition">
+            <a href="{% url 'produccion:deposito_detail' cliente.deposito.pk %}" class="inline-flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-semibold border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-lg transition">
                 <i class="fas fa-warehouse"></i> {{ cliente.deposito.nombre }} ({{ cliente.deposito.cantidad_unidades }})
             </a>
             {% endif %}
@@ -92,10 +92,10 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                 <i class="fas fa-file-alt"></i> Nuevo Remito
             </a>
             {% endif %}
-            <a href="?{% if from_produccion %}from=produccion&{% endif %}print=1" onclick="if(!location.search.includes('print=1')){ event.preventDefault(); window.location.href = this.href; } else { window.print(); return false; }" class="inline-flex items-center gap-1.5 text-sm bg-slate-800 text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-slate-900 transition">
+            <a href="?{% if from_produccion %}from=produccion&{% endif %}print=1" onclick="if(!location.search.includes('print=1')){ event.preventDefault(); window.location.href = this.href; } else { window.print(); return false; }" class="inline-flex items-center gap-1.5 text-sm bg-slate-800 dark:bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-slate-900 dark:hover:bg-slate-600 transition">
                 <i class="fas fa-print"></i> Imprimir
             </a>
-            <a href="{% url 'ventas:cliente_edit' cliente.pk %}" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+            <a href="{% url 'ventas:cliente_edit' cliente.pk %}" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold">
                 <i class="fas fa-pen-to-square"></i> Editar
             </a>
         </div>
@@ -104,35 +104,35 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 
 <!-- Resumen de Cuenta -->
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 print-card">
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Pedidos</div>
-        <div class="text-2xl font-bold text-slate-800 mt-1">{{ total_pedidos }}</div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Pedidos</div>
+        <div class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">{{ total_pedidos }}</div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Total Vendido</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1">${{ total_vendido|pesos }}</div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Total Vendido</div>
+        <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${{ total_vendido|pesos }}</div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Total Pagado</div>
-        <div class="text-2xl font-bold text-indigo-600 mt-1">${{ total_pagado|pesos }}</div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Total Pagado</div>
+        <div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">${{ total_pagado|pesos }}</div>
     </div>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-center">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
         {% if saldo_pendiente < 0 %}
-        <div class="text-xs font-semibold text-emerald-600 uppercase">Saldo a Favor</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1">${{ saldo_a_favor|pesos }}</div>
+        <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Saldo a Favor</div>
+        <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${{ saldo_a_favor|pesos }}</div>
         {% else %}
-        <div class="text-xs font-semibold text-slate-500 uppercase">Saldo Pendiente</div>
-        <div class="text-2xl font-bold {% if saldo_pendiente > 0 %}text-red-600{% else %}text-emerald-600{% endif %} mt-1">${{ saldo_pendiente|pesos }}</div>
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Saldo Pendiente</div>
+        <div class="text-2xl font-bold {% if saldo_pendiente > 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %} mt-1">${{ saldo_pendiente|pesos }}</div>
         {% endif %}
     </div>
 </div>
 
 <!-- Notas del Cliente -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6 print-card">
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-6 print-card">
     <div class="flex items-center justify-between mb-3">
-        <h2 class="font-semibold text-slate-700"><i class="fas fa-sticky-note text-amber-500 mr-2 no-print"></i>Notas</h2>
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-sticky-note text-amber-500 mr-2 no-print"></i>Notas</h2>
         <button onclick="document.getElementById('notas-form').classList.toggle('hidden'); document.getElementById('notas-view').classList.toggle('hidden');"
-                class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer no-print">
+                class="text-xs text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold cursor-pointer no-print">
             <i class="fas fa-pen mr-1"></i>Editar
         </button>
     </div>
@@ -145,13 +145,13 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
     </div>
     <form id="notas-form" method="post" class="hidden no-print">
         {% csrf_token %}
-        <textarea name="notas" rows="4" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">{{ cliente.notas }}</textarea>
+        <textarea name="notas" rows="4" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50 transition">{{ cliente.notas }}</textarea>
         <div class="mt-2 flex items-center gap-2">
             <button type="submit" name="guardar_notas" value="1" class="flex items-center gap-1.5 bg-indigo-600 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
                 <i class="fas fa-check"></i> Guardar
             </button>
             <button type="button" onclick="document.getElementById('notas-form').classList.add('hidden'); document.getElementById('notas-view').classList.remove('hidden');"
-                    class="text-sm text-slate-500 hover:text-slate-700 font-semibold">
+                    class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-semibold">
                 Cancelar
             </button>
         </div>
@@ -160,13 +160,13 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 
 <!-- Historial de Pagos -->
 {% if historial_pagos %}
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6 print-card">
-    <div class="px-6 py-4 border-b border-slate-200">
-        <h2 class="font-semibold text-slate-700"><i class="fas fa-money-bill-wave text-emerald-500 mr-2 no-print"></i>Historial de Pagos</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-6 print-card">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-money-bill-wave text-emerald-500 mr-2 no-print"></i>Historial de Pagos</h2>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <thead class="bg-slate-50 dark:bg-slate-850 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
                 <tr>
                     <th class="px-4 py-3 text-left">Fecha</th>
                     <th class="px-4 py-3 text-left">Pedido</th>
@@ -175,33 +175,33 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                     <th class="px-4 py-3 text-right">Monto</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 {% for pago in historial_pagos %}
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="px-4 py-3 text-slate-500 font-mono text-xs">{{ pago.fecha|date:"d/m/y H:i" }}</td>
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition">
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 font-mono text-xs">{{ pago.fecha|date:"d/m/y H:i" }}</td>
                     <td class="px-4 py-3">
-                        <a href="{% url 'ventas:pedido_detail' pago.pedido_id %}" class="text-indigo-600 hover:text-indigo-800 font-semibold text-xs">#{{ pago.pedido_id }}</a>
+                        <a href="{% url 'ventas:pedido_detail' pago.pedido_id %}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs">#{{ pago.pedido_id }}</a>
                     </td>
                     <td class="px-4 py-3 text-center">
                         {% if pago.metodo_pago %}
-                        <span class="text-xs text-slate-600">{{ pago.metodo_pago.nombre }}</span>
+                        <span class="text-xs text-slate-600 dark:text-slate-300">{{ pago.metodo_pago.nombre }}</span>
                         {% else %}
-                        <span class="text-xs text-slate-300">—</span>
+                        <span class="text-xs text-slate-300 dark:text-slate-600">—</span>
                         {% endif %}
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-500">{{ pago.notas|default:"—" }}</td>
-                    <td class="px-4 py-3 text-right font-bold {% if pago.monto < 0 %}text-red-500{% else %}text-emerald-700{% endif %}">${{ pago.monto|pesos }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">{{ pago.notas|default:"—" }}</td>
+                    <td class="px-4 py-3 text-right font-bold {% if pago.monto < 0 %}text-red-500 dark:text-red-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">${{ pago.monto|pesos }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     {% if saldo_a_favor > 0 %}
-    <div class="flex items-center justify-between gap-3 px-5 py-3 bg-emerald-50 border-t border-emerald-200">
+    <div class="flex items-center justify-between gap-3 px-5 py-3 bg-emerald-50 dark:bg-emerald-950/30 border-t border-emerald-200 dark:border-emerald-800/50">
         <div class="flex items-center gap-2">
             <i class="fas fa-circle-check text-emerald-500 no-print"></i>
-            <span class="text-sm font-semibold text-emerald-800">Saldo a favor disponible: <strong>${{ saldo_a_favor|pesos }}</strong></span>
-            <span class="text-xs text-emerald-600 hidden sm:inline">(abonado en exceso — se puede aplicar al próximo remito)</span>
+            <span class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">Saldo a favor disponible: <strong>${{ saldo_a_favor|pesos }}</strong></span>
+            <span class="text-xs text-emerald-600 dark:text-emerald-400 hidden sm:inline">(abonado en exceso — se puede aplicar al próximo remito)</span>
         </div>
         {% if cliente.es_mayorista %}
         <a href="{% url 'ventas:remito_mayorista_crear' cliente.pk %}" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700 transition shrink-0 no-print">
@@ -215,14 +215,14 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 
 <!-- Remitos Mayorista -->
 {% if remitos %}
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6 print-card">
-    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="font-semibold text-slate-700"><i class="fas fa-file-alt text-amber-500 mr-2 no-print"></i>Remitos</h2>
-        <a href="{% url 'ventas:remito_mayorista_crear' cliente.pk %}" class="text-xs text-amber-600 hover:text-amber-800 font-semibold no-print"><i class="fas fa-plus mr-1"></i>Nuevo remito</a>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-6 print-card">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-file-alt text-amber-500 mr-2 no-print"></i>Remitos</h2>
+        <a href="{% url 'ventas:remito_mayorista_crear' cliente.pk %}" class="text-xs text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 font-semibold no-print"><i class="fas fa-plus mr-1"></i>Nuevo remito</a>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <thead class="bg-slate-50 dark:bg-slate-850 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
                 <tr>
                     <th class="px-4 py-3 text-left">N°</th>
                     <th class="px-4 py-3 text-left">Fecha</th>
@@ -232,32 +232,32 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                     <th class="px-4 py-3 text-center no-print"></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 {% for r in remitos %}
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="px-4 py-3 font-mono font-bold text-slate-700">#{{ r.pk|stringformat:"05d" }}</td>
-                    <td class="px-4 py-3 text-slate-500 text-xs">{{ r.fecha|date:"d/m/y H:i" }}</td>
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition">
+                    <td class="px-4 py-3 font-mono font-bold text-slate-700 dark:text-slate-200">#{{ r.pk|stringformat:"05d" }}</td>
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs">{{ r.fecha|date:"d/m/y H:i" }}</td>
                     <td class="px-4 py-3 text-center">
-                        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">{{ r.items.count }} ítems</span>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">{{ r.items.count }} ítems</span>
                     </td>
-                    <td class="px-4 py-3 text-center text-xs text-slate-600">{{ r.metodo_pago.nombre|default:"—" }}</td>
+                    <td class="px-4 py-3 text-center text-xs text-slate-600 dark:text-slate-300">{{ r.metodo_pago.nombre|default:"—" }}</td>
                     <td class="px-4 py-3 text-right">
                         {% if r.monto_pago > 0 %}
-                        <span class="font-bold text-emerald-700">${{ r.monto_pago|pesos }}</span>
+                        <span class="font-bold text-emerald-700 dark:text-emerald-400">${{ r.monto_pago|pesos }}</span>
                         {% else %}
-                        <span class="text-xs text-slate-300">Sin pago</span>
+                        <span class="text-xs text-slate-300 dark:text-slate-600">Sin pago</span>
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-center flex items-center justify-center gap-3 no-print">
-                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}?preview=1" class="text-indigo-600 hover:text-indigo-800 text-xs font-semibold" target="_blank">
+                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}?preview=1" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold" target="_blank">
                             <i class="fas fa-eye mr-1"></i>Ver
                         </a>
-                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}" class="text-emerald-600 hover:text-emerald-800 text-xs font-semibold" target="_blank">
+                        <a href="{% url 'ventas:remito_mayorista_ver' r.pk %}" class="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs font-semibold" target="_blank">
                             <i class="fas fa-print mr-1"></i>Imprimir
                         </a>
                         <form method="post" action="{% url 'ventas:remito_mayorista_anular' r.pk %}" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
                             {% csrf_token %}
-                            <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-semibold">
+                            <button type="submit" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-xs font-semibold">
                                 <i class="fas fa-undo mr-1"></i>Anular
                             </button>
                         </form>
@@ -271,15 +271,15 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 {% endif %}
 
 <!-- Pedidos del Cliente -->
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8 print-card">
-    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="font-semibold text-slate-700"><i class="fas fa-clipboard-list text-indigo-500 mr-2 no-print"></i>Pedidos</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8 print-card">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-clipboard-list text-indigo-500 mr-2 no-print"></i>Pedidos</h2>
     </div>
 
     {% if pedidos %}
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <thead class="bg-slate-50 dark:bg-slate-850 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
                 <tr>
                     <th class="px-4 py-3 text-left">Fecha</th>
                     <th class="px-4 py-3 text-left">Artículos</th>
@@ -291,13 +291,13 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                     <th class="px-4 py-3 text-center no-print"></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 {% for p in pedidos %}
-                <tr class="hover:bg-slate-100 transition cursor-pointer" onclick="document.getElementById('pagos-row-{{ p.pk }}').classList.toggle('hidden')">
-                    <td class="px-4 py-3 text-slate-500 font-mono">
+                <tr class="hover:bg-slate-100 dark:hover:bg-slate-850/50 transition cursor-pointer" onclick="document.getElementById('pagos-row-{{ p.pk }}').classList.toggle('hidden')">
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 font-mono">
                         <div class="leading-tight">
                             <div class="text-sm">#{{ p.pk }} {{ p.fecha_creacion|date:"d/m/y" }}</div>
-                            <div class="text-xs text-slate-400">{{ p.fecha_creacion|date:"H:i" }}</div>
+                            <div class="text-xs text-slate-400 dark:text-slate-500">{{ p.fecha_creacion|date:"H:i" }}</div>
                         </div>
                     </td>
                     <td class="px-4 py-3">
@@ -305,97 +305,97 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                             {% for detalle in p.items.all %}
                             <div class="text-xs leading-snug">
                                 {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
-                                <span class="font-mono font-bold text-indigo-600 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="font-semibold text-slate-800">{{ detalle.unidad_fisica.modelo.nombre }}</span>
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="text-slate-600">{{ detalle.unidad_fisica.modelo.color }}</span>
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="text-slate-600">{% if detalle.unidad_fisica.modelo.talle == 'UNI' %}Único{% else %}{{ detalle.unidad_fisica.modelo.talle }}{% endif %}</span>
+                                <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="font-semibold text-slate-800 dark:text-slate-100">{{ detalle.unidad_fisica.modelo.nombre }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="text-slate-600 dark:text-slate-300">{{ detalle.unidad_fisica.modelo.color }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="text-slate-600 dark:text-slate-300">{% if detalle.unidad_fisica.modelo.talle == 'UNI' %}Único{% else %}{{ detalle.unidad_fisica.modelo.talle }}{% endif %}</span>
                                 {% elif detalle.unidad_fisica %}
-                                <span class="font-mono font-bold text-indigo-600 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="font-semibold text-purple-700">{{ detalle.descripcion|default:detalle.unidad_fisica.notas_medidas|default:"Personalizada" }}</span>
+                                <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">#{{ detalle.unidad_fisica.pk }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="font-semibold text-purple-700 dark:text-purple-300">{{ detalle.descripcion|default:detalle.unidad_fisica.notas_medidas|default:"Personalizada" }}</span>
                                 {% else %}
                                 <span class="font-mono text-slate-400 tabular-nums">—</span>
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="font-semibold text-slate-700">{{ detalle.descripcion|default:"Item" }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="font-semibold text-slate-700 dark:text-slate-200">{{ detalle.descripcion|default:"Item" }}</span>
                                 {% endif %}
-                                <span class="mx-1 text-slate-300">·</span>
-                                <span class="text-emerald-600 font-bold tabular-nums">${{ detalle.precio_final_cobrado|pesos }}</span>
+                                <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">${{ detalle.precio_final_cobrado|pesos }}</span>
                             </div>
                             {% empty %}
-                            <span class="text-xs text-slate-400">Sin artículos</span>
+                            <span class="text-xs text-slate-400 dark:text-slate-500">Sin artículos</span>
                             {% endfor %}
                         </div>
                     </td>
                     <td class="px-4 py-3 text-center">
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style="background-color: {{ p.canal.color }};">{{ p.canal.nombre }}</span>
+                        <span class="badge-dynamic inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold" style="--badge-c: {{ p.canal.color }};">{{ p.canal.nombre }}</span>
                         {% if p.metodo_pago %}
-                        <div class="text-[10px] text-slate-500 mt-0.5">{{ p.metodo_pago.nombre }}</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{{ p.metodo_pago.nombre }}</div>
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-center">
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style="background-color: {{ p.estado_logistico.color }};">
+                        <span class="badge-dynamic inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold" style="--badge-c: {{ p.estado_logistico.color }};">
                             <i class="fas {{ p.estado_logistico.icono }} mr-1 no-print"></i>{{ p.estado_logistico.nombre }}
                         </span>
                     </td>
                     <td class="px-4 py-3 text-right">
-                        <span class="font-bold text-green-700 tabular-nums">${{ p.monto_total|pesos }}</span>
+                        <span class="font-bold text-green-700 dark:text-green-400 tabular-nums">${{ p.monto_total|pesos }}</span>
                     </td>
                     <td class="px-4 py-3 text-center">
                         {% with tp=p.total_pagado %}
                         {% if tp > 0 %}
-                        <span class="text-xs font-bold text-indigo-600">${{ tp|pesos }}</span>
+                        <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${{ tp|pesos }}</span>
                         {% else %}
-                        <span class="text-xs text-slate-300">—</span>
+                        <span class="text-xs text-slate-300 dark:text-slate-600">—</span>
                         {% endif %}
                         {% endwith %}
                     </td>
                     <td class="px-4 py-3 text-center">
                         {% with sp=p.saldo_pendiente %}
                         {% if sp > 0 %}
-                        <span class="text-xs font-bold text-red-600">${{ sp|pesos }}</span>
+                        <span class="text-xs font-bold text-red-600 dark:text-red-400">${{ sp|pesos }}</span>
                         {% elif sp == 0 and p.monto_total > 0 %}
-                        <span class="text-xs font-bold text-emerald-600"><i class="fas fa-check-circle no-print"></i>OK</span>
+                        <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400"><i class="fas fa-check-circle no-print"></i>OK</span>
                         {% else %}
-                        <span class="text-xs text-slate-300">—</span>
+                        <span class="text-xs text-slate-300 dark:text-slate-600">—</span>
                         {% endif %}
                         {% endwith %}
                     </td>
                     <td class="px-4 py-3 text-center no-print" onclick="event.stopPropagation()">
-                        <a href="{% url 'ventas:pedido_detail' p.pk %}" class="text-indigo-600 hover:text-indigo-800 text-xs font-semibold">
+                        <a href="{% url 'ventas:pedido_detail' p.pk %}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold">
                             <i class="fas fa-eye"></i>
                         </a>
                     </td>
                 </tr>
                 <!-- Fila expandible de pagos -->
-                <tr id="pagos-row-{{ p.pk }}" class="hidden bg-slate-50 print-hidden-row">
+                <tr id="pagos-row-{{ p.pk }}" class="hidden bg-slate-50 dark:bg-slate-850/50 print-hidden-row">
                     <td colspan="8" class="px-6 py-4">
                         <div class="flex flex-col lg:flex-row gap-4">
                             <!-- Lista de pagos existentes -->
                             <div class="flex-1">
-                                <h4 class="text-xs font-bold text-slate-500 uppercase mb-2"><i class="fas fa-money-bill-wave mr-1"></i>Pagos registrados</h4>
+                                <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2"><i class="fas fa-money-bill-wave mr-1"></i>Pagos registrados</h4>
                                 {% if p.monto_sena or p.pagos.all %}
                                 <div class="space-y-1.5">
                                     {% if p.monto_sena %}
-                                    <div class="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-purple-200">
+                                    <div class="flex items-center justify-between bg-white dark:bg-slate-900 rounded-lg px-3 py-2 border border-purple-200 dark:border-purple-800/60">
                                         <div>
-                                            <span class="text-xs font-bold text-purple-700">${{ p.monto_sena|pesos }}</span>
-                                            <span class="text-[10px] text-purple-500 ml-1">Seña original</span>
+                                            <span class="text-xs font-bold text-purple-700 dark:text-purple-300">${{ p.monto_sena|pesos }}</span>
+                                            <span class="text-[10px] text-purple-500 dark:text-purple-400 ml-1">Seña original</span>
                                         </div>
-                                        <span class="text-[10px] text-slate-400">{{ p.fecha_creacion|date:"d/m/y" }}</span>
+                                        <span class="text-[10px] text-slate-400 dark:text-slate-500">{{ p.fecha_creacion|date:"d/m/y" }}</span>
                                     </div>
                                     {% endif %}
                                     {% for pago in p.pagos.all %}
-                                    <div class="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-slate-200">
+                                    <div class="flex items-center justify-between bg-white dark:bg-slate-900 rounded-lg px-3 py-2 border border-slate-200 dark:border-slate-800">
                                         <div>
-                                            <span class="text-xs font-bold text-indigo-700">${{ pago.monto|pesos }}</span>
-                                            {% if pago.metodo_pago %}<span class="text-[10px] text-slate-500 ml-1">{{ pago.metodo_pago.nombre }}</span>{% endif %}
-                                            {% if pago.notas %}<span class="text-[10px] text-slate-400 ml-1">· {{ pago.notas }}</span>{% endif %}
+                                            <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">${{ pago.monto|pesos }}</span>
+                                            {% if pago.metodo_pago %}<span class="text-[10px] text-slate-500 dark:text-slate-400 ml-1">{{ pago.metodo_pago.nombre }}</span>{% endif %}
+                                            {% if pago.notas %}<span class="text-[10px] text-slate-400 dark:text-slate-500 ml-1">· {{ pago.notas }}</span>{% endif %}
                                         </div>
                                         <div class="flex items-center gap-2">
-                                            <span class="text-[10px] text-slate-400">{{ pago.fecha|date:"d/m/y H:i" }}</span>
+                                            <span class="text-[10px] text-slate-400 dark:text-slate-500">{{ pago.fecha|date:"d/m/y H:i" }}</span>
                                             <form method="post" action="{% url 'ventas:pago_pedido_delete' pago.pk %}" class="inline">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="next" value="{% url 'ventas:cliente_detail' cliente.pk %}">
@@ -408,25 +408,25 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
                                     {% endfor %}
                                 </div>
                                 {% else %}
-                                <p class="text-xs text-slate-400 italic">Sin pagos registrados</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500 italic">Sin pagos registrados</p>
                                 {% endif %}
                             </div>
                             <!-- Form para agregar pago -->
                             <div class="lg:w-72 shrink-0">
-                                <h4 class="text-xs font-bold text-slate-500 uppercase mb-2"><i class="fas fa-plus-circle mr-1"></i>Registrar pago</h4>
-                                <form method="post" action="{% url 'ventas:pago_pedido_add' p.pk %}" class="bg-white rounded-lg border border-slate-200 p-3 space-y-2">
+                                <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2"><i class="fas fa-plus-circle mr-1"></i>Registrar pago</h4>
+                                <form method="post" action="{% url 'ventas:pago_pedido_add' p.pk %}" class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{% url 'ventas:cliente_detail' cliente.pk %}">
                                     <input type="text" name="monto" required inputmode="numeric" data-pf placeholder="Monto"
-                                           class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
-                                    <select name="metodo_pago" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                           class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50">
+                                    <select name="metodo_pago" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50">
                                         <option value="">— Método de pago —</option>
                                         {% for mp in metodos_pago %}
                                         <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
                                         {% endfor %}
                                     </select>
                                     <input type="text" name="notas" placeholder="Nota (opcional)" maxlength="255"
-                                           class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                           class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50">
                                     <button type="submit" class="w-full flex items-center justify-center gap-1.5 bg-indigo-600 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-indigo-700 transition cursor-pointer">
                                         <i class="fas fa-plus"></i> Agregar pago
                                     </button>
@@ -446,7 +446,7 @@ Ventas / <a href="{% url 'ventas:cliente_list' %}" class="hover:text-slate-700">
 
     {% else %}
     <div class="p-8 text-center">
-        <p class="text-sm text-slate-500">No hay pedidos para este cliente.</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400">No hay pedidos para este cliente.</p>
     </div>
     {% endif %}
 </div>

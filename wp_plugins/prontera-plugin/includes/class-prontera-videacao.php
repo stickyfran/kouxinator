@@ -30,14 +30,19 @@ class Prontera_Videacao {
 
     public static function parse_request($wp) {
         $req = trim($wp->request ?? '', '/');
+        $opts = function_exists('get_option') ? get_option('prontera_spa_options', []) : [];
+        $v_insts = $opts['videacao_instances'] ?? [];
+        $known_slugs = is_array($v_insts) ? array_keys($v_insts) : [];
+
         if (
             $req === self::QV_SLUG ||
             $req === 'categoria-producto/' . self::QV_SLUG ||
             $req === 'videos' ||
             $req === 'videacao' ||
             strpos($req, 'video-') === 0 ||
+            in_array($req, $known_slugs, true) ||
             isset($_GET[self::QV_SLUG]) ||
-            (!empty($_GET['cb_raw_home']) && in_array($req, ['videos', 'videacao', 'prontera_galeria', self::QV_SLUG], true))
+            (!empty($_GET['cb_raw_home']) && (in_array($req, ['videos', 'videacao', 'prontera_galeria', self::QV_SLUG], true) || in_array($req, $known_slugs, true)))
         ) {
             $wp->query_vars[self::QV_SLUG] = '1';
         }
@@ -45,19 +50,34 @@ class Prontera_Videacao {
 
     public static function template_redirect() {
         global $wp, $post;
-        if (!empty($wp->query_vars[self::QV_SLUG])) {
+
+        $should_render = !empty($wp->query_vars[self::QV_SLUG]);
+        if (!$should_render && is_singular() && $post) {
+            if (has_shortcode($post->post_content, 'prontera_galeria') || has_shortcode($post->post_content, 'prontera_videacao')) {
+                $should_render = true;
+            }
+        }
+
+        if ($should_render) {
             $instance_id = sanitize_key($_GET['id'] ?? '');
+            if (empty($instance_id) && $post && !empty($post->post_content)) {
+                if (preg_match('/\[(?:prontera_galeria|prontera_videacao)\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $post->post_content, $m)) {
+                    $instance_id = $m[1];
+                }
+            }
             if (empty($instance_id) && $post && !empty($post->post_name)) {
                 if (strpos($post->post_name, 'video-') === 0) {
                     $instance_id = substr($post->post_name, 6);
+                } else {
+                    $instance_id = $post->post_name;
                 }
             }
-            if (empty($instance_id) && !empty($wp->request) && strpos(trim($wp->request, '/'), 'video-') === 0) {
-                $instance_id = substr(trim($wp->request, '/'), 6);
-            }
-            if (empty($instance_id) && $post && !empty($post->post_content)) {
-                if (preg_match('/\[prontera_galeria\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $post->post_content, $m)) {
-                    $instance_id = $m[1];
+            if (empty($instance_id) && !empty($wp->request)) {
+                $req_slug = trim($wp->request, '/');
+                if (strpos($req_slug, 'video-') === 0) {
+                    $instance_id = substr($req_slug, 6);
+                } else {
+                    $instance_id = $req_slug;
                 }
             }
             if (empty($instance_id)) $instance_id = 'default';
@@ -164,6 +184,7 @@ class Prontera_Videacao {
             'cta_open_mode'       => $inst['cta_open_mode'] ?? ($default_inst['cta_open_mode'] ?? 'modal'),
             'title_color'         => $inst['title_color'] ?? ($default_inst['title_color'] ?? '#ffffff'),
             'show_counter'        => !isset($inst['show_counter']) || !empty($inst['show_counter']),
+            'counter_style'       => $inst['counter_style'] ?? ($default_inst['counter_style'] ?? 'dash_three'),
             'show_next_arrow'     => !isset($inst['show_next_arrow']) || !empty($inst['show_next_arrow']),
             'bg_overlay_opacity'  => intval($inst['bg_overlay_opacity'] ?? ($default_inst['bg_overlay_opacity'] ?? 35)),
             'nav_style'           => $inst['nav_style'] ?? ($default_inst['nav_style'] ?? 'glass'),
@@ -171,8 +192,9 @@ class Prontera_Videacao {
             'nav_hover_color'     => $inst['nav_hover_color'] ?? ($default_inst['nav_hover_color'] ?? '#ffffff'),
             'title_font'          => $inst['title_font'] ?? ($default_inst['title_font'] ?? "'Averia Serif Libre', serif"),
             'title_size'          => $inst['title_size'] ?? ($default_inst['title_size'] ?? '48px'),
-            'label_font'          => $inst['label_font'] ?? ($default_inst['label_font'] ?? "'Montserrat', sans-serif"),
-            'label_size'          => $inst['label_size'] ?? ($default_inst['label_size'] ?? '12px'),
+            'label_font'          => $inst['label_font'] ?? ($default_inst['label_font'] ?? "'Averia Serif Libre', serif"),
+            'label_size'          => $inst['label_size'] ?? ($default_inst['label_size'] ?? '48px'),
+            'label_underline'     => isset($inst['label_underline']) ? !empty($inst['label_underline']) : (!empty($default_inst['label_underline']) || true),
             'info_font'           => $inst['info_font'] ?? ($default_inst['info_font'] ?? "'Montserrat', sans-serif"),
             'cta_style'           => (!empty($inst['cta_style']) && $inst['cta_style'] !== 'solid') ? $inst['cta_style'] : ($default_inst['cta_style'] ?? 'solid_pill'),
             'cta_bg'              => $inst['cta_bg'] ?? ($default_inst['cta_bg'] ?? '#00d4aa'),
@@ -309,10 +331,6 @@ class Prontera_Videacao {
                 width: 100% !important;
                 z-index: 999999 !important;
                 pointer-events: auto !important;
-                background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.4) 65%, rgba(0, 0, 0, 0) 100%) !important;
-                backdrop-filter: blur(var(--cb-header-blur-static, 8px)) !important;
-                -webkit-backdrop-filter: blur(var(--cb-header-blur-static, 8px)) !important;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
             }
             #<?php echo $wrapper_id; ?> .slide-content {
                 padding-top: calc(var(--cb-header-h, 70px) + 20px) !important;
@@ -323,25 +341,27 @@ class Prontera_Videacao {
                 --cta-bg: <?php echo esc_html($cfg['cta_bg'] ?? '#00d4aa'); ?>;
                 <?php list($r,$g,$b) = sscanf($cfg['cta_bg'] ?? '#00d4aa', "#%02x%02x%02x"); ?>
                 --cta-bg-rgb: <?php echo "$r, $g, $b"; ?>;
-                --color-pink: <?php echo esc_html($cfg['cta_bg'] ?? '#00d4aa'); ?>;
+                --color-pink: <?php echo esc_html(!empty($cfg['title_color']) && $cfg['title_color'] !== '#ffffff' ? $cfg['title_color'] : '#ffd3e0'); ?>;
                 --cta-col: <?php echo esc_html($cfg['cta_color'] ?? '#0b0c18'); ?>;
                 --cta-hover-bg: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?>;
                 <?php list($hr,$hg,$hb) = sscanf($cfg['cta_hover_bg'] ?? '#ffffff', "#%02x%02x%02x"); ?>
                 --cta-hover-bg-rgb: <?php echo "$hr, $hg, $hb"; ?>;
                 --cta-hover-col: <?php echo esc_html($cfg['cta_hover_color'] ?? '#0b0c18'); ?>;
-                --cta-rad: <?php echo esc_html($cfg['cta_radius'] ?? '30px'); ?>;
-                --title-color: <?php echo esc_html($cfg['title_color'] ?? '#ffffff'); ?>;
+                --cta-rad: <?php echo esc_html($cfg['cta_radius'] ?? '50px'); ?>;
+                --title-color: <?php echo esc_html($cfg['title_color'] ?? '#ffd3e0'); ?>;
                 --color-white: #ffffff;
                 --color-bg: #0c0c0c;
                 --font-main: <?php echo esc_html($cfg['title_font'] ?? "'Averia Serif Libre', serif"); ?>;
-                --font-label: <?php echo esc_html($cfg['label_font'] ?? "'Montserrat', sans-serif"); ?>;
+                --font-label: <?php echo esc_html($cfg['label_font'] ?? "'Averia Serif Libre', serif"); ?>;
                 --font-info: <?php echo esc_html($cfg['info_font'] ?? "'Montserrat', sans-serif"); ?>;
-                --title-size: <?php echo esc_html($cfg['title_size'] ?? '48px'); ?>;
+                --title-size: <?php echo esc_html($cfg['title_size'] ?? '50px'); ?>;
                 --title-lh: 1.2;
-                --subtitle-size: <?php echo esc_html($cfg['title_size'] ?? '48px'); ?>;
-                --subtitle-lh: 1.2;
-                --info-size: <?php echo esc_html($cfg['label_size'] ?? '12px'); ?>;
-                --btn-padding: 0 40px;
+                --subtitle-size: <?php echo esc_html($cfg['title_size'] ?? '50px'); ?>;
+                --subtitle-lh: 1.1;
+                --label-size: <?php echo esc_html($cfg['label_size'] ?? '50px'); ?>;
+                --label-underline: <?php echo !empty($cfg['label_underline']) ? 'underline' : 'none'; ?>;
+                --info-size: <?php echo esc_html($cfg['info_size'] ?? '20px'); ?>;
+                --btn-padding: 0 50px;
                 --btn-height: 50px;
 
                 position: relative;
@@ -427,9 +447,11 @@ class Prontera_Videacao {
 
             #<?php echo $wrapper_id; ?> .label {
                 font-family: var(--font-label);
-                font-size: var(--info-size); font-weight: 700;
-                text-transform: uppercase; letter-spacing: 2px;
-                color: var(--color-pink); margin-bottom: 8px;
+                font-size: var(--label-size, 50px); font-weight: 700;
+                line-height: var(--title-lh, 1.2);
+                text-decoration: var(--label-underline, underline);
+                letter-spacing: -1px;
+                color: var(--color-white, #ffffff); margin-bottom: 8px;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
                 <?php echo ($t_align === 'center') ? 'margin-left:auto; margin-right:auto; display:table;' : (($t_align === 'right') ? 'margin-left:auto; margin-right:0; display:table;' : 'margin-right:auto; margin-left:0; display:table;'); ?>
@@ -437,8 +459,8 @@ class Prontera_Videacao {
 
             #<?php echo $wrapper_id; ?> .title {
                 font-family: var(--font-main);
-                font-size: var(--title-size); font-weight: 700; line-height: var(--title-lh);
-                color: <?php echo esc_html($title_color); ?>; letter-spacing: -1px; margin-bottom: 12px;
+                font-size: var(--subtitle-size, var(--title-size)); font-weight: 700; line-height: var(--subtitle-lh, var(--title-lh));
+                color: var(--color-pink, #ffd3e0); letter-spacing: -3px; margin-bottom: 12px;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
                 transition-delay: 0.1s;
@@ -447,8 +469,9 @@ class Prontera_Videacao {
 
             #<?php echo $wrapper_id; ?> .info {
                 font-family: var(--font-info, var(--font-label));
-                font-size: var(--info-size); font-weight: 400; letter-spacing: 0;
-                margin-top: 10px; margin-bottom: 25px; opacity: 0.85;
+                font-size: var(--info-size, 20px); font-weight: 400; letter-spacing: 0;
+                color: var(--color-white, #ffffff);
+                margin-top: 15px; margin-bottom: 25px; opacity: 0.9;
                 transform: translateY(30px); opacity: 0;
                 transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease;
                 transition-delay: 0.2s;
@@ -556,19 +579,31 @@ class Prontera_Videacao {
                 transform: translate(3px, 3px) !important;
             }
 
-            /* 5. Minimal Ghost Outline */
+            /* 5. Minimal Ghost Outline / Outline Pill (Mantis Theme) */
             #<?php echo $wrapper_id; ?>.v-btn-style-minimal_outline .btn-view,
-            .v-btn-style-minimal_outline .btn-view {
+            .v-btn-style-minimal_outline .btn-view,
+            #<?php echo $wrapper_id; ?>.v-btn-style-outline_pill .btn-view,
+            .v-btn-style-outline_pill .btn-view {
                 background: transparent !important;
                 color: var(--cta-col, #ffffff) !important;
-                border: 1.5px solid var(--cta-bg, rgba(255, 255, 255, 0.7)) !important;
-                border-radius: var(--cta-rad, 30px) !important;
-                box-shadow: none !important;
+                border: 1px solid var(--cta-bg, #ffffff) !important;
+                border-radius: var(--cta-rad, 50px) !important;
+                padding: var(--btn-padding, 0 50px) !important;
+                height: var(--btn-height, 50px) !important;
+                line-height: var(--btn-height, 50px) !important;
+                font-family: var(--font-main) !important;
+                font-size: 16px !important;
+                font-weight: 400 !important;
+                text-transform: uppercase !important;
+                box-shadow: 0px 2px 5px rgba(0,0,0,0.3) !important;
+                transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.6s ease, background 0.3s, color 0.3s !important;
             }
             #<?php echo $wrapper_id; ?>.v-btn-style-minimal_outline .btn-view:hover,
-            .v-btn-style-minimal_outline .btn-view:hover {
+            .v-btn-style-minimal_outline .btn-view:hover,
+            #<?php echo $wrapper_id; ?>.v-btn-style-outline_pill .btn-view:hover,
+            .v-btn-style-outline_pill .btn-view:hover {
                 background: var(--cta-hover-bg, #ffffff) !important;
-                color: var(--cta-hover-col, #000000) !important;
+                color: var(--cta-hover-col, #0c0c0c) !important;
                 border-color: var(--cta-hover-bg, #ffffff) !important;
             }
 
@@ -681,14 +716,44 @@ class Prontera_Videacao {
             .v-anim-mask_wipe .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.6s ease; transition-delay: 0.6s; }
 
             #<?php echo $wrapper_id; ?> .counter-wrapper {
-                position: absolute; bottom: 32px; right: 32px; z-index: 20;
-                font-size: 13px; letter-spacing: 2px; display: flex; align-items: center; gap: 8px; opacity: 0.85;
-                font-family: var(--font-label);
+                position: absolute; bottom: 40px; right: 40px; z-index: 20;
+                font-size: 14px; letter-spacing: 2px; display: flex; align-items: center; gap: 10px; opacity: 0.8;
+                font-family: var(--font-label, sans-serif);
+                color: #ffffff;
+            }
+            #<?php echo $wrapper_id; ?>.v-counter-pill .counter-wrapper {
+                font-size: 13px; letter-spacing: 2px; gap: 8px; opacity: 0.85;
                 background: rgba(14, 15, 26, 0.65); backdrop-filter: blur(10px);
                 padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
             }
+            @media (max-width: 768px) {
+                #<?php echo $wrapper_id; ?> .counter-wrapper {
+                    bottom: 20px; right: 20px; font-size: 11px;
+                }
+            }
 
-            /* Botón de Swype / Scroll Vertical Unificado con Prontera SPA */
+            /* Botón / Flecha de siguiente diapositiva (Mantis Bouncing Chevron) */
+            #<?php echo $wrapper_id; ?> .next-arrow {
+                position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+                z-index: 25; cursor: pointer; width: 40px; height: 40px;
+                display: flex; justify-content: center; align-items: center;
+                opacity: 0.7; transition: opacity 0.3s;
+                animation: v-next-bounce 2s infinite;
+                color: #ffffff;
+            }
+            #<?php echo $wrapper_id; ?> .next-arrow:hover {
+                opacity: 1;
+            }
+            #<?php echo $wrapper_id; ?> .next-arrow svg {
+                width: 24px; height: 24px; fill: currentColor;
+            }
+            @keyframes v-next-bounce {
+                0%, 20%, 50%, 80%, 100% { transform: translateY(0) translateX(-50%); }
+                40% { transform: translateY(-10px) translateX(-50%); }
+                60% { transform: translateY(-5px) translateX(-50%); }
+            }
+
+            /* Botón de Swype / Scroll Vertical Unificado con Prontera SPA (estilo pill) */
             #<?php echo $wrapper_id; ?> .v-scroll-indicator {
                 position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
                 z-index: 9999 !important; pointer-events: auto !important; cursor: pointer !important;
@@ -719,9 +784,6 @@ class Prontera_Videacao {
             #<?php echo $wrapper_id; ?> .v-scroll-indicator:hover svg {
                 transform: scaleY(1.35) translateY(1px);
             }
-            #<?php echo $wrapper_id; ?> .v-scroll-indicator.cb-scroll-stretching svg {
-                transform: scaleY(1.42) scaleX(0.9) translateY(2px);
-            }
             @keyframes v-indicator-bounce {
                 0%, 20%, 50%, 80%, 100% { transform: translateX(-50%) translateY(0); }
                 40% { transform: translateX(-50%) translateY(-6px); }
@@ -735,51 +797,6 @@ class Prontera_Videacao {
                 }
                 #<?php echo $wrapper_id; ?> .v-scroll-indicator svg {
                     width: 11px; height: 11px;
-                }
-    
-            /* ══════ 🎬 ANIMACIONES DE CARGA DE TEXTO EN PORTADA ══════ */
-            .tw-cursor {
-                display: inline-block;
-                color: var(--cta-bg, #00d4aa);
-                font-weight: 300;
-                margin-left: 2px;
-                animation: v-tw-blink 0.8s infinite;
-            }
-            @keyframes v-tw-blink {
-                0%, 100% { opacity: 1; }
-                50% { opacity: 0; }
-            }
-
-            /* 1. Fade Up */
-            .v-anim-fade_up .slide.active .label { transform: translateY(0); opacity: 1; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease; transition-delay: 0.1s; }
-            .v-anim-fade_up .slide.active .title { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.25s; }
-            .v-anim-fade_up .slide.active .info { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.4s; }
-            .v-anim-fade_up .slide.active .btn-view { transform: translateY(0); opacity: 1; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease; transition-delay: 0.55s; }
-
-            /* 2. Blur Reveal */
-            .v-anim-blur_in .label, .v-anim-blur_in .title, .v-anim-blur_in .info, .v-anim-blur_in .btn-view { filter: blur(14px); opacity: 0; transform: scale(0.97); }
-            .v-anim-blur_in .slide.active .label { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.6s ease, opacity 0.6s ease, transform 0.6s ease; transition-delay: 0.1s; }
-            .v-anim-blur_in .slide.active .title { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.25s; }
-            .v-anim-blur_in .slide.active .info { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.4s; }
-            .v-anim-blur_in .slide.active .btn-view { filter: blur(0); opacity: 1; transform: scale(1); transition: filter 0.8s ease, opacity 0.8s ease, transform 0.8s ease; transition-delay: 0.55s; }
-
-            /* 3. Letter Spacing Cinematic Expansion */
-            .v-anim-letter_spacing .title { letter-spacing: -6px; opacity: 0; }
-            .v-anim-letter_spacing .slide.active .label { opacity: 1; transform: translateY(0); transition: opacity 0.5s ease; }
-            .v-anim-letter_spacing .slide.active .title { letter-spacing: -1px; opacity: 1; transform: translateY(0); transition: letter-spacing 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s ease; transition-delay: 0.15s; }
-            .v-anim-letter_spacing .slide.active .info { opacity: 0.85; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.45s; }
-            .v-anim-letter_spacing .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.8s ease; transition-delay: 0.6s; }
-
-            /* 4. Mask Wipe */
-            .v-anim-mask_wipe .title, .v-anim-mask_wipe .label, .v-anim-mask_wipe .info { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); opacity: 0; }
-            .v-anim-mask_wipe .slide.active .label { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.1s; }
-            .v-anim-mask_wipe .slide.active .title { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.25s; }
-            .v-anim-mask_wipe .slide.active .info { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; transition-delay: 0.45s; }
-            .v-anim-mask_wipe .slide.active .btn-view { opacity: 1; transform: translateY(0); transition: opacity 0.6s ease; transition-delay: 0.6s; }
-
-            #<?php echo $wrapper_id; ?> .counter-wrapper {
-                    bottom: 20px; right: 16px;
-                    font-size: 11px; padding: 4px 10px;
                 }
             }
 
@@ -801,14 +818,6 @@ class Prontera_Videacao {
                 border: none; font-size: 28px; cursor: pointer; opacity: 0.8; transition: opacity 0.2s;
             }
             #<?php echo $wrapper_id; ?>-modal .v-modal-close:hover { opacity: 1; }
-
-            /* Si está embebido en Prontera SPA o ya existe el botón del header/SPA, ocultar el botón interno para evitar duplicados */
-            body.is-embedded #<?php echo $wrapper_id; ?> .v-scroll-indicator,
-            body.is-embedded #<?php echo $wrapper_id; ?> .next-arrow,
-            .cb-spa-active #<?php echo $wrapper_id; ?> .v-scroll-indicator,
-            .cb-spa-active #<?php echo $wrapper_id; ?> .next-arrow {
-                display: none !important;
-            }
         </style>
 
         <?php 
@@ -857,15 +866,29 @@ class Prontera_Videacao {
 
                 <?php if (!empty($cfg['show_counter'])): ?>
                 <div class="counter-wrapper">
-                    <span class="v-current">01</span> / <span class="v-total"><?php echo str_pad(count($slides), 2, '0', STR_PAD_LEFT); ?></span>
+                    <?php if (($cfg['counter_style'] ?? '') === 'dash_three'): ?>
+                        <span class="v-current">001</span>
+                        <span>&mdash;</span>
+                        <span class="v-total"><?php echo str_pad(count($slides), 3, '0', STR_PAD_LEFT); ?></span>
+                    <?php else: ?>
+                        <span class="v-current">01</span> / <span class="v-total"><?php echo str_pad(count($slides), 2, '0', STR_PAD_LEFT); ?></span>
+                    <?php endif; ?>
                 </div>
                 <?php endif; ?>
 
                 <?php if (!empty($cfg['show_next_arrow'])): ?>
-                <div class="v-scroll-indicator cb-scroll-indicator cb-scroll-indicator--pill next-arrow" role="button" aria-label="Deslizar a la siguiente diapositiva" title="Deslizar para explorar">
-                    <span>Deslizá para explorar</span>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                </div>
+                    <?php if (($cfg['arrow_style'] ?? 'bouncing_chevron') === 'pill'): ?>
+                    <div class="v-scroll-indicator cb-scroll-indicator cb-scroll-indicator--pill next-arrow" role="button" aria-label="Deslizar a la siguiente diapositiva" title="Deslizar para explorar">
+                        <span>Deslizá para explorar</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                    </div>
+                    <?php else: ?>
+                    <div class="next-arrow" id="<?php echo $wrapper_id; ?>-next-btn" role="button" aria-label="Siguiente diapositiva" title="Siguiente">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                        </svg>
+                    </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>
@@ -887,18 +910,8 @@ class Prontera_Videacao {
             var total = slides.length;
             var currentIdx = 0;
             var currentEl = wrapper.querySelector('.v-current');
-            var arrow = wrapper.querySelector('.v-scroll-indicator') || wrapper.querySelector('.next-arrow');
+            var arrow = wrapper.querySelector('.next-arrow') || wrapper.querySelector('.v-scroll-indicator');
             var isScrolling = false;
-
-            // Si se ejecuta dentro de un iframe en Prontera SPA, ocultar el botón interno para que solo mande el botón unificado de Prontera SPA
-            var isEmbedded = false;
-            try {
-                if (window.parent && window.parent !== window) {
-                    isEmbedded = true;
-                    document.body.classList.add('is-embedded');
-                    if (arrow) arrow.style.display = 'none';
-                }
-            } catch(e) {}
 
             function goToSlide(idx) {
                 if (total <= 1) return;
@@ -906,7 +919,8 @@ class Prontera_Videacao {
                 currentIdx = (idx + total) % total;
                 slides[currentIdx].classList.add('active');
                 if (currentEl) {
-                    currentEl.textContent = String(currentIdx + 1).padStart(2, '0');
+                    var padLen = <?php echo (($cfg['counter_style'] ?? '') === 'dash_three') ? '3' : '2'; ?>;
+                    currentEl.textContent = String(currentIdx + 1).padStart(padLen, '0');
                 }
                 if (navigator.vibrate) {
                     try { navigator.vibrate(35); } catch(e){}
@@ -1077,10 +1091,6 @@ class Prontera_Videacao {
                     pHdr.style.setProperty('right', '0', 'important');
                     pHdr.style.setProperty('width', '100%', 'important');
                     pHdr.style.setProperty('z-index', '999999', 'important');
-                    pHdr.style.setProperty('background', 'linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 65%, rgba(0, 0, 0, 0) 100%)', 'important');
-                    pHdr.style.setProperty('backdrop-filter', 'blur(8px)', 'important');
-                    pHdr.style.setProperty('-webkit-backdrop-filter', 'blur(8px)', 'important');
-                    pHdr.style.setProperty('border-bottom', '1px solid rgba(255, 255, 255, 0.08)', 'important');
                 }
             } catch(e) {}
             <?php endif; ?>

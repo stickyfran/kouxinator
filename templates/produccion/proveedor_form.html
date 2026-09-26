@@ -7,77 +7,77 @@
 {% block content %}
 <div class="max-w-2xl mx-auto">
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-800">{{ titulo }}</h1>
+        <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ titulo }}</h1>
     </div>
 
     {% if form.non_field_errors %}
-    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+    <div class="mb-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 text-sm rounded-xl px-4 py-3">
         {% for error in form.non_field_errors %}
         <p><i class="fas fa-exclamation-circle mr-1"></i> {{ error }}</p>
         {% endfor %}
     </div>
     {% endif %}
 
-    <form method="post" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <form method="post" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
         {% csrf_token %}
 
-        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 flex items-center gap-2">
             <i class="fas fa-truck text-orange-500"></i>
-            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Datos del Proveedor</h2>
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Datos del Proveedor</h2>
         </div>
 
         <div class="px-6 py-6 space-y-5">
             <!-- Nombre -->
             <div>
-                <label for="{{ form.nombre.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.nombre.label }} <span class="text-red-500">*</span></label>
-                {{ form.nombre|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                {% for error in form.nombre.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.nombre.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.nombre.label }} <span class="text-red-500">*</span></label>
+                {{ form.nombre|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                {% for error in form.nombre.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <!-- Teléfono -->
                 <div>
-                    <label for="{{ form.telefono.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.telefono.label }}</label>
-                    {{ form.telefono|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                    {% for error in form.telefono.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.telefono.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.telefono.label }}</label>
+                    {{ form.telefono|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                    {% for error in form.telefono.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
 
                 <!-- Email -->
                 <div>
-                    <label for="{{ form.email.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.email.label }}</label>
-                    {{ form.email|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                    {% for error in form.email.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.email.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.email.label }}</label>
+                    {{ form.email|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                    {% for error in form.email.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
             </div>
 
             <!-- Dirección -->
             <div>
-                <label for="{{ form.direccion.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.direccion.label }}</label>
-                {{ form.direccion|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                {% for error in form.direccion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.direccion.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.direccion.label }}</label>
+                {{ form.direccion|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                {% for error in form.direccion.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
 
             <!-- Moneda de cuenta -->
             <div>
-                <label for="{{ form.moneda_cuenta.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.moneda_cuenta.label }}</label>
-                {{ form.moneda_cuenta|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                <p class="mt-1 text-xs text-slate-500">Moneda en la que se lleva el saldo de este proveedor</p>
-                {% for error in form.moneda_cuenta.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.moneda_cuenta.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.moneda_cuenta.label }}</label>
+                {{ form.moneda_cuenta|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Moneda en la que se lleva el saldo de este proveedor</p>
+                {% for error in form.moneda_cuenta.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
 
             <!-- Notas -->
             <div>
-                <label for="{{ form.notas.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.notas.label }}</label>
-                {{ form.notas|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
-                {% for error in form.notas.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.notas.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.notas.label }}</label>
+                {{ form.notas|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition" }}
+                {% for error in form.notas.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
         </div>
 
-        <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50">
-            <a href="{% url 'produccion:proveedor_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+        <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-850/50">
+            <a href="{% url 'produccion:proveedor_list' %}" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition font-semibold text-sm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </a>
-            <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm" style="background-color:#f97316;color:#fff;">
+            <button type="submit" class="btn-action-orange flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm">
                 <i class="fas fa-save"></i> Guardar
             </button>
         </div>

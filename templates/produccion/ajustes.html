@@ -124,7 +124,7 @@
         <div class="p-6 space-y-3">
             <p class="text-sm text-slate-600">Gestioná tipos de cambio (dólar oficial y blue), IPC mensual y acumulado para ajustar costos de insumos.</p>
             <div class="flex items-center gap-3">
-                <a href="{% url 'produccion:tipo_cambio_list' %}" class="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl transition" style="background-color:#059669;color:#fff;">
+                <a href="{% url 'produccion:tipo_cambio_list' %}" class="btn-action-emerald inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl transition">
                     <i class="fas fa-chart-line"></i> Ver Tipos de Cambio
                 </a>
                 <a href="{% url 'produccion:tipo_cambio_create' %}" class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-900 transition">
@@ -353,8 +353,403 @@
     </div>
     {% endif %}
 
+    <!-- ═══════════════════════════ TEMA VISUAL ═══════════════════════════ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-violet-200 overflow-hidden dark:bg-slate-900 dark:border-slate-700">
+        <div class="px-6 py-3 border-b border-violet-200 bg-violet-50 flex items-center justify-between dark:bg-slate-800 dark:border-slate-700">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-swatchbook text-violet-600 text-sm dark:text-violet-400"></i>
+                <h2 class="text-xs font-bold text-violet-800 uppercase tracking-wide dark:text-violet-300">Tema Visual de la Interfaz</h2>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Persistente por navegador</span>
+        </div>
+
+        <div class="p-6 space-y-6">
+            <!-- Barra de estado y cambio rápido de modo -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80 dark:bg-slate-800/60 dark:border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div id="status-mode-icon-box" class="h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-amber-100 text-amber-600 dark:bg-indigo-900/60 dark:text-indigo-400 shrink-0">
+                        <i id="status-mode-icon" class="fas fa-sun"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="status-mode-title" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Modo Actual</span>
+                            <span id="status-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-indigo-900/80 dark:text-indigo-200">☀️ Claro</span>
+                        </div>
+                        <p id="status-active-desc" class="text-sm font-bold text-slate-800 dark:text-slate-100">
+                            Tema activo: <span id="status-active-name" class="text-indigo-600 dark:text-indigo-400 font-extrabold">FlexibleBeta</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="toggleTheme()" id="btn-ajustes-quick-toggle"
+                            class="inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-600 transition shadow-sm cursor-pointer">
+                        <i class="fas fa-moon" id="ajustes-toggle-btn-icon"></i>
+                        <span id="ajustes-toggle-btn-text">Alternar Modo Oscuro</span>
+                    </button>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <i class="fas fa-info-circle text-indigo-500 mr-1"></i>
+                Podés elegir tu <strong>Tema Claro favorito</strong> y tu <strong>Tema Oscuro favorito</strong>. Al hacer clic en un tema, se activa de inmediato. El botón <strong>☀ / 🌙</strong> del menú alternará siempre entre los dos temas que hayas configurado.
+            </p>
+
+            <!-- ══════ SECCIÓN 1: TEMAS CLAROS (MODO DIURNO) ══════ -->
+            <div>
+                <div class="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <i class="fas fa-sun text-amber-500 text-sm"></i>
+                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Temas Claros (Modo Diurno)</h3>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-normal ml-1">— Superficies blancas y fondos luminosos</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- flexiblebeta (Original Koux) -->
+                    <button type="button" onclick="selectThemeFromUI('flexiblebeta', false)" data-daisytheme="flexiblebeta" data-theme-type="light"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-indigo-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-200" style="background:#ffffff">
+                            <span class="flex-1 rounded" style="background:#f8fafc" title="Fondo #f8fafc"></span>
+                            <span class="w-6 rounded" style="background:#4f46e5" title="Primario #4f46e5"></span>
+                            <span class="w-6 rounded" style="background:#10b981" title="Éxito #10b981"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">FlexibleBeta</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">★ Original</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Paleta nativa Koux</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para día</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-indigo-600 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- light -->
+                    <button type="button" onclick="selectThemeFromUI('light', false)" data-daisytheme="light" data-theme-type="light"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-slate-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-200" style="background:#ffffff">
+                            <span class="flex-1 rounded" style="background:#e2e8f0"></span>
+                            <span class="w-6 rounded" style="background:#4f46e5"></span>
+                            <span class="w-6 rounded" style="background:#059669"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Light</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Clásico</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Blanco y gris neutro</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para día</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-indigo-600 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- corporate -->
+                    <button type="button" onclick="selectThemeFromUI('corporate', false)" data-daisytheme="corporate" data-theme-type="light"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-blue-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-200" style="background:#ffffff">
+                            <span class="flex-1 rounded" style="background:#e5e7eb"></span>
+                            <span class="w-6 rounded" style="background:#4b6bfb"></span>
+                            <span class="w-6 rounded" style="background:#7b92b2"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Corporate</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">Pro</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Azul eléctrico corporativo</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para día</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-blue-600 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- nord -->
+                    <button type="button" onclick="selectThemeFromUI('nord', false)" data-daisytheme="nord" data-theme-type="light"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-cyan-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-300/80" style="background:#eceff4">
+                            <span class="flex-1 rounded" style="background:#e5e9f0"></span>
+                            <span class="w-6 rounded" style="background:#5e81ac"></span>
+                            <span class="w-6 rounded" style="background:#88c0d0"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Nord</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300">Nórdico</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Gris perla y azul ártico</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para día</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-cyan-600 hidden daisytheme-check"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ══════ SECCIÓN 2: TEMAS OSCUROS (MODO NOCTURNO) ══════ -->
+            <div>
+                <div class="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <i class="fas fa-moon text-indigo-400 text-sm"></i>
+                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Temas Oscuros (Modo Nocturno)</h3>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-normal ml-1">— Superficies oscuras de alto contraste y descanso visual</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- dark -->
+                    <button type="button" onclick="selectThemeFromUI('dark', true)" data-daisytheme="dark" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-slate-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#1d232a">
+                            <span class="flex-1 rounded" style="background:#191e24"></span>
+                            <span class="w-6 rounded" style="background:#661ae6"></span>
+                            <span class="w-6 rounded" style="background:#d926a9"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Dark</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">Estándar</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Azul noche y púrpura</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-purple-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-purple-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- dracula -->
+                    <button type="button" onclick="selectThemeFromUI('dracula', true)" data-daisytheme="dracula" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-purple-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#282a36">
+                            <span class="flex-1 rounded" style="background:#1d1e26"></span>
+                            <span class="w-6 rounded" style="background:#ff79c6"></span>
+                            <span class="w-6 rounded" style="background:#bd93f9"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Dracula</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">Popular</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Gris oscuro y fucsia vibrante</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-pink-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-pink-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- sunset -->
+                    <button type="button" onclick="selectThemeFromUI('sunset', true)" data-daisytheme="sunset" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-orange-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#1a1625">
+                            <span class="flex-1 rounded" style="background:#16131f"></span>
+                            <span class="w-6 rounded" style="background:#ff865b"></span>
+                            <span class="w-6 rounded" style="background:#fd6f9c"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Sunset</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300">Cálido</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Índigo profundo y coral</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-orange-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-orange-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- coffee -->
+                    <button type="button" onclick="selectThemeFromUI('coffee', true)" data-daisytheme="coffee" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-amber-500 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#1c1917">
+                            <span class="flex-1 rounded" style="background:#161412"></span>
+                            <span class="w-6 rounded" style="background:#db924b"></span>
+                            <span class="w-6 rounded" style="background:#6f6154"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Coffee</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">Café</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Tonos café tostado y caramelo</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-amber-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-amber-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- luxury -->
+                    <button type="button" onclick="selectThemeFromUI('luxury', true)" data-daisytheme="luxury" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-yellow-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#09090b">
+                            <span class="flex-1 rounded" style="background:#171618"></span>
+                            <span class="w-6 rounded" style="background:#ffffff"></span>
+                            <span class="w-6 rounded" style="background:#f9d874"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Luxury</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">Premium</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Negro azabache y oro</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-yellow-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-yellow-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- dim -->
+                    <button type="button" onclick="selectThemeFromUI('dim', true)" data-daisytheme="dim" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-teal-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#2a3340">
+                            <span class="flex-1 rounded" style="background:#232c38"></span>
+                            <span class="w-6 rounded" style="background:#9fE88d"></span>
+                            <span class="w-6 rounded" style="background:#f4c152"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Dim</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300">Suave</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Gris grafito y menta suave</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-teal-400 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-teal-400 hidden daisytheme-check"></i>
+                    </button>
+
+                    <!-- business -->
+                    <button type="button" onclick="selectThemeFromUI('business', true)" data-daisytheme="business" data-theme-type="dark"
+                            class="daisytheme-btn relative flex flex-col text-left overflow-hidden rounded-xl border-2 border-transparent hover:border-slate-400 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5">
+                        <div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-700" style="background:#212121">
+                            <span class="flex-1 rounded" style="background:#1c1c1c"></span>
+                            <span class="w-6 rounded" style="background:#1c4f82"></span>
+                            <span class="w-6 rounded" style="background:#e5c07b"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Business</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">Carbón</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Carbón mate y azul sobrio</span>
+                        <span class="theme-status-indicator text-[10px] font-semibold text-slate-300 mt-1 hidden"><i class="fas fa-check-circle mr-1"></i>Guardado para noche</span>
+                        <i class="fas fa-check absolute top-2 right-2 text-xs text-slate-300 hidden daisytheme-check"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        var themeNames = {
+            flexiblebeta: 'FlexibleBeta (Original)',
+            light: 'Light (Clásico)',
+            corporate: 'Corporate (Pro)',
+            nord: 'Nord (Ártico)',
+            dark: 'Dark (Estándar)',
+            dracula: 'Dracula',
+            sunset: 'Sunset',
+            coffee: 'Coffee',
+            luxury: 'Luxury',
+            dim: 'Dim',
+            business: 'Business'
+        };
+
+        window.syncAjustesThemeUI = function() {
+            var html = document.documentElement;
+            var isDark = html.classList.contains('dark');
+            var currentTheme = html.getAttribute('data-theme') || (isDark ? 'dark' : 'flexiblebeta');
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+
+            // Actualizar barra de estado superior
+            var statusIconBox = document.getElementById('status-mode-icon-box');
+            var statusIcon = document.getElementById('status-mode-icon');
+            var statusBadge = document.getElementById('status-mode-badge');
+            var statusActiveName = document.getElementById('status-active-name');
+            var quickBtnIcon = document.getElementById('ajustes-toggle-btn-icon');
+            var quickBtnText = document.getElementById('ajustes-toggle-btn-text');
+
+            if (statusIcon && statusBadge && statusActiveName) {
+                if (isDark) {
+                    statusIcon.className = 'fas fa-moon';
+                    if (statusIconBox) statusIconBox.className = 'h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-indigo-900/60 text-indigo-400 shrink-0';
+                    statusBadge.textContent = '🌙 Modo Oscuro';
+                    statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-900/80 text-indigo-200';
+                    statusActiveName.textContent = themeNames[currentTheme] || currentTheme;
+                    if (quickBtnIcon) quickBtnIcon.className = 'fas fa-sun text-amber-500';
+                    if (quickBtnText) quickBtnText.textContent = 'Cambiar a Modo Claro';
+                } else {
+                    statusIcon.className = 'fas fa-sun';
+                    if (statusIconBox) statusIconBox.className = 'h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-amber-100 text-amber-600 shrink-0';
+                    statusBadge.textContent = '☀️ Modo Claro';
+                    statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                    statusActiveName.textContent = themeNames[currentTheme] || currentTheme;
+                    if (quickBtnIcon) quickBtnIcon.className = 'fas fa-moon text-indigo-500';
+                    if (quickBtnText) quickBtnText.textContent = 'Cambiar a Modo Oscuro';
+                }
+            }
+
+            // Marcar cada botón de la cuadrícula
+            document.querySelectorAll('.daisytheme-btn').forEach(function(btn) {
+                var themeId = btn.getAttribute('data-daisytheme');
+                var isDarkBtn = btn.getAttribute('data-theme-type') === 'dark';
+                var isLiveTheme = (themeId === currentTheme);
+                var isSavedForSlot = isDarkBtn ? (themeId === darkPref) : (themeId === lightPref);
+
+                // Bordes
+                btn.classList.toggle('border-indigo-600', isLiveTheme && (themeId === 'flexiblebeta' || themeId === 'corporate'));
+                btn.classList.toggle('border-cyan-500', isLiveTheme && themeId === 'nord');
+                btn.classList.toggle('border-slate-500', isLiveTheme && (themeId === 'light' || themeId === 'dark' || themeId === 'business'));
+                btn.classList.toggle('border-purple-500', isLiveTheme && themeId === 'dracula');
+                btn.classList.toggle('border-orange-500', isLiveTheme && themeId === 'sunset');
+                btn.classList.toggle('border-amber-500', isLiveTheme && themeId === 'coffee');
+                btn.classList.toggle('border-yellow-500', isLiveTheme && themeId === 'luxury');
+                btn.classList.toggle('border-teal-500', isLiveTheme && themeId === 'dim');
+                btn.classList.toggle('border-transparent', !isLiveTheme);
+
+                // Checkmark
+                var check = btn.querySelector('.daisytheme-check');
+                if (check) check.classList.toggle('hidden', !isLiveTheme);
+
+                // Indicador de estado
+                var indicator = btn.querySelector('.theme-status-indicator');
+                if (indicator) {
+                    if (isLiveTheme) {
+                        indicator.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Activo ahora';
+                        indicator.className = 'theme-status-indicator text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1 block';
+                    } else if (isSavedForSlot) {
+                        indicator.innerHTML = '<i class="fas fa-bookmark mr-1"></i>Favorito (' + (isDarkBtn ? 'Noche' : 'Día') + ')';
+                        indicator.className = 'theme-status-indicator text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1 block';
+                    } else {
+                        indicator.className = 'theme-status-indicator text-[10px] font-semibold mt-1 hidden';
+                    }
+                }
+            });
+        };
+
+        window.selectThemeFromUI = function(theme, isDarkTheme) {
+            var html = document.documentElement;
+            html.classList.add('theme-transitioning');
+            clearTimeout(window.__themeTransitionTimer);
+            window.__themeTransitionTimer = setTimeout(function(){
+                html.classList.remove('theme-transitioning');
+            }, 280);
+
+            if (isDarkTheme) {
+                localStorage.setItem('koux-dark-theme', theme);
+                localStorage.setItem('koux-theme', 'dark');
+                localStorage.setItem('koux-daisytheme', theme);
+                html.classList.add('dark');
+                html.setAttribute('data-theme', theme);
+            } else {
+                localStorage.setItem('koux-light-theme', theme);
+                localStorage.setItem('koux-theme', 'light');
+                localStorage.setItem('koux-daisytheme', theme);
+                html.classList.remove('dark');
+                html.setAttribute('data-theme', theme);
+            }
+
+            try {
+                var meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute('content', isDarkTheme ? '#0a0f1f' : '#4f46e5');
+            } catch(e) {}
+
+            syncAjustesThemeUI();
+            if (typeof updateThemeIcon === 'function') updateThemeIcon();
+
+            // Toast feedback claro
+            var modeStr = isDarkTheme ? 'Modo Oscuro 🌙' : 'Modo Claro ☀️';
+            var toast = document.createElement('div');
+            toast.textContent = '✓ ' + modeStr + ': Tema "' + (themeNames[theme] || theme) + '" aplicado';
+            toast.className = 'fixed bottom-4 right-4 z-[9999] bg-slate-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 pointer-events-none transition-all';
+            document.body.appendChild(toast);
+            setTimeout(function() { toast.style.opacity='0'; }, 1800);
+            setTimeout(function() { toast.remove(); }, 2300);
+        };
+
+        // Retrocompatibilidad
+        window.applyDaisyTheme = function(theme) {
+            var darkList = {dark:1, business:1, dim:1, dracula:1, coffee:1, luxury:1, sunset:1};
+            window.selectThemeFromUI(theme, !!darkList[theme]);
+        };
+
+        // Ejecutar sincronización al cargar la página
+        syncAjustesThemeUI();
+    })();
+    </script>
+
     <!-- ═══════════════════════════ BRANDING ═══════════════════════════ -->
+
     <div class="bg-white rounded-2xl shadow-sm border border-indigo-200 overflow-hidden">
+
         <div class="px-6 py-3 border-b border-indigo-200 bg-indigo-50 flex items-center gap-2">
             <i class="fas fa-palette text-indigo-600 text-sm"></i>
             <h2 class="text-xs font-bold text-indigo-800 uppercase tracking-wide">Branding / Apariencia</h2>
@@ -436,7 +831,7 @@
                 </div>
 
                 <button type="submit" name="save_branding"
-                        class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                        class="inline-flex items-center gap-2 btn-action-indigo font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
                     <i class="fas fa-check"></i> Guardar branding
                 </button>
             </form>
@@ -485,7 +880,7 @@
                     </div>
                 </div>
                 <button type="submit" name="save_remito"
-                        class="inline-flex items-center gap-2 bg-emerald-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-emerald-700 transition shadow-sm">
+                        class="inline-flex items-center gap-2 btn-action-emerald font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
                     <i class="fas fa-check"></i> Guardar configuración de remito
                 </button>
             </form>
@@ -530,7 +925,7 @@
                     {% endfor %}
                 </div>
                 <button type="submit" name="save_formato"
-                        class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                        class="inline-flex items-center gap-2 btn-action-indigo font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
                     <i class="fas fa-check"></i> Guardar formato
                 </button>
             </form>
@@ -561,7 +956,7 @@
             
             <div class="flex items-center gap-3">
                 <button type="button" id="btn-toggle-privacy-mode" onclick="openPrivacyConfirmationModal()"
-                        class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
+                        class="inline-flex items-center gap-2 btn-action-amber font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
                     <i class="fas fa-eye-slash"></i> <span id="privacy-btn-label">Activar Modo Texto Ilegible</span>
                 </button>
             </div>
@@ -970,7 +1365,7 @@
 
                 <div class="pt-2">
                     <button type="submit" name="save_integraciones"
-                            class="inline-flex items-center gap-2 bg-red-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-red-700 transition shadow-sm">
+                            class="inline-flex items-center gap-2 btn-action-red font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
                         <i class="fas fa-save"></i> Guardar configuración de integraciones
                     </button>
                 </div>

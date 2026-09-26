@@ -15,8 +15,8 @@
             {{ comprobante_existente }} — CAE: <span class="font-mono font-bold">{{ comprobante_existente.cae }}</span>
         </p>
         <a href="{% url 'ventas:pedido_detail' pedido.pk %}"
-           class="inline-block mt-2 px-4 py-2 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition text-sm">
-            <i class="fas fa-arrow-left mr-1"></i> Volver al pedido
+           class="btn-action-emerald inline-flex items-center gap-1.5 mt-2 px-4 py-2 text-sm">
+            <i class="fas fa-arrow-left"></i> Volver al pedido
         </a>
     </div>
     {% else %}
@@ -170,12 +170,12 @@
         <!-- Acción -->
         <div class="flex items-center gap-3">
             <button type="submit"
-                    class="flex-1 bg-orange-600 text-white font-bold py-3 px-6 rounded-2xl hover:bg-orange-700 transition text-base shadow-lg hover:shadow-xl"
+                    class="btn-action-orange flex-1 py-3 px-6 text-base justify-center shadow-lg hover:shadow-xl"
                     onclick="return confirm('¿Emitir comprobante fiscal para el pedido #{{ pedido.pk }}? Esta acción se comunica con ARCA.')">
                 <i class="fas fa-paper-plane mr-2"></i> Emitir Comprobante
             </button>
             <a href="{% url 'ventas:pedido_detail' pedido.pk %}"
-               class="px-5 py-3 bg-slate-200 text-slate-700 font-bold rounded-2xl hover:bg-slate-300 transition text-sm">
+               class="btn-action-slate px-5 py-3 text-sm flex items-center justify-center">
                 Cancelar
             </a>
         </div>

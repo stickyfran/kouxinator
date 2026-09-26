@@ -7,65 +7,65 @@
 {% block content %}
 <div class="max-w-2xl mx-auto">
     <div class="mb-6">
-        <h1 class="text-3xl font-bold text-slate-800">{{ titulo }}</h1>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">{{ titulo }}</h1>
     </div>
 
     {% if form.non_field_errors %}
-    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+    <div class="mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm rounded-xl px-4 py-3">
         {% for error in form.non_field_errors %}
         <p><i class="fas fa-exclamation-circle mr-1"></i> {{ error }}</p>
         {% endfor %}
     </div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <form method="post" enctype="multipart/form-data" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
         {% csrf_token %}
 
-        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
             <i class="fas fa-cube text-indigo-500"></i>
-            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Datos del Insumo</h2>
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Datos del Insumo</h2>
         </div>
 
         <div class="px-6 py-6 space-y-5">
             <!-- Nombre -->
             <div>
-                <label for="{{ form.nombre.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.nombre.label }}</label>
-                {{ form.nombre|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
-                {% if form.nombre.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.nombre.help_text }}</p>{% endif %}
-                {% for error in form.nombre.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.nombre.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.nombre.label }}</label>
+                {{ form.nombre|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                {% if form.nombre.help_text %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ form.nombre.help_text }}</p>{% endif %}
+                {% for error in form.nombre.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                 <!-- Unidad de medida -->
                 <div>
-                    <label for="{{ form.unidad_medida.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.unidad_medida.label }}</label>
-                    {{ form.unidad_medida|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
-                    {% for error in form.unidad_medida.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.unidad_medida.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.unidad_medida.label }}</label>
+                    {{ form.unidad_medida|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.unidad_medida.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
 
                 <!-- Moneda -->
                 <div>
-                    <label for="{{ form.moneda.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.moneda.label }}</label>
-                    {{ form.moneda|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
-                    {% for error in form.moneda.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.moneda.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.moneda.label }}</label>
+                    {{ form.moneda|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.moneda.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
 
                 <!-- Costo unitario -->
                 <div>
-                    <label for="{{ form.costo_unitario.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.costo_unitario.label }}</label>
+                    <label for="{{ form.costo_unitario.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.costo_unitario.label }}</label>
                     <div class="relative">
-                        <span id="moneda-simbolo" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
-                        {{ form.costo_unitario|add_class:"w-full border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
+                        <span id="moneda-simbolo" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm font-semibold">$</span>
+                        {{ form.costo_unitario|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" }}
                     </div>
-                    {% if form.costo_unitario.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.costo_unitario.help_text }}</p>{% endif %}
-                    {% for error in form.costo_unitario.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    {% if form.costo_unitario.help_text %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ form.costo_unitario.help_text }}</p>{% endif %}
+                    {% for error in form.costo_unitario.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
 
                 <!-- Proveedor -->
                 <div>
-                    <label for="{{ form.proveedor.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.proveedor.label }}</label>
-                    {{ form.proveedor|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
-                    {% for error in form.proveedor.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.proveedor.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.proveedor.label }}</label>
+                    {{ form.proveedor|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                    {% for error in form.proveedor.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                     <a href="{% url 'produccion:proveedor_create' %}" target="_blank" class="mt-1 inline-flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-semibold">
                         <i class="fas fa-plus-circle"></i> Nuevo proveedor
                     </a>
@@ -73,45 +73,45 @@
 
                 <!-- Stock Mínimo -->
                 <div>
-                    <label for="{{ form.stock_minimo.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">{{ form.stock_minimo.label }}</label>
-                    {{ form.stock_minimo|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
-                    {% if form.stock_minimo.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.stock_minimo.help_text }}</p>{% endif %}
-                    {% for error in form.stock_minimo.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                    <label for="{{ form.stock_minimo.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{{ form.stock_minimo.label }}</label>
+                    {{ form.stock_minimo|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" }}
+                    {% if form.stock_minimo.help_text %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ form.stock_minimo.help_text }}</p>{% endif %}
+                    {% for error in form.stock_minimo.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                 </div>
             </div>
 
             <!-- Descripción Completa (debajo) -->
             <div>
-                <label for="{{ form.descripcion.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">Descripción adicional</label>
-                {{ form.descripcion|add_class:"w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
-                {% for error in form.descripcion.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                <label for="{{ form.descripcion.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Descripción adicional</label>
+                {{ form.descripcion|add_class:"w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition" }}
+                {% for error in form.descripcion.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
 
             <!-- Imagen -->
             <div>
-                <label for="{{ form.imagen.id_for_label }}" class="block text-sm font-semibold text-slate-700 mb-2">
+                <label for="{{ form.imagen.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                     <i class="fas fa-image text-indigo-500 mr-1"></i>{{ form.imagen.label }}
                 </label>
                 {% if insumo.imagen %}
                 <div class="mb-3 flex items-start gap-3">
-                    <img src="{{ insumo.imagen.url }}" alt="{{ insumo.nombre }}" class="w-24 h-24 object-cover rounded-lg border-2 border-slate-200 shadow-sm">
-                    <div class="text-xs text-slate-500 mt-1">
-                        <p class="font-semibold text-slate-700 mb-1">Imagen actual</p>
+                    <img src="{{ insumo.imagen.url }}" alt="{{ insumo.nombre }}" class="w-24 h-24 object-cover rounded-lg border-2 border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        <p class="font-semibold text-slate-700 dark:text-slate-300 mb-1">Imagen actual</p>
                         <p>Subí una nueva para reemplazarla</p>
                     </div>
                 </div>
                 {% endif %}
-                {{ form.imagen|add_class:"w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" }}
-                {% if form.imagen.help_text %}<p class="mt-1.5 text-xs text-slate-500">{{ form.imagen.help_text }}</p>{% endif %}
-                {% for error in form.imagen.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                {{ form.imagen|add_class:"w-full text-sm text-slate-600 dark:text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 dark:file:bg-indigo-950/40 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-900/50 cursor-pointer" }}
+                {% if form.imagen.help_text %}<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{{ form.imagen.help_text }}</p>{% endif %}
+                {% for error in form.imagen.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
             </div>
         </div>
 
-        <div class="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50">
-            <a href="{% url 'produccion:proveedor_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+        <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800">
+            <a href="{% url 'produccion:proveedor_list' %}" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition font-semibold text-sm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </a>
-            <button type="submit" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm" style="background-color:#4f46e5;color:#fff;">
+            <button type="submit" class="btn-action-indigo flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm">
                 <i class="fas fa-save"></i> Guardar
             </button>
         </div>
@@ -119,14 +119,14 @@
 
     {% if historial %}
     <!-- Historial de Precios -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mt-6">
-        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
-            <i class="fas fa-clock-rotate-left text-slate-500"></i>
-            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Historial de Precios</h2>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mt-6">
+        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
+            <i class="fas fa-clock-rotate-left text-slate-500 dark:text-slate-400"></i>
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Historial de Precios</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
                     <tr>
                         <th class="px-4 py-2.5 text-left">Fecha</th>
                         <th class="px-4 py-2.5 text-right">Precio</th>
@@ -136,17 +136,17 @@
                         <th class="px-4 py-2.5 text-left">Notas</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
                     {% for h in historial %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-4 py-2.5 text-xs text-slate-600">{{ h.fecha|date:"d/m/Y H:i" }}</td>
-                        <td class="px-4 py-2.5 text-right font-bold {% if h.moneda == 'USD' %}text-blue-700{% else %}text-emerald-700{% endif %}">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                        <td class="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">{{ h.fecha|date:"d/m/Y H:i" }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold {% if h.moneda == 'USD' %}text-blue-700 dark:text-blue-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">
                             {% if h.moneda == 'USD' %}US${% else %}${% endif %}{{ h.costo_unitario|pesos }}
                         </td>
-                        <td class="px-4 py-2.5 text-right font-semibold text-slate-700">${{ h.costo_ars|pesos }}</td>
-                        <td class="px-4 py-2.5 text-right text-xs text-slate-500">{% if h.tipo_cambio_usado %}${{ h.tipo_cambio_usado }}{% else %}—{% endif %}</td>
-                        <td class="px-4 py-2.5 text-right text-xs text-slate-500">{% if h.ipc_al_momento %}{{ h.ipc_al_momento }}{% else %}—{% endif %}</td>
-                        <td class="px-4 py-2.5 text-xs text-slate-500">{{ h.notas|default:"—" }}</td>
+                        <td class="px-4 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-300">${{ h.costo_ars|pesos }}</td>
+                        <td class="px-4 py-2.5 text-right text-xs text-slate-500 dark:text-slate-400">{% if h.tipo_cambio_usado %}${{ h.tipo_cambio_usado }}{% else %}—{% endif %}</td>
+                        <td class="px-4 py-2.5 text-right text-xs text-slate-500 dark:text-slate-400">{% if h.ipc_al_momento %}{{ h.ipc_al_momento }}{% else %}—{% endif %}</td>
+                        <td class="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">{{ h.notas|default:"—" }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

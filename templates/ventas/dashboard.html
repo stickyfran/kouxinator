@@ -11,18 +11,59 @@
 <!-- Historial de Ventas -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
     
+    <!-- Mobile Filter Badges Only -->
+    <div class="block sm:hidden bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-3 py-2.5 space-y-2 sticky top-14 z-20 shadow-xs transition-colors">
+        <!-- Fila 1: Filtros de Estado (Todos · Procesando · Entregados) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs font-bold" style="-webkit-overflow-scrolling: touch;">
+            <a href="?{% for cid in canales_filter %}canal={{ cid }}&{% endfor %}{% if q %}q={{ q }}&{% endif %}{% if year_filter %}year={{ year_filter }}&{% endif %}{% if month_filter %}month={{ month_filter }}{% endif %}"
+               class="mobile-filter-badge px-3 py-1.5 rounded-xl shrink-0 {% if not estado_envio_filter %}bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs shadow-slate-900/20{% else %}bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %}">
+                Todos
+            </a>
+            <a href="?estado_envio=procesando{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+               class="mobile-filter-badge px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1.5 {% if estado_envio_filter == 'procesando' %}bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs shadow-amber-500/30 border border-amber-600{% else %}bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40{% endif %}">
+                <i class="fas fa-clock text-[10px]"></i>
+                <span>Procesando</span>
+                <span class="{% if estado_envio_filter == 'procesando' %}bg-white/25 text-white{% else %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200{% endif %} px-1.5 py-0.2 rounded-full text-[9px] font-bold">{{ total_envios }}</span>
+            </a>
+            <a href="?estado_envio=ENTREGADO{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+               class="mobile-filter-badge px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1.5 {% if estado_envio_filter == 'ENTREGADO' %}bg-gradient-to-r from-emerald-600 to-emerald-700 text-white shadow-xs shadow-emerald-600/30 border border-emerald-700{% else %}bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %}">
+                <i class="fas fa-check-circle text-[10px]"></i>
+                <span>Entregados</span>
+            </a>
+        </div>
+
+        <!-- Fila 2: Carrusel Canales de Venta -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs font-bold" style="-webkit-overflow-scrolling: touch;">
+            <a href="?{% if estado_envio_filter %}estado_envio={{ estado_envio_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+               class="mobile-filter-badge px-3 py-1.5 rounded-full shrink-0 flex items-center gap-1.5 {% if not canales_filter %}bg-indigo-600 text-white shadow-xs shadow-indigo-600/30 border border-indigo-600{% else %}bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %}">
+                <span>Todos los canales</span>
+            </a>
+            {% for c in por_canal %}
+            <a href="?canal={{ c.id }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
+               class="mobile-filter-badge px-3 py-1.5 rounded-full shrink-0 flex items-center gap-1.5 {% if c.id|stringformat:'s' in canales_filter %}bg-indigo-600 text-white shadow-xs shadow-indigo-600/30 border border-indigo-600 ring-2 ring-indigo-400/30{% else %}bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-300{% endif %}">
+                <span class="w-2 h-2 rounded-full shrink-0 shadow-2xs" style="background-color: {{ c.color }};"></span>
+                <span>{{ c.nombre }}</span>
+                {% if c.num_pedidos %}
+                <span class="{% if c.id|stringformat:'s' in canales_filter %}bg-white/20 text-white{% else %}bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400{% endif %} px-1.5 py-0.2 rounded-full text-[9px] font-bold">{{ c.num_pedidos }}</span>
+                {% endif %}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
     {% if historial_ventas %}
     <!-- Mobile card view (visible only on small screens) -->
-    <div class="block sm:hidden divide-y divide-slate-100">
-        {% if page_obj.number == 1 and resumen_procesando.fabricacion or resumen_procesando.arreglos or resumen_procesando.listos or resumen_procesando.en_correo or resumen_procesando.cambios_devoluciones %}
-        <div class="bg-amber-50 cursor-pointer p-4 hover:bg-amber-100 transition flex items-center justify-between border-b border-slate-100" onclick="toggleProcesandoSeccionMobile()">
+    <div class="block sm:hidden divide-y divide-slate-100 dark:divide-slate-800 pb-28">
+        {% if not estado_envio_filter and page_obj.number == 1 %}
+        {% if resumen_procesando.fabricacion or resumen_procesando.arreglos or resumen_procesando.listos or resumen_procesando.en_correo or resumen_procesando.cambios_devoluciones %}
+        <div class="bg-amber-50 cursor-pointer p-4 hover:bg-amber-100 transition flex items-center justify-between border-b border-slate-100 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 dark:border-slate-800" onclick="toggleProcesandoSeccionMobile()">
             <div class="flex items-start gap-2.5 min-w-0">
                 <div class="w-4 mt-0.5 flex justify-center shrink-0">
                     <i id="procesando-icon-mobile" class="fas fa-chevron-right text-amber-500 text-xs transition-transform"></i>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-amber-700 tracking-wide uppercase text-xs"><i class="fas fa-clock mr-1"></i> Procesando</span>
+                        <span class="font-bold text-amber-700 dark:text-amber-400 tracking-wide uppercase text-xs"><i class="fas fa-clock mr-1"></i> Procesando</span>
                         <span class="text-[10px] font-bold text-amber-600 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full shadow-sm">{{ total_envios }} Total</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-amber-600/90 mt-1">
@@ -36,7 +77,7 @@
             </div>
             <i class="fas fa-ellipsis-v text-amber-400 text-xs shrink-0 pl-2"></i>
         </div>
-        <div class="procesando-mobile-container collapsed divide-y divide-slate-100 bg-white">
+        <div class="procesando-mobile-container collapsed divide-y divide-slate-100 bg-white dark:bg-slate-900">
             {% for p in historial_ventas %}
                 {% if p.is_procesando %}
                     {% include "ventas/includes/pedido_card.html" %}
@@ -44,15 +85,13 @@
             {% endfor %}
         </div>
         {% endif %}
+        {% endif %}
 
         {% for p in historial_ventas %}
-            {% if not p.is_procesando or page_obj.number > 1 or not resumen_procesando.fabricacion and not resumen_procesando.arreglos and not resumen_procesando.listos and not resumen_procesando.en_correo and not resumen_procesando.cambios_devoluciones %}
+            {% if estado_envio_filter or not p.is_procesando or page_obj.number > 1 or not resumen_procesando.fabricacion and not resumen_procesando.arreglos and not resumen_procesando.listos and not resumen_procesando.en_correo and not resumen_procesando.cambios_devoluciones %}
                 {% include "ventas/includes/pedido_card.html" %}
             {% endif %}
         {% endfor %}
-        {% if not historial_ventas %}
-        <div class="p-6 text-center text-sm text-slate-500">Sin ventas en este período.</div>
-        {% endif %}
     </div>
     <!-- Desktop table (hidden on mobile) -->
     <div class="hidden sm:block overflow-x-auto min-h-[400px]">
@@ -122,7 +161,7 @@
                                             Cerrar
                                         </button>
                                         {% endif %}
-                                        <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+                                        <button type="submit" class="px-3 py-1.5 btn-action-indigo text-xs font-semibold rounded-lg shadow-sm transition">
                                             Aplicar
                                         </button>
                                     </div>
@@ -176,75 +215,85 @@
     </div>
     {% else %}
     <div class="p-10 text-center">
-        <div class="h-12 w-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
-            <i class="fas fa-inbox text-slate-400 text-lg"></i>
+        <div class="h-12 w-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3">
+            <i class="fas {% if q or estado_envio_filter or canales_filter or year_filter or month_filter %}fa-search text-amber-500{% else %}fa-inbox text-slate-400{% endif %} text-lg"></i>
         </div>
+        {% if q or estado_envio_filter or canales_filter or year_filter or month_filter %}
+        <p class="text-slate-800 dark:text-slate-100 font-bold text-base">No se encontraron ventas</p>
+        <p class="text-slate-500 dark:text-slate-400 text-xs mt-1">No hay pedidos que coincidan con los filtros seleccionados.</p>
+        <a href="{% url 'ventas:dashboard' %}" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition active:scale-95">
+            <i class="fas fa-times-circle text-indigo-500"></i> Limpiar filtros
+        </a>
+        {% else %}
         <p class="text-slate-500 font-medium">Sin ventas registradas aún</p>
         <a href="{% url 'ventas:venta_rapida' %}" class="inline-flex items-center gap-2 mt-3 text-sm text-indigo-600 hover:text-indigo-800 font-semibold"><i class="fas fa-bolt"></i> Crear primera venta</a>
+        {% endif %}
     </div>
     {% endif %}
     
     <!-- Paginación al pie -->
-    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 space-y-3">
-        <!-- Buscador y filtros de año/mes -->
-        <form method="get" class="flex items-center gap-2 flex-wrap" onsubmit="this.submit()">
+    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 dark:bg-slate-900/40 dark:border-slate-800 space-y-3">
+        <!-- Buscador y filtros de año/mes (accesible en mobile y desktop) -->
+        <form method="get" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-wrap" onsubmit="this.submit()">
             {% if estado_envio_filter %}<input type="hidden" name="estado_envio" value="{{ estado_envio_filter }}">{% endif %}
             {% for cid in canales_filter %}<input type="hidden" name="canal" value="{{ cid }}">{% endfor %}
             
             <!-- Search box -->
             <div class="relative flex-1 min-w-0">
                 <input type="text" name="q" value="{{ q }}" placeholder="Buscar cliente, artículo, notas, #pedido..."
-                       class="w-full rounded-lg px-3 py-2 text-xs border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
-                <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 text-indigo-600 hover:text-indigo-800 transition">
+                       class="w-full rounded-lg px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 transition">
                     <i class="fas fa-search text-xs"></i>
                 </button>
             </div>
             
-            <!-- Year filter -->
-            <select name="year" onchange="this.form.submit()" class="rounded-lg px-3 py-2 text-xs border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition bg-white">
-                <option value="">Año</option>
-                {% for ano in anos_disponibles %}
-                <option value="{{ ano }}" {% if year_filter|stringformat:"s" == ano|stringformat:"s" %}selected{% endif %}>{{ ano }}</option>
-                {% endfor %}
-            </select>
-            
-            <!-- Month filter (only if year selected) -->
-            {% if year_filter %}
-            <select name="month" onchange="this.form.submit()" class="rounded-lg px-3 py-2 text-xs border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition bg-white">
-                <option value="">Mes</option>
-                <option value="1" {% if month_filter == "1" %}selected{% endif %}>Enero</option>
-                <option value="2" {% if month_filter == "2" %}selected{% endif %}>Febrero</option>
-                <option value="3" {% if month_filter == "3" %}selected{% endif %}>Marzo</option>
-                <option value="4" {% if month_filter == "4" %}selected{% endif %}>Abril</option>
-                <option value="5" {% if month_filter == "5" %}selected{% endif %}>Mayo</option>
-                <option value="6" {% if month_filter == "6" %}selected{% endif %}>Junio</option>
-                <option value="7" {% if month_filter == "7" %}selected{% endif %}>Julio</option>
-                <option value="8" {% if month_filter == "8" %}selected{% endif %}>Agosto</option>
-                <option value="9" {% if month_filter == "9" %}selected{% endif %}>Septiembre</option>
-                <option value="10" {% if month_filter == "10" %}selected{% endif %}>Octubre</option>
-                <option value="11" {% if month_filter == "11" %}selected{% endif %}>Noviembre</option>
-                <option value="12" {% if month_filter == "12" %}selected{% endif %}>Diciembre</option>
-            </select>
-            {% endif %}
+            <div class="flex items-center gap-2">
+                <!-- Year filter -->
+                <select name="year" onchange="this.form.submit()" class="rounded-lg px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                    <option value="">Año</option>
+                    {% for ano in anos_disponibles %}
+                    <option value="{{ ano }}" {% if year_filter|stringformat:"s" == ano|stringformat:"s" %}selected{% endif %}>{{ ano }}</option>
+                    {% endfor %}
+                </select>
+                
+                <!-- Month filter (only if year selected) -->
+                {% if year_filter %}
+                <select name="month" onchange="this.form.submit()" class="rounded-lg px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                    <option value="">Mes</option>
+                    <option value="1" {% if month_filter == "1" %}selected{% endif %}>Enero</option>
+                    <option value="2" {% if month_filter == "2" %}selected{% endif %}>Febrero</option>
+                    <option value="3" {% if month_filter == "3" %}selected{% endif %}>Marzo</option>
+                    <option value="4" {% if month_filter == "4" %}selected{% endif %}>Abril</option>
+                    <option value="5" {% if month_filter == "5" %}selected{% endif %}>Mayo</option>
+                    <option value="6" {% if month_filter == "6" %}selected{% endif %}>Junio</option>
+                    <option value="7" {% if month_filter == "7" %}selected{% endif %}>Julio</option>
+                    <option value="8" {% if month_filter == "8" %}selected{% endif %}>Agosto</option>
+                    <option value="9" {% if month_filter == "9" %}selected{% endif %}>Septiembre</option>
+                    <option value="10" {% if month_filter == "10" %}selected{% endif %}>Octubre</option>
+                    <option value="11" {% if month_filter == "11" %}selected{% endif %}>Noviembre</option>
+                    <option value="12" {% if month_filter == "12" %}selected{% endif %}>Diciembre</option>
+                </select>
+                {% endif %}
+            </div>
         </form>
         
-        <!-- Paginación -->
+        <!-- Paginación táctil amigable -->
         {% if page_obj.has_other_pages %}
-        <div class="flex items-center justify-center gap-2 flex-wrap mt-4">
+        <div class="flex items-center justify-center gap-2 flex-wrap mt-2 sm:mt-4">
             {% if page_obj.has_previous %}
             <a href="?page=1{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
-               class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟨⟨</a>
+               class="min-w-[38px] min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 shadow-2xs transition">⟨⟨</a>
             <a href="?page={{ page_obj.previous_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
-               class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟨</a>
+               class="min-w-[38px] min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 shadow-2xs transition">⟨</a>
             {% endif %}
             
-            <span class="text-xs text-slate-600">Página <strong>{{ page_obj.number }}</strong> de <strong>{{ page_obj.paginator.num_pages }}</strong></span>
+            <span class="text-xs text-slate-600 dark:text-slate-300 font-medium px-2 py-1">Página <strong>{{ page_obj.number }}</strong> de <strong>{{ page_obj.paginator.num_pages }}</strong></span>
             
             {% if page_obj.has_next %}
             <a href="?page={{ page_obj.next_page_number }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
-               class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟩</a>
+               class="min-w-[38px] min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 shadow-2xs transition">⟩</a>
             <a href="?page={{ page_obj.paginator.num_pages }}{% if estado_envio_filter %}&estado_envio={{ estado_envio_filter }}{% endif %}{% for cid in canales_filter %}&canal={{ cid }}{% endfor %}{% if q %}&q={{ q }}{% endif %}{% if year_filter %}&year={{ year_filter }}{% endif %}{% if month_filter %}&month={{ month_filter }}{% endif %}"
-               class="px-2 py-1 text-xs border border-slate-300 rounded hover:bg-slate-100 transition">⟩⟩</a>
+               class="min-w-[38px] min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 shadow-2xs transition">⟩⟩</a>
             {% endif %}
         </div>
         {% endif %}
@@ -256,8 +305,8 @@
                     <i class="fas fa-file-invoice-dollar text-indigo-600 text-sm"></i>
                 </div>
                 <div>
-                    <h2 class="font-bold text-slate-800">Historial de Ventas</h2>
-                    <p class="text-xs text-slate-500">{{ total_pedidos }} pedidos · ${{ monto_total|pesos }}</p>
+                    <h2 class="font-bold text-slate-800 dark:text-slate-100">Historial de Ventas</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ total_pedidos }} pedidos · ${{ monto_total|pesos }}</p>
                 </div>
             </div>
             <a href="{% url 'ventas:pedido_list' %}" class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">Ver todos <i class="fas fa-arrow-right ml-1"></i></a>
@@ -342,7 +391,7 @@
                         <button type="button" onclick="closeAgregarItemModal()" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
                             Cancelar
                         </button>
-                        <button type="submit" class="flex items-center gap-2 bg-purple-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-purple-700 transition shadow-sm">
+                        <button type="submit" class="flex items-center gap-2 btn-action-purple font-bold px-5 py-2 rounded-xl transition shadow-sm">
                             <i class="fas fa-plus"></i> Agregar y Continuar
                         </button>
                     </div>
@@ -381,7 +430,7 @@
                         <button type="button" onclick="closeAgregarItemModal()" class="text-sm text-slate-600 font-semibold px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 transition">
                             Cancelar
                         </button>
-                        <button type="submit" class="flex items-center gap-2 bg-amber-600 text-white font-bold px-5 py-2 rounded-xl hover:bg-amber-700 transition shadow-sm">
+                        <button type="submit" class="flex items-center gap-2 btn-action-amber font-bold px-5 py-2 rounded-xl transition shadow-sm">
                             <i class="fas fa-plus"></i> Agregar y Continuar
                         </button>
                     </div>
@@ -396,6 +445,14 @@
         <i class="fas fa-cloud-download-alt"></i> Importar WooCommerce / Mercado Libre
     </a>
 </div>
+
+<!-- Floating Action Button Móvil: Nueva Venta (+ Venta Rápida) -->
+<a href="{% url 'ventas:venta_rapida' %}"
+   class="sm:hidden fixed right-4 z-40 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-black px-4 py-3 rounded-2xl shadow-2xl border border-indigo-400/30 flex items-center gap-2 active:scale-95 transition-transform"
+   style="bottom: max(5rem, calc(5rem + env(safe-area-inset-bottom, 0px))); box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4), 0 8px 10px -6px rgba(79, 70, 229, 0.4);">
+    <i class="fas fa-bolt text-amber-300"></i>
+    <span class="text-xs tracking-wide">Nueva Venta</span>
+</a>
 
 {% endblock %}
 
@@ -483,6 +540,43 @@ function toggleProcesandoSeccionMobile() {
         container.offsetHeight; // force reflow
         container.classList.add('collapsed');
         container.style.maxHeight = '0px';
+    }
+}
+
+function toggleMobileCardDrawer(drawerId) {
+    var drawer = document.getElementById(drawerId);
+    if (!drawer) return;
+    var pk = drawerId.replace('card-drawer-', '');
+    var icon = document.getElementById('card-drawer-icon-' + pk);
+    var card = document.getElementById('pedido-card-' + pk);
+    var isHidden = drawer.classList.contains('hidden');
+
+    document.querySelectorAll('[id^="card-drawer-"]').forEach(function(d) {
+        if (d.id !== drawerId) {
+            d.classList.add('hidden');
+            d.classList.remove('card-drawer-content');
+            var otherPk = d.id.replace('card-drawer-', '');
+            var otherIcon = document.getElementById('card-drawer-icon-' + otherPk);
+            var otherCard = document.getElementById('pedido-card-' + otherPk);
+            if (otherIcon) otherIcon.classList.remove('rotate-180');
+            if (otherCard) otherCard.classList.remove('ring-1', 'ring-indigo-500/30', 'bg-indigo-50/15', 'dark:bg-indigo-950/20');
+        }
+    });
+
+    if (isHidden) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('card-drawer-content');
+        if (icon) icon.classList.add('rotate-180');
+        if (card) card.classList.add('ring-1', 'ring-indigo-500/30', 'bg-indigo-50/15', 'dark:bg-indigo-950/20');
+        var container = drawer.closest('.procesando-mobile-container');
+        if (container && container.style.maxHeight !== 'none') {
+            container.style.maxHeight = 'none';
+        }
+    } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('card-drawer-content');
+        if (icon) icon.classList.remove('rotate-180');
+        if (card) card.classList.remove('ring-1', 'ring-indigo-500/30', 'bg-indigo-50/15', 'dark:bg-indigo-950/20');
     }
 }
 
@@ -1059,6 +1153,48 @@ tr.row-expanded-main td:last-child {
 
 tr.row-expanded-detail .expandable-row-content {
     box-shadow: inset 2.5px 0 0 0 #4f46e5, inset -2.5px 0 0 0 #4f46e5, inset 0 -2.5px 0 0 #4f46e5 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MOBILE ANIMATIONS & VIBRANT INTERACTION STYLING
+   ═══════════════════════════════════════════════════════════════════ */
+.mobile-filter-badge {
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    touch-action: manipulation;
+}
+.mobile-filter-badge:active {
+    transform: scale(0.93);
+}
+
+@keyframes cardDrawerEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.card-drawer-content {
+    animation: cardDrawerEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+    [id^="pedido-card-"] {
+        transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+    [id^="pedido-card-"]:active {
+        background-color: rgba(241, 245, 249, 0.6);
+    }
+    html.dark [id^="pedido-card-"]:active {
+        background-color: rgba(30, 41, 59, 0.6);
+    }
 }
 </style>
 {% endblock %}

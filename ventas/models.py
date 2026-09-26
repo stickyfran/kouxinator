@@ -222,9 +222,10 @@ class Pedido(SoftDeleteMixin):
 
     def calcular_total(self):
         from django.db.models import Sum
-        total = self.items.aggregate(total=Sum('precio_final_cobrado'))['total'] or 0
-        self.monto_total = total
-        self.save(update_fields=['monto_total'])
+        total = self.items.aggregate(total=Sum('precio_final_cobrado'))['total'] or Decimal('0')
+        if Decimal(str(self.monto_total or '0')) != Decimal(str(total)):
+            self.monto_total = total
+            self.save(update_fields=['monto_total'])
         return total
 
     @property
@@ -370,6 +371,8 @@ class PagoPedido(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True
     )
+
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = 'Pago de Pedido'

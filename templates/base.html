@@ -5,7 +5,7 @@
 <html lang="es" class="h-full overflow-x-hidden">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="theme-color" content="#4f46e5">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,15 +17,49 @@
     (function(){
         var html = document.documentElement;
         try {
-            var stored = localStorage.getItem('koux-theme');
+            var darkThemes = {dark:1, business:1, dim:1, dracula:1, coffee:1, luxury:1, sunset:1};
+            var lightThemes = {flexiblebeta:1, light:1, corporate:1, nord:1};
+
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+
+            // Clasificar daisytheme previo si existía
+            var savedDaisy = localStorage.getItem('koux-daisytheme');
+            if (savedDaisy) {
+                if (darkThemes[savedDaisy]) darkPref = savedDaisy;
+                else if (lightThemes[savedDaisy]) lightPref = savedDaisy;
+            }
+
+            var storedMode = localStorage.getItem('koux-theme');
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            var useDark = stored ? (stored === 'dark') : prefersDark;
-            if (useDark) html.classList.add('dark');
-            // Restaurar sidebar collapse antes del paint
+            var isDark = false;
+
+            if (storedMode) {
+                isDark = (storedMode === 'dark');
+            } else if (savedDaisy) {
+                isDark = !!darkThemes[savedDaisy];
+            } else {
+                isDark = prefersDark;
+            }
+
+            var activeTheme = isDark ? darkPref : lightPref;
+            html.setAttribute('data-theme', activeTheme);
+            if (isDark) {
+                html.classList.add('dark');
+            } else {
+                html.classList.remove('dark');
+            }
+
+            localStorage.setItem('koux-light-theme', lightPref);
+            localStorage.setItem('koux-dark-theme', darkPref);
+            localStorage.setItem('koux-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('koux-daisytheme', activeTheme);
+
+            // 2) Restaurar sidebar collapse antes del paint
             if (localStorage.getItem('koux-sidebar-collapsed') === '1') {
                 html.classList.add('sidebar-collapsed-pending');
             }
-            // Restaurar modo texto ilegible / privacidad demo antes del paint
+            // 3) Restaurar modo texto ilegible / privacidad demo antes del paint
             if (localStorage.getItem('koux-illegible-mode') === '1') {
                 html.classList.add('koux-privacy-mode');
             }
@@ -88,6 +122,11 @@
       /* ── Touch targets: min 44px para mobile ── */
       .touch-target { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
       .touch-target-sm { min-height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center; }
+      /* ── Optimizaciones táctiles globales: cero retardo de tap en mobile ── */
+      a, button, input, select, textarea, label, [role="button"], .btn {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
       @media (max-width: 640px) {
         .mobile-touch { min-height: 44px; }
         .mobile-touch-btn { min-height: 44px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
@@ -164,23 +203,6 @@
       #themeToggleBtn i { transition: transform .35s cubic-bezier(.4,1.6,.6,.95); }
       #themeToggleBtn:hover i { transform: rotate(18deg) scale(1.08); }
 
-      .btn-action-green  { background-color: #059669 !important; color: #fff !important; }
-      .btn-action-green:hover  { background-color: #047857 !important; }
-      .btn-action-orange { background-color: #ea580c !important; color: #fff !important; }
-      .btn-action-orange:hover { background-color: #c2410c !important; }
-      .btn-action-purple { background-color: #7c3aed !important; color: #fff !important; }
-      .btn-action-purple:hover { background-color: #6d28d9 !important; }
-      .btn-action-blue   { background-color: #2563eb !important; color: #fff !important; }
-      .btn-action-blue:hover   { background-color: #1d4ed8 !important; }
-      .btn-action-amber  { background-color: #b45309 !important; color: #fff !important; }
-      .btn-action-amber:hover  { background-color: #92400e !important; }
-      .btn-action-emerald { background-color: #047857 !important; color: #fff !important; }
-      .btn-action-emerald:hover { background-color: #065f46 !important; }
-      .btn-action-red    { background-color: #dc2626 !important; color: #fff !important; }
-      .btn-action-red:hover    { background-color: #b91c1c !important; }
-      .btn-action-slate  { background-color: #64748b !important; color: #fff !important; }
-      .btn-action-slate:hover  { background-color: #475569 !important; }
-
             html.sidebar-collapsed-pending aside#sidebar { width: 4rem !important; overflow-x: hidden; }
       html.sidebar-collapsed-pending aside#sidebar nav a span,
       html.sidebar-collapsed-pending aside#sidebar nav p,
@@ -210,19 +232,6 @@
           #sidebar.sidebar-collapsed ~ #app-main { margin-left: 4rem !important; width: calc(100% - 4rem) !important; max-width: 100%; }
       }
 
-      /* ── Validation error states (PrecioFormatter) ── */
-      input.pf-error-state,
-      select.pf-error-state {
-        border-color: #ef4444 !important;
-        box-shadow: 0 0 0 2px rgba(239,68,68,0.15) !important;
-      }
-      .pf-error-msg {
-        display: block;
-        margin-bottom: 0.25rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: #ef4444;
-      }
       /* Hide mobile controls on desktop/tablet */
       @media (min-width: 768px) {
         button[onclick="toggleSidebar()"] { display: none !important; }
@@ -608,6 +617,20 @@
                         <span>Ventas</span>
                     </a>
 
+                {# Enlace al Chat Multicanal (Meta + Mercado Libre) #}
+                <a href="{% url 'chat_center:chat_window' %}" title="Chat Multicanal"
+                   class="flex items-center space-x-3 p-3 rounded-lg transition
+                          {% if 'chat' in request.path %}text-white shadow-lg bg-indigo-600{% else %}text-slate-400 hover:bg-slate-800 hover:text-white{% endif %}"
+                   {% if 'chat' in request.path %}style="box-shadow: 0 10px 15px -3px rgba(99,102,241,0.3);"{% endif %}>
+                    <i class="fas fa-comments w-5 text-center text-indigo-400"></i>
+                    <span class="flex-1">Chat</span>
+                    {% if chat_no_leidos_count %}
+                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse">
+                        {{ chat_no_leidos_count }}
+                    </span>
+                    {% endif %}
+                </a>
+
                 <a href="{% url 'produccion:modelo_list' %}" title="Modelos"
                    class="flex items-center space-x-3 p-3 rounded-lg transition
                           {% if 'modelos' in request.path %}text-white shadow-lg{% else %}text-slate-400{% endif %}"
@@ -795,20 +818,14 @@
                     {% if 'ventas.crear' in user_permisos or is_admin or user.is_superuser %}
                     <a id="ml-header-btn"
                        href="{% url 'ventas:mercadolibre_orders' %}"
-                       class="flex items-center justify-center transition shadow-sm shrink-0"
-                       style="background-color: #ffe600; color: #1a1a2e; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; transition: max-width 0.4s ease-in-out, transform 0.15s, box-shadow 0.15s, background-color 0.15s; max-width: 65px; overflow: hidden; white-space: nowrap; text-decoration: none;"
-                       onmouseover="this.style.transform='scale(1.03)'; this.style.backgroundColor='#ebd500';"
-                       onmouseout="this.style.transform=''; this.style.backgroundColor='#ffe600';"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-3 py-2 text-xs font-bold rounded-lg max-w-[65px] overflow-hidden whitespace-nowrap no-underline hover:scale-[1.03]"
                        title="Mercado Libre">
                         <span id="ml-header-text">(0)</span>
                     </a>
                     
                     <a id="woo-header-btn"
                        href="{% url 'ventas:woocommerce_orders' %}"
-                       class="flex items-center justify-center transition shadow-sm shrink-0"
-                       style="background-color: #7c3aed; color: #ffffff; padding: 8px 12px; font-size: 13px; font-weight: 700; border-radius: 8px; transition: max-width 0.4s ease-in-out, transform 0.15s, box-shadow 0.15s, background-color 0.15s; max-width: 65px; overflow: hidden; white-space: nowrap; text-decoration: none;"
-                       onmouseover="this.style.transform='scale(1.03)'; this.style.backgroundColor='#6d28d9';"
-                       onmouseout="this.style.transform=''; this.style.backgroundColor='#7c3aed';"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-3 py-2 text-xs font-bold rounded-lg max-w-[65px] overflow-hidden whitespace-nowrap no-underline hover:scale-[1.03]"
                        title="WooCommerce">
                         <span id="woo-header-text">(0)</span>
                     </a>
@@ -829,6 +846,13 @@
                         <span id="filterActiveCount" class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[14px] h-3.5 px-0.5 rounded-full text-[8px] font-bold bg-indigo-500 text-white leading-none">0</span>
                     </button>
 
+                    <!-- Mobile Theme Toggle (1-tap instant switch) -->
+                    <button type="button" id="mobileThemeToggleBtn" onclick="toggleTheme()"
+                            class="sm:hidden relative flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition touch-target-sm active:scale-90 shrink-0"
+                            title="Cambiar tema" aria-label="Cambiar tema claro/oscuro">
+                        <i class="fas fa-moon text-sm" id="mobileThemeToggleIcon"></i>
+                    </button>
+
                     <!-- Header actions block -->
                     {% block header_actions %}{% endblock %}
 
@@ -847,12 +871,12 @@
                     <form method="get" action="" id="searchFormFloating" class="absolute top-14 md:top-16 right-3 md:right-4 hidden z-50">
                         {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
                         {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
-                        <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden min-w-[260px]">
+                        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden w-[calc(100vw-2rem)] max-w-sm sm:w-80">
                             <div class="flex items-center gap-2 px-3 py-2.5">
                                 <i class="fas fa-search text-slate-400 text-sm"></i>
                                 <input type="text" id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Buscar..."
-                                       class="flex-1 text-sm focus:outline-none bg-transparent placeholder-slate-400" autofocus>
-                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 transition touch-target-sm">
+                                       class="flex-1 text-base sm:text-sm focus:outline-none bg-transparent placeholder-slate-400 text-slate-900 dark:text-slate-100" autofocus>
+                                <button type="button" id="btnSearchClose" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition touch-target-sm">
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
@@ -865,7 +889,7 @@
                         <button type="button" onclick="toggleDropdown('dropdownCorteMenu')" class="relative flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition mobile-touch-btn">
                             <i class="fas fa-cut text-xs"></i>
                             <span class="hidden sm:inline text-xs">Corte</span>
-                            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-slate-900" style="background-color:#fbbf24;">{{ badge_corte }}</span>
+                            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-slate-900 bg-amber-400 dark:bg-amber-500">{{ badge_corte }}</span>
                         </button>
                         <div id="dropdownCorteMenu" class="badge-dropdown absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
                             <div class="px-4 py-3 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
@@ -904,7 +928,7 @@
               </div><!-- /header-row -->
 
               <!-- Collapsible filter panel (mobile only, hidden on desktop) -->
-              <div id="mobileFilterPanel" class="hidden sm:hidden border-t border-slate-100 bg-white px-3 md:px-8 py-2.5 max-h-80 overflow-y-auto">
+              <div id="mobileFilterPanel" class="hidden sm:hidden border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 md:px-8 py-2.5 max-h-80 overflow-y-auto">
                   <div class="filter-badges-content">
                       {% block header_filters %}{% endblock %}
                     </div>
@@ -1008,23 +1032,49 @@
 
         /* ── Tema claro/oscuro ── */
         function updateThemeIcon(){
-            var icon = document.getElementById('themeToggleIcon');
-            var btn = document.getElementById('themeToggleBtn');
-            if (!icon || !btn) return;
             var isDark = document.documentElement.classList.contains('dark');
-            icon.classList.toggle('fa-sun', isDark);
-            icon.classList.toggle('fa-moon', !isDark);
-            btn.title = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
-            btn.setAttribute('aria-label', btn.title);
+            var icons = document.querySelectorAll('#themeToggleIcon, #mobileThemeToggleIcon, .theme-toggle-icon');
+            var btns = document.querySelectorAll('#themeToggleBtn, #mobileThemeToggleBtn, .theme-toggle-btn');
+            icons.forEach(function(icon) {
+                icon.classList.toggle('fa-sun', isDark);
+                icon.classList.toggle('fa-moon', !isDark);
+            });
+            btns.forEach(function(btn) {
+                var t = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+                btn.title = t;
+                btn.setAttribute('aria-label', t);
+            });
         }
         function toggleTheme(){
-            var isDark = document.documentElement.classList.toggle('dark');
-            try { localStorage.setItem('koux-theme', isDark ? 'dark' : 'light'); } catch(e) {}
+            var html = document.documentElement;
+            html.classList.add('theme-transitioning');
+            clearTimeout(window.__themeTransitionTimer);
+            window.__themeTransitionTimer = setTimeout(function(){
+                html.classList.remove('theme-transitioning');
+            }, 280);
+
+            var isDark = !html.classList.contains('dark');
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+            var targetTheme = isDark ? darkPref : lightPref;
+
+            html.classList.toggle('dark', isDark);
+            html.setAttribute('data-theme', targetTheme);
+
+            try {
+                localStorage.setItem('koux-theme', isDark ? 'dark' : 'light');
+                localStorage.setItem('koux-daisytheme', targetTheme);
+            } catch(e) {}
+
             updateThemeIcon();
             try {
                 var meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#4f46e5');
+                if (meta) meta.setAttribute('content', isDark ? '#0a0f1f' : '#4f46e5');
             } catch(e) {}
+
+            if (typeof window.syncAjustesThemeUI === 'function') {
+                window.syncAjustesThemeUI();
+            }
         }
         updateThemeIcon();
         /* Si el SO cambia el tema y el usuario no eligió manualmente, seguirlo */
@@ -1032,6 +1082,7 @@
             window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e){
                 if (!localStorage.getItem('koux-theme')) {
                     document.documentElement.classList.toggle('dark', e.matches);
+                    document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
                     updateThemeIcon();
                 }
             });

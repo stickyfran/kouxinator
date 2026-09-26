@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build:css": "node build_css.js"
+    "build:css": "tailwindcss -i static/css/styles.css -o static/css/output.css --minify"
   },
   "dependencies": {
     "@tailwindcss/cli": "^4.0.0",

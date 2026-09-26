@@ -19,3 +19,5 @@ media/
 staticfiles/
 .cache/
 ssl/
+Backups/
+backups/

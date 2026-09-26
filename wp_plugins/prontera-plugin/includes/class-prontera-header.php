@@ -362,8 +362,7 @@ class Prontera_Header {
                     }
                 } else {
                     $cur_id = is_page() ? get_the_ID() : 0;
-                    $qo     = get_queried_object();
-                    $cur_cat= (is_product_category() && $qo && isset($qo->slug)) ? $qo->slug : '';
+                    $cur_cat= (function_exists('is_product_category') && is_product_category() && $qo && isset($qo->slug)) ? $qo->slug : '';
 
                     if ($is_page && isset($item->page_id) && $item->page_id == $cur_id) {
                         $is_active = true;

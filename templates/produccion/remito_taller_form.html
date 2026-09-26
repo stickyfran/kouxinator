@@ -104,13 +104,13 @@ Producción / <a href="{% url 'produccion:taller_list' %}" class="hover:text-sla
                                            value="{{ u.costo_confeccion_real|unlocalize }}"
                                            inputmode="decimal"
                                            autocomplete="off"
-                                           class="js-costo-conf w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                                           class="js-costo-conf w-24 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-center font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none disabled:opacity-60"
                                            {% if u.pagado_confeccion %}
-                                           disabled style="opacity:.6"
+                                           disabled
                                            {% elif remito_edicion %}
                                            {# Nuevo y editar: costo editable en confección o stock si confección sin pagar #}
                                            {% else %}
-                                           {% if u.estado_produccion != 'STOCK' and u.estado_produccion != 'CONFECCION' %}disabled style="opacity:.6"{% endif %}
+                                           {% if u.estado_produccion != 'STOCK' and u.estado_produccion != 'CONFECCION' %}disabled{% endif %}
                                            {% endif %}>
                                 </div>
                             </td>
@@ -185,7 +185,7 @@ Producción / <a href="{% url 'produccion:taller_list' %}" class="hover:text-sla
             <a href="{% url 'produccion:taller_detail' taller.pk %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
                 Cancelar
             </a>
-            <button type="submit" class="bg-indigo-600 text-white font-bold px-6 py-2.5 rounded-xl hover:bg-indigo-700 transition text-sm shadow-sm">
+            <button type="submit" class="btn-action-indigo font-bold px-6 py-2.5 rounded-xl transition text-sm shadow-sm">
                 Guardar
             </button>
         </div>

@@ -58,8 +58,8 @@
             {% if arca_status.tiene_cert and arca_status.tiene_key %}
             <div class="flex items-center justify-center">
                 <button type="button" id="btn-test-arca" onclick="testConexionArca()"
-                        class="px-5 py-2 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition text-sm shadow">
-                    <i class="fas fa-satellite-dish mr-1"></i> Probar Conexión ARCA
+                        class="btn-action-emerald px-5 py-2 text-sm flex items-center gap-1.5">
+                    <i class="fas fa-satellite-dish"></i> Probar Conexión ARCA
                 </button>
             </div>
             <div id="test-result" class="mt-3 hidden">
@@ -195,10 +195,10 @@
 
         <!-- Guardar -->
         <div class="flex items-center gap-3">
-            <button type="submit" class="flex items-center gap-2 bg-violet-600 text-white font-bold px-6 py-2.5 rounded-xl hover:bg-violet-700 transition shadow-sm">
+            <button type="submit" class="btn-action-purple px-6 py-2.5 flex items-center gap-2">
                 <i class="fas fa-check"></i> Guardar Configuración
             </button>
-            <a href="{% url 'produccion:ajustes' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+            <a href="{% url 'produccion:ajustes' %}" class="btn-action-slate px-5 py-2.5 text-sm flex items-center gap-2">
                 Volver a Ajustes
             </a>
         </div>

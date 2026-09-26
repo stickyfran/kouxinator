@@ -23,7 +23,7 @@
         <div class="flex items-center gap-3">
             <form method="post" action="{% url 'ventas:mercadolibre_retry_import' %}" class="inline">
                 {% csrf_token %}
-                <button type="submit" class="text-xs font-bold bg-emerald-600 text-white px-3.5 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm">
+                <button type="submit" class="text-xs font-bold btn-action-emerald px-3.5 py-2 rounded-xl transition shadow-sm">
                     <i class="fas fa-sync-alt mr-1"></i>Reintentar importación
                 </button>
             </form>
@@ -105,7 +105,7 @@
                                 {% endif %}
                         </td>
                         <td class="px-4 py-3 text-right">
-                                <button type="submit" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition shadow-sm">
+                                <button type="submit" class="text-xs font-bold btn-action-indigo px-3 py-1.5 rounded-lg transition shadow-sm">
                                     Guardar Vínculo
                                 </button>
                             </form>
@@ -180,7 +180,7 @@
                                 </div>
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap flex gap-2 justify-end">
-                                <button type="submit" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition shadow-sm">
+                                <button type="submit" class="text-xs font-bold btn-action-indigo px-3 py-1.5 rounded-lg transition shadow-sm">
                                     Actualizar
                                 </button>
                             </form>

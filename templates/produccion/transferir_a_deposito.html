@@ -4,19 +4,19 @@
 {% block title %}Transferir a Depósito{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-8">
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 py-8">
     <div class="max-w-5xl mx-auto">
         <!-- Header -->
         <div class="mb-8 flex items-center gap-4">
-            <a href="{% url 'produccion:deposito_list' %}" class="text-slate-500 hover:text-slate-700 transition">
+            <a href="{% url 'produccion:deposito_list' %}" class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition">
                 <i class="fas fa-arrow-left text-2xl"></i>
             </a>
             <div>
-                <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-3">
-                    <i class="fas fa-arrow-right text-green-600"></i>
+                <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-3">
+                    <i class="fas fa-arrow-right text-emerald-600 dark:text-emerald-400"></i>
                     Transferir a Depósito
                 </h1>
-                <p class="text-slate-600 mt-1">Seleccioná el depósito y las unidades a enviar</p>
+                <p class="text-slate-600 dark:text-slate-400 mt-1">Seleccioná el depósito y las unidades a enviar</p>
             </div>
         </div>
 
@@ -28,38 +28,37 @@
 
                 <!-- Columna izquierda: selección de depósito -->
                 <div class="lg:col-span-1 space-y-4">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden sticky top-6">
-                        <div class="px-5 py-4 border-b border-slate-200" style="background-color:#f0fdf4;">
-                            <h2 class="font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fas fa-warehouse text-green-600"></i>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden sticky top-6">
+                        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20">
+                            <h2 class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                                <i class="fas fa-warehouse text-emerald-600 dark:text-emerald-400"></i>
                                 1. Elegir Depósito
                             </h2>
                         </div>
                         <div class="p-4 space-y-2">
                             {% for deposito in depositos %}
-                                <label class="flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition"
-                                       id="dep_label_{{ deposito.pk }}"
-                                       style="border-color:#e2e8f0;">
+                                <label class="flex items-start gap-3 p-3 rounded-lg border-2 border-slate-200 dark:border-slate-700 cursor-pointer transition"
+                                       id="dep_label_{{ deposito.pk }}">
                                     <input type="radio" name="deposito_id" value="{{ deposito.pk }}"
                                            id="dep_{{ deposito.pk }}"
                                            {% if deposito_presel == deposito.pk|stringformat:"s" %}checked{% endif %}
                                            onchange="highlightDeposito({{ deposito.pk }})"
-                                           class="mt-1 accent-green-600" required>
+                                           class="mt-1 accent-emerald-600" required>
                                     <div>
-                                        <p class="font-semibold text-slate-900 text-sm">{{ deposito.nombre }}</p>
+                                        <p class="font-semibold text-slate-900 dark:text-slate-100 text-sm">{{ deposito.nombre }}</p>
                                         {% if deposito.descripcion %}
-                                            <p class="text-xs text-slate-500 mt-0.5">{{ deposito.descripcion|truncatewords:8 }}</p>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ deposito.descripcion|truncatewords:8 }}</p>
                                         {% endif %}
-                                        <p class="text-xs font-medium text-green-700 mt-1">
+                                        <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400 mt-1">
                                             {{ deposito.cantidad_unidades_count }} en depósito
                                         </p>
                                     </div>
                                 </label>
                             {% empty %}
                                 <div class="text-center py-6">
-                                    <i class="fas fa-inbox text-3xl text-slate-300 mb-2"></i>
-                                    <p class="text-sm text-slate-600">Sin depósitos</p>
-                                    <a href="{% url 'produccion:deposito_create' %}" class="text-xs text-indigo-600 underline">Crear uno</a>
+                                    <i class="fas fa-inbox text-3xl text-slate-300 dark:text-slate-600 mb-2"></i>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Sin depósitos</p>
+                                    <a href="{% url 'produccion:deposito_create' %}" class="text-xs text-indigo-600 dark:text-indigo-400 underline">Crear uno</a>
                                 </div>
                             {% endfor %}
                         </div>
@@ -67,12 +66,12 @@
                         {% if depositos %}
                         <div class="px-4 pb-4">
                             <button type="submit" id="btnTransferir"
-                                    class="btn-action-emerald w-full font-bold py-3 px-4 rounded-lg transition">
+                                    class="btn-action-emerald w-full font-bold py-3 px-4 rounded-lg transition"
                                     onclick="return validateForm()">
                                 <i class="fas fa-arrow-right mr-2"></i>
                                 Transferir Seleccionadas
                             </button>
-                            <p id="selCount" class="text-center text-xs text-slate-500 mt-2">0 unidades seleccionadas</p>
+                            <p id="selCount" class="text-center text-xs text-slate-500 dark:text-slate-400 mt-2">0 unidades seleccionadas</p>
                         </div>
                         {% endif %}
                     </div>
@@ -80,52 +79,52 @@
 
                 <!-- Columna derecha: lista de unidades -->
                 <div class="lg:col-span-2">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between" style="background-color:#f0fdf4;">
-                            <h2 class="font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fas fa-boxes text-green-600"></i>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center justify-between">
+                            <h2 class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                                <i class="fas fa-boxes text-emerald-600 dark:text-emerald-400"></i>
                                 2. Seleccionar Unidades
-                                <span class="text-sm font-normal text-slate-500">(Stock sin depósito)</span>
+                                <span class="text-sm font-normal text-slate-500 dark:text-slate-400">(Stock sin depósito)</span>
                             </h2>
                             {% if unidades_stock %}
-                            <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer select-none">
-                                <input type="checkbox" id="selectAll" onchange="toggleAll(this)" class="accent-green-600">
+                            <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                                <input type="checkbox" id="selectAll" onchange="toggleAll(this)" class="accent-emerald-600">
                                 Todas
                             </label>
                             {% endif %}
                         </div>
 
                         {% if unidades_stock %}
-                            <div class="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto">
+                            <div class="divide-y divide-slate-100 dark:divide-slate-800/60 max-h-[60vh] overflow-y-auto">
                                 {% for unidad in unidades_stock %}
-                                    <label class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 cursor-pointer transition unidad-row">
+                                    <label class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition unidad-row">
                                         <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}"
-                                               class="unidad-chk accent-green-600 w-4 h-4"
+                                               class="unidad-chk accent-emerald-600 w-4 h-4"
                                                onchange="updateCount()">
                                         <div class="flex-1 min-w-0">
                                             <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-bold text-indigo-600 text-sm">#{{ unidad.pk }}</span>
-                                                <span class="font-semibold text-slate-900 text-sm">{{ unidad.modelo.nombre }}</span>
+                                                <span class="font-bold text-indigo-600 dark:text-indigo-400 text-sm">#{{ unidad.pk }}</span>
+                                                <span class="font-semibold text-slate-900 dark:text-slate-100 text-sm">{{ unidad.modelo.nombre }}</span>
                                                 {% if unidad.modelo.color %}
-                                                    <span class="text-xs text-slate-500">{{ unidad.modelo.color }}</span>
+                                                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ unidad.modelo.color }}</span>
                                                 {% endif %}
                                             </div>
                                             <div class="flex items-center gap-3 mt-1">
                                                 {% if unidad.modelo.talle %}
-                                                    <span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">{{ unidad.modelo.talle }}</span>
+                                                    <span class="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded">{{ unidad.modelo.talle }}</span>
                                                 {% endif %}
-                                                <span class="text-xs text-slate-500">Costo: ${{ unidad.costo_total|floatformat:0 }}</span>
+                                                <span class="text-xs text-slate-500 dark:text-slate-400">Costo: ${{ unidad.costo_total|floatformat:0 }}</span>
                                             </div>
                                         </div>
-                                        <span class="text-xs px-2 py-1 rounded-full font-semibold" style="background-color:#dcfce7;color:#166534;">Stock</span>
+                                        <span class="text-xs px-2 py-1 rounded-full font-semibold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">Stock</span>
                                     </label>
                                 {% endfor %}
                             </div>
                         {% else %}
                             <div class="px-6 py-14 text-center">
-                                <i class="fas fa-check-circle text-5xl text-slate-300 mb-4"></i>
-                                <p class="text-slate-600 font-medium">No hay unidades en stock disponibles para transferir</p>
-                                <p class="text-slate-500 text-sm mt-2">Todas las unidades están en depósito o no están en estado Stock</p>
+                                <i class="fas fa-check-circle text-5xl text-slate-300 dark:text-slate-600 mb-4"></i>
+                                <p class="text-slate-600 dark:text-slate-300 font-medium">No hay unidades en stock disponibles para transferir</p>
+                                <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">Todas las unidades están en depósito o no están en estado Stock</p>
                             </div>
                         {% endif %}
                     </div>
@@ -138,11 +137,14 @@
 <script>
 function highlightDeposito(pk) {
     document.querySelectorAll('[id^="dep_label_"]').forEach(el => {
-        el.style.borderColor = '#e2e8f0';
-        el.style.backgroundColor = '';
+        el.classList.remove('border-emerald-500', 'bg-emerald-50/50', 'dark:bg-emerald-950/30');
+        el.classList.add('border-slate-200', 'dark:border-slate-700');
     });
     const lbl = document.getElementById('dep_label_' + pk);
-    if (lbl) { lbl.style.borderColor = '#16a34a'; lbl.style.backgroundColor = '#f0fdf4'; }
+    if (lbl) {
+        lbl.classList.remove('border-slate-200', 'dark:border-slate-700');
+        lbl.classList.add('border-emerald-500', 'bg-emerald-50/50', 'dark:bg-emerald-950/30');
+    }
 }
 function toggleAll(chk) {
     document.querySelectorAll('.unidad-chk').forEach(c => c.checked = chk.checked);

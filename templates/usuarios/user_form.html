@@ -81,13 +81,13 @@
                             <input type="range" id="zoom-slider" min="0.5" max="3" step="0.1" value="1" class="w-full">
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" id="rotate-btn" class="flex items-center gap-1 px-3 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition text-sm">
+                            <button type="button" id="rotate-btn" class="flex items-center gap-1 px-3 py-2 btn-action-slate font-semibold rounded-lg transition text-sm">
                                 <i class="fas fa-rotate-right"></i> Rotar
                             </button>
                             <button type="button" id="cancel-crop-btn" class="px-3 py-2 border border-slate-300 text-slate-600 font-semibold rounded-lg hover:bg-slate-50 transition text-sm">
                                 Cancelar
                             </button>
-                            <button type="button" id="apply-crop-btn" class="flex items-center gap-1 px-3 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition text-sm">
+                            <button type="button" id="apply-crop-btn" class="flex items-center gap-1 px-3 py-2 btn-action-indigo font-semibold rounded-lg transition text-sm">
                                 <i class="fas fa-check"></i> Aplicar
                             </button>
                         </div>
@@ -137,7 +137,7 @@
         <!-- Actions -->
         <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
             <button type="submit"
-                    class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm text-sm">
+                    class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition shadow-sm text-sm">
                 <i class="fas fa-save"></i> Guardar
             </button>
             <a href="{% url 'usuarios:user_list' %}"

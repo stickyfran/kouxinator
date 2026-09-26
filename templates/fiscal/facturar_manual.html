@@ -107,12 +107,12 @@
         <!-- Botones -->
         <div class="flex items-center justify-between">
             <a href="{% url 'fiscal:comprobantes_venta' %}"
-               class="px-5 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition">
-                <i class="fas fa-arrow-left mr-1"></i> Cancelar
+               class="btn-action-slate px-5 py-2.5 text-sm flex items-center gap-1.5">
+                <i class="fas fa-arrow-left"></i> Cancelar
             </a>
             <button type="submit"
-                    class="px-6 py-2.5 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition shadow-lg hover:shadow-xl text-sm">
-                <i class="fas fa-paper-plane mr-1"></i> Emitir Comprobante
+                    class="btn-action-purple px-6 py-2.5 text-sm flex items-center gap-1.5">
+                <i class="fas fa-paper-plane"></i> Emitir Comprobante
             </button>
         </div>
     </form>

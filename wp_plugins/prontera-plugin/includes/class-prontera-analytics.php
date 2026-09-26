@@ -284,7 +284,7 @@ class Prontera_Analytics {
      * Obtiene estadísticas agregadas para el dashboard administrativo.
      */
     public static function ajax_get_stats() {
-        if (!current_user_can('manage_woocommerce')) {
+        if (!current_user_can('manage_options') && !current_user_can('manage_woocommerce')) {
             wp_send_json_error(['message' => 'No autorizado']);
         }
 
@@ -430,7 +430,7 @@ class Prontera_Analytics {
      * Exporta todos los eventos a un archivo CSV estructurado.
      */
     public static function ajax_export_csv() {
-        if (!current_user_can('manage_woocommerce')) {
+        if (!current_user_can('manage_options') && !current_user_can('manage_woocommerce')) {
             wp_die('No autorizado.');
         }
 
@@ -482,7 +482,7 @@ class Prontera_Analytics {
      * Limpia la base de datos de eventos antiguos o vacía todos los registros.
      */
     public static function ajax_clear_data() {
-        if (!current_user_can('manage_woocommerce') || !check_admin_referer('koux_spa_clear_nonce')) {
+        if ((!current_user_can('manage_options') && !current_user_can('manage_woocommerce')) || !check_admin_referer('koux_spa_clear_nonce')) {
             wp_send_json_error(['message' => 'No autorizado']);
         }
 

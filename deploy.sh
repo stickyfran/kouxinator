@@ -34,6 +34,7 @@ rsync -avz --progress \
     --exclude='.env*' \
     --exclude='.git/' \
     --exclude='venv/' \
+    --exclude='.venv/' \
     --exclude='node_modules/' \
     --exclude='db.sqlite3' \
     --exclude='*.sqlite3' \

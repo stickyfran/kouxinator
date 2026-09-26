@@ -5,11 +5,11 @@
 
 {% block header_filters %}
 <div id="taller-badges-root" class="flex items-center gap-1.5 flex-wrap">
-    <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold" style="{% if not taller_filter %}background-color:#881337;color:#fff;border-color:#881337{% else %}background-color:#fff1f2;color:#881337;border-color:#fecdd3{% endif %}">{{ total_en_proceso }} total</a>
-    {% if total_sin_corte %}<a href="?taller=sin_corte{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold" style="{% if taller_filter == 'sin_corte' %}background-color:#ea580c;color:#fff;border-color:#ea580c{% else %}background-color:#fff7ed;color:#c2410c;border-color:#fed7aa{% endif %}"><i class="fas fa-clock mr-0.5"></i>{{ total_sin_corte }} sin corte</a>{% endif %}
-    {% if total_sin_confeccion %}<a href="?taller=sin_confeccion{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold" style="{% if taller_filter == 'sin_confeccion' %}background-color:#7c3aed;color:#fff;border-color:#7c3aed{% else %}background-color:#f5f3ff;color:#6d28d9;border-color:#ddd6fe{% endif %}"><i class="fas fa-boxes-stacked mr-0.5"></i>{{ total_sin_confeccion }} sin conf.</a>{% endif %}
+    <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if not taller_filter %}bg-rose-900 text-white border-rose-900 dark:bg-rose-800 dark:border-rose-700{% else %}bg-rose-50 text-rose-900 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/50{% endif %}">{{ total_en_proceso }} total</a>
+    {% if total_sin_corte %}<a href="?taller=sin_corte{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if taller_filter == 'sin_corte' %}bg-orange-600 text-white border-orange-600 dark:bg-orange-600 dark:border-orange-500{% else %}bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-900/50{% endif %}"><i class="fas fa-clock mr-0.5"></i>{{ total_sin_corte }} sin corte</a>{% endif %}
+    {% if total_sin_confeccion %}<a href="?taller=sin_confeccion{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if taller_filter == 'sin_confeccion' %}bg-purple-600 text-white border-purple-600 dark:bg-purple-600 dark:border-purple-500{% else %}bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-900/50{% endif %}"><i class="fas fa-boxes-stacked mr-0.5"></i>{{ total_sin_confeccion }} sin conf.</a>{% endif %}
     {% for tb in talleres_badge %}
-    <a href="?taller={{ tb.pk }}{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold" style="{% if taller_filter == tb.pk|stringformat:'d' %}background-color:{% if tb.tipo == 'CORTE' %}#d97706{% elif tb.tipo == 'CONFECCION' %}#2563eb{% else %}#059669{% endif %};color:#fff;border-color:{% if tb.tipo == 'CORTE' %}#d97706{% elif tb.tipo == 'CONFECCION' %}#2563eb{% else %}#059669{% endif %}{% else %}background-color:{% if tb.tipo == 'CORTE' %}#fffbeb{% elif tb.tipo == 'CONFECCION' %}#eff6ff{% else %}#ecfdf5{% endif %};color:{% if tb.tipo == 'CORTE' %}#b45309{% elif tb.tipo == 'CONFECCION' %}#1d4ed8{% else %}#047857{% endif %};border-color:{% if tb.tipo == 'CORTE' %}#fde68a{% elif tb.tipo == 'CONFECCION' %}#bfdbfe{% else %}#a7f3d0{% endif %}{% endif %}"><i class="fas {% if tb.tipo == 'CORTE' %}fa-scissors{% elif tb.tipo == 'CONFECCION' %}fa-shirt{% else %}fa-arrows-rotate{% endif %} mr-0.5"></i>{{ tb.count }} {{ tb.nombre }}</a>
+    <a href="?taller={{ tb.pk }}{% if q %}&q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if taller_filter == tb.pk|stringformat:'d' %}{% if tb.tipo == 'CORTE' %}bg-amber-600 text-white border-amber-600 dark:bg-amber-600 dark:border-amber-500{% elif tb.tipo == 'CONFECCION' %}bg-blue-600 text-white border-blue-600 dark:bg-blue-600 dark:border-blue-500{% else %}bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-600 dark:border-emerald-500{% endif %}{% else %}{% if tb.tipo == 'CORTE' %}bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50{% elif tb.tipo == 'CONFECCION' %}bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900/50{% else %}bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50{% endif %}{% endif %}"><i class="fas {% if tb.tipo == 'CORTE' %}fa-scissors{% elif tb.tipo == 'CONFECCION' %}fa-shirt{% else %}fa-arrows-rotate{% endif %} mr-0.5"></i>{{ tb.count }} {{ tb.nombre }}</a>
     {% endfor %}
 </div>
 {% endblock %}
@@ -130,8 +130,7 @@ function toggleSugerenciasPanel() {
                 <i class="fas fa-xmark"></i>
             </button>
             <button type="submit" name="asignar_corte" value="1"
-                    style="background-color: #d97706; color: #fff;"
-                    class="flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
+                    class="btn-action-amber flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
                 <i class="fas fa-scissors"></i> Enviar
             </button>
         </div>
@@ -260,8 +259,7 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                 <i class="fas fa-xmark"></i>
             </button>
             <button type="submit" name="marcar_cortado_enviar" value="1"
-                    style="background-color: #2563eb; color: #fff;"
-                    class="flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
+                    class="btn-action-blue flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
                 <i class="fas fa-check-double"></i> Enviar/Conf.
             </button>
         </div>
@@ -411,8 +409,7 @@ if (document.getElementById('select-all-en-corte')) {
                 <i class="fas fa-undo"></i>
             </button>
             <button type="submit" name="enviar_cortelisto_confeccion" value="1"
-                    style="background-color: #2563eb; color: #fff;"
-                    class="flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
+                    class="btn-action-blue flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center">
                 <i class="fas fa-arrow-right"></i> Enviar
             </button>
         </div>
@@ -577,8 +574,7 @@ if (document.getElementById('select-all-corte-listo')) {
                 <i class="fas fa-undo"></i>
             </button>
             <button type="submit" name="confirmar_stock" value="1"
-                    style="background-color: #16a34a; color: #fff;"
-                    class="flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center flex-1 sm:flex-initial">
+                    class="btn-action-green flex items-center gap-1 text-xs sm:text-sm font-bold px-3 sm:px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0 justify-center flex-1 sm:flex-initial">
                 <i class="fas fa-box-open"></i> Confirmar en Stock
             </button>
         </div>

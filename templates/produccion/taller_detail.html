@@ -6,23 +6,19 @@
 
 {% block header_filters %}
 <span id="taller-badges-root" class="flex items-center gap-1.5 flex-wrap">
-    <a href="?seccion=info" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
-       style="{% if seccion_filter == 'info' %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+    <a href="?seccion=info" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if seccion_filter == 'info' %}bg-slate-700 text-white border-slate-700 dark:bg-slate-800 dark:border-slate-600{% else %}bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700{% endif %}">
         <i class="fas fa-info-circle mr-1"></i>Info
     </a>
-    <a href="?" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
-       style="{% if not seccion_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+    <a href="?" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if not seccion_filter %}bg-slate-700 text-white border-slate-700 dark:bg-slate-800 dark:border-slate-600{% else %}bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700{% endif %}">
         Todo
     </a>
     {% if completadas %}
-    <a href="?seccion=historial" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
-       style="{% if seccion_filter == 'historial' %}background-color:#b45309;color:#fff;border-color:#b45309{% else %}background-color:#fffbeb;color:#b45309;border-color:#fde68a{% endif %}">
+    <a href="?seccion=historial" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if seccion_filter == 'historial' %}bg-amber-600 text-white border-amber-600 dark:bg-amber-600 dark:border-amber-500{% else %}bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50{% endif %}">
         <i class="fas fa-history mr-1"></i>Historial ({{ completadas_total }})
     </a>
     {% endif %}
     {% if historial_pagos %}
-    <a href="?seccion=pagos" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold"
-       style="{% if seccion_filter == 'pagos' %}background-color:#059669;color:#fff;border-color:#059669{% else %}background-color:#ecfdf5;color:#047857;border-color:#a7f3d0{% endif %}">
+    <a href="?seccion=pagos" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 text-xs font-semibold {% if seccion_filter == 'pagos' %}bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-600 dark:border-emerald-500{% else %}bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50{% endif %}">
         <i class="fas fa-receipt mr-1"></i>Pagos ({{ historial_pagos_total }})
     </a>
     {% endif %}
@@ -63,7 +59,7 @@
     {% endif %}
 
     {% if seccion_filter != 'info' %}
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:stretch;" class="mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch mb-6">
     <div class="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden h-full flex flex-col">
         <form method="post" id="form-detail-en-corte">
         {% csrf_token %}
@@ -88,8 +84,7 @@
                     <i class="fas fa-xmark"></i>
                 </button>
                 <button type="submit" name="bulk_marcar_cortado" value="1"
-                        style="background-color: #2563eb; color: #fff;"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                        class="btn-action-blue flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
                     <i class="fas fa-check-double"></i> Marcar cortado y enviar
                 </button>
             </div>
@@ -201,8 +196,7 @@
                     <i class="fas fa-undo"></i>
                 </button>
                 <button type="submit" name="bulk_enviar_confeccion" value="1"
-                        style="background-color: #2563eb; color: #fff;"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                        class="btn-action-blue flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
                     <i class="fas fa-arrow-right"></i> Enviar
                 </button>
             </div>
@@ -374,8 +368,7 @@
                     <i class="fas fa-undo"></i>
                 </button>
                 <button type="submit" name="bulk_a_stock" value="1"
-                        style="background-color: #2563eb; color: #fff;"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer flex-1 sm:flex-none justify-center">
+                        class="btn-action-blue flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer flex-1 sm:flex-none justify-center">
                     <i class="fas fa-box-open"></i> Enviar a Stock
                 </button>
             </div>
@@ -495,8 +488,7 @@
                     <i class="fas fa-dollar-sign mr-1"></i> Total corte: {{ total_cortes_pendientes }}
                 </span>
                 <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
-                        style="background-color: #d97706; color: #fff;"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                        class="btn-action-amber flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer">
                     <i class="fas fa-check"></i> Confirmar
                 </button>
             </div>
@@ -645,8 +637,7 @@
                     <i class="fas fa-dollar-sign mr-1"></i> Total confección: {{ total_confecciones_pendientes }}
                 </span>
                 <button type="submit" name="confirmar_pagos_sin_abonar" value="1"
-                        style="background-color: #ea580c; color: #fff;"
-                        class="flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:brightness-110 hover:scale-[1.02] active:scale-95 cursor-pointer">
+                        class="btn-action-orange flex items-center gap-1.5 text-sm font-bold px-5 py-2 rounded-lg transition shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer">
                     <i class="fas fa-check"></i> Confirmar
                 </button>
             </div>
@@ -1112,7 +1103,7 @@
                             </a>
                         </td>
                         <td class="px-3 py-2 text-center">
-                            <form method="post" action="{% url 'produccion:pago_taller_delete' pago.pk %}" style="display:inline;">
+                            <form method="post" action="{% url 'produccion:pago_taller_delete' pago.pk %}" class="inline">
                                 {% csrf_token %}
                                 <button type="submit"
                                         onclick="return confirm('¿Eliminar el pago #{{ pago.pk }} de ${{ pago.monto_total }}? Las unidades volverán a pendiente de pago.');"

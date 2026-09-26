@@ -59,7 +59,7 @@
                 <div id="answer-form-{{ q.ml_question_id }}" class="mt-2 flex flex-col gap-2">
                     <textarea id="answer-input-{{ q.ml_question_id }}" rows="2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 resize-none" placeholder="Escribe tu respuesta a esta pregunta..."></textarea>
                     <div class="flex justify-end gap-2">
-                        <button onclick="submitAnswer('{{ q.ml_question_id }}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-sm">
+                        <button onclick="submitAnswer('{{ q.ml_question_id }}')" class="px-4 py-2 btn-action-indigo rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-sm">
                             <i class="fas fa-paper-plane text-[10px]"></i> Responder Pregunta
                         </button>
                     </div>

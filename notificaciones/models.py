@@ -37,31 +37,13 @@ class Notificacion(models.Model):
 
     @property
     def icono(self):
-        return {
-            'STOCK_BAJO': 'fa-box-open text-amber-500',
-            'RETRASO_PRODUCCION': 'fa-clock text-red-500',
-            'INFO': 'fa-info-circle text-blue-500',
-            'ALERTA': 'fa-exclamation-triangle text-orange-500',
-            'NUEVO_PEDIDO_ML': 'fa-store text-yellow-500',
-            'NUEVO_PEDIDO_WOO': 'fa-shopping-cart text-purple-500',
-            'VENCIMIENTO_FISCAL': 'fa-calendar-exclamation text-red-500',
-            'NUEVO_RECLAMO_ML': 'fa-exclamation-circle text-red-600',
-            'NUEVO_MENSAJE_ML': 'fa-comments text-blue-500',
-        }.get(self.tipo, 'fa-bell text-slate-400')
+        from koux_flexible.theme_tokens import NOTIFICATION_ICON
+        return NOTIFICATION_ICON.get(self.tipo, 'fa-bell text-slate-400')
 
     @property
     def badge_color(self):
-        return {
-            'STOCK_BAJO': 'bg-amber-100 text-amber-800',
-            'RETRASO_PRODUCCION': 'bg-red-100 text-red-800',
-            'INFO': 'bg-blue-100 text-blue-800',
-            'ALERTA': 'bg-orange-100 text-orange-800',
-            'NUEVO_PEDIDO_ML': 'bg-yellow-100 text-yellow-800',
-            'NUEVO_PEDIDO_WOO': 'bg-purple-100 text-purple-800',
-            'VENCIMIENTO_FISCAL': 'bg-red-100 text-red-800',
-            'NUEVO_RECLAMO_ML': 'bg-red-100 text-red-800',
-            'NUEVO_MENSAJE_ML': 'bg-blue-100 text-blue-800',
-        }.get(self.tipo, 'bg-slate-100 text-slate-800')
+        from koux_flexible.theme_tokens import NOTIFICATION_BADGE
+        return NOTIFICATION_BADGE.get(self.tipo, 'bg-slate-100 text-slate-800')
 
 
 class ConfiguracionAlerta(models.Model):

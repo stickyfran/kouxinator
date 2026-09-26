@@ -18,14 +18,12 @@
 <!-- Filtros por estado -->
 <div class="flex flex-wrap gap-2 mb-6">
     <a href="{% url 'ventas:envio_panel' %}"
-       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition hover:opacity-80"
-       style="{% if not estado_filter %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition {% if not estado_filter %}bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100{% else %}bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">
         Todos
     </a>
     {% for key, info in contadores.items %}
     <a href="?estado={{ key }}"
-       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition hover:opacity-80"
-       style="{% if estado_filter == key %}background-color:#334155;color:#fff;border-color:#334155{% else %}background-color:#f1f5f9;color:#334155;border-color:#e2e8f0{% endif %}">
+       class="px-3 py-1.5 rounded-lg border text-xs font-bold transition {% if estado_filter == key %}bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100{% else %}bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">
         {{ info.label }} ({{ info.count }})
     </a>
     {% endfor %}

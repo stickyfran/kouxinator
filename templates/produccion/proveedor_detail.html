@@ -29,7 +29,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
             </div>
         </div>
         <div class="mt-4 sm:mt-0 flex items-center gap-2">
-            <a href="{% url 'produccion:compra_proveedor_create' proveedor.pk %}" class="inline-flex items-center gap-1.5 text-sm bg-orange-600 text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-700 transition">
+            <a href="{% url 'produccion:compra_proveedor_create' proveedor.pk %}" class="inline-flex items-center gap-1.5 text-sm btn-action-orange font-semibold px-3 py-1.5 rounded-lg transition">
                 <i class="fas fa-file-alt"></i> Nuevo Remito
             </a>
             <a href="{% url 'produccion:proveedor_edit' proveedor.pk %}" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
@@ -87,7 +87,7 @@ Producción / <a href="{% url 'produccion:proveedor_list' %}" class="hover:text-
         {% csrf_token %}
         <textarea name="notas" rows="4" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">{{ proveedor.notas }}</textarea>
         <div class="mt-2 flex items-center gap-2">
-            <button type="submit" name="guardar_notas" value="1" class="flex items-center gap-1.5 bg-indigo-600 text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-indigo-700 transition cursor-pointer">
+            <button type="submit" name="guardar_notas" value="1" class="flex items-center gap-1.5 btn-action-indigo font-bold text-sm px-4 py-2 rounded-lg transition cursor-pointer">
                 <i class="fas fa-check"></i> Guardar
             </button>
             <button type="button" onclick="document.getElementById('notas-form').classList.add('hidden'); document.getElementById('notas-view').classList.remove('hidden');"

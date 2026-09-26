@@ -6,15 +6,15 @@
 
 {% block content %}
 <div class="mb-6">
-    <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-clipboard-list text-purple-500 mr-2"></i>Pedidos</h1>
-    <p class="text-sm text-slate-500 mt-1">Pedidos con unidades en el pipeline de producción.</p>
+    <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-clipboard-list text-purple-500 mr-2"></i>Pedidos</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Pedidos con unidades en el pipeline de producción.</p>
 </div>
 
 <!-- Clientes Mayoristas -->
 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-    <h2 class="font-semibold text-slate-700 text-lg">Clientes Mayoristas</h2>
+    <h2 class="font-semibold text-slate-700 dark:text-slate-200 text-lg">Clientes Mayoristas</h2>
     <div class="flex items-center gap-3">
-        <a href="{% url 'ventas:cliente_list' %}" class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">Ver todos <i class="fas fa-arrow-right ml-1"></i></a>
+        <a href="{% url 'ventas:cliente_list' %}" class="text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold">Ver todos <i class="fas fa-arrow-right ml-1"></i></a>
         <a href="{% url 'ventas:cliente_create' %}" class="flex items-center gap-1.5 text-sm bg-indigo-600 text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">
             <i class="fas fa-plus"></i> Nuevo
         </a>
@@ -22,79 +22,79 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
     {% for c in clientes_mayoristas %}
-    <a href="{% url 'ventas:cliente_detail' c.pk %}?from=produccion" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-amber-300 hover:shadow-md transition block">
+    <a href="{% url 'ventas:cliente_detail' c.pk %}?from=produccion" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 hover:border-amber-300 dark:hover:border-amber-600/60 hover:shadow-md transition block">
         <div class="flex items-start justify-between gap-3 mb-3">
             <div class="flex items-center gap-3">
-                <div class="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-                    <i class="fas fa-building text-amber-600"></i>
+                <div class="h-10 w-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center shrink-0">
+                    <i class="fas fa-building text-amber-600 dark:text-amber-400"></i>
                 </div>
                 <div>
-                    <h3 class="font-bold text-slate-800">{{ c.nombre }}</h3>
-                    {% if c.telefono %}<p class="text-xs text-slate-500"><i class="fas fa-phone mr-1"></i>{{ c.telefono }}</p>{% endif %}
+                    <h3 class="font-bold text-slate-800 dark:text-slate-100">{{ c.nombre }}</h3>
+                    {% if c.telefono %}<p class="text-xs text-slate-500 dark:text-slate-400"><i class="fas fa-phone mr-1"></i>{{ c.telefono }}</p>{% endif %}
                 </div>
             </div>
-            <span class="px-2 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Mayorista</span>
+            <span class="px-2 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">Mayorista</span>
         </div>
         <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
-                <span class="text-xs text-slate-500">{{ c.num_pedidos }} pedidos</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">{{ c.num_pedidos }} pedidos</span>
                 {% if c.num_pendientes %}
-                <span class="px-2 py-0.5 rounded-lg border text-xs font-semibold" style="background-color:#fef9c3;color:#92400e;border-color:#fde68a;">
+                <span class="px-2 py-0.5 rounded-lg border text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60">
                     <i class="fas fa-clock mr-0.5"></i>{{ c.num_pendientes }} pendiente{{ c.num_pendientes|pluralize:"s" }}
                 </span>
                 {% endif %}
             </div>
             {% if c.deuda_pendiente > 0 %}
-            <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-lg border border-red-200">
+            <span class="text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-2 py-0.5 rounded-lg border border-red-200 dark:border-red-800/60">
                 <i class="fas fa-exclamation-circle mr-0.5"></i>Debe ${{ c.deuda_pendiente|pesos }}
             </span>
             {% else %}
-            <span class="text-indigo-600 font-semibold text-xs"><i class="fas fa-arrow-right mr-1"></i>Ver cuenta</span>
+            <span class="text-indigo-600 dark:text-indigo-400 font-semibold text-xs"><i class="fas fa-arrow-right mr-1"></i>Ver cuenta</span>
             {% endif %}
         </div>
     </a>
     {% empty %}
-    <div class="col-span-full bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center">
-        <p class="text-sm text-slate-500">Sin clientes mayoristas. <a href="{% url 'ventas:cliente_create' %}" class="text-indigo-600 hover:underline font-semibold">Agregar uno</a></p>
+    <div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 text-center">
+        <p class="text-sm text-slate-500 dark:text-slate-400">Sin clientes mayoristas. <a href="{% url 'ventas:cliente_create' %}" class="text-indigo-600 hover:underline font-semibold">Agregar uno</a></p>
     </div>
     {% endfor %}
 </div>
 
 <!-- Filter badges (collapsible on mobile) -->
 <button type="button" onclick="this.nextElementSibling.classList.toggle('hidden');this.querySelector('i').classList.toggle('rotated')"
-        class="sm:hidden flex items-center justify-between w-full px-3 py-2 mb-2 text-xs font-semibold text-slate-600 bg-white rounded-lg border border-slate-200 active:bg-slate-50 transition touch-target">
+        class="sm:hidden flex items-center justify-between w-full px-3 py-2 mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 active:bg-slate-50 dark:active:bg-slate-800 transition touch-target">
     <span><i class="fas fa-sliders-h mr-1.5 text-indigo-500"></i> Filtros de estado</span>
     <i class="fas fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200"></i>
 </button>
 <div class="flex items-center gap-2 flex-wrap mb-4">
     <a href="{% url 'ventas:pedidos_produccion' %}{% if cliente_filter %}?cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'procesando' or not estado_filter %}bg-indigo-600 text-white border-indigo-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-indigo-400 hover:text-indigo-700{% endif %}">
+              {% if estado_filter == 'procesando' or not estado_filter %}bg-indigo-600 text-white border-indigo-600 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-400{% endif %}">
         <i class="fas fa-hourglass-half text-[10px]"></i> Procesando <span class="ml-1 opacity-70">{{ badge_counts.procesando }}</span>
     </a>
     <a href="?estado=todos{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'todos' %}bg-slate-500 text-white border-slate-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-slate-400 hover:text-slate-700{% endif %}">
+              {% if estado_filter == 'todos' %}bg-slate-500 text-white border-slate-500 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400 hover:text-slate-700 dark:hover:text-slate-200{% endif %}">
         Todos <span class="ml-1 opacity-70">{{ pedidos_data|length }}</span>
     </a>
     <a href="?estado=corte{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'corte' %}bg-orange-500 text-white border-orange-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-orange-400 hover:text-orange-700{% endif %}">
+              {% if estado_filter == 'corte' %}bg-orange-500 text-white border-orange-500 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-400{% endif %}">
         <i class="fas fa-cut text-[10px]"></i> Corte <span class="ml-1 opacity-70">{{ badge_counts.corte }}</span>
     </a>
     <a href="?estado=confeccion{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'confeccion' %}bg-blue-500 text-white border-blue-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-blue-400 hover:text-blue-700{% endif %}">
+              {% if estado_filter == 'confeccion' %}bg-blue-500 text-white border-blue-500 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-400{% endif %}">
         <i class="fas fa-sewing-needle text-[10px]"></i> Confección <span class="ml-1 opacity-70">{{ badge_counts.confeccion }}</span>
     </a>
     <a href="?estado=stock{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'stock' %}bg-emerald-500 text-white border-emerald-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-emerald-400 hover:text-emerald-700{% endif %}">
+              {% if estado_filter == 'stock' %}bg-emerald-500 text-white border-emerald-500 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-400{% endif %}">
         <i class="fas fa-box-open text-[10px]"></i> Stock <span class="ml-1 opacity-70">{{ badge_counts.stock }}</span>
     </a>
     <a href="?estado=completado{% if cliente_filter %}&cliente={{ cliente_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if estado_filter == 'completado' %}bg-emerald-600 text-white border-emerald-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-emerald-500 hover:text-emerald-700{% endif %}">
+              {% if estado_filter == 'completado' %}bg-emerald-600 text-white border-emerald-600 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400{% endif %}">
         <i class="fas fa-check-circle text-[10px]"></i> Completado <span class="ml-1 opacity-70">{{ badge_counts.completado }}</span>
     </a>
 </div>
@@ -106,14 +106,14 @@
     <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide mr-1"><i class="fas fa-building mr-1"></i>Cliente:</span>
     <a href="{% url 'ventas:pedidos_produccion' %}{% if estado_filter and estado_filter != 'procesando' %}?estado={{ estado_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if not cliente_filter %}bg-amber-600 text-white border-amber-600 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-amber-400 hover:text-amber-700{% endif %}">
+              {% if not cliente_filter %}bg-amber-600 text-white border-amber-600 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-400{% endif %}">
         Todos
     </a>
     {% for c in clientes_mayoristas %}
     {% if c.num_produccion > 0 %}
     <a href="?cliente={{ c.pk }}{% if estado_filter and estado_filter != 'procesando' %}&estado={{ estado_filter }}{% endif %}"
        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border
-              {% if cliente_filter == c.pk|stringformat:'s' %}bg-amber-500 text-white border-amber-500 shadow-sm{% else %}bg-white text-slate-600 border-slate-300 hover:border-amber-400 hover:text-amber-700{% endif %}">
+              {% if cliente_filter == c.pk|stringformat:'s' %}bg-amber-500 text-white border-amber-500 shadow-sm{% else %}bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-400{% endif %}">
         {{ c.nombre }} <span class="ml-1 opacity-70">{{ c.num_produccion }}</span>
     </a>
     {% endif %}
@@ -125,55 +125,55 @@
 {% if pedidos_data %}
 <div class="space-y-4">
     {% for pd in pedidos_data %}
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
         <!-- Pedido header -->
-        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 cursor-pointer" onclick="document.getElementById('pedido-prod-{{ pd.pedido.pk }}').classList.toggle('hidden')">
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 cursor-pointer" onclick="document.getElementById('pedido-prod-{{ pd.pedido.pk }}').classList.toggle('hidden')">
             <div class="flex items-center gap-3 flex-wrap">
                 {% if pd.primera_imagen %}
                 <img src="{{ pd.primera_imagen }}" alt="Pedido #{{ pd.pedido.pk }}" class="h-10 w-10 rounded-lg object-cover shrink-0" loading="lazy">
                 {% endif %}
-                <span class="font-mono font-bold text-slate-700 text-lg">#{{ pd.pedido.pk }}</span>
-                <span class="text-sm text-slate-500">{{ pd.pedido.fecha_creacion|date:"d/m/Y H:i" }}</span>
+                <span class="font-mono font-bold text-slate-700 dark:text-slate-200 text-lg">#{{ pd.pedido.pk }}</span>
+                <span class="text-sm text-slate-500 dark:text-slate-400">{{ pd.pedido.fecha_creacion|date:"d/m/Y H:i" }}</span>
                 {% if pd.pedido.canal %}
-                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white" style="background-color: {{ pd.pedido.canal.color }};">
+                <span class="badge-dynamic inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold" style="--badge-c: {{ pd.pedido.canal.color }};">
                     {{ pd.pedido.canal.nombre }}
                 </span>
                 {% endif %}
                 {% if pd.pedido.cliente %}
-                <span class="text-sm font-semibold text-slate-700"><i class="fas fa-user text-violet-400 mr-1"></i>{{ pd.pedido.cliente.nombre }}</span>
+                <span class="text-sm font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-user text-violet-400 mr-1"></i>{{ pd.pedido.cliente.nombre }}</span>
                 {% elif pd.pedido.nombre_comprador %}
-                <span class="text-sm text-slate-600">{{ pd.pedido.nombre_comprador }}</span>
+                <span class="text-sm text-slate-600 dark:text-slate-300">{{ pd.pedido.nombre_comprador }}</span>
                 {% endif %}
             </div>
             <div class="flex items-center gap-4">
                 {% if pd.pedido.monto_sena %}
-                <span class="text-xs font-semibold text-purple-600 bg-purple-50 px-2 py-1 rounded-full">
+                <span class="text-xs font-semibold text-purple-600 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-1 rounded-full">
                     <i class="fas fa-hand-holding-usd mr-0.5"></i> Seña ${{ pd.pedido.monto_sena|pesos }}
                 </span>
                 {% endif %}
-                <span class="font-bold text-green-700">${{ pd.pedido.monto_total|pesos }}</span>
+                <span class="font-bold text-green-700 dark:text-green-400">${{ pd.pedido.monto_total|pesos }}</span>
                 <!-- Progress bar -->
                 <div class="flex items-center gap-2 min-w-[120px]">
-                    <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
+                    <div class="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                         <div class="h-full rounded-full transition-all {% if pd.progreso == 100 %}bg-emerald-500{% elif pd.progreso > 50 %}bg-blue-500{% else %}bg-purple-500{% endif %}" style="width: {{ pd.progreso }}%;"></div>
                     </div>
-                    <span class="text-xs font-bold {% if pd.progreso == 100 %}text-emerald-600{% else %}text-slate-500{% endif %}">{{ pd.terminadas }}/{{ pd.total_unidades }}</span>
+                    <span class="text-xs font-bold {% if pd.progreso == 100 %}text-emerald-600 dark:text-emerald-400{% else %}text-slate-500 dark:text-slate-400{% endif %}">{{ pd.terminadas }}/{{ pd.total_unidades }}</span>
                 </div>
                 <i class="fas fa-chevron-down text-slate-400 text-xs"></i>
             </div>
         </div>
 
         <!-- Estado badges -->
-        <div class="px-5 py-2 border-b border-slate-50 flex items-center gap-2 flex-wrap">
+        <div class="px-5 py-2 border-b border-slate-50 dark:border-slate-800/60 flex items-center gap-2 flex-wrap">
             {% for estado_label, count in pd.estados_count.items %}
             <span class="inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2 py-0.5
-                {% if estado_label == 'En Stock Local' %}bg-emerald-100 text-emerald-700
-                {% elif estado_label == 'En Confección' %}bg-blue-100 text-blue-700
-                {% elif estado_label == 'Corte Listo en Stock' %}bg-green-100 text-green-700
-                {% elif estado_label == 'En Taller de Corte' %}bg-orange-100 text-orange-700
-                {% elif estado_label == 'Pendiente de Inicio' %}bg-slate-100 text-slate-600
-                {% elif estado_label == 'Vendido' %}bg-purple-100 text-purple-700
-                {% else %}bg-slate-100 text-slate-600{% endif %}">
+                {% if estado_label == 'En Stock Local' %}bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300
+                {% elif estado_label == 'En Confección' %}bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300
+                {% elif estado_label == 'Corte Listo en Stock' %}bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300
+                {% elif estado_label == 'En Taller de Corte' %}bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300
+                {% elif estado_label == 'Pendiente de Inicio' %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300
+                {% elif estado_label == 'Vendido' %}bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300
+                {% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% endif %}">
                 {{ count }}× {{ estado_label }}
             </span>
             {% endfor %}
@@ -183,7 +183,7 @@
         <div id="pedido-prod-{{ pd.pedido.pk }}" class="hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                    <thead class="bg-slate-50 dark:bg-slate-850 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
                         <tr>
                             <th class="px-4 py-2 text-left">ID</th>
                             <th class="px-4 py-2 text-left">Modelo</th>
@@ -193,35 +193,35 @@
                             <th class="px-4 py-2 text-center">Precio</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         {% for u in pd.unidades %}
-                        <tr class="hover:bg-slate-50/50">
-                            <td class="px-4 py-2 font-mono font-semibold text-slate-700">#{{ u.pk }}</td>
+                        <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-850/50">
+                            <td class="px-4 py-2 font-mono font-semibold text-slate-700 dark:text-slate-300">#{{ u.pk }}</td>
                             <td class="px-4 py-2">
                                 {% if u.modelo %}
-                                <div class="font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
+                                <div class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 flex-wrap">
                                     {{ u.modelo.nombre }}
                                     {% if u.es_arreglo %}
-                                    <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700">
+                                    <span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
                                         <i class="fas fa-tools"></i> Arreglo
                                     </span>
                                     {% endif %}
                                 </div>
-                                <div class="text-xs text-slate-500">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">{{ u.modelo.talle }} / {{ u.modelo.color }}</div>
                                 {% else %}
-                                <div class="font-semibold text-purple-700">{{ u.notas_medidas|default:"Personalizada" }}</div>
+                                <div class="font-semibold text-purple-700 dark:text-purple-300">{{ u.notas_medidas|default:"Personalizada" }}</div>
                                 <div class="text-xs text-purple-400">Producción personalizada</div>
                                 {% endif %}
                             </td>
                             <td class="px-4 py-2 text-center">
                                 <span class="inline-flex items-center gap-1 text-xs font-bold rounded-full px-2.5 py-1
-                                    {% if u.estado_produccion == 'STOCK' %}bg-emerald-100 text-emerald-700
-                                    {% elif u.estado_produccion == 'CONFECCION' %}bg-blue-100 text-blue-700
-                                    {% elif u.estado_produccion == 'CORTE_LISTO' %}bg-green-100 text-green-700
-                                    {% elif u.estado_produccion == 'CORTE' %}bg-orange-100 text-orange-700
-                                    {% elif u.estado_produccion == 'PENDIENTE' %}bg-slate-100 text-slate-600
-                                    {% elif u.estado_produccion == 'VENDIDO' %}bg-purple-100 text-purple-700
-                                    {% else %}bg-slate-100 text-slate-600{% endif %}">
+                                    {% if u.estado_produccion == 'STOCK' %}bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300
+                                    {% elif u.estado_produccion == 'CONFECCION' %}bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300
+                                    {% elif u.estado_produccion == 'CORTE_LISTO' %}bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300
+                                    {% elif u.estado_produccion == 'CORTE' %}bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300
+                                    {% elif u.estado_produccion == 'PENDIENTE' %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300
+                                    {% elif u.estado_produccion == 'VENDIDO' %}bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300
+                                    {% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% endif %}">
                                     {% if u.estado_produccion == 'PENDIENTE' %}<i class="fas fa-clock text-[9px]"></i>
                                     {% elif u.estado_produccion == 'CORTE' %}<i class="fas fa-cut text-[9px]"></i>
                                     {% elif u.estado_produccion == 'CORTE_LISTO' %}<i class="fas fa-boxes-stacked text-[9px]"></i>
@@ -232,14 +232,14 @@
                                     {{ u.get_estado_produccion_display }}
                                 </span>
                             </td>
-                            <td class="px-4 py-2 text-center text-xs text-slate-600">
-                                {% if u.taller_corte %}{{ u.taller_corte.nombre }}{% else %}<span class="text-slate-300">—</span>{% endif %}
+                            <td class="px-4 py-2 text-center text-xs text-slate-600 dark:text-slate-400">
+                                {% if u.taller_corte %}{{ u.taller_corte.nombre }}{% else %}<span class="text-slate-300 dark:text-slate-600">—</span>{% endif %}
                             </td>
-                            <td class="px-4 py-2 text-center text-xs text-slate-600">
-                                {% if u.taller_confeccion %}{{ u.taller_confeccion.nombre }}{% else %}<span class="text-slate-300">—</span>{% endif %}
+                            <td class="px-4 py-2 text-center text-xs text-slate-600 dark:text-slate-400">
+                                {% if u.taller_confeccion %}{{ u.taller_confeccion.nombre }}{% else %}<span class="text-slate-300 dark:text-slate-600">—</span>{% endif %}
                             </td>
-                            <td class="px-4 py-2 text-center font-semibold text-slate-700">
-                                {% if u.precio_cobrado %}${{ u.precio_cobrado|pesos }}{% else %}<span class="text-slate-300">—</span>{% endif %}
+                            <td class="px-4 py-2 text-center font-semibold text-slate-700 dark:text-slate-300">
+                                {% if u.precio_cobrado %}${{ u.precio_cobrado|pesos }}{% else %}<span class="text-slate-300 dark:text-slate-600">—</span>{% endif %}
                             </td>
                         </tr>
                         {% endfor %}
@@ -247,12 +247,12 @@
                 </table>
             </div>
             {% if pd.pedido.notas %}
-            <div class="px-5 py-3 bg-amber-50 border-t border-amber-100 text-sm text-amber-800">
+            <div class="px-5 py-3 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-100 dark:border-amber-800/40 text-sm text-amber-800 dark:text-amber-300">
                 <i class="fas fa-sticky-note mr-1"></i> {{ pd.pedido.notas }}
             </div>
             {% endif %}
-            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
-                <a href="{% url 'ventas:pedido_detail' pd.pedido.pk %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-850/50 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <a href="{% url 'ventas:pedido_detail' pd.pedido.pk %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 transition">
                     <i class="fas fa-external-link-alt mr-1"></i>Ver pedido completo
                 </a>
             </div>
@@ -261,10 +261,10 @@
     {% endfor %}
 </div>
 {% else %}
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center">
-    <i class="fas fa-industry text-4xl text-slate-300 mb-3"></i>
-    <p class="text-slate-500">No hay pedidos en producción.</p>
-    <a href="{% url 'ventas:venta_rapida' %}" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-purple-600 hover:text-purple-800 transition">
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-10 text-center">
+    <i class="fas fa-industry text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+    <p class="text-slate-500 dark:text-slate-400">No hay pedidos en producción.</p>
+    <a href="{% url 'ventas:venta_rapida' %}" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300 transition">
         <i class="fas fa-plus"></i> Crear pedido con producción
     </a>
 </div>

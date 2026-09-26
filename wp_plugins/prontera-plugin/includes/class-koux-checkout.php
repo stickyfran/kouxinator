@@ -116,7 +116,9 @@ class Koux_Checkout {
     // ═══════════════════════════════════════════════════════════
 
     public static function dequeue_checkout_assets() {
-        if (!is_checkout() && !is_order_received_page()) return;
+        $is_chk = function_exists('is_checkout') && is_checkout();
+        $is_rcv = function_exists('is_order_received_page') && is_order_received_page();
+        if (!$is_chk && !$is_rcv) return;
 
         // Eliminar checkout-wc si existe
         wp_dequeue_style('checkout-wc');

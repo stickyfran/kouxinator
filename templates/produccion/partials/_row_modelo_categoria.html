@@ -1,18 +1,15 @@
 {% load ventas_tags %}
-<tr class="hover:bg-slate-50 transition"
+<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition {% if r.genero == 'M' %}bg-blue-50/40 dark:bg-blue-950/20{% elif r.genero == 'F' %}bg-pink-50/40 dark:bg-pink-950/20{% else %}bg-slate-50/40 dark:bg-slate-900/40{% endif %}"
     data-genero="{{ r.genero }}"
     data-costo="{{ r.costo }}"
-    data-row-pk="{{ r.pk }}"
-    {% if r.genero == 'M' %}style="background-color: rgba(59, 130, 246, 0.05);"
-    {% elif r.genero == 'F' %}style="background-color: rgba(236, 72, 153, 0.05);"
-    {% else %}style="background-color: rgba(100, 116, 139, 0.04);"{% endif %}>
+    data-row-pk="{{ r.pk }}">
     <td class="px-3 py-3 align-middle">
         <div class="flex items-center gap-2">
-            <input type="checkbox" class="bulk-checkbox w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" value="{{ r.pk }}">
-            <a href="{% url 'produccion:modelo_edit' r.pk %}" class="font-semibold text-slate-800 hover:text-indigo-600 hover:underline transition-colors">
+            <input type="checkbox" class="bulk-checkbox w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer" value="{{ r.pk }}">
+            <a href="{% url 'produccion:modelo_edit' r.pk %}" class="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline transition-colors">
                 {{ r.label }}
             </a>
-            <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 bg-white/70">
+            <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/70">
                 {{ r.genero_display }}
             </span>
         </div>

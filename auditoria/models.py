@@ -919,16 +919,10 @@ class RegistroAuditoria(models.Model):
 
     @property
     def icono_accion(self):
-        return {
-            'CREAR': 'fa-plus-circle text-emerald-500',
-            'EDITAR': 'fa-pen-to-square text-amber-500',
-            'ELIMINAR': 'fa-trash text-red-500',
-        }.get(self.accion, 'fa-circle text-slate-400')
+        from koux_flexible.theme_tokens import AUDIT_ICON
+        return AUDIT_ICON.get(self.accion, 'fa-circle text-slate-400')
 
     @property
     def badge_accion(self):
-        return {
-            'CREAR': 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400',
-            'EDITAR': 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400',
-            'ELIMINAR': 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400',
-        }.get(self.accion, 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')
+        from koux_flexible.theme_tokens import AUDIT_BADGE
+        return AUDIT_BADGE.get(self.accion, 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')

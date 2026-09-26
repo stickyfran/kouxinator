@@ -20,28 +20,23 @@
         <!-- Filter badges (client-side, no reload) -->
         <div class="hidden sm:flex items-center gap-1.5 flex-wrap" id="filterBadges">
             <button type="button" data-badge="pending"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
-                    style="background-color:#f59e0b;border-color:#f59e0b;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.pending }}</span> <i class="fas fa-clock mr-0.5"></i> Pendientes
             </button>
             <button type="button" data-badge="processing"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition text-white"
-                    style="background-color:#3b82f6;border-color:#3b82f6;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.processing }}</span> <i class="fas fa-rotate mr-0.5"></i> En proceso
             </button>
             <button type="button" data-badge="completed"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#10b981;border-color:#10b981;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.completed }}</span> <i class="fas fa-check-circle mr-0.5"></i> Completados
             </button>
             <button type="button" data-badge="cancelled"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#ef4444;border-color:#ef4444;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.cancelled }}</span> <i class="fas fa-times-circle mr-0.5"></i> Cancelados
             </button>
             <button type="button" data-badge="imported"
-                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition"
-                    style="color:#64748b;border-color:#64748b;">
+                    class="badge-filter rounded-full px-2.5 py-1 text-xs font-semibold border transition">
                 <span class="text-[9px] font-bold">{{ badge_counts.imported }}</span> <i class="fas fa-archive mr-0.5"></i> Ya importados
             </button>
         </div>
@@ -219,19 +214,34 @@
         });
     }
 
-    // Initialize badges: set active/inactive classes based on defaultActive
-    badgeButtons.forEach(function(btn) {
-        const badge = btn.getAttribute('data-badge');
-        if (defaultActive.has(badge)) {
-            // Active: filled background, white text
-            btn.classList.add('text-white');
-            btn.classList.remove('bg-white');
-        } else {
-            // Inactive: transparent background, colored text
-            btn.classList.remove('text-white');
-            btn.classList.add('bg-white');
-        }
-    });
+    const badgeColors = {
+        pending: { bg: '#f59e0b', text: '#fff' },
+        processing: { bg: '#3b82f6', text: '#fff' },
+        completed: { bg: '#10b981', text: '#fff' },
+        cancelled: { bg: '#ef4444', text: '#fff' },
+        imported: { bg: '#64748b', text: '#fff' }
+    };
+
+    function updateBadgeStyles() {
+        badgeButtons.forEach(function(btn) {
+            const badge = btn.getAttribute('data-badge');
+            const isActive = activeBadges.has(badge);
+            const colors = badgeColors[badge];
+            if (!colors) return;
+
+            if (isActive) {
+                btn.style.backgroundColor = colors.bg;
+                btn.style.borderColor = colors.bg;
+                btn.style.color = colors.text;
+            } else {
+                btn.style.backgroundColor = 'transparent';
+                btn.style.borderColor = colors.bg;
+                btn.style.color = colors.bg;
+            }
+        });
+    }
+
+    updateBadgeStyles();
 
     badgeButtons.forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -240,16 +250,11 @@
 
             if (isActive) {
                 activeBadges.delete(badge);
-                // Switch to inactive style
-                this.classList.remove('text-white');
-                this.classList.add('bg-white');
             } else {
                 activeBadges.add(badge);
-                // Switch to active style
-                this.classList.add('text-white');
-                this.classList.remove('bg-white');
             }
 
+            updateBadgeStyles();
             applyFilters();
             updateBulkBar(); // re-check visible rows
         });

@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     'auditoria',
     'notificaciones',
     'fiscal',
+    'chat_center',
 ]
 
 MIDDLEWARE = [
@@ -125,6 +126,7 @@ TEMPLATES = [
                 'koux_flexible.context_processors.branding_context',
                 'koux_flexible.context_processors.nav_badges_context',
                 'koux_flexible.context_processors.vapid_context',
+                'koux_flexible.context_processors.chat_badges_context',
             ],
             'loaders': [
                 ('django.template.loaders.cached.Loader', [

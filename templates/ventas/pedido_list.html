@@ -9,12 +9,11 @@
     <!-- Canal badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if fase_actual %}?fase={{ fase_actual }}{% endif %}"
-           class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}text-white{% else %}text-slate-500 hover:bg-slate-50{% endif %}"
-           {% if not canal_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
+           class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}text-slate-500 hover:bg-slate-50 border-slate-200 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-800{% endif %}">Todos</a>
         {% for c in canales %}
         <a href="{% url 'ventas:pedido_list' %}?canal={{ c.pk }}{% if fase_actual %}&fase={{ fase_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if canal_actual == c.pk|stringformat:'d' %}background-color: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk|stringformat:'d' %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if canal_actual == c.pk|stringformat:'d' %}--badge-c: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ canal_counts|get_item:c.pk }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
         </a>
         {% endfor %}
@@ -22,53 +21,52 @@
     <!-- Fase badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <a href="{% url 'ventas:pedido_list' %}{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not fase_actual %}text-white{% else %}bg-white text-slate-500 hover:bg-slate-50{% endif %}"
-           {% if not fase_actual %}style="background-color: #6366f1; border-color: #6366f1;"{% endif %}>Todos</a>
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not fase_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}bg-white text-slate-500 hover:bg-slate-50 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">Todos</a>
         
         {% with fase='produccion' fc=PROGRESO_FASES.PRODUCCION %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.produccion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
         
         {% with fase='envio' fc=PROGRESO_FASES.ENVIO %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.envio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
         
         {% with fase='cambio' fc=PROGRESO_FASES.CAMBIO %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.cambio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
         
         {% with fase='devolucion' fc=PROGRESO_FASES.DEVOLUCION %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.devolucion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
         
         {% with fase='finalizados' fc=PROGRESO_FASES.FINALIZADO %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.finalizados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
         
         {% with fase='cancelados' fc=PROGRESO_FASES.CANCELADO %}
         <a href="{% url 'ventas:pedido_list' %}?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
-           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}text-white{% else %}hover:bg-slate-50{% endif %}"
-           style="{% if fase_actual == fase %}background-color: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.cancelados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
         </a>
         {% endwith %}
@@ -103,15 +101,15 @@
                     </div>
                 </td>
                 <td class="px-3 py-4 text-sm">
-                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white whitespace-nowrap" style="background-color: {{ p.canal.color }};">
+                    <span class="badge-dynamic rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap" style="--badge-c: {{ p.canal.color }};">
                         <i class="fas fa-satellite-dish mr-0.5 text-[10px]"></i> {{ p.canal.nombre }}
                     </span>
                 </td>
                 <td class="px-3 py-4 text-sm">
                     {% with prog=p.progreso_info %}
                     <div class="flex flex-col items-start gap-1">
-                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white whitespace-nowrap"
-                              style="background-color: {{ prog.fase_color }};">
+                        <span class="badge-dynamic rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                              style="--badge-c: {{ prog.fase_color }};">
                             <i class="fas {{ prog.fase_icono }} mr-1 text-[10px]"></i>
                             {{ prog.fase_label }}
                         </span>

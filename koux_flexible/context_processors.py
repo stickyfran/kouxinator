@@ -226,3 +226,16 @@ def vapid_context(request):
     return {
         'vapid_public_key': settings.WEBPUSH_VAPID_PUBLIC_KEY,
     }
+
+
+def chat_badges_context(request):
+    """Inyecta el conteo de chats no leídos para el sidebar."""
+    if not request.user.is_authenticated:
+        return {}
+    try:
+        from chat_center.models import ConversacionChat
+        count = ConversacionChat.objects.filter(no_leido=True).count()
+        return {'chat_no_leidos_count': count}
+    except Exception:
+        return {'chat_no_leidos_count': 0}
+

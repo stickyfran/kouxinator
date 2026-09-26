@@ -116,7 +116,9 @@ def rol_list(request):
     return render(request, 'usuarios/rol_list.html', {'roles': roles})
 
 
-COLOR_PRESETS = ['#7c3aed', '#6366f1', '#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777']
+from koux_flexible.theme_tokens import ROL_COLOR_PRESETS
+
+COLOR_PRESETS = ROL_COLOR_PRESETS
 
 
 @login_required

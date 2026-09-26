@@ -494,6 +494,11 @@ if ($an_enabled && $order):
         payment_method: <?php echo json_encode($order->get_payment_method_title()); ?>,
         items: <?php echo json_encode($items_data, JSON_UNESCAPED_UNICODE); ?>
     };
+    // Limpieza de borradores y órdenes previas
+    try {
+        localStorage.removeItem('koux_checkout_draft');
+        localStorage.removeItem('koux_pending_order_id');
+    } catch(e) {}
 
     // Telemetría Propia
     try {

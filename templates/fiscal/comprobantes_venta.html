@@ -25,7 +25,7 @@
                 <option value="3" {% if filtro_tipo == '3' %}selected{% endif %}>NC A</option>
                 <option value="8" {% if filtro_tipo == '8' %}selected{% endif %}>NC B</option>
             </select>
-            <button type="submit" class="bg-violet-600 text-white font-bold px-4 py-2 rounded-xl hover:bg-violet-700 transition text-sm">
+            <button type="submit" class="btn-action-purple px-4 py-2 rounded-xl text-sm">
                 <i class="fas fa-search"></i>
             </button>
         </form>
@@ -40,12 +40,12 @@
             </div>
             {% endif %}
             <a href="#importar-csv-section"
-               class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition text-sm shadow flex items-center gap-1">
-                <i class="fas fa-file-csv mr-1"></i> Importar CSV
+               class="btn-action-emerald px-4 py-2 text-sm flex items-center gap-1.5">
+                <i class="fas fa-file-csv"></i> Importar CSV
             </a>
             <a href="{% url 'fiscal:facturar_manual_form' %}"
-               class="px-4 py-2 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition text-sm shadow">
-                <i class="fas fa-plus mr-1"></i> Facturar Manual
+               class="btn-action-purple px-4 py-2 text-sm flex items-center gap-1.5">
+                <i class="fas fa-plus"></i> Facturar Manual
             </a>
         </div>
 
@@ -121,18 +121,18 @@
                             <div class="flex items-center justify-center gap-1.5">
                                 <a href="{% url 'fiscal:imprimir_factura' c.pk %}" target="_blank"
                                    title="Imprimir factura original"
-                                   class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-300">
-                                    <i class="fas fa-print text-slate-600"></i> Imprimir
+                                   class="btn-action-slate px-2.5 py-1 text-xs">
+                                    <i class="fas fa-print"></i> Imprimir
                                 </a>
                                 <a href="{% url 'fiscal:descargar_pdf_factura' c.pk %}?download=1"
                                    title="Descargar PDF"
-                                   class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-lg transition border border-violet-200">
+                                   class="btn-action-purple px-2.5 py-1 text-xs">
                                     <i class="fas fa-file-pdf"></i> PDF
                                 </a>
                                 {% if c.resultado == 'A' and not c.anulado and c.tipo != 3 and c.tipo != 8 and c.tipo != 13 %}
                                 <a href="{% url 'fiscal:nota_credito_form' c.pk %}"
                                    title="Emitir Nota de Crédito"
-                                   class="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition border border-amber-200">
+                                   class="btn-action-amber px-2 py-1 text-xs">
                                     <i class="fas fa-undo"></i> NC
                                 </a>
                                 {% endif %}
@@ -176,7 +176,7 @@
                               file:text-xs file:font-bold file:bg-violet-100 file:text-violet-700
                               hover:file:bg-violet-200 transition cursor-pointer">
             </div>
-            <button type="submit" class="px-5 py-2.5 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition text-sm shadow flex items-center gap-2">
+            <button type="submit" class="btn-action-purple px-5 py-2.5 text-sm flex items-center gap-2">
                 <i class="fas fa-cloud-arrow-up"></i> Importar CSV ARCA
             </button>
         </form>

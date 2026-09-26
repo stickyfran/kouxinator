@@ -42,28 +42,28 @@
         {# ── CREATE MODE ── #}
 
         {# Hidden modelo field — value set by JS cascade #}
-        <div style="display:none;">{{ form.modelo }}</div>
+        <div class="hidden">{{ form.modelo }}</div>
 
         {# Modelo + Color / Talle cascade #}
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
                 <i class="fas fa-tshirt text-indigo-500"></i>
-                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Modelo</h2>
+                <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Modelo</h2>
             </div>
             <div class="px-6 py-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-2">Modelo — Color</label>
-                        <select id="grupo-select" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Modelo — Color</label>
+                        <select id="grupo-select" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
                             <option value="">Seleccioná modelo...</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-2">Talle</label>
-                        <select id="talle-select" disabled style="background-color:#f8fafc;" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Talle</label>
+                        <select id="talle-select" disabled class="w-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
                             <option value="">Elegí modelo primero</option>
                         </select>
-                        {% for error in form.modelo.errors %}<p class="mt-1 text-xs text-red-600 font-medium">{{ error }}</p>{% endfor %}
+                        {% for error in form.modelo.errors %}<p class="mt-1 text-xs text-red-600 dark:text-red-400 font-medium">{{ error }}</p>{% endfor %}
                     </div>
                 </div>
             </div>
@@ -259,10 +259,10 @@
 
         <!-- Botones -->
         <div class="flex items-center justify-between gap-3 pt-2">
-            <a href="{% url 'produccion:unidad_list' %}" class="border border-slate-300 text-slate-600 px-5 py-2.5 rounded-xl hover:bg-slate-50 transition font-semibold text-sm">
+            <a href="{% url 'produccion:unidad_list' %}" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition font-semibold text-sm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </a>
-            <button type="submit" style="background-color:#4f46e5;color:#fff;" onmouseover="this.style.backgroundColor='#4338ca'" onmouseout="this.style.backgroundColor='#4f46e5'" class="flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
+            <button type="submit" class="btn-action-indigo flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
                 <i class="fas fa-save"></i> Guardar unidad
             </button>
         </div>
@@ -366,11 +366,11 @@
                         <a href="{% url 'ventas:pedido_detail' dp.pedido.pk %}" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline">#{{ dp.pedido.pk }}</a>
                     </td>
                     <td class="px-6 py-3 text-sm">
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white" style="background-color: {{ dp.pedido.canal.color }};">{{ dp.pedido.canal.nombre }}</span>
+                        <span class="badge-dynamic inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white" style="--badge-c: {{ dp.pedido.canal.color }};">{{ dp.pedido.canal.nombre }}</span>
                     </td>
-                    <td class="px-6 py-3 text-sm text-slate-700">{{ dp.pedido.cliente.nombre|default:dp.pedido.nombre_comprador|default:"—" }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-700 dark:text-slate-300">{{ dp.pedido.cliente.nombre|default:dp.pedido.nombre_comprador|default:"—" }}</td>
                     <td class="px-6 py-3 text-sm">
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold text-white" style="background-color: {{ dp.pedido.estado_logistico.color }};">
+                        <span class="badge-dynamic inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold text-white" style="--badge-c: {{ dp.pedido.estado_logistico.color }};">
                             <i class="fas {{ dp.pedido.estado_logistico.icono }} mr-0.5 text-[9px]"></i> {{ dp.pedido.estado_logistico.nombre }}
                         </span>
                         {% if dp.is_deleted %}<span class="ml-1 text-[10px] font-bold text-orange-500"><i class="fas fa-exchange-alt"></i> Cambiada</span>{% endif %}
@@ -424,10 +424,7 @@
                               class="inline quick-stock-form" data-quick-stock="1" data-action="remove" data-modelo-pk="{{ td.pk }}">
                             {% csrf_token %}
                             <button type="submit" title="Quitar 1 unidad de Stock Local"
-                                style="background-color:#dc2626;color:#fff;{% if td.en_stock == 0 %}opacity:0.3;pointer-events:none;{% endif %}"
-                                onmouseover="this.style.backgroundColor='#b91c1c'"
-                                onmouseout="this.style.backgroundColor='#dc2626'"
-                                class="h-6 w-6 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer">
+                                class="btn-action-red h-6 w-6 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer {% if td.en_stock == 0 %}opacity-30 pointer-events-none{% endif %}">
                                 <i class="fas fa-minus text-[9px]"></i>
                             </button>
                         </form>
@@ -435,10 +432,7 @@
                               class="inline quick-stock-form" data-quick-stock="1" data-action="add" data-modelo-pk="{{ td.pk }}">
                             {% csrf_token %}
                             <button type="submit" title="Agregar 1 unidad en Stock Local"
-                                style="background-color:#059669;color:#fff;"
-                                onmouseover="this.style.backgroundColor='#047857'"
-                                onmouseout="this.style.backgroundColor='#059669'"
-                                class="h-6 w-6 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer">
+                                class="btn-action-emerald h-6 w-6 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer">
                                 <i class="fas fa-plus text-[9px]"></i>
                             </button>
                         </form>

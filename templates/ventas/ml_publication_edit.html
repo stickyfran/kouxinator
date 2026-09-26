@@ -40,7 +40,7 @@
                 <i class="fas fa-external-link-alt text-slate-500"></i> Ver en ML
             </a>
             {% endif %}
-            <a href="{% url 'ventas:ml_publications_list' %}" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-xl transition">
+            <a href="{% url 'ventas:ml_publications_list' %}" class="px-3.5 py-2 btn-action-slate text-xs font-semibold rounded-xl transition">
                 Volver
             </a>
         </div>
@@ -129,7 +129,7 @@
 
                     <div class="flex justify-end">
                         <button type="button" onclick="savePrice()" id="btnSavePrice"
-                                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5">
+                                class="px-4 py-2 btn-action-emerald text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5">
                             <i class="fas fa-save"></i> Guardar Precio
                         </button>
                     </div>
@@ -147,7 +147,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] text-slate-400">Texto plano recomendado por políticas de MercadoLibre.</span>
                         <button type="button" onclick="saveDescription()" id="btnSaveDescription"
-                                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5">
+                                class="px-4 py-2 btn-action-indigo text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5">
                             <i class="fas fa-save"></i> Guardar Descripción
                         </button>
                     </div>
@@ -208,7 +208,7 @@
                                     </select>
                                 </td>
                                 <td class="py-3 px-3 text-center">
-                                    <button type="button" onclick="saveVariation('{{ var.id }}')" id="btnSaveVar_{{ var.id }}" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-[11px] transition shadow-sm">
+                                    <button type="button" onclick="saveVariation('{{ var.id }}')" id="btnSaveVar_{{ var.id }}" class="px-2.5 py-1 btn-action-indigo font-bold rounded-lg text-[11px] transition shadow-sm">
                                         Guardar
                                     </button>
                                 </td>
@@ -253,7 +253,7 @@
                     <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-3 justify-between">
                         <div class="flex items-center gap-2 w-full">
                             <input type="file" id="inputNewImage" accept="image/*" class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 cursor-pointer">
-                            <button type="button" onclick="uploadImage()" id="btnUploadImage" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="uploadImage()" id="btnUploadImage" class="px-4 py-2 btn-action-purple text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5 shrink-0">
                                 <i class="fas fa-upload"></i> Subir Foto
                             </button>
                         </div>
@@ -293,7 +293,7 @@
                                 <i class="fas fa-pause mr-1"></i> Pausar Publicación
                             </button>
                             {% elif item.status == 'paused' %}
-                            <button type="button" onclick="updateStatus('active')" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                            <button type="button" onclick="updateStatus('active')" class="w-full py-2 btn-action-emerald text-xs font-bold rounded-xl transition">
                                 <i class="fas fa-play mr-1"></i> Activar Publicación
                             </button>
                             {% endif %}

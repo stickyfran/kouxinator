@@ -119,6 +119,24 @@ body #app-main > section {
   }
 }
 
+@media (max-width: 1023px) {
+  .vr-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .vr-left-col,
+  .vr-right-col {
+    display: contents;
+  }
+  .vr-canal-wrapper-card { order: 1; }
+  .vr-add-row { order: 2; }
+  #itemsContainer { order: 3; }
+  #vrEmptyState { order: 4; }
+  #vrPanelCliente { order: 5; }
+  .vr-aux-panel { order: 6; }
+}
+
 /* ── Safe area helpers ── */
 .vr-safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
@@ -199,11 +217,25 @@ body #app-main > section {
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   CANAL PILLS — wrap on mobile
+   CANAL PILLS — horizontal scroll on mobile, wrap on desktop
    ═══════════════════════════════════════════════════════════════════ */
 
 .vr-canal-scroll {
-  flex-wrap: wrap;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.vr-canal-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .vr-canal-scroll {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }
 
 .canal-pill {
@@ -673,13 +705,15 @@ body #app-main > section {
   bottom: 0;
   z-index: 10000;
   background: #fff;
-  border-radius: 1rem 1rem 0 0;
-  max-height: 75vh;
+  border-radius: 1.25rem 1.25rem 0 0;
+  max-height: 85vh;
+  max-height: 85dvh;
   display: flex;
   flex-direction: column;
   transform: translateY(100%);
   transition: transform var(--t-slow);
   padding-bottom: env(safe-area-inset-bottom, 0);
+  overscroll-behavior: contain;
 }
 .vr-bottom-sheet.open {
   transform: translateY(0);
@@ -688,6 +722,8 @@ body #app-main > section {
   display: flex;
   justify-content: center;
   padding: 0.75rem 1rem 0.5rem;
+  touch-action: none;
+  cursor: grab;
 }
 .vr-bottom-sheet-handle::after {
   content: '';
@@ -704,6 +740,7 @@ body #app-main > section {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  touch-action: none;
 }
 .vr-bottom-sheet-search {
   padding: 0 1rem 0.75rem;
@@ -714,7 +751,7 @@ body #app-main > section {
   border: 1px solid #cbd5e1;
   border-radius: var(--r-input);
   padding: 0.625rem 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 16px;
   outline: none;
   background: #f8fafc;
   -webkit-appearance: none;
@@ -728,6 +765,7 @@ body #app-main > section {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 0 1rem 1rem;
+  overscroll-behavior: contain;
 }
 .vr-bottom-sheet-option {
   display: flex;
@@ -736,6 +774,9 @@ body #app-main > section {
   padding: 0.75rem;
   border-radius: var(--r-input);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
   transition: background var(--t-fast);
   min-height: var(--touch-lg);
   border-bottom: 1px solid #f1f5f9;
@@ -1156,10 +1197,11 @@ body.vr-active #bottom-nav { display: none !important; }
     align-items: stretch;
     padding: 0.75rem;
     gap: 0.5rem;
-    border-radius: 1rem;
-    left: calc(var(--sidebar-offset) + 0.75rem);
+    border-radius: 1.25rem;
+    left: 0.75rem;
     right: 0.75rem;
-    bottom: 0.5rem;
+    bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
   }
   .vr-bottom-bar .vr-total-section {
     display: flex;
@@ -1543,16 +1585,16 @@ body.vr-active #bottom-nav { display: none !important; }
    DARK MODE OVERRIDES
    ═══════════════════════════════════════════════════════════════════ */
 html.dark {
-  /* All backgrounds */
-  --vr-panel-bg: #1e293b;
-  --vr-panel-border: #334155;
-  --vr-input-bg: #1e293b;
-  --vr-input-border: #475569;
-  --vr-input-text: #e2e8f0;
-  --vr-input-placeholder: #64748b;
-  --vr-surface: #0f172a;
-  --vr-surface-hover: #1e293b;
-  --vr-divider: #334155;
+  /* All backgrounds — conectados a tokens del sistema para máxima coherencia con Ajustes */
+  --vr-panel-bg: var(--d-surf-2, #1e293b);
+  --vr-panel-border: var(--d-border, #334155);
+  --vr-input-bg: var(--d-surf-sunken, #0f172a);
+  --vr-input-border: var(--d-border-strong, #475569);
+  --vr-input-text: var(--d-text-strong, #f1f5f9);
+  --vr-input-placeholder: var(--d-placeholder, #64748b);
+  --vr-surface: var(--d-bg, #0a0f1f);
+  --vr-surface-hover: var(--d-surf-3, #1e293b);
+  --vr-divider: var(--d-border, #334155);
 
   /* Card backgrounds stay tinted but darker */
   --vr-type-stock-bg: #1e1b4b;
@@ -1739,6 +1781,13 @@ html.dark #senaContainer input {
   background: #1e293b;
   border-color: #581c87;
   color: #e2e8f0;
+}
+
+/* Bottom bar in dark mode */
+html.dark .vr-bottom-bar {
+  background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.7), 0 0 15px rgba(5, 150, 105, 0.2);
 }
 
 /* Bottom bar — seña section in dark mode */
@@ -1937,32 +1986,32 @@ html.dark .bg-indigo-50\/60 {
   background: rgba(30, 27, 75, 0.7) !important;
 }
 
-/* Text colors — make them readable in dark mode */
-html.dark .text-slate-800 { color: #e2e8f0 !important; }
-html.dark .text-slate-700 { color: #cbd5e1 !important; }
-html.dark .text-slate-500 { color: #94a3b8 !important; }
-html.dark .text-slate-400 { color: #64748b !important; }
+/* Text colors — make them readable in dark mode and follow active theme */
+html.dark .text-slate-800 { color: var(--color-slate-800, #e2e8f0) !important; }
+html.dark .text-slate-700 { color: var(--color-slate-700, #cbd5e1) !important; }
+html.dark .text-slate-500 { color: var(--color-slate-500, #94a3b8) !important; }
+html.dark .text-slate-400 { color: var(--color-slate-400, #64748b) !important; }
 
 /* Error banner text */
-html.dark .text-red-800 { color: #fca5a5 !important; }
-html.dark .text-red-600 { color: #f87171 !important; }
-html.dark .text-red-700\/80 { color: rgba(252, 165, 165, 0.8) !important; }
+html.dark .text-red-800 { color: var(--color-red-300, #fca5a5) !important; }
+html.dark .text-red-600 { color: var(--color-red-400, #f87171) !important; }
+html.dark .text-red-700\/80 { color: color-mix(in srgb, var(--color-red-400, #f87171) 80%, transparent) !important; }
 
 /* Indigo text colors */
-html.dark .text-indigo-700 { color: #a5b4fc !important; }
-html.dark .text-indigo-900\/70 { color: rgba(199, 210, 254, 0.7) !important; }
-html.dark .text-indigo-900 { color: #c7d2fe !important; }
+html.dark .text-indigo-700 { color: var(--color-indigo-400, #a5b4fc) !important; }
+html.dark .text-indigo-900\/70 { color: color-mix(in srgb, var(--color-indigo-300, #c7d2fe) 70%, transparent) !important; }
+html.dark .text-indigo-900 { color: var(--color-indigo-300, #c7d2fe) !important; }
 
 /* Emerald/Amber text colors (prefill table) */
-html.dark .text-emerald-700 { color: #6ee7b7 !important; }
-html.dark .text-amber-700 { color: #fcd34d !important; }
+html.dark .text-emerald-700 { color: var(--color-emerald-400, #6ee7b7) !important; }
+html.dark .text-amber-700 { color: var(--color-amber-400, #fcd34d) !important; }
 
 /* Teal text */
-html.dark .text-teal-400 { color: #2dd4bf !important; }
+html.dark .text-teal-400 { color: var(--color-teal-400, #2dd4bf) !important; }
 
 /* Rose text (arreglo labels) */
-html.dark .text-rose-700 { color: #fda4af !important; }
-html.dark .text-rose-500 { color: #fb7185 !important; }
+html.dark .text-rose-700 { color: var(--color-rose-400, #fda4af) !important; }
+html.dark .text-rose-500 { color: var(--color-rose-400, #fb7185) !important; }
 
 /* Uruguay badge */
 html.dark .bg-indigo-50.border-indigo-200 {
@@ -2096,14 +2145,26 @@ html.dark .vr-add-btn-arreglo:active {
   </div>
   {% endif %}
 
+  <!-- Mobile Navigation Bar: Volver a Ventas -->
+  <div class="flex items-center justify-between gap-2 mb-3 sm:hidden px-1">
+    <a href="{% url 'ventas:dashboard' %}" class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-2 rounded-xl shadow-2xs active:scale-95 transition-all">
+      <i class="fas fa-arrow-left text-xs text-indigo-500"></i>
+      <span>Volver a Ventas</span>
+    </a>
+    <div class="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 px-3 py-1.5 rounded-xl">
+      <i class="fas fa-bolt text-amber-500 text-xs"></i>
+      <span class="text-xs font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider">Venta Rápida</span>
+    </div>
+  </div>
+
   <!-- ═══════ GRID ═══════ -->
   <div class="vr-grid">
 
     <!-- ── LEFT COLUMN: ITEMS ── -->
-    <div class="space-y-3">
+    <div class="vr-left-col space-y-3">
 
       <!-- Canal Pills -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-4 py-3">
+      <div class="vr-canal-wrapper-card bg-white rounded-2xl shadow-sm border border-slate-200 px-4 py-3 dark:bg-slate-800 dark:border-slate-700">
         <div class="vr-canal-wrapper">
           <div id="canalPillsContainer" class="vr-canal-scroll flex items-center gap-1.5 py-0.5">
             <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -2183,8 +2244,8 @@ html.dark .vr-add-btn-arreglo:active {
         <p class="vr-empty-sub">Buscá por nombre, color o talle</p>
       </div>
 
-      <!-- IMÁGENES Y NOTAS (debajo de los pedidos, ocupando mitad cada uno a la misma altura) -->
-      <div class="grid grid-cols-2 gap-3 items-stretch mt-3">
+      <!-- IMÁGENES Y NOTAS (responsivo: 1 col en mobile, 2 cols en desktop) -->
+      <div class="vr-aux-panel grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch mt-3">
         <!-- IMÁGENES -->
         <div class="vr-panel flex flex-col h-full" id="vrPanelImagenes">
           <div class="vr-panel-header" data-panel-toggle="imagenes">
@@ -2234,8 +2295,8 @@ html.dark .vr-add-btn-arreglo:active {
 
     </div>
 
-    <!-- ── RIGHT COLUMN: CLIENT + IMAGES (collapsible on mobile) ── -->
-    <div class="space-y-3">
+    <!-- ── RIGHT COLUMN: CLIENT (prominently ordered after items on mobile) ── -->
+    <div class="vr-right-col space-y-3">
 
       <!-- CLIENTE -->
       <div class="vr-panel" id="vrPanelCliente">
@@ -2312,7 +2373,7 @@ html.dark .vr-add-btn-arreglo:active {
       <div class="vr-sena-section flex flex-row gap-4 border-l border-white/20 pl-4" id="vrSenaSection">
         <div>
           <div class="vr-total-label text-left">Pagado</div>
-          <div class="font-bold text-base flex flex-row items-center gap-1" style="color: #a7f3d0;">
+          <div class="font-bold text-base flex flex-row items-center gap-1 text-emerald-200">
             <span id="senaCurrencySign" class="vr-sena-sign ars hover:bg-white/10 active:scale-95 rounded px-1 -ml-1 transition-all" style="font-size:inherit;">AR$</span>
             <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0" class="bg-transparent border-none text-inherit font-inherit outline-none w-20 p-0 m-0 shadow-none focus:ring-0 text-left">
             <select name="moneda_sena" id="monedaSena" class="hidden">
@@ -2323,7 +2384,7 @@ html.dark .vr-add-btn-arreglo:active {
         </div>
         <div>
           <div class="vr-total-label text-left">Restante</div>
-          <div class="font-bold text-base" style="color: #fde68a;" id="vrRestanteAmount">$0</div>
+          <div class="font-bold text-base text-amber-200" id="vrRestanteAmount">$0</div>
         </div>
       </div>
     </div>
@@ -2339,15 +2400,29 @@ html.dark .vr-add-btn-arreglo:active {
 <div class="vr-bottom-sheet-overlay" id="vrSheetOverlay"></div>
 <div class="vr-bottom-sheet" id="vrBottomSheet">
   <div class="vr-bottom-sheet-handle"></div>
-  <div class="vr-bottom-sheet-header">
-    <i class="fas fa-search text-indigo-500"></i>
-    Buscar modelo
+  <div class="vr-bottom-sheet-header flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-search text-indigo-500"></i>
+      <span class="font-bold text-slate-800 dark:text-slate-100 text-sm">Buscar modelo</span>
+    </div>
+    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all touch-target-sm" onclick="closeBottomSheet()" aria-label="Cerrar">
+      <i class="fas fa-times"></i>
+    </button>
   </div>
   <div class="vr-bottom-sheet-search">
-    <input type="text" id="vrSheetSearchInput" placeholder="Nombre, color o talle…" autocomplete="off">
+    <div class="relative flex items-center">
+      <input type="text" id="vrSheetSearchInput" placeholder="Nombre, color o talle…" autocomplete="off" class="w-full pr-8">
+      <button type="button" id="vrSheetSearchClear" class="absolute right-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hidden p-1 touch-target-sm" aria-label="Limpiar búsqueda">
+        <i class="fas fa-times-circle text-sm"></i>
+      </button>
+    </div>
   </div>
   <div class="vr-bottom-sheet-body" id="vrSheetBody">
-    <div class="text-sm text-slate-400 text-center py-8" id="vrSheetEmpty">Escribí para buscar productos disponibles</div>
+    <div id="vrSheetList"></div>
+    <div class="text-sm text-slate-400 text-center py-8 hidden" id="vrSheetEmpty">
+      <i class="fas fa-search text-slate-300 dark:text-slate-600 text-2xl mb-2 block"></i>
+      No se encontraron modelos disponibles
+    </div>
   </div>
 </div>
 
@@ -2358,6 +2433,7 @@ html.dark .vr-add-btn-arreglo:active {
   // ── DATA FROM DJANGO ──────────────────────────
   const modelosStock = {{ modelos_con_stock_json|safe }};
   const todosModelos = {{ todos_modelos_json|safe }};
+  const prodTodos = todosModelos.map(m => ({ ...m, stock_disponible: 9999 }));
   const esquemasPrecios = {{ esquemas_precios_json|safe }};
   const metodosPago = {{ metodos_pago_json|safe }};
   const defaultsMap = {{ defaults_map_json|safe }};
@@ -2395,8 +2471,8 @@ html.dark .vr-add-btn-arreglo:active {
     return committed;
   }
 
-  function effectiveStockForModelo(modeloPkStr) {
-    const m = modelosStock.find(function(x) { return String(x.pk) === String(modeloPkStr); });
+  function getAvailableStockForPk(data, modeloPkStr) {
+    const m = data.find(x => String(x.pk) === String(modeloPkStr));
     if (!m) return 0;
     const committed = getCommittedQtyByModeloPk();
     const used = committed.get(String(modeloPkStr)) || 0;
@@ -2406,22 +2482,32 @@ html.dark .vr-add-btn-arreglo:active {
   // ── CASCADING MODEL HELPERS ──────────────────
   function getUniqueModelos(data) {
     const seen = new Set(), result = [];
-    data.forEach(m => {
-      const key = m.nombre + '|' + (m.genero || 'U');
-      if (!seen.has(key)) { seen.add(key); result.push({ nombre: m.nombre, genero: m.genero || 'U' }); }
+    (data || []).forEach(m => {
+      const nom = (m.nombre || '').trim();
+      if (!nom) return;
+      const gen = m.genero || 'U';
+      const key = nom.toLowerCase() + '|' + gen;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push({ nombre: nom, genero: gen });
+      }
     });
     return result.sort((a, b) => a.nombre.localeCompare(b.nombre));
   }
 
   function getColorsForModelo(data, nombre, genero) {
-    const colors = [...new Set(data.filter(m => m.nombre === nombre && (m.genero || 'U') === genero).map(m => m.color))];
+    const gen = genero || 'U';
+    const normNombre = (nombre || '').trim().toLowerCase();
+    const colors = [...new Set((data || []).filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen).map(m => m.color).filter(Boolean))];
     return colors.sort();
   }
 
   function getTallesForModeloColor(data, nombre, genero, color) {
+    const gen = genero || 'U';
+    const normNombre = (nombre || '').trim().toLowerCase();
     const TALLES = ['XS','S','M','L','XL','XXL','XXXL','UNI'];
-    return data
-      .filter(m => m.nombre === nombre && (m.genero || 'U') === genero && m.color === color)
+    return (data || [])
+      .filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen && m.color === color)
       .map(m => ({ pk: m.pk, talle: m.talle, precio_lista: m.precio_lista, stock_disponible: m.stock_disponible }))
       .sort((a, b) => TALLES.indexOf(a.talle) - TALLES.indexOf(b.talle));
   }
@@ -2929,20 +3015,29 @@ html.dark .vr-add-btn-arreglo:active {
     function getUniqueWithStock() {
       const seen = new Set();
       const committed = getCommittedQtyByModeloPk();
+      const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
       return dataArray.filter(m => {
-        const key = m.nombre + '|' + (m.genero || 'U');
+        const nom = (m.nombre || '').trim();
+        if (!nom) return false;
+        const gen = m.genero || 'U';
+        const key = nom.toLowerCase() + '|' + gen;
         if (seen.has(key)) return false;
+        if (isStockData) {
+          const totalStock = dataArray
+            .filter(x => (x.nombre || '').trim().toLowerCase() === nom.toLowerCase() && (x.genero || 'U') === gen)
+            .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+          if (totalStock <= 0) return false;
+        }
         seen.add(key);
-        const used = committed.get(String(m.pk)) || 0;
-        return (m.stock_disponible - used) > 0;
+        return true;
       });
     }
 
     function filterResults(query) {
       const all = getUniqueWithStock();
       if (!query || query.length < 1) return all.slice(0, 30);
-      const q = query.toLowerCase();
-      return all.filter(o => o.nombre.toLowerCase().includes(q)).slice(0, 30);
+      const q = normalizeSearchStr(query);
+      return all.filter(o => normalizeSearchStr(o.nombre).includes(q)).slice(0, 30);
     }
 
     function renderDropdown(results) {
@@ -2951,10 +3046,17 @@ html.dark .vr-add-btn-arreglo:active {
       if (!results.length) { dropdown.classList.remove('open'); dropdown.innerHTML = ''; return; }
       dropdown.classList.add('open');
       const committed = getCommittedQtyByModeloPk();
+      const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
       dropdown.innerHTML = results.map((r, i) => {
-        const totalStock = dataArray
-          .filter(m => m.nombre === r.nombre && (m.genero || 'U') === r.genero)
-          .reduce((sum, m) => sum + Math.max(0, m.stock_disponible - (committed.get(String(m.pk)) || 0)), 0);
+        const rNom = (r.nombre || '').trim().toLowerCase();
+        const rGen = r.genero || 'U';
+        let stockBadge = '';
+        if (isStockData) {
+          const totalStock = dataArray
+            .filter(m => (m.nombre || '').trim().toLowerCase() === rNom && (m.genero || 'U') === rGen)
+            .reduce((sum, m) => sum + Math.max(0, (m.stock_disponible || 0) - (committed.get(String(m.pk)) || 0)), 0);
+          stockBadge = '<span class="ac-stock">' + totalStock + ' disp.</span>';
+        }
         const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
         const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
         const cls = i === 0 ? 'vr-autocomplete-option vr-modelo-ac-option highlighted' : 'vr-autocomplete-option vr-modelo-ac-option';
@@ -2962,7 +3064,7 @@ html.dark .vr-add-btn-arreglo:active {
           + '<span class="ac-gender-dot" style="background:' + genderColor + '"></span>'
           + '<span><span class="ac-name">' + r.nombre + '</span>'
           + ' <span class="ac-detail">· ' + generoLabel + '</span></span>'
-          + '<span class="ac-stock">' + totalStock + ' disp.</span>'
+          + stockBadge
           + '</div>';
       }).join('');
 
@@ -2982,11 +3084,13 @@ html.dark .vr-add-btn-arreglo:active {
     }
 
     input.addEventListener('focus', function() {
+      if (isMobile()) return;
       const results = filterResults(this.value);
       renderDropdown(results);
     });
 
     input.addEventListener('input', function() {
+      if (isMobile()) return;
       const results = filterResults(this.value);
       renderDropdown(results);
     });
@@ -3024,66 +3128,106 @@ html.dark .vr-add-btn-arreglo:active {
   let _sheetOptions = [];
   let _sheetCurrentResults = [];
 
-  // Bottom sheet for modelo selection (mobile) — shows unique model names only
+  function normalizeSearchStr(str) {
+    return (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  // Bottom sheet for modelo selection (mobile) — shows unique model names
   function openBottomSheetModelos(dataArray, onSelect) {
     _sheetOnSelect = function(m) { onSelect({ nombre: m.nombre, genero: m.genero }); };
     const unique = getUniqueModelos(dataArray);
     const committed = getCommittedQtyByModeloPk();
+    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+
     _sheetOptions = unique.map(m => {
-      const totalStock = dataArray
-        .filter(x => x.nombre === m.nombre && (x.genero || 'U') === m.genero)
-        .reduce((sum, x) => sum + Math.max(0, x.stock_disponible - (committed.get(String(x.pk)) || 0)), 0);
-      return { ...m, stock_disponible: totalStock };
-    }).filter(m => m.stock_disponible > 0);
+      let totalStock = 0;
+      const mNom = (m.nombre || '').trim().toLowerCase();
+      const mGen = m.genero || 'U';
+      if (isStockData) {
+        totalStock = dataArray
+          .filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen)
+          .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+      } else {
+        totalStock = 9999;
+      }
+      const modelItems = dataArray.filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen);
+      const colors = [...new Set(modelItems.map(x => x.color).filter(Boolean))];
+      const talles = [...new Set(modelItems.map(x => x.talle).filter(Boolean))];
+      const generoLabel = m.genero === 'M' ? 'hombre masculino' : m.genero === 'F' ? 'mujer femenino' : m.genero === 'A' ? 'ninx accesorio ninos ninas' : 'unisex';
+      return {
+        ...m,
+        stock_disponible: totalStock,
+        isStock: isStockData,
+        colors: colors,
+        talles: talles,
+        searchIndex: normalizeSearchStr(m.nombre + ' ' + generoLabel + ' ' + colors.join(' ') + ' ' + talles.join(' '))
+      };
+    }).filter(m => !m.isStock || m.stock_disponible > 0);
 
     const overlay = document.getElementById('vrSheetOverlay');
     const sheet = document.getElementById('vrBottomSheet');
     const searchInput = document.getElementById('vrSheetSearchInput');
-    const body = document.getElementById('vrSheetBody');
-    if (!overlay || !sheet || !searchInput || !body) return;
+    const clearBtn = document.getElementById('vrSheetSearchClear');
+    if (!overlay || !sheet || !searchInput) return;
 
     searchInput.value = '';
+    if (clearBtn) clearBtn.classList.add('hidden');
     renderSheetModelos(_sheetOptions);
     overlay.classList.add('open');
     sheet.classList.add('open');
+    sheet.style.transform = '';
     document.body.style.overflow = 'hidden';
-    setTimeout(function() { searchInput.focus(); }, 350);
+    setTimeout(function() { searchInput.focus(); }, 120);
   }
 
   function closeBottomSheet() {
     const overlay = document.getElementById('vrSheetOverlay');
     const sheet = document.getElementById('vrBottomSheet');
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    if (searchInput) searchInput.blur();
     if (!overlay || !sheet) return;
     overlay.classList.remove('open');
     sheet.classList.remove('open');
+    sheet.style.transform = '';
     document.body.style.overflow = '';
     _sheetOnSelect = null;
   }
 
   function renderSheetModelos(results) {
     _sheetCurrentResults = results;
-    const body = document.getElementById('vrSheetBody');
+    const listEl = document.getElementById('vrSheetList') || document.getElementById('vrSheetBody');
     const emptyText = document.getElementById('vrSheetEmpty');
-    if (!body || !emptyText) return;
+    if (!listEl) return;
+
     if (!results.length) {
-      emptyText.classList.remove('hidden');
-      body.querySelectorAll('.vr-bottom-sheet-option').forEach(el => el.remove());
+      if (emptyText) emptyText.classList.remove('hidden');
+      listEl.innerHTML = '';
       return;
     }
-    emptyText.classList.add('hidden');
-    body.innerHTML = results.map((r, i) => {
+
+    if (emptyText) emptyText.classList.add('hidden');
+    listEl.innerHTML = results.map((r, i) => {
       const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
       const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+      const colorPreview = r.colors && r.colors.length ? ' · ' + r.colors.slice(0, 3).join(', ') + (r.colors.length > 3 ? '...' : '') : '';
+      const stockBadge = r.isStock
+        ? '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
+        : '<span class="bs-stock font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-300">A fabricar</span>';
+
       return '<div class="vr-bottom-sheet-option" data-index="' + i + '">'
         + '<span class="ac-gender-dot" style="background:' + genderColor + '; width:12px;height:12px;"></span>'
         + '<div style="flex:1;min-width:0">'
         + '<div class="bs-name">' + r.nombre + '</div>'
-        + '<div class="bs-detail">' + generoLabel + '</div></div>'
-        + '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
+        + '<div class="bs-detail">' + generoLabel + colorPreview + '</div></div>'
+        + stockBadge
         + '</div>';
     }).join('');
 
-    body.querySelectorAll('.vr-bottom-sheet-option').forEach(el => {
+    listEl.querySelectorAll('.vr-bottom-sheet-option').forEach(el => {
       el.addEventListener('click', function() {
         const idx = parseInt(this.dataset.index);
         if (_sheetCurrentResults[idx] && _sheetOnSelect) {
@@ -3094,16 +3238,108 @@ html.dark .vr-add-btn-arreglo:active {
     });
   }
 
+  function doSheetFilter() {
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    const clearBtn = document.getElementById('vrSheetSearchClear');
+    if (!searchInput) return;
+    const rawQ = searchInput.value;
+    const q = normalizeSearchStr(rawQ);
+    if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
+
+    if (!q) {
+      renderSheetModelos(_sheetOptions);
+      return;
+    }
+
+    const words = q.split(/\s+/).filter(Boolean);
+    const filtered = _sheetOptions.filter(o => {
+      return words.every(w => o.searchIndex.includes(w));
+    }).slice(0, 60);
+
+    renderSheetModelos(filtered);
+  }
+
   // Sheet overlay/close
   document.getElementById('vrSheetOverlay')?.addEventListener('click', closeBottomSheet);
 
-  // Sheet search — filter by model name only
-  document.getElementById('vrSheetSearchInput')?.addEventListener('input', function() {
-    const q = this.value.toLowerCase();
-    if (!q || q.length < 1) { renderSheetModelos([]); return; }
-    const filtered = _sheetOptions.filter(o => o.nombre.toLowerCase().includes(q)).slice(0, 50);
-    renderSheetModelos(filtered);
+  // Sheet search input, keydown, and clear button
+  const vrSearchInputEl = document.getElementById('vrSheetSearchInput');
+  if (vrSearchInputEl) {
+    vrSearchInputEl.addEventListener('input', doSheetFilter);
+    vrSearchInputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (_sheetCurrentResults && _sheetCurrentResults.length === 1 && _sheetOnSelect) {
+          _sheetOnSelect(_sheetCurrentResults[0]);
+          closeBottomSheet();
+        } else {
+          vrSearchInputEl.blur();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeBottomSheet();
+      }
+    });
+  }
+
+  document.getElementById('vrSheetSearchClear')?.addEventListener('click', function() {
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      searchInput.focus();
+      doSheetFilter();
+    }
   });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const sheet = document.getElementById('vrBottomSheet');
+      if (sheet && sheet.classList.contains('open')) {
+        closeBottomSheet();
+      }
+    }
+  });
+
+  // Swipe-down to dismiss gesture
+  (function initSheetGestures() {
+    const sheet = document.getElementById('vrBottomSheet');
+    if (!sheet) return;
+    let startY = 0;
+    let currentY = 0;
+    let isDragging = false;
+    const handle = sheet.querySelector('.vr-bottom-sheet-handle') || sheet.querySelector('.vr-bottom-sheet-header');
+
+    if (handle) {
+      handle.addEventListener('touchstart', function(e) {
+        if (!e.touches || e.touches.length === 0) return;
+        startY = e.touches[0].clientY;
+        isDragging = true;
+      }, { passive: true });
+
+      handle.addEventListener('touchmove', function(e) {
+        if (!isDragging || !e.touches || e.touches.length === 0) return;
+        currentY = e.touches[0].clientY;
+        const diff = currentY - startY;
+        if (diff > 0) {
+          sheet.style.transform = 'translateY(' + diff + 'px)';
+          sheet.style.transition = 'none';
+        }
+      }, { passive: true });
+
+      handle.addEventListener('touchend', function() {
+        if (!isDragging) return;
+        isDragging = false;
+        sheet.style.transition = '';
+        const diff = currentY - startY;
+        sheet.style.transform = '';
+        if (diff > 70) {
+          closeBottomSheet();
+        }
+        startY = 0;
+        currentY = 0;
+      }, { passive: true });
+    }
+  })();
 
   // ── CASCADING — color chips + talle chips ──
   // Update color chips (button-style)
@@ -3364,7 +3600,11 @@ html.dark .vr-add-btn-arreglo:active {
           function(pk, precioLista, talle) {
             pkInput.value = pk;
             const metodoId = metodoSel ? metodoSel.value : '';
-            PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            } else {
+              precioInput.value = getPrecio(precioLista, metodoId);
+            }
             row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
             // Reset quantity to 1 when talle changes
             if (qtyInput) { qtyInput.value = 1; }
@@ -3376,26 +3616,38 @@ html.dark .vr-add-btn-arreglo:active {
       // Auto-select first color chip
       const firstColor = colorChips.querySelector('.vr-color-chip');
       if (firstColor) firstColor.click();
+      setTimeout(function() { row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 150);
     }
 
-    // Desktop: createModeloAutocomplete (click-to-open, name-only filtering)
-    if (!isMobile()) {
-      createModeloAutocomplete(acInput, modelosStock, function(m) {
-        onModeloSelected(m.nombre, m.genero);
-      });
-    }
+    row.__onModeloSelected = onModeloSelected;
 
-    // Mobile: open bottom sheet on focus
-    acInput.addEventListener('focus', function(e) {
+    // Desktop & fallback: createModeloAutocomplete
+    createModeloAutocomplete(acInput, modelosStock, function(m) {
+      onModeloSelected(m.nombre, m.genero);
+    });
+
+    // Mobile: open bottom sheet on click OR focus with debounce
+    let _sheetOpening = false;
+    function triggerMobileSheet(e) {
       if (isMobile()) {
-        this.blur();
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        acInput.blur();
+        if (_sheetOpening) return;
+        _sheetOpening = true;
+        setTimeout(function() { _sheetOpening = false; }, 400);
         openBottomSheetModelos(modelosStock, function(m) {
           onModeloSelected(m.nombre, m.genero);
         });
       }
-    });
+    }
+    acInput.addEventListener('click', triggerMobileSheet);
+    acInput.addEventListener('focus', triggerMobileSheet);
 
     // Color/talle handling now done via chip click callbacks in onModeloSelected
+    return row;
   }
 
   // ── ADD CUSTOM ITEM (Pedido libre) ────────────
@@ -3451,6 +3703,7 @@ html.dark .vr-add-btn-arreglo:active {
     row.querySelector('.item-precio').addEventListener('input', recalcTotal);
     row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
     setupStepper(row);
+    return row;
   }
 
   // ── ADD PRODUCIR ITEM ─────────────────────────
@@ -3522,14 +3775,19 @@ html.dark .vr-add-btn-arreglo:active {
     const talleChips = row.querySelector('.vr-producir-talle');
     const cascadeRow = row.querySelector('.vr-producir-cascade');
     let _selectedNombre = '', _selectedGenero = '', _selectedColor = '';
-    const prodTodos = todosModelos.map(m => ({ ...m, stock_disponible: 9999 }));
 
     precioInput.addEventListener('input', recalcTotal);
     metodoSel.addEventListener('change', function() {
       const lookupPk = (pkInput && pkInput.value) ? pkInput.value : (refInput ? refInput.value : '');
       if (lookupPk) {
         const modelo = todosModelos.find(m => String(m.pk) === String(lookupPk));
-        if (modelo) PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, this.value));
+        if (modelo) {
+          if (typeof PrecioFormatter !== 'undefined') {
+            PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, this.value));
+          } else {
+            precioInput.value = getPrecio(modelo.precio_lista, this.value);
+          }
+        }
       }
       recalcTotal();
     });
@@ -3562,7 +3820,11 @@ html.dark .vr-add-btn-arreglo:active {
             pkInput.value = pk;
             refInput.value = '';
             const metodoId = metodoSel ? metodoSel.value : '';
-            PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            } else {
+              precioInput.value = getPrecio(precioLista, metodoId);
+            }
             row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
             // Reset quantity to 1 when talle changes
             if (prodQtyInput) { prodQtyInput.value = 1; }
@@ -3574,24 +3836,38 @@ html.dark .vr-add-btn-arreglo:active {
       // Auto-select first color chip
       const firstColor = colorChips.querySelector('.vr-color-chip');
       if (firstColor) firstColor.click();
+      setTimeout(function() { row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 150);
     }
 
-    if (!isMobile()) {
-      createModeloAutocomplete(acInput, prodTodos, function(m) {
-        onProducirModeloSelected(m.nombre, m.genero);
-      });
-    }
+    row.__onModeloSelected = onProducirModeloSelected;
 
-    acInput.addEventListener('focus', function(e) {
+    // Desktop & fallback: createModeloAutocomplete
+    createModeloAutocomplete(acInput, prodTodos, function(m) {
+      onProducirModeloSelected(m.nombre, m.genero);
+    });
+
+    // Mobile: open bottom sheet on click OR focus with debounce
+    let _sheetOpeningProd = false;
+    function triggerMobileProducirSheet(e) {
       if (isMobile()) {
-        this.blur();
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        acInput.blur();
+        if (_sheetOpeningProd) return;
+        _sheetOpeningProd = true;
+        setTimeout(function() { _sheetOpeningProd = false; }, 400);
         openBottomSheetModelos(prodTodos, function(m) {
           onProducirModeloSelected(m.nombre, m.genero);
         });
       }
-    });
+    }
+    acInput.addEventListener('click', triggerMobileProducirSheet);
+    acInput.addEventListener('focus', triggerMobileProducirSheet);
 
     // Color/talle handling done via chip click callbacks in onProducirModeloSelected
+    return row;
   }
 
   // ── ADD ARREGLO ITEM ──────────────────────────
@@ -3661,6 +3937,7 @@ html.dark .vr-add-btn-arreglo:active {
     row.querySelector('.item-precio').addEventListener('input', recalcTotal);
     row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
     setupStepper(row);
+    return row;
   }
 
   // ── PREFILL PRE-SELECT ────────────────────────
@@ -3830,6 +4107,18 @@ html.dark .vr-add-btn-arreglo:active {
 
   // ── ACCORDION (mobile panels) ─────────────────
   function setupAccordion() {
+    // On mobile, collapse imagenes by default if no images exist
+    if (isMobile()) {
+      var imgCountEl = document.getElementById('vrImagenesCount');
+      var imgCount = imgCountEl ? parseInt(imgCountEl.textContent || '0', 10) : 0;
+      if (imgCount === 0) {
+        var imgBody = document.querySelector('[data-panel-body="imagenes"]');
+        var imgChevron = document.querySelector('[data-panel-chevron="imagenes"]');
+        if (imgBody) imgBody.classList.add('collapsed');
+        if (imgChevron) imgChevron.classList.remove('open');
+      }
+    }
+
     document.querySelectorAll('[data-panel-toggle]').forEach(function(header) {
       header.addEventListener('click', function() {
         const target = this.dataset.panelToggle;
@@ -3870,8 +4159,7 @@ html.dark .vr-add-btn-arreglo:active {
       const stockColor = row.querySelector('.vr-color-select');
       const stockTalle = row.querySelector('.vr-talle-select');
       if (stockAc) {
-        // If modelo is typed but no talle selected yet
-        if (stockAc.value.trim() && (!stockPk || !stockPk.value)) {
+        if (!stockPk || !stockPk.value) {
           hasErrors = true;
           incompleteRows = true;
           row.setAttribute('data-has-error', '1');
@@ -3889,7 +4177,7 @@ html.dark .vr-add-btn-arreglo:active {
       const prodColor = row.querySelector('.vr-producir-color');
       const prodTalle = row.querySelector('.vr-producir-talle');
       if (producirAc) {
-        if (producirAc.value.trim() && (!producirPk || !producirPk.value)) {
+        if (!producirPk || !producirPk.value) {
           hasErrors = true;
           incompleteRows = true;
           row.setAttribute('data-has-error', '1');
@@ -4029,11 +4317,40 @@ html.dark .vr-add-btn-arreglo:active {
   // ── SEÑA ──────────────────────────────────────
   document.getElementById('montoSena').addEventListener('input', recalcTotal);
 
-  // ── BUTTON BINDINGS ──────────────────────────
-  document.getElementById('btnAgregarItem').addEventListener('click', function() { addStockItem(); });
-  document.getElementById('btnAgregarCustom').addEventListener('click', addCustomItem);
-  document.getElementById('btnAgregarProducir').addEventListener('click', addProducirItem);
-  document.getElementById('btnAgregarArreglo').addEventListener('click', addArregloItem);
+  document.getElementById('btnAgregarItem').addEventListener('click', function() {
+    const row = addStockItem();
+    if (isMobile() && row) {
+      openBottomSheetModelos(modelosStock, function(m) {
+        if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+      });
+    }
+  });
+  document.getElementById('btnAgregarCustom').addEventListener('click', function() {
+    const row = addCustomItem();
+    if (isMobile() && row) {
+      const descInput = row.querySelector('input[name$="[descripcion]"]');
+      if (descInput) {
+        setTimeout(function() { descInput.focus(); }, 60);
+      }
+    }
+  });
+  document.getElementById('btnAgregarProducir').addEventListener('click', function() {
+    const row = addProducirItem();
+    if (isMobile() && row) {
+      openBottomSheetModelos(prodTodos, function(m) {
+        if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+      });
+    }
+  });
+  document.getElementById('btnAgregarArreglo').addEventListener('click', function() {
+    const row = addArregloItem();
+    if (isMobile() && row) {
+      const descInput = row.querySelector('input[name$="[descripcion]"]');
+      if (descInput) {
+        setTimeout(function() { descInput.focus(); }, 60);
+      }
+    }
+  });
 
   // ── CANAL SCROLL INDICATORS ──────────────────
   const canalContainer = document.getElementById('canalPillsContainer');

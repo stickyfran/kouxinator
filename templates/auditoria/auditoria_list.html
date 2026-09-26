@@ -9,7 +9,7 @@
         <h1 class="text-3xl font-bold text-slate-800">Auditoría</h1>
         <p class="mt-1 text-sm text-slate-500">Registro de todos los cambios en el sistema</p>
     </div>
-    <a href="{% url 'auditoria:auditoria_export' %}" class="mt-3 sm:mt-0 flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
+    <a href="{% url 'auditoria:auditoria_export' %}" class="btn-action-slate mt-3 sm:mt-0 flex items-center gap-2 px-4 py-2.5 text-sm">
         <i class="fas fa-file-csv"></i> Exportar CSV
     </a>
 </div>
@@ -49,11 +49,11 @@
                 {% endfor %}
             </select>
         </div>
-        <button type="submit" class="bg-indigo-600 text-white font-semibold px-4 py-2 rounded-xl text-sm hover:bg-indigo-700 transition">
-            <i class="fas fa-filter mr-1"></i> Filtrar
+        <button type="submit" class="btn-action-indigo px-4 py-2 text-sm flex items-center gap-1.5">
+            <i class="fas fa-filter"></i> Filtrar
         </button>
-        <a href="{% url 'auditoria:auditoria_list' %}" class="border border-slate-300 text-slate-500 font-semibold px-4 py-2 rounded-xl text-sm hover:bg-slate-50 transition text-center">
-            <i class="fas fa-times mr-1"></i> Limpiar
+        <a href="{% url 'auditoria:auditoria_list' %}" class="btn-action-slate px-4 py-2 text-sm flex items-center justify-center gap-1.5">
+            <i class="fas fa-times"></i> Limpiar
         </a>
     </div>
 </form>

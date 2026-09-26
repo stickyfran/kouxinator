@@ -510,11 +510,45 @@ def fetch_and_process_shipment_label(cfg: MLPullConfig, shipment_id: str | int) 
 
                 # Si es A4 (> 350x500)
                 if width > 350 and height > 500:
-                    target_w = 283.46  # 100 mm
-                    target_h = 425.20  # 150 mm
+                    target_w = 283.4646  # 100 mm
+                    target_h = 425.1969  # 150 mm
 
-                    page.cropbox.lower_left = (0, height - target_h)
-                    page.cropbox.upper_right = (target_w, height)
+                    # Intentar detectar el recuadro exterior de la etiqueta en los comandos de dibujo
+                    label_box = None
+                    try:
+                        contents = page.get_contents()
+                        if contents:
+                            for operands, operator in contents.operations:
+                                op_name = operator.decode('latin1') if isinstance(operator, bytes) else str(operator)
+                                if op_name == 're':
+                                    rx, ry, rw, rh = [float(v) for v in operands]
+                                    # La etiqueta ML típica mide aprox 90x148mm (255x420 pt)
+                                    if 230 < rw < 320 and 380 < rh < 480:
+                                        label_box = (rx, ry, rw, rh)
+                                        break
+                    except Exception:
+                        pass
+
+                    if label_box:
+                        lx, ly, lw, lh = label_box
+                        center_x = lx + lw / 2.0
+                        center_y = ly + lh / 2.0
+                    else:
+                        # Coordenadas estándar de la etiqueta ML en hoja A4:
+                        # inicia a ~11.1 mm (31.2 pt) y 51.4 mm (145.4 pt), con tamaño 90x148.5 mm
+                        center_x = 31.18 + 255.69 / 2.0
+                        center_y = 145.42 + 421.51 / 2.0
+
+                    crop_x0 = center_x - target_w / 2.0
+                    crop_x1 = center_x + target_w / 2.0
+                    crop_y0 = center_y - target_h / 2.0
+                    crop_y1 = center_y + target_h / 2.0
+
+                    page.cropbox.lower_left = (crop_x0, crop_y0)
+                    page.cropbox.upper_right = (crop_x1, crop_y1)
+                    page.mediabox.lower_left = (crop_x0, crop_y0)
+                    page.mediabox.upper_right = (crop_x1, crop_y1)
+
                     page.rotate(90)
 
                 writer.add_page(page)

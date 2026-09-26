@@ -13,7 +13,7 @@
         <a href="{% url 'ventas:cliente_export' %}" class="flex items-center gap-2 border border-slate-300 text-slate-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 transition text-sm">
             <i class="fas fa-file-csv"></i> CSV
         </a>
-        <a href="{% url 'ventas:cliente_create' %}" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+        <a href="{% url 'ventas:cliente_create' %}" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
             <i class="fas fa-plus"></i> Nuevo Cliente
         </a>
     </div>
@@ -80,7 +80,7 @@
     </div>
     <h3 class="text-lg font-semibold text-slate-800">Sin clientes</h3>
     <p class="mt-1 text-sm text-slate-500">Empezá agregando tu primer cliente.</p>
-    <a href="{% url 'ventas:cliente_create' %}" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+    <a href="{% url 'ventas:cliente_create' %}" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
         <i class="fas fa-plus"></i> Nuevo Cliente
     </a>
 </div>

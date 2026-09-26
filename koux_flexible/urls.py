@@ -111,6 +111,7 @@ urlpatterns = [
     path('auditoria/', include('auditoria.urls')),
     path('notificaciones/', include('notificaciones.urls')),
     path('fiscal/', include('fiscal.urls')),
+    path('chat/', include('chat_center.urls')),
     path('usuarios/', include('koux_flexible.user_urls')),
     path('api/', include('integrations.urls')),
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
