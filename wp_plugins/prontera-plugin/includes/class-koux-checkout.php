@@ -56,7 +56,7 @@ class Koux_Checkout {
         $is_order_received = (function_exists('is_order_received_page') && is_order_received_page())
             || (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received'))
             || (!empty($_SERVER['REQUEST_URI']) && strpos($_SERVER['REQUEST_URI'], 'order-received') !== false)
-            || !empty($_GET['key']);
+            || (!empty($_GET['key']) && strpos((string)$_GET['key'], 'wc_order_') === 0);
 
         if ($is_order_received) {
             $tpl = __DIR__ . '/../templates/thankyou-koux.php';

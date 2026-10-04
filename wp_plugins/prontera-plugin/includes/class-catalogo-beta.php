@@ -1230,10 +1230,31 @@ class Koux_Catalogo_Beta {
 
         $paged_ids = array_slice($all_ids, ($page - 1) * $per_page, $per_page);
         $paged_products = [];
-        foreach ($paged_ids as $id) {
-            $p = wc_get_product($id);
-            if ($p) {
-                $paged_products[] = $p;
+        if (!empty($paged_ids)) {
+            $batch_products = wc_get_products([
+                'include' => $paged_ids,
+                'limit'   => count($paged_ids),
+                'orderby' => 'post__in',
+            ]);
+            if (is_array($batch_products) && count($batch_products) > 0) {
+                $prod_map = [];
+                foreach ($batch_products as $bp) {
+                    if (is_object($bp) && method_exists($bp, 'get_id')) {
+                        $prod_map[$bp->get_id()] = $bp;
+                    }
+                }
+                foreach ($paged_ids as $id) {
+                    if (isset($prod_map[$id])) {
+                        $paged_products[] = $prod_map[$id];
+                    }
+                }
+            } else {
+                foreach ($paged_ids as $id) {
+                    $p = wc_get_product($id);
+                    if ($p) {
+                        $paged_products[] = $p;
+                    }
+                }
             }
         }
 
@@ -1629,7 +1650,7 @@ class Koux_Catalogo_Beta {
      * @param bool|null  $is_wholesale Modo mayorista.
      * @return string HTML de la card.
      */
-    public static function render_product_card($product, $opts, $plugin_opts, $is_wholesale = null) {
+    public static function render_product_card($product, $opts, $plugin_opts, $is_wholesale = null, $is_eager = false) {
         if ($is_wholesale === null) {
             $is_wholesale = self::is_wholesale_mode();
         }
@@ -1679,7 +1700,7 @@ class Koux_Catalogo_Beta {
                         src="<?php echo esc_url($img_url); ?>"
                         <?php if ($img_srcset): ?>srcset="<?php echo esc_attr($img_srcset); ?>"<?php endif; ?>
                         alt="<?php echo esc_attr($name); ?>"
-                        loading="eager"
+                        loading="<?php echo $is_eager ? 'eager' : 'lazy'; ?>"
                         decoding="async"
                         onload="if(this.naturalWidth)this.classList.add('is-loaded');"
                     >
@@ -1689,7 +1710,7 @@ class Koux_Catalogo_Beta {
                         src="<?php echo esc_url($img2_url); ?>"
                         <?php if ($img2_srcset): ?>srcset="<?php echo esc_attr($img2_srcset); ?>"<?php endif; ?>
                         alt="<?php echo esc_attr($name); ?> - Foto 2"
-                        loading="eager"
+                        loading="lazy"
                         decoding="async"
                         onload="if(this.naturalWidth)this.classList.add('is-loaded');"
                     >

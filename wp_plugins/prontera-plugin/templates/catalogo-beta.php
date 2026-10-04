@@ -6292,7 +6292,7 @@ while (ob_get_level() > 0) {
         ?>
         <div class="cb-row<?php if ($row_idx === 0) echo ' cb-row--active snapped'; ?>" data-row="<?php echo esc_attr($row_idx); ?>">
             <?php foreach ($row_products as $product): ?>
-                <?php echo Koux_Catalogo_Beta::render_product_card($product, $cb_opts, $plugin_opts, $is_wholesale); ?>
+                <?php echo Koux_Catalogo_Beta::render_product_card($product, $cb_opts, $plugin_opts, $is_wholesale, $row_idx < 2); ?>
             <?php endforeach; ?>
         </div>
         <?php endforeach; ?>
@@ -7856,13 +7856,18 @@ while (ob_get_level() > 0) {
 
     // ─── Micro-animación al scroll ────────────────────────────────────────────
     var scrollTimer;
+    var isScrollSnappingActive = false;
     catalog.addEventListener('scroll', function() {
+        if (!isScrollSnappingActive) {
+            isScrollSnappingActive = true;
+            catalog.querySelectorAll('.cb-row').forEach(function(r) {
+                r.classList.add('snapping');
+                r.classList.remove('snapped');
+            });
+        }
         clearTimeout(scrollTimer);
-        catalog.querySelectorAll('.cb-row').forEach(function(r) {
-            r.classList.add('snapping');
-            r.classList.remove('snapped');
-        });
         scrollTimer = setTimeout(function() {
+            isScrollSnappingActive = false;
             catalog.querySelectorAll('.cb-row').forEach(function(r) {
                 r.classList.remove('snapping');
             });

@@ -887,7 +887,7 @@ class Prontera_Plugin {
                 $history = array_filter($history, function($s) use ($del_snap_id) {
                     return isset($s['id']) && $s['id'] !== $del_snap_id;
                 });
-                update_option('prontera_spa_backups_history', array_values($history));
+                update_option('prontera_spa_backups_history', array_values($history), 'no');
                 $import_message = 'Punto de restauración eliminado del historial.';
                 $import_status  = 'success';
             }
@@ -907,7 +907,7 @@ class Prontera_Plugin {
                         }
                     }
                     unset($s);
-                    update_option('prontera_spa_backups_history', $history);
+                    update_option('prontera_spa_backups_history', $history, 'no');
                     $import_message = '¡Backup renombrado exitosamente a "' . esc_html($new_name) . '"!';
                     $import_status  = 'success';
                 }
@@ -1574,7 +1574,7 @@ class Prontera_Plugin {
 
         array_unshift($history, $new_snap);
         self::purge_old_snapshots($history);
-        update_option('prontera_spa_backups_history', $history);
+        update_option('prontera_spa_backups_history', $history, 'no');
     }
 
     public static function purge_old_snapshots(&$history) {

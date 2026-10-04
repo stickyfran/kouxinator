@@ -186,11 +186,24 @@ class Prontera_Analytics {
             }
         }
 
+        $cf_region = !empty($_SERVER['HTTP_CF_REGION']) ? sanitize_text_field($_SERVER['HTTP_CF_REGION']) : '';
+        $cf_city   = !empty($_SERVER['HTTP_CF_IPCITY']) ? sanitize_text_field($_SERVER['HTTP_CF_IPCITY']) : '';
+
+        if ($cf_country && ($cf_region || $cf_city)) {
+            $res = [
+                'country' => $detected_country,
+                'region'  => $cf_region ?: 'Buenos Aires',
+                'city'    => $cf_city ?: 'CABA',
+            ];
+            set_transient($cache_key, $res, 7 * DAY_IN_SECONDS);
+            return $res;
+        }
+
         $res = ['country' => $detected_country, 'region' => 'Buenos Aires', 'city' => 'Desconocido'];
 
-        // Consulta ultra-rápida y no bloqueante a ip-api.com (formato JSON)
+        // Consulta ultra-rápida de respaldo a ip-api.com (formato JSON)
         $response = wp_remote_get("http://ip-api.com/json/{$ip}?fields=status,country,regionName,city", [
-            'timeout'   => 1.2,
+            'timeout'   => 0.8,
             'sslverify' => false,
         ]);
 

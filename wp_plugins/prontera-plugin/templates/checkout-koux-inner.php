@@ -62,7 +62,7 @@ foreach ($mp_methods as $mid) {
 $default_gateway = $has_bacs ? 'bacs' : ($mp_gateway_id ?: array_key_first($available_gateways));
 
 // Métodos de envío disponibles
-$shipping_packages = WC()->shipping()->get_packages();
+$shipping_packages = (function_exists('WC') && WC()->shipping()) ? WC()->shipping()->get_packages() : [];
 $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
 ?>
 
@@ -1408,7 +1408,7 @@ $shipping_methods  = $shipping_packages[0]['rates'] ?? [];
                         <input type="text" id="billing_postcode" name="billing_postcode" required value="0000">
                         <input type="text" id="billing_city" name="billing_city" required value="Ciudad">
                         <?php
-                        $states = WC()->countries->get_states('AR');
+                        $states = (function_exists('WC') && !empty(WC()->countries)) ? WC()->countries->get_states('AR') : [];
                         if ($states):
                         ?>
                         <select id="billing_state" name="billing_state" required>
