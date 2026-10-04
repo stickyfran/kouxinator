@@ -283,7 +283,6 @@ class Koux_Catalogo_Beta {
                 header('Pragma: no-cache');
                 header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
                 header('X-LiteSpeed-Cache-Control: no-cache');
-                header('X-LiteSpeed-Purge: *');
                 header('CDN-Cache-Control: no-store');
                 header('Cloudflare-CDN-Cache-Control: no-store');
             }

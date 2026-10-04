@@ -117,7 +117,7 @@ def main():
         try:
             import urllib.request
             sync_res = urllib.request.urlopen('https://prontera.com.ar/sync_to_koux.php', timeout=10).read().decode('utf-8')
-            urllib.request.urlopen('https://koux.com.ar/?koux_force_purge=1', timeout=5)
+            urllib.request.urlopen('https://koux.com.ar/?koux_force_purge=1&token=Temporal207PurgeAuthKey', timeout=5)
             print(f"{GREEN}✓ Sincronizado.{RESET}")
         except Exception as se:
             print(f"{YELLOW}⚠️ Aviso sync: {se}{RESET}")

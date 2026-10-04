@@ -21,7 +21,6 @@ if (!headers_sent()) {
     header('Pragma: no-cache');
     header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
     header('X-LiteSpeed-Cache-Control: no-cache');
-    header('X-LiteSpeed-Purge: *');
     header('CDN-Cache-Control: no-store');
     header('Cloudflare-CDN-Cache-Control: no-store');
 }
@@ -6382,28 +6381,58 @@ while (ob_get_level() > 0) {
     window.CB_PAGES_MAP = <?php echo json_encode($all_pages_map, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?> || {};
 
     window.fetchWithRetry = function(url, options, retries) {
-        retries = typeof retries !== 'undefined' ? retries : 5;
-        var delay = 800;
+        retries = typeof retries !== 'undefined' ? retries : 3;
+        var delays = [600, 1200, 2000];
         return new Promise(function(resolve, reject) {
             function attempt(n) {
-                fetch(url, options)
+                var currentAttempt = retries - n;
+                var currentDelay = delays[currentAttempt] || 1500;
+                
+                // Timeout por intento (8 segundos) para evitar bloqueos indefinidos en móviles
+                var timeoutId = null;
+                var attemptController = null;
+                var fetchOpts = Object.assign({}, options);
+                
+                if (window.AbortController) {
+                    attemptController = new AbortController();
+                    if (options && options.signal) {
+                        options.signal.addEventListener('abort', function() {
+                            attemptController.abort();
+                        });
+                    }
+                    fetchOpts.signal = attemptController.signal;
+                    timeoutId = setTimeout(function() {
+                        attemptController.abort();
+                    }, 8000);
+                }
+
+                fetch(url, fetchOpts)
                     .then(function(response) {
+                        if (timeoutId) clearTimeout(timeoutId);
                         var isAborted = (options && options.signal && options.signal.aborted);
                         if (!response.ok && response.status >= 500 && n > 1 && !isAborted) {
-                            setTimeout(function() { attempt(n - 1); }, delay);
+                            setTimeout(function() { attempt(n - 1); }, currentDelay);
                             return;
                         }
                         resolve(response);
                     })
                     .catch(function(err) {
+                        if (timeoutId) clearTimeout(timeoutId);
                         var isAborted = false;
                         if (options && options.signal && options.signal.aborted) isAborted = true;
-                        if (err.name === 'AbortError' || err.code === 20 || (err.message && err.message.toLowerCase().indexOf('abort') !== -1)) isAborted = true;
+                        if (err.name === 'AbortError' || err.code === 20 || (err.message && err.message.toLowerCase().indexOf('abort') !== -1)) {
+                            // Si fue abortado por timeout interno y quedan reintentos, reintentamos
+                            if (attemptController && attemptController.signal.aborted && !(options && options.signal && options.signal.aborted) && n > 1) {
+                                setTimeout(function() { attempt(n - 1); }, currentDelay);
+                                return;
+                            }
+                            isAborted = true;
+                        }
                         
                         if (n === 1 || isAborted) {
                             return reject(err);
                         }
-                        setTimeout(function() { attempt(n - 1); }, delay);
+                        setTimeout(function() { attempt(n - 1); }, currentDelay);
                     });
             }
             attempt(retries);
@@ -7588,13 +7617,34 @@ while (ob_get_level() > 0) {
 
         var catToLoad = state.currentCategory || 'all';
 
-        // Si es reset y ya tenemos la página 1 de esta categoría en caché de memoria, render inmediato
+        // 1. Si es reset y ya tenemos la página 1 de esta categoría en memoria, render inmediato
         if (reset && !bypassCache && categoryProductsCache && categoryProductsCache[catToLoad]) {
             var cached = categoryProductsCache[catToLoad];
             state.page = 1;
             state.hasMore = cached.hasMore;
             renderProductCardsFromHtml(cached.html, true, direction);
             return;
+        }
+
+        // 2. Si falló la memoria pero tenemos respaldo offline en localStorage (máx 12h)
+        if (reset && !bypassCache && window.localStorage) {
+            try {
+                var lsKey = 'koux_cat_cache_' + catToLoad;
+                var rawLs = localStorage.getItem(lsKey);
+                if (rawLs) {
+                    var parsed = JSON.parse(rawLs);
+                    var age = Date.now() - (parsed.time || 0);
+                    if (age < 12 * 3600 * 1000 && parsed.html) {
+                        state.page = 1;
+                        state.hasMore = !!parsed.hasMore;
+                        if (categoryProductsCache) {
+                            categoryProductsCache[catToLoad] = { html: parsed.html, hasMore: parsed.hasMore };
+                        }
+                        renderProductCardsFromHtml(parsed.html, true, direction);
+                        // Continuamos en segundo plano para actualizar precios frescos
+                    }
+                }
+            } catch(e) {}
         }
 
         if (bypassCache && categoryProductsCache) {
@@ -7670,12 +7720,23 @@ while (ob_get_level() > 0) {
                 var data = res.data;
                 state.hasMore = !!data.has_more;
 
-                // Guardar página 1 en caché en memoria
-                if (state.page === 1 && categoryProductsCache) {
-                    categoryProductsCache[catToLoad] = {
-                        html: data.html || '',
-                        hasMore: state.hasMore
-                    };
+                // Guardar página 1 en caché en memoria y persistir en localStorage
+                if (state.page === 1) {
+                    if (categoryProductsCache) {
+                        categoryProductsCache[catToLoad] = {
+                            html: data.html || '',
+                            hasMore: state.hasMore
+                        };
+                    }
+                    if (window.localStorage && data.html) {
+                        try {
+                            localStorage.setItem('koux_cat_cache_' + catToLoad, JSON.stringify({
+                                html: data.html,
+                                hasMore: state.hasMore,
+                                time: Date.now()
+                            }));
+                        } catch(e) {}
+                    }
                 }
 
                 renderProductCardsFromHtml(data.html, reset, direction);

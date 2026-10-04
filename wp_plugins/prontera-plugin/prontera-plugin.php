@@ -66,11 +66,18 @@ class Prontera_Plugin {
             add_filter('woocommerce_available_variation', [__CLASS__, 'wholesale_available_variation'], 999, 3);
         }
 
-        // Direct cache purge handler
+        // Direct cache purge handler (Protegido por token para evitar ataques de denegación de servicio por vaciado de caché)
         add_action('init', function() {
             if (isset($_GET['koux_force_purge'])) {
-                self::purge_all_cache();
-                echo "PURGED_COMPLETELY";
+                $token = $_GET['token'] ?? $_GET['key'] ?? '';
+                $expected = defined('KOUX_PURGE_TOKEN') ? KOUX_PURGE_TOKEN : 'Temporal207PurgeAuthKey';
+                if (!empty($token) && hash_equals($expected, (string)$token)) {
+                    self::purge_all_cache();
+                    echo "PURGED_COMPLETELY";
+                } else {
+                    status_header(403);
+                    echo "FORBIDDEN";
+                }
                 exit;
             }
         }, 1);
@@ -97,6 +104,7 @@ class Prontera_Plugin {
     public static function admin_menu() {
         $cap = self::get_admin_cap();
 
+        // Menú principal único: Prontera SPA (Sin submenús repetitivos y fragmentados en WP)
         add_menu_page(
             'Prontera SPA',
             '🎨 Prontera SPA',
@@ -105,96 +113,6 @@ class Prontera_Plugin {
             [__CLASS__, 'render_spa_page'],
             'dashicons-admin-appearance',
             29
-        );
-
-        // 1. 🏛️ Header & Navegación
-        add_submenu_page(
-            'prontera-spa',
-            'Header & Navegación',
-            '🏛️ Header & Navegación',
-            $cap,
-            'prontera-spa-header',
-            [__CLASS__, 'render_spa_header_page']
-        );
-
-        // 2. 🏠 Portada & Hero (Inicio 100vh)
-        add_submenu_page(
-            'prontera-spa',
-            'Portada & Hero',
-            '🏠 Portada & Hero',
-            $cap,
-            'prontera-spa-home',
-            [__CLASS__, 'render_spa_home_page']
-        );
-
-        // 3. 🛍️ Catálogo & Productos
-        add_submenu_page(
-            'prontera-spa',
-            'Catálogo & Productos',
-            '🛍️ Catálogo & Productos',
-            $cap,
-            'prontera-spa',
-            [__CLASS__, 'render_spa_page']
-        );
-
-        // 4. 💳 Precios & Cuotas
-        add_submenu_page(
-            'prontera-spa',
-            'Precios & Cuotas',
-            '💳 Precios & Cuotas',
-            $cap,
-            'prontera-spa-pricing',
-            [__CLASS__, 'render_spa_pricing_page']
-        );
-
-        // 5. 🎨 Estilos & Tipografía
-        add_submenu_page(
-            'prontera-spa',
-            'Estilos & Tipografía',
-            '🎨 Estilos & Tipografía',
-            $cap,
-            'prontera-spa-design',
-            [__CLASS__, 'render_spa_design_page']
-        );
-
-        // 6. 🦶 Footer & Contacto
-        add_submenu_page(
-            'prontera-spa',
-            'Footer & Contacto',
-            '🦶 Footer & Contacto',
-            $cap,
-            'prontera-spa-footer',
-            [__CLASS__, 'render_spa_footer_page']
-        );
-
-        // 7. 🛒 Checkout & Mayorista
-        add_submenu_page(
-            'prontera-spa',
-            'Checkout & Mayorista',
-            '🛒 Checkout & Mayorista',
-            $cap,
-            'prontera-spa-checkout',
-            [__CLASS__, 'render_spa_checkout_page']
-        );
-
-        // 8. 📸 Multimedia & Páginas
-        add_submenu_page(
-            'prontera-spa',
-            'Multimedia & Páginas',
-            '📸 Multimedia & Páginas',
-            $cap,
-            'prontera-spa-experiencia',
-            [__CLASS__, 'render_spa_experiencia_page']
-        );
-
-        // 9. ⚙️ Sistema & Backups
-        add_submenu_page(
-            'prontera-spa',
-            'Sistema & Backups',
-            '⚙️ Sistema & Backups',
-            $cap,
-            'prontera-spa-sistema',
-            [__CLASS__, 'render_spa_sistema_page']
         );
     }
 
