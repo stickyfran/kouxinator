@@ -248,10 +248,11 @@ class Koux_Catalogo_Beta {
         $opts = self::get_options();
         $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
+        $has_order_key = !empty($_GET['key']) && (strpos((string)$_GET['key'], 'wc_order_') === 0);
         $is_order_received = (function_exists('is_order_received_page') && is_order_received_page()) 
             || (function_exists('is_wc_endpoint_url') && (is_wc_endpoint_url('order-received') || is_wc_endpoint_url('order-pay')))
             || (!empty($_SERVER['REQUEST_URI']) && (strpos($_SERVER['REQUEST_URI'], 'order-received') !== false || strpos($_SERVER['REQUEST_URI'], 'order-pay') !== false))
-            || !empty($_GET['key']);
+            || $has_order_key;
 
         if ($is_order_received) {
             return;
@@ -306,10 +307,11 @@ class Koux_Catalogo_Beta {
         $opts = self::get_options();
         $mode = $opts['catalogo_beta_mode'] ?? 'production';
 
+        $has_order_key = !empty($_GET['key']) && (strpos((string)$_GET['key'], 'wc_order_') === 0);
         $is_order_received = (function_exists('is_order_received_page') && is_order_received_page()) 
             || (function_exists('is_wc_endpoint_url') && (is_wc_endpoint_url('order-received') || is_wc_endpoint_url('order-pay')))
             || (!empty($_SERVER['REQUEST_URI']) && (strpos($_SERVER['REQUEST_URI'], 'order-received') !== false || strpos($_SERVER['REQUEST_URI'], 'order-pay') !== false))
-            || !empty($_GET['key']);
+            || $has_order_key;
 
         if ($is_order_received) {
             return $template;

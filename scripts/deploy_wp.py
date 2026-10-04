@@ -79,7 +79,11 @@ def main():
 
     print("\n🧹 Purgando caché autorizada en koux.com.ar...")
     try:
-        urllib.request.urlopen('https://koux.com.ar/?koux_force_purge=1&token=Temporal207PurgeAuthKey', timeout=10)
+        req = urllib.request.Request(
+            'https://koux.com.ar/?koux_force_purge=1&token=Temporal207PurgeAuthKey',
+            headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+        )
+        urllib.request.urlopen(req, timeout=10)
         print("✓ Caché purgada correctamente.")
     except Exception as e:
         print(f"⚠️ Aviso al purgar: {e}")
