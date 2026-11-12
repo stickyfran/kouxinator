@@ -574,7 +574,6 @@ def mercadolibre_orders_list(request):
         messages_list = messages_list.filter(is_unread=True)
 
     from .models import MLQuestion
-    from django.core.cache import cache
     from integrations.mercadolibre_pull import get_item_detail
     questions_list = list(MLQuestion.objects.filter(status='unanswered').order_by(F('date_created').desc(nulls_last=True)))
     if questions_list:
