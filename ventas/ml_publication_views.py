@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,11 +20,12 @@ from integrations.mercadolibre_pull import (
     update_item_pictures,
 )
 from integrations.mercadolibre_push import (
+    ml_price_for_modelo_and_link,
     ml_price_for_precio_lista,
     run_ml_price_push_for_queryset,
     single_modelo_ml_price_push,
 )
-from produccion.models import ConfiguracionIntegraciones, Modelo
+from produccion.models import ConfiguracionIntegraciones, Modelo, PrecioCategoria
 from ventas.models import ModeloMercadoLibre
 
 
@@ -50,7 +52,12 @@ def ml_publications_list(request):
 
     try:
         cfg = MLPullConfig.from_db()
-        res = list_items(cfg, offset=offset, limit=limit, status=status, query=query)
+        refresh = request.GET.get('refresh') == '1'
+        cache_key = f"ml_pubs:{offset}:{limit}:{status or ''}:{query or ''}"
+        res = None if refresh else cache.get(cache_key)
+        if res is None:
+            res = list_items(cfg, offset=offset, limit=limit, status=status, query=query)
+            cache.set(cache_key, res, 300)
         total = res.get('total', 0)
         raw_items = res.get('results', [])
 
@@ -58,12 +65,16 @@ def ml_publications_list(request):
         ml_ids = [it['id'] for it in raw_items if it.get('id')]
         links = ModeloMercadoLibre.objects.filter(ml_item_id__in=ml_ids).select_related('modelo')
         link_map = {l.ml_item_id: l for l in links}
+        cat_map = {c.letra: c for c in PrecioCategoria.objects.all()}
 
         for it in raw_items:
             item_id = it.get('id', '')
             link = link_map.get(item_id)
             precio_actual = Decimal(str(it.get('price', 0)))
             listing_type_id = it.get('listing_type_id', '')
+
+            if link and listing_type_id and link.listing_type_id != listing_type_id:
+                ModeloMercadoLibre.objects.filter(ml_item_id=item_id).update(listing_type_id=listing_type_id)
 
             comision_pct = comision_premium if listing_type_id == 'gold_pro' else comision_clasica
             comision_monto = (precio_actual * comision_pct / Decimal("100")).quantize(Decimal("0.01"))
@@ -74,7 +85,9 @@ def ml_publications_list(request):
             es_premium = listing_type_id == 'gold_pro'
 
             if link and link.modelo:
-                precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, listing_type_id=listing_type_id)
+                precio_sugerido = ml_price_for_modelo_and_link(
+                    link.modelo, link=link, listing_type_id=listing_type_id, cat_map=cat_map
+                )
                 costo_produccion = link.modelo.costo_total
                 neto_estimado = (precio_actual - comision_monto - costo_fijo - costo_produccion).quantize(Decimal("0.01"))
             else:
@@ -118,6 +131,8 @@ def ml_publications_list(request):
         'costo_fijo': costo_fijo,
         'error_msg': error_msg,
     }
+    if request.GET.get('partial') == '1':
+        return render(request, 'ventas/partials/_ml_publications_content.html', context)
     return render(request, 'ventas/ml_publications_list.html', context)
 
 
@@ -141,6 +156,13 @@ def ml_publication_edit(request, ml_item_id):
     precio_sugerido = None
     neto_info = None
     all_modelos = Modelo.objects.filter(is_deleted=False).order_by('nombre', 'talle', 'color')
+    modelos_agrupados = []
+    _seen_nombres = set()
+    for m in all_modelos:
+        key = (m.nombre or '').strip().lower()
+        if key not in _seen_nombres:
+            _seen_nombres.add(key)
+            modelos_agrupados.append(m)
 
     # Links para variaciones
     existing_var_links = ModeloMercadoLibre.objects.filter(
@@ -175,8 +197,15 @@ def ml_publication_edit(request, ml_item_id):
                 'neto_limpio': neto_limpio,
             }
 
+            if listing_type_id:
+                ModeloMercadoLibre.objects.filter(ml_item_id=ml_item_id).exclude(
+                    listing_type_id=listing_type_id
+                ).update(listing_type_id=listing_type_id)
+
             if link and link.modelo:
-                precio_sugerido = ml_price_for_precio_lista(link.modelo.precio_lista, listing_type_id=listing_type_id)
+                precio_sugerido = ml_price_for_modelo_and_link(
+                    link.modelo, link=link, listing_type_id=listing_type_id
+                )
 
             if 'variations' in item and isinstance(item['variations'], list):
                 for var in item['variations']:
@@ -202,6 +231,7 @@ def ml_publication_edit(request, ml_item_id):
         'costo_fijo': costo_fijo,
         'error_msg': error_msg,
         'all_modelos': all_modelos,
+        'modelos_agrupados': modelos_agrupados,
         'variation_links': variation_links,
     }
     return render(request, 'ventas/ml_publication_edit.html', context)
@@ -480,11 +510,24 @@ def ajax_ml_link_modelo(request):
         ModeloMercadoLibre.objects.filter(ml_item_id=ml_item_id, ml_variation_id=variation_id).delete()
         return JsonResponse({'ok': True, 'linked': False})
 
+    listing_type_id = request.POST.get('listing_type_id', '').strip()
+    if not listing_type_id:
+        try:
+            cfg = MLPullConfig.from_db()
+            detail = get_item_detail(cfg, ml_item_id)
+            it = detail.get('item', detail) if isinstance(detail, dict) else {}
+            listing_type_id = (it.get('listing_type_id') or '').strip()
+        except Exception:
+            listing_type_id = ''
+
     modelo = get_object_or_404(Modelo, pk=modelo_id)
+    defaults = {'modelo': modelo}
+    if listing_type_id:
+        defaults['listing_type_id'] = listing_type_id
     link, _ = ModeloMercadoLibre.objects.update_or_create(
         ml_item_id=ml_item_id,
         ml_variation_id=variation_id,
-        defaults={'modelo': modelo}
+        defaults=defaults
     )
     return JsonResponse({'ok': True, 'linked': True, 'modelo_nombre': str(modelo)})
 
