@@ -29,6 +29,12 @@ from produccion.models import ConfiguracionIntegraciones, Modelo, PrecioCategori
 from ventas.models import ModeloMercadoLibre
 
 
+def invalidate_ml_pubs_cache():
+    """Incrementa la versión del caché de publicaciones ML para invalidar todas las páginas."""
+    ver = cache.get("ml_pubs:ver") or 1
+    cache.set("ml_pubs:ver", int(ver) + 1, 86400)
+
+
 @login_required
 def ml_publications_list(request):
     """
@@ -53,11 +59,14 @@ def ml_publications_list(request):
     try:
         cfg = MLPullConfig.from_db()
         refresh = request.GET.get('refresh') == '1'
-        cache_key = f"ml_pubs:{offset}:{limit}:{status or ''}:{query or ''}"
+        if refresh:
+            invalidate_ml_pubs_cache()
+        ver = cache.get("ml_pubs:ver") or 1
+        cache_key = f"ml_pubs:v{ver}:{offset}:{limit}:{status or ''}:{query or ''}"
         res = None if refresh else cache.get(cache_key)
         if res is None:
             res = list_items(cfg, offset=offset, limit=limit, status=status, query=query)
-            cache.set(cache_key, res, 300)
+            cache.set(cache_key, res, 3600)
         total = res.get('total', 0)
         raw_items = res.get('results', [])
 
@@ -256,6 +265,7 @@ def ajax_ml_update_title(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item(cfg, ml_item_id, {'title': title})
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -283,6 +293,7 @@ def ajax_ml_update_price(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item(cfg, ml_item_id, {'price': price})
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -330,6 +341,7 @@ def ajax_ml_update_stock(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item(cfg, ml_item_id, {'available_quantity': qty})
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -350,6 +362,7 @@ def ajax_ml_update_status(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item(cfg, ml_item_id, {'status': status})
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -377,6 +390,7 @@ def ajax_ml_update_images(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item_pictures(cfg, ml_item_id, pictures)
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -419,6 +433,7 @@ def ajax_ml_upload_image(request):
             payload_pictures.append({'source': image_url})
 
         res = update_item_pictures(cfg, ml_item_id, payload_pictures)
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -450,6 +465,7 @@ def ajax_ml_delete_image(request):
             return JsonResponse({'ok': False, 'error': 'No se puede eliminar la única imagen de la publicación.'}, status=400)
 
         res = update_item_pictures(cfg, ml_item_id, updated_pictures)
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -486,6 +502,7 @@ def ajax_ml_update_variation(request):
     try:
         cfg = MLPullConfig.from_db()
         res = update_item(cfg, ml_item_id, {'variations': [var_payload]})
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'item': res})
     except MLPullError as e:
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
@@ -508,6 +525,7 @@ def ajax_ml_link_modelo(request):
 
     if not modelo_id:
         ModeloMercadoLibre.objects.filter(ml_item_id=ml_item_id, ml_variation_id=variation_id).delete()
+        invalidate_ml_pubs_cache()
         return JsonResponse({'ok': True, 'linked': False})
 
     listing_type_id = request.POST.get('listing_type_id', '').strip()
@@ -529,6 +547,7 @@ def ajax_ml_link_modelo(request):
         ml_variation_id=variation_id,
         defaults=defaults
     )
+    invalidate_ml_pubs_cache()
     return JsonResponse({'ok': True, 'linked': True, 'modelo_nombre': str(modelo)})
 
 
