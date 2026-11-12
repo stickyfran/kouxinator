@@ -1357,7 +1357,17 @@ def mercadolibre_reply_message(request):
 
         return JsonResponse({'ok': True})
     except Exception as e:
-        return JsonResponse({'ok': False, 'error': str(e)}, status=500)
+        err_str = str(e)
+        if 'not_active_item' in err_str or 'Item must be active' in err_str:
+            MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
+                status='closed_unanswered',
+            )
+            return JsonResponse({
+                'ok': False,
+                'archived': True,
+                'error': 'La publicación está pausada o finalizada en Mercado Libre y no admite respuestas. La pregunta fue archivada.',
+            }, status=400)
+        return JsonResponse({'ok': False, 'error': err_str}, status=500)
 
 
 @login_required
@@ -1428,7 +1438,17 @@ def mercadolibre_reply_question(request):
 
         return JsonResponse({'ok': True})
     except Exception as e:
-        return JsonResponse({'ok': False, 'error': str(e)}, status=500)
+        err_str = str(e)
+        if 'not_active_item' in err_str or 'Item must be active' in err_str:
+            MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
+                status='closed_unanswered',
+            )
+            return JsonResponse({
+                'ok': False,
+                'archived': True,
+                'error': 'La publicación está pausada o finalizada en Mercado Libre y no admite respuestas. La pregunta fue archivada.',
+            }, status=400)
+        return JsonResponse({'ok': False, 'error': err_str}, status=500)
 
 
 @login_required
