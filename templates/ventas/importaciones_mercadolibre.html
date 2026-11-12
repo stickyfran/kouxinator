@@ -435,8 +435,13 @@
                 {% for q in questions %}
                 <div id="question-card-{{ q.ml_question_id }}" class="p-4 flex flex-col gap-2.5 hover:bg-slate-50/50 transition">
                     <div class="flex items-center justify-between gap-3">
-                        <a href="https://articulo.mercadolibre.com.ar/MLA-{{ q.ml_item_id|slice:"3:" }}" target="_blank" class="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1">
-                            <i class="fas fa-external-link-alt text-[10px]"></i> {{ q.ml_item_title|default:q.ml_item_id }}
+                        <a href="https://articulo.mercadolibre.com.ar/MLA-{{ q.ml_item_id|slice:"3:" }}" target="_blank" class="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-2">
+                            {% if q.item_thumbnail %}
+                            <img src="{{ q.item_thumbnail }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                            {% endif %}
+                            <span class="flex items-center gap-1">
+                                <i class="fas fa-external-link-alt text-[10px]"></i> {{ q.item_title_display|default:q.ml_item_title|default:q.ml_item_id }}
+                            </span>
                         </a>
                         <span class="text-[11px] text-slate-400">
                             <i class="far fa-clock mr-1"></i> {{ q.date_created|date:"d/m/Y H:i" }}

@@ -417,8 +417,33 @@ def mercadolibre_orders_list(request):
         if total_amount is None:
             total_amount = 0
         buyer = r.get('buyer') or {}
-        items = r.get('items') or []
         raw_json = r.get('raw_json') or {}
+        items = (
+            r.get('order_items')
+            or r.get('items')
+            or (raw_json.get('order_items') if isinstance(raw_json, dict) else None)
+            or []
+        )
+        items_count = 0
+        items_parts = []
+        for oi in items:
+            if not isinstance(oi, dict):
+                continue
+            qty = int(oi.get('quantity') or 1)
+            items_count += qty
+            item_info = oi.get('item') if isinstance(oi.get('item'), dict) else {}
+            title = (item_info.get('title') or oi.get('title') or '').strip()
+            attrs = [
+                str(va['value_name']).strip()
+                for va in (item_info.get('variation_attributes') or [])
+                if isinstance(va, dict) and va.get('value_name')
+            ]
+            attr_str = f" ({', '.join(attrs)})" if attrs else ''
+            if title:
+                items_parts.append(f"{qty}x {title}{attr_str}")
+        if not items_count and items:
+            items_count = len(items)
+        items_summary = ' | '.join(items_parts)
 
         # Try to get date from raw_json, fallback to top-level
         date_created = r.get('date_created', '')
@@ -449,29 +474,79 @@ def mercadolibre_orders_list(request):
         shipment_id = None
         shipping_status = None
         shipping_substatus = None
+        buyer_provincia = ''
+        buyer_direccion = ''
+        receiver_name = ''
         if isinstance(shipping, dict):
             shipment_id = shipping.get('id')
             shipping_status = shipping.get('status')
             shipping_substatus = shipping.get('substatus')
+            rec_addr = shipping.get('receiver_address') or {}
+            if isinstance(rec_addr, dict):
+                state_obj = rec_addr.get('state') or {}
+                city_obj = rec_addr.get('city') or {}
+                buyer_provincia = (state_obj.get('name') or '').strip() if isinstance(state_obj, dict) else ''
+                city_name = (city_obj.get('name') or '').strip() if isinstance(city_obj, dict) else ''
+                addr_line = (rec_addr.get('address_line') or '').strip()
+                if not addr_line:
+                    street = (rec_addr.get('street_name') or '').strip()
+                    num = (rec_addr.get('street_number') or '').strip()
+                    addr_line = f"{street} {num}".strip()
+                buyer_direccion = addr_line
+                if city_name and city_name.lower() != buyer_provincia.lower() and city_name.lower() not in buyer_direccion.lower():
+                    buyer_direccion = f"{buyer_direccion}, {city_name}" if buyer_direccion else city_name
+                receiver_name = (rec_addr.get('receiver_name') or '').strip()
         elif isinstance(shipping, (int, str)) and shipping:
             shipment_id = str(shipping)
 
         has_shipping = bool(shipment_id)
 
+        ML_ORDER_STATUS_LABELS = {
+            'paid': 'Pagado',
+            'confirmed': 'Confirmado',
+            'payment_required': 'Pago pendiente',
+            'payment_in_process': 'Pago en proceso',
+            'partially_paid': 'Pago parcial',
+            'shipped': 'En camino',
+            'delivered': 'Entregado',
+            'cancelled': 'Cancelado',
+            'invalid': 'Inválido',
+        }
+        ML_SHIP_STATUS_LABELS = {
+            'pending': 'Pendiente',
+            'handling': 'En preparación',
+            'ready_to_ship': 'Listo para enviar',
+            'shipped': 'En camino',
+            'delivered': 'Entregado',
+            'not_delivered': 'No entregado',
+            'cancelled': 'Cancelado',
+            'to_be_agreed': 'A convenir',
+        }
+        status_label = ML_ORDER_STATUS_LABELS.get(status_ml, status_ml or '—')
+        shipping_status_label = ML_SHIP_STATUS_LABELS.get(shipping_status, shipping_status or '')
+
+        buyer_full_name = f"{buyer.get('first_name', '')} {buyer.get('last_name', '')}".strip()
+        buyer_display_name = buyer_full_name or receiver_name
+
         rows.append({
             'id': oid,
             'status': status_ml,
+            'status_label': status_label,
             'total': total_amount,
             'currency_id': r.get('currency_id', 'ARS'),
             'buyer_nickname': buyer.get('nickname', ''),
-            'buyer_name': f"{buyer.get('first_name', '')} {buyer.get('last_name', '')}".strip(),
+            'buyer_name': buyer_display_name,
+            'buyer_provincia': buyer_provincia,
+            'buyer_direccion': buyer_direccion,
             'date_created': date_created,
             'date_created_dt': date_created_dt,
-            'items_count': len(items),
+            'items_count': items_count,
+            'items_summary': items_summary,
             'already_imported': already,
             'pedido_id': vinculos.get(oid),
             'shipment_id': shipment_id,
             'shipping_status': shipping_status,
+            'shipping_status_label': shipping_status_label,
             'shipping_substatus': shipping_substatus,
             'has_shipping': has_shipping,
             'open_claims_count': len(open_claims),
@@ -499,7 +574,25 @@ def mercadolibre_orders_list(request):
         messages_list = messages_list.filter(is_unread=True)
 
     from .models import MLQuestion
-    questions_list = MLQuestion.objects.filter(status='unanswered').order_by(F('date_created').desc(nulls_last=True))
+    from django.core.cache import cache
+    from integrations.mercadolibre_pull import get_item_detail
+    questions_list = list(MLQuestion.objects.filter(status='unanswered').order_by(F('date_created').desc(nulls_last=True)))
+    if questions_list:
+        cfg_q = MLPullConfig.from_db()
+        for q in questions_list:
+            q_meta = cache.get(f"ml_item_meta:{q.ml_item_id}")
+            if q_meta is None:
+                try:
+                    detail = get_item_detail(cfg_q, q.ml_item_id)
+                    q_meta = {
+                        'title': detail.get('title') or q.ml_item_title or q.ml_item_id,
+                        'thumbnail': detail.get('thumbnail') or detail.get('secure_thumbnail') or '',
+                    }
+                    cache.set(f"ml_item_meta:{q.ml_item_id}", q_meta, 86400)
+                except Exception:
+                    q_meta = {'title': q.ml_item_title or q.ml_item_id, 'thumbnail': ''}
+            q.item_title_display = q_meta.get('title') or q.ml_item_title or q.ml_item_id
+            q.item_thumbnail = q_meta.get('thumbnail') or ''
 
     return render(request, 'ventas/importaciones_mercadolibre.html', {
         'orders': rows,
@@ -781,20 +874,21 @@ def mercadolibre_retry_import(request):
 def woo_pending_count_api(request):
     """
     API lightweight (GET). Retorna JSON con la cantidad de pedidos
-    pendientes reales en WooCommerce (excluyendo ya importados/archivados).
+    pendientes reales y por enviar en WooCommerce.
     """
     cached = cache.get('woo_pending_count')
-    if cached is not None:
+    if cached is not None and 'to_ship_orders_count' in cached:
         return JsonResponse(cached)
 
     try:
         cfg = WooConfig.from_db()
     except WooError:
-        result = {'count': 0, 'has_unprocessed': False, 'error': 'not_configured'}
+        result = {'count': 0, 'to_ship_orders_count': 0, 'has_unprocessed': False, 'error': 'not_configured'}
         cache.set('woo_pending_count', result, 300)
         return JsonResponse(result)
 
     total = 0
+    to_ship_count = 0
     try:
         # Obtener los 50 pedidos más recientes
         orders, hdr = list_orders(cfg, page=1, per_page=50, order='desc', orderby='date')
@@ -810,17 +904,23 @@ def woo_pending_count_api(request):
             external_id__in=woo_order_ids
         ).values_list('external_id', flat=True))
 
-        total = sum(
-            1 for o in orders
-            if str(o.get('id', ''))
-            and str(o.get('id', '')) not in imported_ids
-            and str(o.get('id', '')) not in ignored_ids
-            and (o.get('status') or '').strip().lower() not in ('cancelled', 'completed', 'refunded', 'failed', 'trash')
-        )
+        for o in orders:
+            oid = str(o.get('id', ''))
+            if not oid:
+                continue
+            status_w = (o.get('status') or '').strip().lower()
+            if oid not in imported_ids and oid not in ignored_ids and status_w not in ('cancelled', 'completed', 'refunded', 'failed', 'trash'):
+                total += 1
+            if status_w == 'processing':
+                to_ship_count += 1
     except Exception:
         pass
 
-    result = {'count': total, 'has_unprocessed': total > 0}
+    result = {
+        'count': total,
+        'to_ship_orders_count': to_ship_count,
+        'has_unprocessed': (total + to_ship_count) > 0,
+    }
     cache.set('woo_pending_count', result, 300)  # 5 min TTL
     return JsonResponse(result)
 
@@ -829,23 +929,39 @@ def woo_pending_count_api(request):
 @login_required
 def ml_pending_count_api(request):
     """
-    API lightweight (GET). Retorna JSON con la cantidad de items
-    pendientes de vínculo + reclamos abiertos + órdenes de Mercado Libre sin importar.
+    API lightweight (GET). Retorna JSON con la cantidad de órdenes por importar,
+    órdenes por enviar, reclamos abiertos, mensajes sin leer y preguntas sin responder.
     """
     cached = cache.get('ml_pending_count')
-    if cached is not None:
+    if cached is not None and 'to_ship_orders_count' in cached:
         return JsonResponse(cached)
 
     try:
         cfg = MLPullConfig.from_db()
     except MLPullError:
-        result = {'count': 0, 'has_pending': False, 'error': 'not_configured'}
+        result = {
+            'count': 0,
+            'has_pending': False,
+            'pending_items_count': 0,
+            'open_claims_count': 0,
+            'pending_orders_count': 0,
+            'to_ship_orders_count': 0,
+            'unread_messages_count': 0,
+            'unanswered_questions_count': 0,
+            'error': 'not_configured',
+        }
         cache.set('ml_pending_count', result, 300)
         return JsonResponse(result)
+
+    try:
+        sync_mercadolibre_data_local(cfg)
+    except Exception:
+        pass
 
     pending_items_count = 0
     open_claims_count = 0
     pending_orders_count = 0
+    to_ship_orders_count = 0
     unread_messages_count = 0
 
     try:
@@ -854,9 +970,20 @@ def ml_pending_count_api(request):
         pass
 
     try:
-        open_claims_count = MLOrderClaim.objects.filter(
-            status__in=['open', 'under_review']
-        ).count()
+        open_claim_ids = set(
+            MLOrderClaim.objects.filter(
+                status__in=['open', 'under_review']
+            ).values_list('ml_claim_id', flat=True)
+        )
+        try:
+            claims_data = pull_claims(cfg, limit=50)
+            for cl in (claims_data.get('claims') or []):
+                cid = str(cl.get('ml_claim_id') or '')
+                if cid and (cl.get('status') or '').strip().lower() in ('open', 'under_review'):
+                    open_claim_ids.add(cid)
+        except Exception:
+            pass
+        open_claims_count = len(open_claim_ids)
     except Exception:
         pass
 
@@ -885,6 +1012,19 @@ def ml_pending_count_api(request):
             1 for oid in ml_order_ids
             if oid not in imported_ids and oid not in ignored_ids
         )
+
+        for r in orders:
+            status_ml = (r.get('status') or '').strip().lower()
+            if status_ml in ('cancelled', 'invalid'):
+                continue
+            raw_json = r.get('raw_json') or {}
+            shipping = r.get('shipping') or (raw_json.get('shipping') if isinstance(raw_json, dict) else {}) or {}
+            if not isinstance(shipping, dict):
+                continue
+            ship_status = (shipping.get('status') or '').strip().lower()
+            ship_sub = (shipping.get('substatus') or '').strip().lower()
+            if ship_status in ('pending', 'handling', 'ready_to_ship') and ship_sub not in ('dropped_off', 'shipped', 'delivered', 'cancelled'):
+                to_ship_orders_count += 1
     except Exception:
         pass
 
@@ -895,7 +1035,7 @@ def ml_pending_count_api(request):
     except Exception:
         pass
 
-    total = pending_orders_count + open_claims_count + unread_messages_count + unanswered_questions_count
+    total = pending_orders_count + to_ship_orders_count + open_claims_count + unread_messages_count + unanswered_questions_count
 
     result = {
         'count': total,
@@ -903,6 +1043,7 @@ def ml_pending_count_api(request):
         'pending_items_count': pending_items_count,
         'open_claims_count': open_claims_count,
         'pending_orders_count': pending_orders_count,
+        'to_ship_orders_count': to_ship_orders_count,
         'unread_messages_count': unread_messages_count,
         'unanswered_questions_count': unanswered_questions_count,
     }
@@ -1068,31 +1209,44 @@ def woocommerce_pending_items(request):
 
 def sync_mercadolibre_data_local(cfg: MLPullConfig):
     """Sincroniza reclamos, mensajes y preguntas locales desde el plugin de WordPress."""
+    from notificaciones.models import Notificacion
+
     # 1. Sync claims
     try:
         claims_data = pull_claims(cfg, limit=50)
         for claim in claims_data.get("claims") or []:
-            ml_claim_id = claim.get("ml_claim_id", "")
-            ml_order_id = claim.get("ml_order_id", "")
+            ml_claim_id = str(claim.get("ml_claim_id") or "")
+            ml_order_id = str(claim.get("ml_order_id") or "")
             if ml_claim_id and ml_order_id:
                 vinculo = PedidoExternoVinculo.objects.filter(
                     source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
                     external_id=ml_order_id,
                 ).select_related('pedido').first()
-                if vinculo:
-                    date_created = _parse_ml_date(claim.get('date_created')) or timezone.now()
-                    MLOrderClaim.objects.update_or_create(
-                        ml_claim_id=ml_claim_id,
-                        ml_order_id=ml_order_id,
-                        defaults={
-                            'pedido': vinculo.pedido,
-                            'claim_type': claim.get("type", ""),
-                            'status': claim.get("status", ""),
-                            'date_created': date_created,
-                            'raw_json': claim,
-                        },
-                    )
-                    mark_claim_processed(cfg, ml_claim_id)
+                pedido_obj = vinculo.pedido if vinculo else None
+                date_created = _parse_ml_date(claim.get('date_created')) or timezone.now()
+                _, created = MLOrderClaim.objects.update_or_create(
+                    ml_claim_id=ml_claim_id,
+                    ml_order_id=ml_order_id,
+                    defaults={
+                        'pedido': pedido_obj,
+                        'claim_type': claim.get("type", ""),
+                        'status': claim.get("status", ""),
+                        'date_created': date_created,
+                        'raw_json': claim,
+                    },
+                )
+                if created:
+                    try:
+                        ref_txt = f'Pedido #{pedido_obj.id}' if pedido_obj else f'ML #{ml_order_id}'
+                        Notificacion.objects.create(
+                            tipo='NUEVO_RECLAMO_ML',
+                            titulo=f'Nuevo reclamo ML — {ref_txt}',
+                            mensaje=f'Claim #{ml_claim_id} ({claim.get("type", "") or "reclamo"}) en {ref_txt}.',
+                            enlace='/ventas/importaciones/mercadolibre/?vista=reclamos',
+                        )
+                    except Exception:
+                        pass
+                mark_claim_processed(cfg, ml_claim_id)
     except Exception as e:
         logger.warning(f"Error syncing claims: {e}")
 
@@ -1100,28 +1254,39 @@ def sync_mercadolibre_data_local(cfg: MLPullConfig):
     try:
         messages_data = pull_messages(cfg, limit=50)
         for msg in messages_data.get("messages") or []:
-            ml_message_id = msg.get("ml_message_id", "")
-            ml_order_id = msg.get("ml_order_id", "")
+            ml_message_id = str(msg.get("ml_message_id") or "")
+            ml_order_id = str(msg.get("ml_order_id") or "")
             if ml_message_id and ml_order_id:
                 vinculo = PedidoExternoVinculo.objects.filter(
                     source=PedidoExternoVinculo.SOURCE_MERCADOLIBRE,
                     external_id=ml_order_id,
                 ).select_related('pedido').first()
-                if vinculo:
-                    date_created = _parse_ml_date(msg.get('date_created')) or timezone.now()
-                    MLOrderMessage.objects.update_or_create(
-                        ml_message_id=ml_message_id,
-                        ml_order_id=ml_order_id,
-                        defaults={
-                            'pedido': vinculo.pedido,
-                            'sender_role': msg.get("sender_role", "buyer"),
-                            'sender_name': msg.get("sender_name", ""),
-                            'message_text': msg.get("message_text", ""),
-                            'is_unread': msg.get("is_unread", True),
-                            'date_created': date_created,
-                        },
-                    )
-                    mark_message_processed(cfg, ml_message_id)
+                pedido_obj = vinculo.pedido if vinculo else None
+                date_created = _parse_ml_date(msg.get('date_created')) or timezone.now()
+                is_unread = bool(msg.get("is_unread", True))
+                _, created = MLOrderMessage.objects.update_or_create(
+                    ml_message_id=ml_message_id,
+                    ml_order_id=ml_order_id,
+                    defaults={
+                        'pedido': pedido_obj,
+                        'sender_role': msg.get("sender_role", "buyer"),
+                        'sender_name': msg.get("sender_name", ""),
+                        'message_text': msg.get("message_text", ""),
+                        'is_unread': is_unread,
+                        'date_created': date_created,
+                    },
+                )
+                if created and is_unread and msg.get("sender_role", "buyer") != "seller":
+                    try:
+                        Notificacion.objects.create(
+                            tipo='NUEVO_MENSAJE_ML',
+                            titulo=f'Nuevo mensaje ML — Orden #{ml_order_id}',
+                            mensaje=(msg.get("message_text", "") or "")[:180],
+                            enlace='/ventas/importaciones/mercadolibre/?vista=mensajes',
+                        )
+                    except Exception:
+                        pass
+                mark_message_processed(cfg, ml_message_id)
     except Exception as e:
         logger.warning(f"Error syncing messages: {e}")
 
