@@ -4129,7 +4129,7 @@ html.dark .vr-add-btn-arreglo:active {
 
   // ── AUTO-ADD PREFILL ITEMS (uses new cascading card structure with chips shown) ──
   function autoAddPrefillItems() {
-    if ('{{ prefill_source|default:"" }}' === 'mercadolibre') return;
+    if ('{{ prefill_source|default:"" }}' === 'mercadolibre' || '{{ prefill_source|default:"" }}' === 'woocommerce') return;
     if (!prefillReferenceItems || !prefillReferenceItems.length) return;
     const existingRows = document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)');
     if (existingRows.length > 1) return;
