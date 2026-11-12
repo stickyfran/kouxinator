@@ -856,6 +856,7 @@ window.triggerMLPushAll = function() {
 
     window.submitAnswer = function(questionId) {
         const input = document.getElementById('answer-input-' + questionId);
+        const btn = document.querySelector('#answer-form-' + questionId + ' button');
         if (!input || !input.value.trim()) return;
         const answer = input.value.trim();
         const csrfToken = document.querySelector('#bulkForm input[name=csrfmiddlewaretoken]')?.value || '';
@@ -864,6 +865,12 @@ window.triggerMLPushAll = function() {
         formData.append('answer_text', answer);
         formData.append('csrfmiddlewaretoken', csrfToken);
         input.disabled = true;
+        const origBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin text-[10px]"></i> Enviando...';
+        }
 
         fetch('/ventas/importaciones/mercadolibre/questions/reply/', {
             method: 'POST',
@@ -871,7 +878,10 @@ window.triggerMLPushAll = function() {
         })
         .then(res => res.json())
         .then(data => {
-            if (data.ok) {
+            if (data.ok || data.archived) {
+                if (data.archived && data.error) {
+                    alert(data.error);
+                }
                 const card = document.getElementById('question-card-' + questionId);
                 if (card) {
                     card.remove();
@@ -881,11 +891,21 @@ window.triggerMLPushAll = function() {
                 }
             } else {
                 input.disabled = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                    btn.innerHTML = origBtnHtml;
+                }
                 alert('Error al enviar la respuesta: ' + (data.error || 'desconocido'));
             }
         })
         .catch(() => {
             input.disabled = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                btn.innerHTML = origBtnHtml;
+            }
             alert('Error de red al enviar la respuesta.');
         });
     };
