@@ -2,7 +2,7 @@
 {% load l10n %}
 
 {% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% elif has_venta_prefill %} — Importación{% endif %} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-bolt mr-2"></i> <a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700">Ventas</a> / Venta Rápida{% endblock %}
+{% block breadcrumb %}<a href="{% url 'ventas:dashboard' %}" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> / Venta Rápida{% endblock %}
 
 {% block content %}
 <style>
@@ -99,9 +99,11 @@ body #app-main > section {
 
 /* ── Main wrapper ── */
 .vr-page {
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding-bottom: 6rem;
+  padding-bottom: 7rem;
+  box-sizing: border-box;
 }
 
 /* ── 2-column grid (desktop) ── */
@@ -110,6 +112,7 @@ body #app-main > section {
   grid-template-columns: 1fr;
   gap: 1rem;
   align-items: start;
+  width: 100%;
 }
 
 @media (min-width: 1024px) {
@@ -123,18 +126,20 @@ body #app-main > section {
   .vr-grid {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 0.75rem;
+    width: 100%;
   }
   .vr-left-col,
   .vr-right-col {
     display: contents;
   }
-  .vr-canal-wrapper-card { order: 1; }
-  .vr-add-row { order: 2; }
-  #itemsContainer { order: 3; }
-  #vrEmptyState { order: 4; }
-  #vrPanelCliente { order: 5; }
-  .vr-aux-panel { order: 6; }
+  .vr-canal-wrapper-card { order: 1; width: 100%; }
+  .vr-add-row { order: 2; width: 100%; }
+  #itemsContainer { order: 3; width: 100%; }
+  #vrEmptyState { order: 4; width: 100%; }
+  #vrPanelCliente { order: 5; width: 100%; }
+  .vr-aux-panel { order: 6; margin-top: 0 !important; width: 100%; }
 }
 
 /* ── Safe area helpers ── */
@@ -222,27 +227,17 @@ body #app-main > section {
 
 .vr-canal-scroll {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.vr-canal-scroll::-webkit-scrollbar {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .vr-canal-scroll {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  width: 100%;
 }
 
 .canal-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: 9999px;
   border: 2px solid transparent;
   font-size: 0.8125rem;
@@ -251,8 +246,7 @@ body #app-main > section {
   transition: all var(--t-fast);
   user-select: none;
   white-space: nowrap;
-  flex-shrink: 0;
-  scroll-snap-align: start;
+  flex: 1 1 auto;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -262,10 +256,21 @@ body #app-main > section {
 .canal-pill.active {
   border-color: currentColor;
   box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
-  transform: scale(1.04);
+  transform: scale(1.02);
 }
-.canal-pill .pill-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.canal-pill .pill-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .canal-pill .pill-pct { font-size: 0.6875rem; opacity: 0.75; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .canal-pill {
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+    min-width: fit-content;
+  }
+  .canal-pill .pill-dot { width: 7px; height: 7px; }
+  .canal-pill .pill-pct { font-size: 0.625rem; }
+}
 
 /* ═══════════════════════════════════════════════════════════════════
    ADD BUTTONS ROW — large touch targets
@@ -273,25 +278,27 @@ body #app-main > section {
 
 .vr-add-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  width: 100%;
 }
-@media (min-width: 480px) {
+@media (min-width: 640px) {
   .vr-add-row {
-    gap: 0.5rem;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.625rem;
   }
 }
 
 .vr-add-btn {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  min-height: var(--touch-lg);
-  padding: 0.375rem 0.125rem;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.625rem 0.75rem;
   border-radius: var(--r-card);
-  font-size: 0.65rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   border: 1.5px solid transparent;
   cursor: pointer;
@@ -301,12 +308,8 @@ body #app-main > section {
   touch-action: manipulation;
   user-select: none;
 }
-@media (min-width: 480px) {
-  .vr-add-btn {
-    flex-direction: row;
-    font-size: 0.8125rem;
-    padding: 0.625rem 0.75rem;
-  }
+.vr-add-btn i {
+  font-size: 0.9375rem;
 }
 .vr-add-btn:active {
   transform: scale(0.96);
@@ -321,6 +324,8 @@ body #app-main > section {
    ═══════════════════════════════════════════════════════════════════ */
 
 .item-row {
+  width: 100%;
+  box-sizing: border-box;
   border-radius: var(--r-card);
   overflow: hidden;
   transition: box-shadow var(--t-fast), border-color var(--t-fast), opacity var(--t-normal), transform var(--t-normal);
@@ -423,19 +428,68 @@ body #app-main > section {
   min-height: 28px;
 }
 
-/* Card footer — mobile: vertical, desktop: horizontal */
+/* Card footer — mobile: grid layout, desktop: inline row */
 .item-row .card-footer {
-  padding: 0.5rem 0.875rem 0.75rem;
-  display: flex;
-  flex-direction: column;
+  padding: 0.625rem 0.875rem 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
   gap: 0.5rem;
 }
 @media (min-width: 640px) {
   .item-row .card-footer {
+    display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .vr-qty-row {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .vr-stepper {
+    height: 42px;
+  }
+  .vr-stepper button {
+    width: 38px !important;
+    height: 40px !important;
+  }
+  .vr-stepper .stepper-value {
+    height: 40px !important;
+    min-width: 2rem !important;
+    font-size: 0.875rem !important;
+  }
+  .vr-price-row {
+    display: contents !important;
+  }
+  .vr-price-input-wrap {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .vr-price-input-wrap .item-precio {
+    width: 100% !important;
+    max-width: 140px;
+    min-height: 42px !important;
+    height: 42px !important;
+    font-size: 0.9375rem !important;
+  }
+  .vr-price-row .item-metodo {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100% !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    font-size: 0.8125rem !important;
   }
 }
 
@@ -633,6 +687,17 @@ body #app-main > section {
   border-color: #6366f1;
   box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
 }
+@media (max-width: 767px) {
+  .vr-autocomplete-wrapper .vr-ac-input {
+    cursor: pointer;
+    background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.75rem center/12px;
+    padding-right: 2rem;
+    font-weight: 600;
+    caret-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
 
 /* Desktop dropdown */
 .vr-autocomplete-dropdown {
@@ -702,16 +767,20 @@ body #app-main > section {
   position: fixed;
   left: 0;
   right: 0;
+  top: 0;
   bottom: 0;
   z-index: 10000;
   background: #fff;
-  border-radius: 1.25rem 1.25rem 0 0;
-  max-height: 85vh;
-  max-height: 85dvh;
+  border-radius: 0;
+  height: 100%;
+  height: 100dvh;
+  max-height: 100%;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   transform: translateY(100%);
   transition: transform var(--t-slow);
+  padding-top: max(0.25rem, env(safe-area-inset-top, 0.25rem));
   padding-bottom: env(safe-area-inset-bottom, 0);
   overscroll-behavior: contain;
 }
@@ -721,9 +790,10 @@ body #app-main > section {
 .vr-bottom-sheet-handle {
   display: flex;
   justify-content: center;
-  padding: 0.75rem 1rem 0.5rem;
+  padding: 0.375rem 1rem 0.25rem;
   touch-action: none;
   cursor: grab;
+  flex-shrink: 0;
 }
 .vr-bottom-sheet-handle::after {
   content: '';
@@ -733,17 +803,20 @@ body #app-main > section {
   background: #cbd5e1;
 }
 .vr-bottom-sheet-header {
-  padding: 0 1rem 0.75rem;
+  padding: 0.25rem 1rem 0.5rem;
   font-size: 1rem;
   font-weight: 700;
   color: #1e293b;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
   touch-action: none;
+  flex-shrink: 0;
 }
 .vr-bottom-sheet-search {
-  padding: 0 1rem 0.75rem;
+  padding: 0 1rem 0.5rem;
+  flex-shrink: 0;
 }
 .vr-bottom-sheet-search input {
   width: 100%;
@@ -761,7 +834,8 @@ body #app-main > section {
   box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
 }
 .vr-bottom-sheet-body {
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 0 1rem 1rem;
@@ -912,19 +986,21 @@ body #app-main > section {
    ═══════════════════════════════════════════════════════════════════ */
 
 .vr-img-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
 }
 .vr-img-btn {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
-  min-height: 5rem;
-  border: 2px dashed #cbd5e1;
-  border-radius: var(--r-card);
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: var(--r-btn);
   background: #f8fafc;
   cursor: pointer;
   transition: all var(--t-fast);
@@ -934,7 +1010,7 @@ body #app-main > section {
   color: #64748b;
   font-weight: 600;
 }
-.vr-img-btn i { font-size: 1.25rem; }
+.vr-img-btn i { font-size: 0.875rem; }
 .vr-img-btn:active { background: #f1f5f9; border-color: #14b8a6; }
 
 /* Desktop dropzone */
@@ -955,7 +1031,7 @@ body #app-main > section {
 
 @media (max-width: 767px) {
   .vr-dropzone { display: none; }
-  .vr-img-actions { display: grid; }
+  .vr-img-actions { display: flex; }
 }
 @media (min-width: 768px) {
   .vr-img-actions { display: none; }
@@ -1113,6 +1189,15 @@ body #app-main > section {
   box-shadow: 0 -4px 20px rgba(0,0,0,0.18);
   border-radius: 1.25rem;
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+body.vr-sheet-open .vr-bottom-bar,
+body.vr-sheet-open #vrBottomBar,
+body.vr-sheet-open #bottom-nav {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(200%) !important;
 }
 .vr-bottom-bar .vr-total-label {
   color: rgba(255,255,255,0.75);
@@ -1131,8 +1216,9 @@ body #app-main > section {
   transform: scale(1.08);
 }
 .vr-bottom-bar .vr-item-count {
-  color: rgba(255,255,255,0.7);
-  font-size: 0.75rem;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
 }
 
 /* ── Seña / Restante section inside bottom bar ── */
@@ -1188,49 +1274,65 @@ body #app-main > section {
 .vr-bottom-bar .vr-confirm-btn:active { transform: scale(0.97); background: rgba(255,255,255,0.35); }
 .vr-bottom-bar .vr-confirm-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
 
-/* Mobile: hide bottom nav when venta rápida is active */
-body.vr-active #bottom-nav { display: none !important; }
-
 @media (max-width: 640px) {
   .vr-bottom-bar {
     flex-direction: column;
     align-items: stretch;
-    padding: 0.75rem;
+    padding: 0.75rem 1rem;
     gap: 0.5rem;
     border-radius: 1.25rem;
     left: 0.75rem;
     right: 0.75rem;
-    bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+    margin: 0 auto;
+    max-width: 500px;
+    bottom: calc(58px + max(0.5rem, env(safe-area-inset-bottom, 0.5rem)));
+    padding-bottom: 0.75rem;
+    box-sizing: border-box;
   }
   .vr-bottom-bar .vr-total-section {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 0.375rem;
+  }
+  .vr-bottom-bar .vr-total-main {
+    display: flex;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
   }
-  .vr-bottom-bar .vr-total-amount { font-size: 1.125rem; }
+  .vr-bottom-bar .vr-total-amount {
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
   .vr-bottom-bar .vr-sena-section {
-    border-left: none;
-    border-right: none;
-    border-top: 1px solid rgba(255,255,255,0.15);
-    border-bottom: 1px solid rgba(255,255,255,0.15);
-    padding: 0.5rem 0;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    border-top: 1px solid rgba(255,255,255,0.2) !important;
+    padding: 0.375rem 0 0 0 !important;
+    margin: 0 !important;
     display: none;
     flex-direction: row;
-    justify-content: space-around;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
   }
   .vr-bottom-bar .vr-sena-section.visible {
-    display: flex;
+    display: flex !important;
   }
   .vr-bottom-bar .vr-confirm-btn {
     width: 100%;
     justify-content: center;
-    padding: 0.75rem 1rem;
-    font-size: 1rem;
-    min-height: var(--touch-lg);
+    padding: 0.625rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    min-height: 44px;
+    border-radius: 0.75rem;
   }
   .vr-page {
-    padding-bottom: 9rem;
+    padding-bottom: calc(58px + 12rem);
   }
 }
 
@@ -1342,8 +1444,8 @@ body.vr-active #bottom-nav { display: none !important; }
    RESPONSIVE TWEAKS
    ═══════════════════════════════════════════════════════════════════ */
 @media (max-width: 767px) {
-  .vr-panel-header { min-height: var(--touch-lg); }
-  .btn-remove-item { width: var(--touch-lg); height: var(--touch-lg); }
+  .vr-panel-header { min-height: var(--touch-md); }
+  .btn-remove-item { width: 36px !important; height: 36px !important; font-size: 0.875rem !important; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1702,9 +1804,14 @@ html.dark .vr-stepper button:active { background: #334155; }
 
 /* Autocomplete */
 html.dark .vr-autocomplete-wrapper .vr-ac-input {
-  background: var(--vr-input-bg);
+  background-color: var(--vr-input-bg);
   border-color: var(--vr-input-border);
   color: var(--vr-input-text);
+}
+@media (max-width: 767px) {
+  html.dark .vr-autocomplete-wrapper .vr-ac-input {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+  }
 }
 html.dark .vr-autocomplete-dropdown {
   background: var(--vr-panel-bg);
@@ -1746,13 +1853,7 @@ html.dark .vr-bottom-sheet-option .bs-stock {
   color: #94a3b8;
 }
 
-/* Canal pills wrapper */
-html.dark .vr-canal-wrapper::before {
-  background: linear-gradient(to right, #0f172a, transparent);
-}
-html.dark .vr-canal-wrapper::after {
-  background: linear-gradient(to left, #0f172a, transparent);
-}
+/* Canal pills */
 html.dark .canal-pill {
   /* Keep canal-specific inline colors from JS; add subtle edge separation */
   border: 1px solid rgba(255,255,255,0.06);
@@ -1804,8 +1905,8 @@ html.dark .vr-bottom-bar .vr-restante-amount {
 
 @media (max-width: 640px) {
   html.dark .vr-bottom-bar .vr-sena-section {
-    border-top-color: rgba(255,255,255,0.1);
-    border-bottom-color: rgba(255,255,255,0.1);
+    border-top-color: rgba(255,255,255,0.15) !important;
+    border-bottom: none !important;
   }
 }
 
@@ -2081,17 +2182,21 @@ html.dark .vr-add-btn-arreglo:active {
 
 </style>
 
-<form method="post" id="ventaRapidaForm" class="space-y-4 vr-page" enctype="multipart/form-data">
+<form method="post" id="ventaRapidaForm" class="space-y-4 vr-page w-full" enctype="multipart/form-data">
   {% csrf_token %}
+  {% if has_venta_prefill %}
+  <input type="hidden" name="prefill_source" value="{{ prefill_source }}">
+  <input type="hidden" name="prefill_external_id" value="{{ prefill_external_id }}">
+  {% endif %}
 
   <!-- ═══════ ERROR BANNER ═══════ -->
   <div id="ventaRapidaBanner" class="hidden" role="alert">
-    <div class="font-bold flex items-center gap-2 text-red-800">
+    <div class="font-bold flex items-center gap-2 text-red-800 dark:text-red-300">
       <i class="fas fa-exclamation-triangle text-red-600"></i>
       Revisá la venta antes de confirmar
     </div>
     <ul id="ventaRapidaBannerList"></ul>
-    <p class="mt-2 text-xs text-red-700/80">Las filas <strong>resaltadas en rojo</strong> son las que hay que corregir.</p>
+    <p class="mt-2 text-xs text-red-700 dark:text-red-300/80">Las filas <strong>resaltadas en rojo</strong> son las que hay que corregir.</p>
   </div>
 
   <!-- ═══════ TOAST ERROR (mobile) ═══════ -->
@@ -2105,17 +2210,26 @@ html.dark .vr-add-btn-arreglo:active {
   <div class="vr-prefill-banner">
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
-        <p class="text-xs font-bold uppercase text-indigo-700 tracking-wide">
+        <p class="text-xs font-bold uppercase text-indigo-700 dark:text-indigo-300 tracking-wide">
           <i class="fas fa-cloud-download-alt mr-1"></i>
           Importado desde {{ prefill_source_label }}{% if prefill_external_id %} · #{{ prefill_external_id }}{% endif %}
         </p>
-        <p class="text-xs text-indigo-900/70 mt-0.5">Datos del cliente y notas precargados. Agregá los items manualmente.</p>
+        <p class="text-xs text-indigo-900/70 dark:text-indigo-300/70 mt-0.5">Datos del cliente y notas precargados. Agregá los items manualmente.</p>
+      </div>
+      <div>
+        <a href="{% url 'ventas:venta_rapida' %}?limpiar_prefill=1"
+           onclick="return confirm('¿Descartar los datos importados de {{ prefill_source_label }} y empezar una venta limpia?');"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/60 hover:bg-rose-50 dark:hover:bg-rose-900/40 border border-rose-300 dark:border-rose-800 rounded-lg shadow-sm transition">
+          <i class="fas fa-times"></i>
+          <span>Descartar importación y limpiar formulario</span>
+        </a>
       </div>
     </div>
+
     {% if prefill_reference_items %}
-    <div class="mt-3 bg-white rounded-lg border border-indigo-100 overflow-hidden">
+    <div class="mt-3 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 overflow-hidden">
       <table class="w-full text-xs">
-        <thead class="bg-indigo-50/60 text-[10px] uppercase text-indigo-700">
+        <thead class="bg-indigo-50/60 text-[10px] uppercase text-indigo-700 dark:text-indigo-300">
           <tr>
             <th class="px-3 py-2 text-left">Producto en el pedido</th>
             <th class="px-3 py-2 text-center w-16">Cant.</th>
@@ -2126,14 +2240,14 @@ html.dark .vr-add-btn-arreglo:active {
         <tbody class="divide-y divide-indigo-50">
           {% for ref in prefill_reference_items %}
           <tr>
-            <td class="px-3 py-2 text-slate-700">{{ ref.label }}</td>
+            <td class="px-3 py-2 text-slate-700 dark:text-slate-200">{{ ref.label }}</td>
             <td class="px-3 py-2 text-center font-bold">{{ ref.cantidad }}</td>
             <td class="px-3 py-2 text-right font-semibold">${{ ref.precio }}</td>
             <td class="px-3 py-2 text-center">
               {% if ref.matched %}
-              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><i class="fas fa-check-circle"></i>Sí</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"><i class="fas fa-check-circle"></i>Sí</span>
               {% else %}
-              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700"><i class="fas fa-exclamation-triangle"></i>Manual</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><i class="fas fa-exclamation-triangle"></i>Manual</span>
               {% endif %}
             </td>
           </tr>
@@ -2145,32 +2259,17 @@ html.dark .vr-add-btn-arreglo:active {
   </div>
   {% endif %}
 
-  <!-- Mobile Navigation Bar: Volver a Ventas -->
-  <div class="flex items-center justify-between gap-2 mb-3 sm:hidden px-1">
-    <a href="{% url 'ventas:dashboard' %}" class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-2 rounded-xl shadow-2xs active:scale-95 transition-all">
-      <i class="fas fa-arrow-left text-xs text-indigo-500"></i>
-      <span>Volver a Ventas</span>
-    </a>
-    <div class="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 px-3 py-1.5 rounded-xl">
-      <i class="fas fa-bolt text-amber-500 text-xs"></i>
-      <span class="text-xs font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider">Venta Rápida</span>
-    </div>
-  </div>
 
   <!-- ═══════ GRID ═══════ -->
   <div class="vr-grid">
 
     <!-- ── LEFT COLUMN: ITEMS ── -->
-    <div class="vr-left-col space-y-3">
+    <div class="vr-left-col space-y-3 w-full">
 
       <!-- Canal Pills -->
-      <div class="vr-canal-wrapper-card bg-white rounded-2xl shadow-sm border border-slate-200 px-4 py-3 dark:bg-slate-800 dark:border-slate-700">
+      <div class="vr-canal-wrapper-card bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5 sm:px-4 sm:py-3 dark:bg-slate-800 dark:border-slate-700">
         <div class="vr-canal-wrapper">
-          <div id="canalPillsContainer" class="vr-canal-scroll flex items-center gap-1.5 py-0.5">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <i class="fas fa-bolt text-amber-500 text-lg flex-shrink-0"></i>
-            </div>
-          </div>
+          <div id="canalPillsContainer" class="vr-canal-scroll flex flex-wrap items-center gap-1.5 py-0.5"></div>
         </div>
       </div>
 
@@ -2191,7 +2290,7 @@ html.dark .vr-add-btn-arreglo:active {
       </div>
 
       <!-- Items Container -->
-      <div id="itemsContainer" class="space-y-3">
+      <div id="itemsContainer" class="space-y-3 w-full">
         {% if modelo %}
         <!-- Item principal (pre-cargado) -->
         <div class="item-row type-stock" data-index="0" data-item-label="{{ modelo.nombre }} · {{ modelo.color }} · {% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}">
@@ -2202,7 +2301,7 @@ html.dark .vr-add-btn-arreglo:active {
           <div class="card-body">
             <input type="hidden" name="items[0][modelo_pk]" class="item-modelo-pk-input" value="{{ modelo.pk }}">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-bold text-sm text-slate-800">{{ modelo.nombre }}</span>
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">{{ modelo.nombre }}</span>
               <span class="vr-chip">{{ modelo.color }}</span>
               <span class="vr-chip">{% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}</span>
             </div>
@@ -2244,19 +2343,19 @@ html.dark .vr-add-btn-arreglo:active {
         <p class="vr-empty-sub">Buscá por nombre, color o talle</p>
       </div>
 
-      <!-- IMÁGENES Y NOTAS (responsivo: 1 col en mobile, 2 cols en desktop) -->
-      <div class="vr-aux-panel grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch mt-3">
+      <!-- IMÁGENES Y NOTAS (responsivo: 2 cols side-by-side en mobile y desktop) -->
+      <div class="vr-aux-panel grid grid-cols-2 gap-2 sm:gap-3 items-stretch mt-3">
         <!-- IMÁGENES -->
         <div class="vr-panel flex flex-col h-full" id="vrPanelImagenes">
-          <div class="vr-panel-header" data-panel-toggle="imagenes">
-            <i class="fas fa-images text-teal-500"></i>
-            Imágenes
+          <div class="vr-panel-header px-2.5 py-2 sm:px-4 sm:py-3 text-xs sm:text-sm flex items-center gap-1.5" data-panel-toggle="imagenes">
+            <i class="fas fa-images text-teal-500 text-xs sm:text-sm flex-shrink-0"></i>
+            <span class="truncate font-bold">Imágenes</span>
             <span class="panel-badge" id="vrImagenesCount">0</span>
-            <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="imagenes"></i>
+            <i class="fas fa-chevron-down panel-chevron open ml-auto" data-panel-chevron="imagenes"></i>
           </div>
           <div class="vr-panel-body flex-1" data-panel-body="imagenes">
-            <div class="vr-panel-body-inner space-y-3">
-              <div id="vrImagenesEmptyState" class="text-sm text-slate-400 text-center py-4">Sin imágenes aún</div>
+            <div class="vr-panel-body-inner space-y-2 p-2 sm:p-3">
+              <div id="vrImagenesEmptyState" class="text-xs text-slate-400 dark:text-slate-500 text-center py-1">Sin imágenes</div>
               <div id="imagenesPreview" class="hidden vr-img-grid"></div>
 
               <!-- Mobile: camera + gallery buttons -->
@@ -2281,13 +2380,14 @@ html.dark .vr-add-btn-arreglo:active {
 
         <!-- NOTAS -->
         <div class="vr-panel flex flex-col h-full" id="vrPanelNotas">
-          <div class="vr-panel-header" data-panel-toggle="notas">
-            <i class="fas fa-sticky-note text-amber-500"></i> Notas
-            <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="notas"></i>
+          <div class="vr-panel-header px-2.5 py-2 sm:px-4 sm:py-3 text-xs sm:text-sm flex items-center gap-1.5" data-panel-toggle="notas">
+            <i class="fas fa-sticky-note text-amber-500 text-xs sm:text-sm flex-shrink-0"></i>
+            <span class="truncate font-bold">Notas</span>
+            <i class="fas fa-chevron-down panel-chevron open ml-auto" data-panel-chevron="notas"></i>
           </div>
           <div class="vr-panel-body flex-1" data-panel-body="notas">
-            <div class="vr-panel-body-inner">
-              <textarea name="notas" rows="3" placeholder="Notas internas…" class="vr-input resize-y min-h-[5rem]">{{ prefill_fields.notas|default:'' }}</textarea>
+            <div class="vr-panel-body-inner p-2 sm:p-3 h-full">
+              <textarea name="notas" rows="3" placeholder="Notas internas…" class="vr-input resize-y min-h-[5rem] sm:min-h-[5.5rem] w-full text-xs sm:text-sm p-2">{{ prefill_fields.notas|default:'' }}</textarea>
             </div>
           </div>
         </div>
@@ -2311,7 +2411,7 @@ html.dark .vr-add-btn-arreglo:active {
 
             <!-- Uruguay badge -->
             <div id="bloque-uruguay-venta" class="{% if canal_modo_inicial != 'uruguay' %}hidden{% endif %}">
-              <span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-sm font-bold text-indigo-700">
+              <span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-sm font-bold text-indigo-700 dark:text-indigo-300">
                 <i class="fas fa-globe-americas"></i> Uruguay
               </span>
             </div>
@@ -2345,8 +2445,8 @@ html.dark .vr-add-btn-arreglo:active {
             <!-- Envío -->
             <div class="vr-envio-row">
               <label class="vr-envio-label">
-                <input type="checkbox" id="requiereEnvio" name="requiere_envio" class="h-4 w-4 rounded border-slate-300 text-indigo-600" {% if prefill_fields.requiere_envio %}checked{% endif %}>
-                <i class="fas fa-truck text-slate-500"></i> Requiere envío
+                <input type="checkbox" id="requiereEnvio" name="requiere_envio" class="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600" {% if prefill_fields.requiere_envio %}checked{% endif %}>
+                <i class="fas fa-truck text-slate-500 dark:text-slate-400"></i> Requiere envío
               </label>
               <input type="text" inputmode="decimal" id="costoEnvioInput" name="costo_envio" value="" data-pf placeholder="Costo $" class="vr-input flex-1 text-right">
             </div>
@@ -2361,10 +2461,10 @@ html.dark .vr-add-btn-arreglo:active {
   <!-- ═══════ BOTTOM BAR ═══════ -->
   <div class="vr-bottom-bar" id="vrBottomBar">
     <div class="vr-total-section flex flex-row items-center gap-6">
-      <div>
+      <div class="vr-total-main">
         <div class="vr-total-label flex flex-row items-center gap-1.5">
           Total estimado
-          <span class="vr-item-count bg-white/20 text-white px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider inline-flex items-center" id="vrItemCount" style="color: inherit;">0 items</span>
+          <span class="vr-item-count bg-black/25 text-white border border-white/20 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide inline-flex items-center" id="vrItemCount">0 items</span>
         </div>
         <div class="vr-total-amount" id="totalEstimado">{% if modelo %}AR$ {{ modelo.precio_lista|unlocalize }}{% else %}AR$ 0{% endif %}</div>
       </div>
@@ -2375,8 +2475,8 @@ html.dark .vr-add-btn-arreglo:active {
           <div class="vr-total-label text-left">Pagado</div>
           <div class="font-bold text-base flex flex-row items-center gap-1 text-emerald-200">
             <span id="senaCurrencySign" class="vr-sena-sign ars hover:bg-white/10 active:scale-95 rounded px-1 -ml-1 transition-all" style="font-size:inherit;">AR$</span>
-            <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0" class="bg-transparent border-none text-inherit font-inherit outline-none w-20 p-0 m-0 shadow-none focus:ring-0 text-left">
-            <select name="moneda_sena" id="monedaSena" class="hidden">
+            <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0" class="bg-transparent border-none text-inherit font-inherit outline-none w-20 p-0 m-0 shadow-none focus:ring-0 text-left" form="ventaRapidaForm">
+            <select name="moneda_sena" id="monedaSena" class="hidden" form="ventaRapidaForm">
               <option value="ARS" selected>ARS</option>
               <option value="USD">USD</option>
             </select>
@@ -2403,25 +2503,25 @@ html.dark .vr-add-btn-arreglo:active {
   <div class="vr-bottom-sheet-header flex items-center justify-between">
     <div class="flex items-center gap-2">
       <i class="fas fa-search text-indigo-500"></i>
-      <span class="font-bold text-slate-800 dark:text-slate-100 text-sm">Buscar modelo</span>
+      <span class="font-bold text-slate-800 dark:text-slate-100 text-sm">Buscar campera</span>
     </div>
-    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all touch-target-sm" onclick="closeBottomSheet()" aria-label="Cerrar">
+    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all touch-target-sm" onclick="closeBottomSheet()" aria-label="Cerrar">
       <i class="fas fa-times"></i>
     </button>
   </div>
   <div class="vr-bottom-sheet-search">
     <div class="relative flex items-center">
-      <input type="text" id="vrSheetSearchInput" placeholder="Nombre, color o talle…" autocomplete="off" class="w-full pr-8">
-      <button type="button" id="vrSheetSearchClear" class="absolute right-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hidden p-1 touch-target-sm" aria-label="Limpiar búsqueda">
+      <input type="text" id="vrSheetSearchInput" placeholder="Buscar campera por nombre, color o talle…" autocomplete="off" class="w-full pr-8">
+      <button type="button" id="vrSheetSearchClear" class="absolute right-2.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hidden p-1 touch-target-sm" aria-label="Limpiar búsqueda">
         <i class="fas fa-times-circle text-sm"></i>
       </button>
     </div>
   </div>
   <div class="vr-bottom-sheet-body" id="vrSheetBody">
     <div id="vrSheetList"></div>
-    <div class="text-sm text-slate-400 text-center py-8 hidden" id="vrSheetEmpty">
+    <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-8 hidden" id="vrSheetEmpty">
       <i class="fas fa-search text-slate-300 dark:text-slate-600 text-2xl mb-2 block"></i>
-      No se encontraron modelos disponibles
+      No se encontraron camperas disponibles
     </div>
   </div>
 </div>
@@ -2785,7 +2885,7 @@ html.dark .vr-add-btn-arreglo:active {
 
   // ── SEÑA TOGGLE ───────────────────────────────
   function toggleSenaVisibility() {
-    const tieneProduccion = document.querySelectorAll('.producir-row, .arreglo-row').length > 0;
+    const tieneProduccion = document.querySelectorAll('.producir-row, .arreglo-row, .custom-row').length > 0;
     const senaSection = document.getElementById('vrSenaSection');
     if (senaSection) {
       senaSection.classList.toggle('visible', tieneProduccion);
@@ -3127,6 +3227,7 @@ html.dark .vr-add-btn-arreglo:active {
   let _sheetOnSelect = null;
   let _sheetOptions = [];
   let _sheetCurrentResults = [];
+  let _sheetCurrentSelected = '';
 
   function normalizeSearchStr(str) {
     return (str || '')
@@ -3136,8 +3237,29 @@ html.dark .vr-add-btn-arreglo:active {
       .trim();
   }
 
+  function adjustSheetForVisualViewport() {
+    const sheet = document.getElementById('vrBottomSheet');
+    if (!sheet || !sheet.classList.contains('open')) return;
+    if (window.visualViewport) {
+      const vv = window.visualViewport;
+      sheet.style.top = Math.max(0, vv.offsetTop || 0) + 'px';
+      sheet.style.height = vv.height + 'px';
+    } else {
+      sheet.style.top = '0px';
+      sheet.style.height = '100dvh';
+    }
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', adjustSheetForVisualViewport);
+    window.visualViewport.addEventListener('scroll', adjustSheetForVisualViewport);
+  }
+  window.addEventListener('resize', adjustSheetForVisualViewport);
+  window.addEventListener('orientationchange', adjustSheetForVisualViewport);
+
   // Bottom sheet for modelo selection (mobile) — shows unique model names
-  function openBottomSheetModelos(dataArray, onSelect) {
+  function openBottomSheetModelos(dataArray, onSelect, currentNombre) {
+    _sheetCurrentSelected = currentNombre || '';
     _sheetOnSelect = function(m) { onSelect({ nombre: m.nombre, genero: m.genero }); };
     const unique = getUniqueModelos(dataArray);
     const committed = getCommittedQtyByModeloPk();
@@ -3174,14 +3296,27 @@ html.dark .vr-add-btn-arreglo:active {
     const clearBtn = document.getElementById('vrSheetSearchClear');
     if (!overlay || !sheet || !searchInput) return;
 
+    // Ocultar barra flotante verde del total mientras se busca modelo
+    document.body.classList.add('vr-sheet-open');
+    const bottomBar = document.getElementById('vrBottomBar');
+    if (bottomBar) bottomBar.style.display = 'none';
+
     searchInput.value = '';
     if (clearBtn) clearBtn.classList.add('hidden');
     renderSheetModelos(_sheetOptions);
     overlay.classList.add('open');
     sheet.classList.add('open');
     sheet.style.transform = '';
+    adjustSheetForVisualViewport();
     document.body.style.overflow = 'hidden';
-    setTimeout(function() { searchInput.focus(); }, 120);
+    setTimeout(function() {
+      try {
+        searchInput.focus({ preventScroll: true });
+      } catch (err) {
+        searchInput.focus();
+      }
+      adjustSheetForVisualViewport();
+    }, 120);
   }
 
   function closeBottomSheet() {
@@ -3193,8 +3328,15 @@ html.dark .vr-add-btn-arreglo:active {
     overlay.classList.remove('open');
     sheet.classList.remove('open');
     sheet.style.transform = '';
+    sheet.style.top = '';
+    sheet.style.height = '';
+    document.body.classList.remove('vr-sheet-open');
     document.body.style.overflow = '';
+    // Restaurar barra flotante verde del total
+    const bottomBar = document.getElementById('vrBottomBar');
+    if (bottomBar) bottomBar.style.display = '';
     _sheetOnSelect = null;
+    _sheetCurrentSelected = '';
   }
 
   function renderSheetModelos(results) {
@@ -3218,10 +3360,14 @@ html.dark .vr-add-btn-arreglo:active {
         ? '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
         : '<span class="bs-stock font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-300">A fabricar</span>';
 
-      return '<div class="vr-bottom-sheet-option" data-index="' + i + '">'
+      const isCurrent = _sheetCurrentSelected && (r.nombre || '').trim().toLowerCase() === _sheetCurrentSelected.trim().toLowerCase();
+      const currentIndicator = isCurrent ? '<i class="fas fa-check text-indigo-600 dark:text-indigo-400 text-xs ml-1.5"></i>' : '';
+      const currentStyle = isCurrent ? ' style="border-left: 3px solid #6366f1; background-color: rgba(99,102,241,0.06);"' : '';
+
+      return '<div class="vr-bottom-sheet-option" data-index="' + i + '"' + currentStyle + '>'
         + '<span class="ac-gender-dot" style="background:' + genderColor + '; width:12px;height:12px;"></span>'
         + '<div style="flex:1;min-width:0">'
-        + '<div class="bs-name">' + r.nombre + '</div>'
+        + '<div class="bs-name flex items-center">' + r.nombre + currentIndicator + '</div>'
         + '<div class="bs-detail">' + generoLabel + colorPreview + '</div></div>'
         + stockBadge
         + '</div>';
@@ -3248,6 +3394,7 @@ html.dark .vr-add-btn-arreglo:active {
 
     if (!q) {
       renderSheetModelos(_sheetOptions);
+      adjustSheetForVisualViewport();
       return;
     }
 
@@ -3257,6 +3404,7 @@ html.dark .vr-add-btn-arreglo:active {
     }).slice(0, 60);
 
     renderSheetModelos(filtered);
+    adjustSheetForVisualViewport();
   }
 
   // Sheet overlay/close
@@ -3522,7 +3670,7 @@ html.dark .vr-add-btn-arreglo:active {
         <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="">
         <!-- Modelo (autocomplete, searchable) -->
         <div class="vr-autocomplete-wrapper" style="margin-bottom:0.5rem">
-          <input type="text" class="vr-ac-input vr-modelo-ac" placeholder="Escribí o hacé clic para buscar modelo…" autocomplete="off">
+          <input type="text" class="vr-ac-input vr-modelo-ac" placeholder="Seleccionar campera…" autocomplete="off">
         </div>
         <!-- Cascading: color chips + talle chips -->
         <div class="vr-cascade-row" style="display:none">
@@ -3567,6 +3715,11 @@ html.dark .vr-add-btn-arreglo:active {
     const talleChips = row.querySelector('.vr-talle-select');
     const cascadeRow = row.querySelector('.vr-cascade-row');
     let _selectedNombre = '', _selectedGenero = '', _selectedColor = '';
+
+    if (isMobile()) {
+      acInput.setAttribute('readonly', 'readonly');
+      acInput.setAttribute('inputmode', 'none');
+    }
 
     precioInput.addEventListener('input', recalcTotal);
     metodoSel.addEventListener('change', updatePricesByCanal);
@@ -3640,7 +3793,7 @@ html.dark .vr-add-btn-arreglo:active {
         setTimeout(function() { _sheetOpening = false; }, 400);
         openBottomSheetModelos(modelosStock, function(m) {
           onModeloSelected(m.nombre, m.genero);
-        });
+        }, _selectedNombre || acInput.value);
       }
     }
     acInput.addEventListener('click', triggerMobileSheet);
@@ -3725,8 +3878,9 @@ html.dark .vr-add-btn-arreglo:active {
         <input type="hidden" name="producir[${pidx}][modelo_pk]" class="producir-modelo-pk-input" value="">
         <input type="hidden" name="producir[${pidx}][ref_modelo_pk]" class="producir-ref-modelo-pk-input" value="">
         <input type="hidden" name="producir[${pidx}][talle_override]" class="producir-talle-override-input" value="">
+        <!-- Modelo (autocomplete, searchable) -->
         <div class="vr-autocomplete-wrapper" style="margin-bottom:0.5rem">
-          <input type="text" class="vr-ac-input vr-producir-ac" placeholder="Escribí o hacé clic para buscar modelo…" autocomplete="off">
+          <input type="text" class="vr-ac-input vr-producir-ac" placeholder="Seleccionar campera…" autocomplete="off">
         </div>
         <div class="vr-producir-cascade" style="display:none">
           <div style="margin-bottom:0.5rem">
@@ -3775,6 +3929,11 @@ html.dark .vr-add-btn-arreglo:active {
     const talleChips = row.querySelector('.vr-producir-talle');
     const cascadeRow = row.querySelector('.vr-producir-cascade');
     let _selectedNombre = '', _selectedGenero = '', _selectedColor = '';
+
+    if (isMobile()) {
+      acInput.setAttribute('readonly', 'readonly');
+      acInput.setAttribute('inputmode', 'none');
+    }
 
     precioInput.addEventListener('input', recalcTotal);
     metodoSel.addEventListener('change', function() {
@@ -3860,7 +4019,7 @@ html.dark .vr-add-btn-arreglo:active {
         setTimeout(function() { _sheetOpeningProd = false; }, 400);
         openBottomSheetModelos(prodTodos, function(m) {
           onProducirModeloSelected(m.nombre, m.genero);
-        });
+        }, _selectedNombre || acInput.value);
       }
     }
     acInput.addEventListener('click', triggerMobileProducirSheet);
@@ -3914,14 +4073,14 @@ html.dark .vr-add-btn-arreglo:active {
       <div class="card-extra">
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Taller <span class="font-normal normal-case text-rose-500">(opcional)</span></label>
+            <label class="block text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wide mb-0.5">Taller <span class="font-normal normal-case text-rose-500">(opcional)</span></label>
             <select name="arreglo[${aidx}][taller_confeccion_id]" class="vr-select text-xs">
               <option value="">— Sin taller —</option>
               ${tallerOpts}
             </select>
           </div>
           <div>
-            <label class="block text-[10px] font-bold text-rose-700 uppercase tracking-wide mb-0.5">Notas producción</label>
+            <label class="block text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wide mb-0.5">Notas producción</label>
             <input type="text" name="arreglo[${aidx}][notas]" placeholder="Detalles…" class="vr-input text-xs">
           </div>
         </div>
@@ -3970,6 +4129,7 @@ html.dark .vr-add-btn-arreglo:active {
 
   // ── AUTO-ADD PREFILL ITEMS (uses new cascading card structure with chips shown) ──
   function autoAddPrefillItems() {
+    if ('{{ prefill_source|default:"" }}' === 'mercadolibre') return;
     if (!prefillReferenceItems || !prefillReferenceItems.length) return;
     const existingRows = document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)');
     if (existingRows.length > 1) return;
@@ -3995,6 +4155,11 @@ html.dark .vr-add-btn-arreglo:active {
           </div>
           <div class="card-body">
             <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="${modelo.pk}">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${modelo.nombre}</span>
+              <span class="vr-chip">${modelo.color}</span>
+              <span class="vr-chip">${talleLabel}</span>
+            </div>
           </div>
           <div class="card-footer">
             <div class="vr-qty-row">
@@ -4107,18 +4272,6 @@ html.dark .vr-add-btn-arreglo:active {
 
   // ── ACCORDION (mobile panels) ─────────────────
   function setupAccordion() {
-    // On mobile, collapse imagenes by default if no images exist
-    if (isMobile()) {
-      var imgCountEl = document.getElementById('vrImagenesCount');
-      var imgCount = imgCountEl ? parseInt(imgCountEl.textContent || '0', 10) : 0;
-      if (imgCount === 0) {
-        var imgBody = document.querySelector('[data-panel-body="imagenes"]');
-        var imgChevron = document.querySelector('[data-panel-chevron="imagenes"]');
-        if (imgBody) imgBody.classList.add('collapsed');
-        if (imgChevron) imgChevron.classList.remove('open');
-      }
-    }
-
     document.querySelectorAll('[data-panel-toggle]').forEach(function(header) {
       header.addEventListener('click', function() {
         const target = this.dataset.panelToggle;
@@ -4128,6 +4281,39 @@ html.dark .vr-add-btn-arreglo:active {
         body.classList.toggle('collapsed');
         if (chevron) chevron.classList.toggle('open');
       });
+    });
+  }
+
+  // ── REINDEX FORM ROWS ───────────────────────
+  function reindexFormRows() {
+    let stockIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-stock:not(.producir-row)').forEach(row => {
+      row.dataset.index = stockIdx;
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^items\[\d+\]/, `items[${stockIdx}]`);
+      });
+      stockIdx++;
+    });
+    let customIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-custom').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^custom\[\d+\]/, `custom[${customIdx}]`);
+      });
+      customIdx++;
+    });
+    let prodIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-producir').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^producir\[\d+\]/, `producir[${prodIdx}]`);
+      });
+      prodIdx++;
+    });
+    let arregloIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-arreglo').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^arreglo\[\d+\]/, `arreglo[${arregloIdx}]`);
+      });
+      arregloIdx++;
     });
   }
 
@@ -4151,6 +4337,13 @@ html.dark .vr-add-btn-arreglo:active {
 
     let hasErrors = false;
     let incompleteRows = false;
+
+    const allRows = document.querySelectorAll('#itemsContainer > .item-row');
+    if (allRows.length === 0) {
+      hasErrors = true;
+      incompleteRows = true;
+      showVentaRapidaBanner([{ text: 'Agregá al menos un ítem al pedido (Stock, Libre o Producir).' }]);
+    }
 
     document.querySelectorAll('.item-row').forEach(row => {
       // Stock rows — check cascading fields (modelo autocomplete + color + talle)
@@ -4241,6 +4434,39 @@ html.dark .vr-add-btn-arreglo:active {
       return;
     }
 
+    // Reindexar filas antes de enviar para garantizar orden limpio en el POST
+    reindexFormRows();
+
+    // Garantizar que montoSena y monedaSena se envíen con el formulario
+    const senaInput = document.getElementById('montoSena');
+    const senaMoneda = document.getElementById('monedaSena');
+    if (senaInput) {
+      senaInput.setAttribute('form', 'ventaRapidaForm');
+      if (!this.contains(senaInput)) {
+        let hiddenSena = this.querySelector('input[name="monto_sena"]');
+        if (!hiddenSena) {
+          hiddenSena = document.createElement('input');
+          hiddenSena.type = 'hidden';
+          hiddenSena.name = 'monto_sena';
+          this.appendChild(hiddenSena);
+        }
+        hiddenSena.value = senaInput.value;
+      }
+    }
+    if (senaMoneda) {
+      senaMoneda.setAttribute('form', 'ventaRapidaForm');
+      if (!this.contains(senaMoneda)) {
+        let hiddenMon = this.querySelector('input[name="moneda_sena"]');
+        if (!hiddenMon) {
+          hiddenMon = document.createElement('input');
+          hiddenMon.type = 'hidden';
+          hiddenMon.name = 'moneda_sena';
+          this.appendChild(hiddenMon);
+        }
+        hiddenMon.value = senaMoneda.value;
+      }
+    }
+
     this.dataset.submitting = '1';
     var btn = document.getElementById('btnConfirmarVentaRapida');
     if (btn) {
@@ -4322,7 +4548,7 @@ html.dark .vr-add-btn-arreglo:active {
     if (isMobile() && row) {
       openBottomSheetModelos(modelosStock, function(m) {
         if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
-      });
+      }, '');
     }
   });
   document.getElementById('btnAgregarCustom').addEventListener('click', function() {
@@ -4339,7 +4565,7 @@ html.dark .vr-add-btn-arreglo:active {
     if (isMobile() && row) {
       openBottomSheetModelos(prodTodos, function(m) {
         if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
-      });
+      }, '');
     }
   });
   document.getElementById('btnAgregarArreglo').addEventListener('click', function() {
@@ -4359,8 +4585,6 @@ html.dark .vr-add-btn-arreglo:active {
     window.addEventListener('resize', updateCanalScrollIndicators);
   }
 
-  // ── HIDE BOTTOM NAV ON VENTA RAPIDA ──────────
-  document.body.classList.add('vr-active');
 
   // ── INIT ──────────────────────────────────────
   document.addEventListener('DOMContentLoaded', function() {
