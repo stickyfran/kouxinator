@@ -1478,6 +1478,8 @@ def mercadolibre_reply_question(request):
             answer_text=answer_text,
             answered_at=timezone.now(),
         )
+        cache.delete('ml_pending_count')
+        cache.delete('ml_pending_count_stale')
 
         return JsonResponse({'ok': True})
     except Exception as e:
@@ -1486,6 +1488,8 @@ def mercadolibre_reply_question(request):
             MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
                 status='closed_unanswered',
             )
+            cache.delete('ml_pending_count')
+            cache.delete('ml_pending_count_stale')
             return JsonResponse({
                 'ok': False,
                 'archived': True,
@@ -1495,6 +1499,8 @@ def mercadolibre_reply_question(request):
             MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
                 status='answered',
             )
+            cache.delete('ml_pending_count')
+            cache.delete('ml_pending_count_stale')
             return JsonResponse({
                 'ok': False,
                 'archived': True,
