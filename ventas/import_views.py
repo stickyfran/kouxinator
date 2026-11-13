@@ -1329,6 +1329,9 @@ def sync_mercadolibre_data_local(cfg: MLPullConfig):
         for q in questions_data.get("questions") or []:
             ml_question_id = q.get("ml_question_id", "")
             if ml_question_id:
+                existing_q = MLQuestion.objects.filter(ml_question_id=ml_question_id).only('status').first()
+                if existing_q and existing_q.status in ('answered', 'closed_unanswered'):
+                    continue
                 date_created = _parse_ml_date(q.get('date_created')) or timezone.now()
                 MLQuestion.objects.update_or_create(
                     ml_question_id=ml_question_id,
