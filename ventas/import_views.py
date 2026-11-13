@@ -1,3 +1,5 @@
+import threading
+
 """Vistas: importar pedidos desde WooCommerce y Mercado Libre.
 
 Solo se expone el flujo de **prefill** — los datos del pedido externo se
@@ -875,9 +877,24 @@ def woo_pending_count_api(request):
     API lightweight (GET). Retorna JSON con la cantidad de pedidos
     pendientes reales y por enviar en WooCommerce.
     """
-    cached = cache.get('woo_pending_count')
-    if cached is not None and 'to_ship_orders_count' in cached:
-        return JsonResponse(cached)
+    if not getattr(request, '_swr_bg', False):
+        cached = cache.get('woo_pending_count')
+        if cached is not None and 'to_ship_orders_count' in cached:
+            return JsonResponse(cached)
+        stale = cache.get('woo_pending_count_stale')
+        if stale is not None and 'to_ship_orders_count' in stale:
+            if not cache.get('woo_pending_count_refreshing'):
+                cache.set('woo_pending_count_refreshing', 1, 60)
+                def _bg_woo():
+                    try:
+                        class _BgReq:
+                            _swr_bg = True
+                            user = request.user
+                        woo_pending_count_api(_BgReq())
+                    finally:
+                        cache.delete('woo_pending_count_refreshing')
+                threading.Thread(target=_bg_woo, daemon=True).start()
+            return JsonResponse(stale)
 
     try:
         cfg = WooConfig.from_db()
@@ -921,6 +938,7 @@ def woo_pending_count_api(request):
         'has_unprocessed': (total + to_ship_count) > 0,
     }
     cache.set('woo_pending_count', result, 300)  # 5 min TTL
+    cache.set('woo_pending_count_stale', result, 3600)
     return JsonResponse(result)
 
 
@@ -931,9 +949,24 @@ def ml_pending_count_api(request):
     API lightweight (GET). Retorna JSON con la cantidad de órdenes por importar,
     órdenes por enviar, reclamos abiertos, mensajes sin leer y preguntas sin responder.
     """
-    cached = cache.get('ml_pending_count')
-    if cached is not None and 'to_ship_orders_count' in cached:
-        return JsonResponse(cached)
+    if not getattr(request, '_swr_bg', False):
+        cached = cache.get('ml_pending_count')
+        if cached is not None and 'to_ship_orders_count' in cached:
+            return JsonResponse(cached)
+        stale = cache.get('ml_pending_count_stale')
+        if stale is not None and 'to_ship_orders_count' in stale:
+            if not cache.get('ml_pending_count_refreshing'):
+                cache.set('ml_pending_count_refreshing', 1, 60)
+                def _bg_ml():
+                    try:
+                        class _BgReq:
+                            _swr_bg = True
+                            user = request.user
+                        ml_pending_count_api(_BgReq())
+                    finally:
+                        cache.delete('ml_pending_count_refreshing')
+                threading.Thread(target=_bg_ml, daemon=True).start()
+            return JsonResponse(stale)
 
     try:
         cfg = MLPullConfig.from_db()
@@ -1047,6 +1080,7 @@ def ml_pending_count_api(request):
         'unanswered_questions_count': unanswered_questions_count,
     }
     cache.set('ml_pending_count', result, 300)  # 5 min TTL
+    cache.set('ml_pending_count_stale', result, 3600)
     return JsonResponse(result)
 
 
