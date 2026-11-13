@@ -1,5 +1,3 @@
-import threading
-
 """Vistas: importar pedidos desde WooCommerce y Mercado Libre.
 
 Solo se expone el flujo de **prefill** — los datos del pedido externo se
@@ -14,6 +12,8 @@ el plugin WP via REST API con HMAC auth.
 Las vistas OAuth directas están deprecadas. Usar la config en WP Admin.
 """
 from __future__ import annotations
+
+import threading
 
 import re
 import logging
