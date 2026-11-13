@@ -1367,6 +1367,15 @@ def mercadolibre_reply_message(request):
                 'archived': True,
                 'error': 'La publicación está pausada o finalizada en Mercado Libre y no admite respuestas. La pregunta fue archivada.',
             }, status=400)
+        if 'not_unanswered_question' in err_str or 'is not unanswered' in err_str:
+            MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
+                status='answered',
+            )
+            return JsonResponse({
+                'ok': False,
+                'archived': True,
+                'error': 'Esta pregunta ya fue respondida o cerrada en Mercado Libre. Se quitó de pendientes.',
+            }, status=400)
         return JsonResponse({'ok': False, 'error': err_str}, status=500)
 
 
@@ -1447,6 +1456,15 @@ def mercadolibre_reply_question(request):
                 'ok': False,
                 'archived': True,
                 'error': 'La publicación está pausada o finalizada en Mercado Libre y no admite respuestas. La pregunta fue archivada.',
+            }, status=400)
+        if 'not_unanswered_question' in err_str or 'is not unanswered' in err_str:
+            MLQuestion.objects.filter(ml_question_id=ml_question_id).update(
+                status='answered',
+            )
+            return JsonResponse({
+                'ok': False,
+                'archived': True,
+                'error': 'Esta pregunta ya fue respondida o cerrada en Mercado Libre. Se quitó de pendientes.',
             }, status=400)
         return JsonResponse({'ok': False, 'error': err_str}, status=500)
 
