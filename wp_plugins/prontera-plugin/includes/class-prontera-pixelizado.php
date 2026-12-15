@@ -731,57 +731,57 @@ class Prontera_Pixelizado {
             }
             .px-item-card.dragging {
                 opacity: 0.4;
-                border: 2px dashed #00d4aa !important;
+                border: 2px dashed #2563eb !important;
                 transform: scale(0.98);
             }
             .px-item-card.drag-over {
-                border-top: 3px solid #00d4aa !important;
-                box-shadow: 0 -6px 16px rgba(0, 212, 170, 0.3);
+                border-top: 3px solid #2563eb !important;
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             }
         </style>
 
-        <div class="card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px; color:#fff; width:100%; max-width:100%; box-sizing:border-box;">
+        <div class="card" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:24px; color:#f3f4f6; width:100%; max-width:100%; box-sizing:border-box;">
             <!-- Header bar -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:1px solid #374151; padding-bottom:16px;">
                 <div>
-                    <h2 style="margin:0; color:#00d4aa; font-size:20px; display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; color:#f3f4f6; font-size:20px; display:flex; align-items:center; gap:10px;">
                         <span>📸</span> Módulo Pixelizado — Galerías de Fotos & Videos
                     </h2>
-                    <p style="margin:4px 0 0 0; color:#94a3b8; font-size:13px;">
-                        Ruta virtual activa: <code style="background:#090a14; color:#00d4aa; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_fotos' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                    <p style="margin:4px 0 0 0; color:#9ca3af; font-size:13px;">
+                        Ruta virtual activa: <code style="background:#1f2937; color:#38bdf8; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_fotos' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
                     </p>
                 </div>
-                <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:8px 16px; border-radius:20px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#ffffff; padding:8px 16px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                     <span>🔗</span> Ver Galería Activa en Vivo
                 </a>
             </div>
 
             <!-- Sleek Full-Width Instance Tab Navigator -->
-            <div style="background:#0b0c18; padding:14px 18px; border-radius:12px; border:1px solid rgba(0,212,170,0.3); margin-bottom:24px;">
+            <div style="background:#1f2937; padding:14px 18px; border-radius:8px; border:1px solid #374151; margin-bottom:24px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:11px; font-weight:800; color:#00d4aa; text-transform:uppercase; margin-right:6px;">📂 Galerías Disponibles:</span>
+                        <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:6px;">📂 Galerías Disponibles:</span>
                         <?php foreach ($instances as $inst_key => $inst_data): 
                             $is_act = ($active_id === $inst_key);
                             $cnt = count($inst_data['items'] ?? []);
                         ?>
-                            <a href="admin.php?page=prontera-spa&tab=pixelizado&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:13px; font-weight:700; text-decoration:none; transition:all 0.2s ease; <?php echo $is_act ? 'background:#00d4aa; color:#0b0c18; box-shadow:0 0 12px rgba(0,212,170,0.4);' : 'background:#14162a; color:#a0a0c0; border:1px solid rgba(255,255,255,0.15);'; ?>">
-                                🖼️ <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                                <span style="background:<?php echo $is_act ? '#0b0c18' : '#1e293b'; ?>; color:<?php echo $is_act ? '#00d4aa' : '#fff'; ?>; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:800;"><?php echo $cnt; ?></span>
+                            <a href="admin.php?page=prontera-spa&tab=pixelizado&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:13px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #2563eb;' : 'background:#111827; color:#9ca3af; border:1px solid #374151;'; ?>">
+                                <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
+                                <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?></span>
                             </a>
                         <?php endforeach; ?>
                     </div>
 
                     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <button type="button" onclick="pxCreateNewInstance()" style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; border:none; border-radius:8px; padding:8px 16px; font-weight:800; font-size:12px; cursor:pointer;">
+                        <button type="button" onclick="pxCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:8px 16px; font-weight:600; font-size:12px; cursor:pointer;">
                             ➕ Crear Nueva Galería
                         </button>
-                        <button type="button" onclick="pxCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12px; cursor:pointer;">
-                            📋 Shortcode: <code style="color:#fff;">[prontera_fotos<?php echo $active_id !== 'default' ? ' id="' . esc_html($active_id) . '"' : ''; ?>]</code>
+                        <button type="button" onclick="pxCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#111827; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:8px 14px; font-weight:600; font-size:12px; cursor:pointer;">
+                            📋 Shortcode: <code style="color:#f3f4f6;">[prontera_fotos<?php echo $active_id !== 'default' ? ' id="' . esc_html($active_id) . '"' : ''; ?>]</code>
                         </button>
                         <?php if ($active_id !== 'default'): ?>
-                            <button type="button" onclick="pxDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12px; cursor:pointer;">
-                                🗑️ Eliminar esta Galería
+                            <button type="button" onclick="pxDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:8px 14px; font-weight:600; font-size:12px; cursor:pointer;">
+                                🗑Eliminar esta Galería
                             </button>
                         <?php endif; ?>
                     </div>
@@ -830,27 +830,27 @@ class Prontera_Pixelizado {
                     <!-- LEFT COLUMN: CONTROLS & CARDS LIST -->
                     <div>
                         <!-- General & Header Titles -->
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:20px; background:#0b0c18; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:20px; background:#1f2937; padding:18px; border-radius:8px; border:1px solid #374151;">
                             <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; margin-bottom:6px;">Título Principal de la Galería</label>
-                                <input type="text" id="px-title-input-global" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($p_title); ?>" placeholder="ej: Galería Civiles" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:14px; font-weight:700;">
+                                <label style="display:block; font-size:11px; font-weight:700; color:#e5e7eb; text-transform:uppercase; margin-bottom:6px;">Título Principal de la Galería</label>
+                                <input type="text" id="px-title-input-global" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($p_title); ?>" placeholder="ej: Galería Civiles" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:14px; font-weight:700;">
                             </div>
                             <div>
-                                <label style="display:block; font-size:11px; font-weight:700; color:#00d4aa; text-transform:uppercase; margin-bottom:6px;">Subtítulo / Bajada Top</label>
-                                <input type="text" id="px-subtitle-input-global" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][subtitle]" value="<?php echo esc_attr($p_subtitle); ?>" placeholder="ej: Pixel Produxiones" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:14px;">
+                                <label style="display:block; font-size:11px; font-weight:700; color:#e5e7eb; text-transform:uppercase; margin-bottom:6px;">Subtítulo / Bajada Top</label>
+                                <input type="text" id="px-subtitle-input-global" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][subtitle]" value="<?php echo esc_attr($p_subtitle); ?>" placeholder="ej: Pixel Produxiones" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:14px;">
                             </div>
                             <div style="grid-column: 1 / -1; display:flex; align-items:center; gap:8px; padding-top:4px;">
-                                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#00d4aa; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); padding:8px 14px; border-radius:8px; width:100%;">
+                                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#e5e7eb; cursor:pointer; background:#111827; border:1px solid #374151; padding:8px 14px; border-radius:6px; width:100%;">
                                     <input type="checkbox" id="px-hidetitle-checkbox" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][hide_title]" value="1" <?php checked(!empty($active_inst['hide_title'])); ?>>
-                                    👁️ Ocultar Título y Subtítulo en Frontend
+                                    👁Ocultar Título y Subtítulo en Frontend
                                 </label>
                             </div>
                         </div>
 
                         <!-- Advanced Layout, Columns & Container Width -->
-                        <div style="background:#0b0c18; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.08); margin-bottom:20px;">
-                            <h4 style="margin:0 0 14px 0; color:#00d4aa; font-size:14px; text-transform:uppercase; font-weight:800; display:flex; align-items:center; gap:8px;">
-                                🎨 Disposición, Columnas y Ancho del Cuerpo (Full-Width)
+                        <div style="background:#1f2937; padding:18px; border-radius:8px; border:1px solid #374151; margin-bottom:20px;">
+                            <h4 style="margin:0 0 14px 0; color:#f3f4f6; font-size:14px; text-transform:uppercase; font-weight:700; display:flex; align-items:center; gap:8px;">
+                                Disposición, Columnas y Ancho del Cuerpo (Full-Width)
                             </h4>
                             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
                                 <div>
@@ -858,7 +858,7 @@ class Prontera_Pixelizado {
                                     <select id="px-layout-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][layout]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
                                         <option value="grid" <?php selected($p_layout, 'grid'); ?>>🔲 Grid Regular Uniforme</option>
                                         <option value="masonry" <?php selected($p_layout, 'masonry'); ?>>🧱 Masonry Orgánico (Alturas Variables)</option>
-                                        <option value="scroll_x" <?php selected($p_layout, 'scroll_x'); ?>>↔️ Carrusel Scroll Horizontal</option>
+                                        <option value="scroll_x" <?php selected($p_layout, 'scroll_x'); ?>>↔Carrusel Scroll Horizontal</option>
                                     </select>
                                 </div>
                                 <div>
@@ -874,7 +874,7 @@ class Prontera_Pixelizado {
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Proporción de Aspecto (Aspect Ratio)</label>
                                     <select id="px-aspect-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][aspect_ratio]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
                                         <option value="auto" <?php selected($p_aspect, 'auto'); ?>>📐 Libre / Original de cada foto</option>
-                                        <option value="1-1" <?php selected($p_aspect, '1-1'); ?>>⏹️ 1:1 Cuadrado Perfecto</option>
+                                        <option value="1-1" <?php selected($p_aspect, '1-1'); ?>>⏹1:1 Cuadrado Perfecto</option>
                                         <option value="4-3" <?php selected($p_aspect, '4-3'); ?>>📺 4:3 Fotografía Clásica</option>
                                         <option value="16-9" <?php selected($p_aspect, '16-9'); ?>>🎬 16:9 Pantalla Ancha Cinema</option>
                                         <option value="9-16" <?php selected($p_aspect, '9-16'); ?>>📱 9:16 Vertical Story</option>
@@ -883,7 +883,7 @@ class Prontera_Pixelizado {
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Ancho del Contenedor (Body Width)</label>
                                     <select id="px-cwidth-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][container_width]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                        <option value="full" <?php selected($p_cwidth, 'full'); ?>>↔️ 100% Ancho Completo Body (Edge-to-Edge)</option>
+                                        <option value="full" <?php selected($p_cwidth, 'full'); ?>>↔100% Ancho Completo Body (Edge-to-Edge)</option>
                                         <option value="boxed_large" <?php selected($p_cwidth, 'boxed_large'); ?>>🔳 Ancho Máximo 1400px</option>
                                         <option value="boxed" <?php selected($p_cwidth, 'boxed'); ?>>📦 Ancho Contenido 1200px</option>
                                     </select>
@@ -892,113 +892,113 @@ class Prontera_Pixelizado {
                         </div>
 
                         <!-- Advanced Typography & Color Pickers -->
-                        <div style="background:#0b0c18; padding:18px; border-radius:12px; border:1px solid rgba(255,255,255,0.08); margin-bottom:24px;">
-                            <h4 style="margin:0 0 14px 0; color:#00d4aa; font-size:14px; text-transform:uppercase; font-weight:800; display:flex; align-items:center; gap:8px;">
+                        <div style="background:#1f2937; padding:18px; border-radius:8px; border:1px solid #374151; margin-bottom:24px;">
+                            <h4 style="margin:0 0 14px 0; color:#f3f4f6; font-size:14px; text-transform:uppercase; font-weight:700; display:flex; align-items:center; gap:8px;">
                                 🔤 Tipografía y Estilos de Botones / Badges
                             </h4>
                             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Familia Tipográfica del Título</label>
-                                    <input type="text" id="px-tfont-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($p_tfont); ?>" placeholder="'Montserrat', sans-serif" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                    <input type="text" id="px-tfont-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($p_tfont); ?>" placeholder="'Montserrat', sans-serif" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Tamaño de Fuente del Título</label>
-                                    <input type="text" id="px-tsize-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title_size]" value="<?php echo esc_attr($p_tsize); ?>" placeholder="28px" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                    <input type="text" id="px-tsize-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][title_size]" value="<?php echo esc_attr($p_tsize); ?>" placeholder="28px" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Principal / Acento</label>
-                                    <input type="color" id="px-bbg-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_bg]" value="<?php echo esc_attr($p_bbg); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
+                                    <input type="color" id="px-bbg-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_bg]" value="<?php echo esc_attr($p_bbg); ?>" style="width:100%; height:38px; background:#111827; border:1px solid #374151; border-radius:6px; cursor:pointer;">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Color Hover Acento</label>
-                                    <input type="color" id="px-bhbg-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_hover_bg]" value="<?php echo esc_attr($p_bhbg); ?>" style="width:100%; height:38px; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; cursor:pointer;">
+                                    <input type="color" id="px-bhbg-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_hover_bg]" value="<?php echo esc_attr($p_bhbg); ?>" style="width:100%; height:38px; background:#111827; border:1px solid #374151; border-radius:6px; cursor:pointer;">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Borde Redondeado Cards</label>
-                                    <input type="text" id="px-bradius-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_radius]" value="<?php echo esc_attr($p_bradius); ?>" placeholder="12px" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                    <input type="text" id="px-bradius-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][btn_radius]" value="<?php echo esc_attr($p_bradius); ?>" placeholder="12px" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                                 </div>
                             </div>
                         </div>
 
                         <!-- Section Header + Quick Add / Batch buttons -->
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
-                            <h3 style="margin:0; color:#fff; font-size:18px; display:flex; align-items:center; gap:8px;">
+                            <h3 style="margin:0; color:#f3f4f6; font-size:18px; display:flex; align-items:center; gap:8px;">
                                 📸 Galería de Fotos y Videos
                             </h3>
                             <div style="display:flex; align-items:center; gap:10px;">
-                                <button type="button" class="px-quick-add-btn" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">➕ Agregar Ítem</button>
-                                <button type="button" class="px-quick-batch-btn" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-weight:700; font-size:12px; cursor:pointer;">📸 Medios WP (Múltiples)</button>
+                                <button type="button" class="px-quick-add-btn" style="background:#111827; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:8px 16px; font-weight:600; font-size:12px; cursor:pointer;">➕ Agregar Ítem</button>
+                                <button type="button" class="px-quick-batch-btn" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:8px 16px; font-weight:600; font-size:12px; cursor:pointer;">📸 Medios WP (Múltiples)</button>
                             </div>
                         </div>
 
                         <!-- Item Cards List Container with Drag and Drop -->
                         <div id="px-items-list" style="display:flex; flex-direction:column; gap:16px;">
                             <?php foreach ($items as $idx => $item): ?>
-                            <div class="px-item-card" draggable="true" style="background:#0b0c18; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:18px; position:relative; cursor:move;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px;">
+                            <div class="px-item-card" draggable="true" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:18px; position:relative; cursor:move;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #374151; padding-bottom:10px;">
                                     <div style="display:flex; align-items:center; gap:10px;">
-                                        <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
-                                        <div class="px-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                        <span class="drag-handle" style="cursor:grab; font-size:18px; color:#9ca3af; user-select:none;" title="Arrastrar para reordenar">⣿</span>
+                                        <div class="px-thumb-box" style="width:42px; height:42px; border-radius:6px; background:#1f2937; border:1px solid #374151; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                             <?php if (!empty($item['src'])): ?>
                                                 <img src="<?php echo esc_url($item['src']); ?>" class="px-thumb-img" style="width:100%; height:100%; object-fit:cover;">
                                             <?php else: ?>
-                                                <span class="px-thumb-ph" style="font-size:18px;">🖼️</span>
+                                                <span class="px-thumb-ph" style="font-size:18px;"></span>
                                             <?php endif; ?>
                                         </div>
-                                        <strong style="color:#00d4aa; font-size:14px;">Ítem #<span class="px-item-index"><?php echo $idx + 1; ?></span></strong>
+                                        <strong style="color:#f3f4f6; font-size:14px;">Ítem #<span class="px-item-index"><?php echo $idx + 1; ?></span></strong>
                                     </div>
                                     <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
-                                            <button type="button" class="px-move-up" title="Subir ítem" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
-                                            <button type="button" class="px-move-down" title="Bajar ítem" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                                        <div style="display:flex; background:#1f2937; border:1px solid #374151; border-radius:6px; overflow:hidden;">
+                                            <button type="button" class="px-move-up" title="Subir ítem" style="background:transparent; color:#9ca3af; border:none; border-right:1px solid #374151; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:600;">⬆</button>
+                                            <button type="button" class="px-move-down" title="Bajar ítem" style="background:transparent; color:#9ca3af; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:600;">⬇</button>
                                         </div>
-                                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#a0a0c0; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
+                                        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#d1d5db; cursor:pointer; background:#1f2937; border:1px solid #374151; border-radius:6px; padding:5px 10px;">
                                             <input type="checkbox" class="px-active-check" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][active]" value="1" <?php checked(!isset($item['active']) || !empty($item['active'])); ?>> Activo
                                         </label>
-                                        <button type="button" class="px-delete-item" title="Remover ítem rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
+                                        <button type="button" class="px-delete-item" title="Remover ítem rápidamente" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑Remover</button>
                                     </div>
                                 </div>
 
                                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
                                     <div>
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Tipo de Media</label>
-                                        <select name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][type]" class="px-type-select" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <option value="image" <?php selected(($item['type'] ?? 'image') === 'image'); ?>>🖼️ Imagen / Foto</option>
+                                        <select name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][type]" class="px-type-select" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                            <option value="image" <?php selected(($item['type'] ?? 'image') === 'image'); ?>>Imagen / Foto</option>
                                             <option value="video" <?php selected(($item['type'] ?? '') === 'video'); ?>>🎬 Video (.mp4 / .webm)</option>
                                         </select>
                                     </div>
 
                                     <div>
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Modo de Video (Si aplica)</label>
-                                        <select name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][videoMode]" class="px-videomode-select" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <option value="hover" <?php selected(($item['videoMode'] ?? 'hover') === 'hover'); ?>>🖱️ Play en Hover (Cursor)</option>
-                                            <option value="autoplay" <?php selected(($item['videoMode'] ?? '') === 'autoplay'); ?>>▶️ Autoplay / Reproducción Continua</option>
+                                        <select name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][videoMode]" class="px-videomode-select" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                            <option value="hover" <?php selected(($item['videoMode'] ?? 'hover') === 'hover'); ?>>🖱Play en Hover (Cursor)</option>
+                                            <option value="autoplay" <?php selected(($item['videoMode'] ?? '') === 'autoplay'); ?>>▶Autoplay / Reproducción Continua</option>
                                         </select>
                                     </div>
 
                                     <div>
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Título de la Foto / Video</label>
-                                        <input type="text" class="px-title-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($item['title'] ?? ''); ?>" placeholder="ej: Anita & Facu" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                        <input type="text" class="px-title-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][title]" value="<?php echo esc_attr($item['title'] ?? ''); ?>" placeholder="ej: Anita & Facu" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                                     </div>
 
                                     <div>
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Descripción / Categoría</label>
-                                        <input type="text" class="px-desc-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][description]" value="<?php echo esc_attr($item['description'] ?? ''); ?>" placeholder="ej: Registro de Bodas Civiles" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                        <input type="text" class="px-desc-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][description]" value="<?php echo esc_attr($item['description'] ?? ''); ?>" placeholder="ej: Registro de Bodas Civiles" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                                     </div>
 
                                     <div style="grid-column: span 2;">
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Imagen / Video Principal (src)</label>
                                         <div style="display:flex; gap:8px;">
-                                            <input type="text" class="px-src-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][src]" value="<?php echo esc_attr($item['src'] ?? ''); ?>" placeholder="https://..." style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <button type="button" class="px-pick-media-single" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                            <input type="text" class="px-src-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][src]" value="<?php echo esc_attr($item['src'] ?? ''); ?>" placeholder="https://..." style="flex:1; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                            <button type="button" class="px-pick-media-single" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">Medios</button>
                                         </div>
                                     </div>
 
                                     <div style="grid-column: span 2;">
                                         <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Alta Res. (fullSrc) / Poster Video</label>
                                         <div style="display:flex; gap:8px;">
-                                            <input type="text" class="px-fullsrc-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][fullSrc]" value="<?php echo esc_attr($item['fullSrc'] ?? $item['poster'] ?? ''); ?>" placeholder="https://..." style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                            <button type="button" class="px-pick-media-fullsrc" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                            <input type="text" class="px-fullsrc-input" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][items][<?php echo $idx; ?>][fullSrc]" value="<?php echo esc_attr($item['fullSrc'] ?? $item['poster'] ?? ''); ?>" placeholder="https://..." style="flex:1; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                            <button type="button" class="px-pick-media-fullsrc" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">Medios</button>
                                         </div>
                                     </div>
                                 </div>
@@ -1007,10 +1007,10 @@ class Prontera_Pixelizado {
                         </div>
 
                         <div style="margin-top:20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-                            <button type="button" id="px-add-item" style="background:#1e293b; color:#00d4aa; border:1px dashed #00d4aa; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer;">
+                            <button type="button" id="px-add-item" style="background:#1f2937; color:#d1d5db; border:1px dashed #4b5563; border-radius:6px; padding:10px 20px; font-weight:600; font-size:13px; cursor:pointer;">
                                 ➕ Agregar Ítem Vacío
                             </button>
-                            <button type="button" id="px-batch-media" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:10px 20px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <button type="button" id="px-batch-media" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:10px 20px; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                                 📸 Elegir / Cargar Múltiples de Galería de Medios
                             </button>
                         </div>
@@ -1018,15 +1018,15 @@ class Prontera_Pixelizado {
 
                     <!-- RIGHT COLUMN: INTERACTIVE STICKY LIVE PREVIEW -->
                     <div class="px-sticky-preview" style="position:sticky; top:32px;">
-                        <div style="background:#090a14; border:1px solid rgba(0,212,170,0.4); border-radius:16px; padding:20px; box-shadow:0 16px 40px rgba(0,0,0,0.6);">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
-                                <h3 style="margin:0; color:#00d4aa; font-size:15px; font-weight:800; display:flex; align-items:center; gap:8px;">
-                                    <span>👁️</span> Previsualización en Vivo (Live Canvas)
+                        <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #374151; padding-bottom:12px;">
+                                <h3 style="margin:0; color:#f3f4f6; font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px;">
+                                    <span>👁</span> Previsualización en Vivo (Live Canvas)
                                 </h3>
-                                <span style="background:rgba(0,212,170,0.15); color:#00d4aa; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:800; letter-spacing:0.5px;">EDICIÓN Y PREVIEW EN TIEMPO REAL</span>
+                                <span style="background:#374151; color:#93c5fd; font-size:11px; padding:3px 10px; border-radius:6px; font-weight:600; letter-spacing:0.5px;">EDICIÓN Y PREVIEW EN TIEMPO REAL</span>
                             </div>
 
-                            <div id="px-live-preview-box" style="border-radius:12px; overflow:hidden; background:#0d0d0f; min-height:420px; max-height:80vh; overflow-y:auto; padding:20px 10px;">
+                            <div id="px-live-preview-box" style="border-radius:6px; overflow:hidden; background:#111827; border:1px solid #374151; min-height:420px; max-height:80vh; overflow-y:auto; padding:20px 10px;">
                                 <!-- Dynamically generated live gallery preview -->
                             </div>
                         </div>
@@ -1125,8 +1125,8 @@ class Prontera_Pixelizado {
 
                 var headerHTML = data.hide_title ? '' : `
                     <div class="px-pv-header">
-                        <div class="px-pv-subtitle px-pv-editable" contenteditable="true" data-pv-edit="global-subtitle" title="✏️ Hacé clic para editar el subtítulo in situ">${escapeHTML(data.subtitle || 'Subtítulo...')}</div>
-                        <h2 class="px-pv-title px-pv-editable" contenteditable="true" data-pv-edit="global-title" title="✏️ Hacé clic para editar el título principal in situ">${escapeHTML(data.title || 'Título de galería...')}</h2>
+                        <div class="px-pv-subtitle px-pv-editable" contenteditable="true" data-pv-edit="global-subtitle" title="✏Hacé clic para editar el subtítulo in situ">${escapeHTML(data.subtitle || 'Subtítulo...')}</div>
+                        <h2 class="px-pv-title px-pv-editable" contenteditable="true" data-pv-edit="global-title" title="✏Hacé clic para editar el título principal in situ">${escapeHTML(data.title || 'Título de galería...')}</h2>
                     </div>
                 `;
 
@@ -1142,60 +1142,60 @@ class Prontera_Pixelizado {
                             padding: 16px 10px;
                         }
                         .px-pv-format-badge {
-                            background: #14162a; border: 1px solid rgba(0,212,170,0.3); border-radius: 8px;
-                            padding: 6px 12px; margin-bottom: 16px; font-size: 11px; font-weight: 700; color: #00d4aa;
+                            background: #111827; border: 1px solid #374151; border-radius: 6px;
+                            padding: 6px 12px; margin-bottom: 16px; font-size: 11px; font-weight: 600; color: #9ca3af;
                             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
                         }
                         .px-pv-header { text-align: center; margin-bottom: 24px; }
                         .px-pv-subtitle { font-size: 0.8rem; color: var(--px-accent); text-transform: uppercase; letter-spacing: 2px; font-weight: 600; margin-bottom:4px; display:inline-block; }
                         .px-pv-title { font-size: ${data.title_size}; font-weight: 700; color: #fff; margin:0; display:inline-block; }
                         .px-pv-editable {
-                            outline: 1px dashed rgba(0, 212, 170, 0.4);
+                            outline: 1px dashed rgba(59, 130, 246, 0.4);
                             border-radius: 4px;
                             padding: 2px 6px;
                             transition: outline-color 0.2s, background 0.2s;
                             cursor: text;
                         }
                         .px-pv-editable:hover, .px-pv-editable:focus {
-                            outline: 2px solid #00d4aa !important;
-                            background: rgba(0, 212, 170, 0.18);
-                            box-shadow: 0 0 10px rgba(0,212,170,0.3);
+                            outline: 2px solid #2563eb !important;
+                            background: rgba(37, 99, 235, 0.1);
+                            box-shadow: none;
                         }
                         .px-pv-grid { max-width: ${maxW}; margin: 0 auto; ${gridStyle} }
                         .px-pv-item {
-                            position: relative; border-radius: var(--px-radius); overflow: hidden; background: #16161a;
-                            box-shadow: 0 6px 18px rgba(0,0,0,0.5); transition: transform 0.25 ease, border-color 0.2s ease, box-shadow 0.2s ease;
+                            position: relative; border-radius: var(--px-radius); overflow: hidden; background: #1f2937;
+                            box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
                             margin-bottom: ${data.layout === 'masonry' ? '16px' : '0'};
                             cursor: grab; user-select: none;
                             ${data.layout === 'scroll_x' ? 'flex: 0 0 240px; scroll-snap-align: start;' : ''}
                         }
-                        .px-pv-item:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,212,170,0.3); }
-                        .px-pv-item.pv-dragging { opacity: 0.3; transform: scale(0.95); border: 2px dashed #00d4aa !important; }
-                        .px-pv-item.pv-drag-over { border-top: 3px solid #00d4aa !important; box-shadow: 0 -8px 20px rgba(0,212,170,0.5); }
+                        .px-pv-item:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
+                        .px-pv-item.pv-dragging { opacity: 0.3; transform: scale(0.95); border: 2px dashed #2563eb !important; }
+                        .px-pv-item.pv-drag-over { border-top: 3px solid #2563eb !important; box-shadow: none; }
                         .px-pv-drag-tag {
-                            position: absolute; top: 10px; left: 10px; padding: 4px 8px; border-radius: 12px;
-                            background: rgba(0, 212, 170, 0.85); color: #0b0c18; font-size: 0.65rem; font-weight: 800;
-                            z-index: 4; cursor: grab; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+                            position: absolute; top: 10px; left: 10px; padding: 4px 8px; border-radius: 4px;
+                            background: #2563eb; color: #ffffff; font-size: 0.65rem; font-weight: 700;
+                            z-index: 4; cursor: grab; display: flex; align-items: center; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
                         }
                         .px-pv-media { width: 100%; display: block; object-fit: cover; ${aspectCss} }
                         .px-pv-overlay {
-                            position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 80%);
+                            position: absolute; inset: 0; background: linear-gradient(to top, rgba(17,24,39,0.95) 0%, rgba(17,24,39,0) 80%);
                             display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; opacity: 0; transition: opacity 0.3s ease;
                         }
                         .px-pv-item:hover .px-pv-overlay, .px-pv-overlay:focus-within { opacity: 1; }
                         .px-pv-item-title { font-size: 1rem; font-weight: 700; color: #fff; display:block; }
-                        .px-pv-item-desc { font-size: 0.75rem; color: var(--px-accent); margin-top: 2px; display:block; }
+                        .px-pv-item-desc { font-size: 0.75rem; color: #9ca3af; margin-top: 2px; display:block; }
                         .px-pv-badge {
-                            position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 12px;
-                            background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2);
-                            color: #fff; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; z-index: 3;
+                            position: absolute; top: 10px; right: 10px; padding: 4px 8px; border-radius: 6px;
+                            background: #111827; border: 1px solid #374151;
+                            color: #f3f4f6; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; z-index: 3;
                         }
                     </style>
                     <div class="px-pv-wrapper">
                         <div class="px-pv-format-badge">
-                            <span>🎨 Disposición: <strong>${layoutLabel}</strong></span>
+                            <span>Disposición: <strong>${layoutLabel}</strong></span>
                             <span>Proporción: <strong>${aspectLabel}</strong></span>
-                            <span>✏️ <strong>Clic en títulos para editar in situ</strong></span>
+                            <span>✏<strong>Clic en títulos para editar in situ</strong></span>
                         </div>
                         ${headerHTML}
                         <div class="px-pv-grid" id="px-pv-grid-inner">
@@ -1223,8 +1223,8 @@ class Prontera_Pixelizado {
 
                         var overlayHTML = `
                             <div class="px-pv-overlay">
-                                <div class="px-pv-item-title px-pv-editable" contenteditable="true" data-pv-edit="item-title" data-card-index="${it.rawIndex}" title="✏️ Hacé clic para editar el título in situ">${escapeHTML(it.title || 'Título de foto...')}</div>
-                                <div class="px-pv-item-desc px-pv-editable" contenteditable="true" data-pv-edit="item-desc" data-card-index="${it.rawIndex}" title="✏️ Hacé clic para editar la descripción in situ">${escapeHTML(it.description || 'Descripción...')}</div>
+                                <div class="px-pv-item-title px-pv-editable" contenteditable="true" data-pv-edit="item-title" data-card-index="${it.rawIndex}" title="✏Hacé clic para editar el título in situ">${escapeHTML(it.title || 'Título de foto...')}</div>
+                                <div class="px-pv-item-desc px-pv-editable" contenteditable="true" data-pv-edit="item-desc" data-card-index="${it.rawIndex}" title="✏Hacé clic para editar la descripción in situ">${escapeHTML(it.description || 'Descripción...')}</div>
                             </div>
                         `;
 
@@ -1343,7 +1343,7 @@ class Prontera_Pixelizado {
                 if (url) {
                     thumbBox.innerHTML = '<img src="' + url + '" class="px-thumb-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display=\'none\'">';
                 } else {
-                    thumbBox.innerHTML = '<span class="px-thumb-ph" style="font-size:18px;">🖼️</span>';
+                    thumbBox.innerHTML = '<span class="px-thumb-ph" style="font-size:18px;"></span>';
                 }
             }
 
@@ -1370,7 +1370,7 @@ class Prontera_Pixelizado {
                 var div = document.createElement('div');
                 div.className = 'px-item-card';
                 div.setAttribute('draggable', 'true');
-                div.style.cssText = 'background:#0b0c18; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:18px; position:relative; cursor:move;';
+                div.style.cssText = 'background:#111827; border:1px solid #374151; border-radius:8px; padding:18px; position:relative; cursor:move;';
                 
                 var srcVal = itemData.src || '';
                 var fullSrcVal = itemData.fullSrc || itemData.src || '';
@@ -1378,60 +1378,60 @@ class Prontera_Pixelizado {
                 var typeVal = itemData.type || 'image';
 
                 div.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #374151; padding-bottom:10px;">
                         <div style="display:flex; align-items:center; gap:10px;">
-                            <span class="drag-handle" style="cursor:grab; font-size:18px; color:#00d4aa; user-select:none;" title="Arrastrar para reordenar">⣿</span>
-                            <div class="px-thumb-box" style="width:42px; height:42px; border-radius:8px; background:#14162a; border:1px solid rgba(255,255,255,0.15); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                ${srcVal ? '<img src="' + srcVal + '" class="px-thumb-img" style="width:100%; height:100%; object-fit:cover;">' : '<span class="px-thumb-ph" style="font-size:18px;">🖼️</span>'}
+                            <span class="drag-handle" style="cursor:grab; font-size:18px; color:#9ca3af; user-select:none;" title="Arrastrar para reordenar">⣿</span>
+                            <div class="px-thumb-box" style="width:42px; height:42px; border-radius:6px; background:#1f2937; border:1px solid #374151; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                ${srcVal ? '<img src="' + srcVal + '" class="px-thumb-img" style="width:100%; height:100%; object-fit:cover;">' : '<span class="px-thumb-ph" style="font-size:18px;"></span>'}
                             </div>
-                            <strong style="color:#00d4aa; font-size:14px;">Ítem #<span class="px-item-index">${idx + 1}</span></strong>
+                            <strong style="color:#f3f4f6; font-size:14px;">Ítem #<span class="px-item-index">${idx + 1}</span></strong>
                         </div>
                         <div style="display:flex; align-items:center; gap:8px;">
-                            <div style="display:flex; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; overflow:hidden;">
-                                <button type="button" class="px-move-up" title="Subir ítem" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬆️</button>
-                                <button type="button" class="px-move-down" title="Bajar ítem" style="background:transparent; color:#00d4aa; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:700;">⬇️</button>
+                            <div style="display:flex; background:#1f2937; border:1px solid #374151; border-radius:6px; overflow:hidden;">
+                                <button type="button" class="px-move-up" title="Subir ítem" style="background:transparent; color:#9ca3af; border:none; border-right:1px solid #374151; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:600;">⬆</button>
+                                <button type="button" class="px-move-down" title="Bajar ítem" style="background:transparent; color:#9ca3af; border:none; padding:6px 10px; cursor:pointer; font-size:13px; font-weight:600;">⬇</button>
                             </div>
-                            <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#a0a0c0; cursor:pointer; background:#14162a; border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:5px 10px;">
+                            <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#d1d5db; cursor:pointer; background:#1f2937; border:1px solid #374151; border-radius:6px; padding:5px 10px;">
                                 <input type="checkbox" class="px-active-check" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][active]" value="1" checked> Activo
                             </label>
-                            <button type="button" class="px-delete-item" title="Remover ítem rápidamente" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑️ Remover</button>
+                            <button type="button" class="px-delete-item" title="Remover ítem rápidamente" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">🗑Remover</button>
                         </div>
                     </div>
                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
                         <div>
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Tipo de Media</label>
-                            <select name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][type]" class="px-type-select" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                <option value="image" ${typeVal === 'image' ? 'selected' : ''}>🖼️ Imagen / Foto</option>
+                            <select name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][type]" class="px-type-select" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                <option value="image" ${typeVal === 'image' ? 'selected' : ''}>Imagen / Foto</option>
                                 <option value="video" ${typeVal === 'video' ? 'selected' : ''}>🎬 Video (.mp4 / .webm)</option>
                             </select>
                         </div>
                         <div>
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Modo de Video</label>
-                            <select name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][videoMode]" class="px-videomode-select" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                <option value="hover">🖱️ Play en Hover</option>
-                                <option value="autoplay">▶️ Autoplay Continua</option>
+                            <select name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][videoMode]" class="px-videomode-select" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                <option value="hover">🖱Play en Hover</option>
+                                <option value="autoplay">▶Autoplay Continua</option>
                             </select>
                         </div>
                         <div>
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Título</label>
-                            <input type="text" class="px-title-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][title]" value="${titleVal}" placeholder="ej: Nueva Foto" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                            <input type="text" class="px-title-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][title]" value="${titleVal}" placeholder="ej: Nueva Foto" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                         </div>
                         <div>
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">Descripción</label>
-                            <input type="text" class="px-desc-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][description]" value="" placeholder="ej: Detalle" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
+                            <input type="text" class="px-desc-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][description]" value="" placeholder="ej: Detalle" style="width:100%; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
                         </div>
                         <div style="grid-column: span 2;">
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Imagen / Video Principal</label>
                             <div style="display:flex; gap:8px;">
-                                <input type="text" class="px-src-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][src]" value="${srcVal}" placeholder="https://..." style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                <button type="button" class="px-pick-media-single" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                <input type="text" class="px-src-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][src]" value="${srcVal}" placeholder="https://..." style="flex:1; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                <button type="button" class="px-pick-media-single" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">Medios</button>
                             </div>
                         </div>
                         <div style="grid-column: span 2;">
                             <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:4px;">URL Alta Res. / Poster</label>
                             <div style="display:flex; gap:8px;">
-                                <input type="text" class="px-fullsrc-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][fullSrc]" value="${fullSrcVal}" placeholder="https://..." style="flex:1; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px;">
-                                <button type="button" class="px-pick-media-fullsrc" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                <input type="text" class="px-fullsrc-input" name="prontera_spa_options[pixelizado_instances][${activeInstId}][items][${idx}][fullSrc]" value="${fullSrcVal}" placeholder="https://..." style="flex:1; background:#111827; border:1px solid #374151; color:#f3f4f6; padding:8px 12px; border-radius:6px; font-size:13px;">
+                                <button type="button" class="px-pick-media-fullsrc" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">Medios</button>
                             </div>
                         </div>
                     </div>

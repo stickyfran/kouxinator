@@ -216,7 +216,7 @@ body {
 }
 .modelo-card .stock {
     font-size: 28px;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--green);
     min-width: 48px;
     text-align: center;
@@ -277,7 +277,7 @@ body {
 }
 .modelo-group .group-total {
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--green);
     font-variant-numeric: tabular-nums;
 }
@@ -352,7 +352,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 .model-picker .pick-btn:active { transform: scale(0.95); background: var(--card-hover); }
 .model-picker .pick-btn.selected {
@@ -431,7 +431,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 .intencion-picker-list .modelo-group .chip:active { transform: scale(0.95); }
 .intencion-picker-list .modelo-group .chip.selected {
@@ -451,7 +451,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     font-variant-numeric: tabular-nums;
 }
 #cambio-lista .modelo-group .chip:active { transform: scale(0.95); background: var(--card-hover); }
@@ -504,7 +504,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     white-space: nowrap;
 }
 .historial-filter-btn:active { transform: scale(0.95); }
@@ -782,7 +782,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     text-align: center;
 }
 .talle-chips .chip:active { transform: scale(0.95); }
@@ -809,7 +809,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
     display: flex;
     align-items: center;
     justify-content: center;

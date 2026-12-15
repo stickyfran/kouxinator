@@ -90,7 +90,7 @@ body { margin: 0; background: var(--koux-bg); color: var(--koux-text); font-fami
 .koux-track-wrap { max-width: 800px; margin: 0 auto; padding: 20px 16px 40px; }
 
 .koux-track-header { text-align: center; margin-bottom: 28px; }
-.koux-track-header h1 { font-size: clamp(1.3rem,4vw,1.8rem); font-weight: 800; margin: 0 0 4px; letter-spacing: -0.02em; }
+.koux-track-header h1 { font-size: clamp(1.3rem,4vw,1.8rem); font-weight: 600; margin: 0 0 4px; letter-spacing: -0.02em; }
 .koux-track-header .subtitle { color: var(--koux-muted); font-size: 0.95rem; }
 
 .koux-card { background: var(--koux-card); border: 1px solid var(--koux-border); border-radius: var(--koux-radius); box-shadow: var(--koux-shadow); padding: 20px; margin-bottom: 16px; }

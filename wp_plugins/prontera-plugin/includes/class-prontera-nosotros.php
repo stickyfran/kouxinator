@@ -553,7 +553,7 @@ class Prontera_Nosotros {
             }
             .pn-el-title {
                 font-size: clamp(42px, 6.5vw, 96px);
-                font-weight: 900;
+                font-weight: 600;
                 line-height: 0.95;
                 letter-spacing: -0.04em;
                 text-transform: uppercase;
@@ -655,7 +655,7 @@ class Prontera_Nosotros {
             }
             .pn-el-exp-name {
                 font-size: clamp(18px, 2.2vw, 28px);
-                font-weight: 900;
+                font-weight: 600;
                 letter-spacing: -0.03em;
                 text-transform: uppercase;
                 color: #0b0c18;
@@ -663,7 +663,7 @@ class Prontera_Nosotros {
             }
             .pn-el-exp-role {
                 font-size: 11px;
-                font-weight: 800;
+                font-weight: 600;
                 letter-spacing: 0.12em;
                 text-transform: uppercase;
                 color: var(--pn-primary);
@@ -688,7 +688,7 @@ class Prontera_Nosotros {
                 background: var(--pn-primary);
                 color: #0b0c18;
                 font-size: 11px;
-                font-weight: 800;
+                font-weight: 600;
                 text-decoration: none;
                 padding: 6px 14px;
                 border-radius: 20px;
@@ -708,7 +708,7 @@ class Prontera_Nosotros {
             }
             .pn-el-exp-stat-val {
                 font-size: clamp(20px, 2.5vw, 32px);
-                font-weight: 900;
+                font-weight: 600;
                 color: #0b0c18;
                 line-height: 1;
             }
@@ -800,7 +800,7 @@ class Prontera_Nosotros {
             }
             .pn-el-card-name {
                 font-size: clamp(13px, 1.3vw, 17px);
-                font-weight: 900;
+                font-weight: 600;
                 letter-spacing: -0.02em;
                 text-transform: uppercase;
                 line-height: 1.1;
@@ -1226,7 +1226,7 @@ class Prontera_Nosotros {
             }
             .prontera-layout-apex .pn-main-title {
                 font-size: clamp(24px, 3.4vw, 44px);
-                font-weight: 900;
+                font-weight: 600;
                 line-height: 1.02;
                 letter-spacing: -0.03em;
                 text-transform: uppercase;
@@ -1375,7 +1375,7 @@ class Prontera_Nosotros {
             }
             .prontera-layout-luminary .pn-main-title {
                 font-size: clamp(24px, 3.4vw, 42px);
-                font-weight: 800;
+                font-weight: 600;
                 background: linear-gradient(135deg, #ffffff 0%, var(--pn-primary, #00d4aa) 50%, var(--pn-accent, #3b82f6) 100%);
                 -webkit-background-clip: text;
                 -webkit-text-fill-color: transparent;
@@ -1420,7 +1420,7 @@ class Prontera_Nosotros {
             }
             .prontera-layout-manifesto .pn-main-title {
                 font-size: clamp(30px, 5.2vw, 62px);
-                font-weight: 900;
+                font-weight: 600;
                 line-height: 0.95;
                 letter-spacing: -0.04em;
                 text-transform: uppercase;
@@ -1470,7 +1470,7 @@ class Prontera_Nosotros {
                 top: 8px;
                 right: 12px;
                 font-size: 8px;
-                font-weight: 800;
+                font-weight: 600;
                 letter-spacing: 0.1em;
                 color: var(--pn-primary, #00d4aa);
                 opacity: 0.8;
@@ -1527,7 +1527,7 @@ class Prontera_Nosotros {
             }
             .prontera-layout-kinetic .pn-main-title {
                 font-size: clamp(22px, 3vw, 38px);
-                font-weight: 900;
+                font-weight: 600;
                 line-height: 1.05;
             }
 
@@ -1574,7 +1574,7 @@ class Prontera_Nosotros {
             .prontera-layout-polaroid .pn-member-name {
                 color: #0f172a !important;
                 font-family: "Playfair Display", Georgia, serif;
-                font-weight: 800;
+                font-weight: 600;
                 font-size: 13px;
             }
             .prontera-layout-polaroid .pn-member-role {
@@ -1620,7 +1620,7 @@ class Prontera_Nosotros {
             }
             .prontera-layout-cosmos .pn-main-title {
                 font-size: clamp(24px, 3.4vw, 42px);
-                font-weight: 900;
+                font-weight: 600;
                 text-shadow: 0 0 25px rgba(var(--pn-primary-rgb, 0,212,170), 0.6), 0 0 50px rgba(var(--pn-accent-rgb, 59,130,246), 0.3);
             }
             .prontera-layout-cosmos .pn-badge {
@@ -1708,7 +1708,7 @@ class Prontera_Nosotros {
             }
             .pn-main-title {
                 font-size: clamp(18px, 2.8vw, 30px);
-                font-weight: 900;
+                font-weight: 600;
                 letter-spacing: -0.02em;
                 margin: 0 0 8px 0;
                 line-height: 1.1;
@@ -2037,7 +2037,7 @@ class Prontera_Nosotros {
             }
             .pn-team-heading {
                 font-size: 11px;
-                font-weight: 800;
+                font-weight: 600;
                 text-transform: uppercase;
                 letter-spacing: 0.08em;
                 color: var(--pn-primary);
@@ -2083,7 +2083,7 @@ class Prontera_Nosotros {
                 box-shadow: 0 6px 20px rgba(var(--pn-primary-rgb),0.15);
             }
 
-            /* ══════ 🎨 5 ESTILOS DE TARJETA CON ALTO CONTRASTE VISUAL ══════ */
+            /* ══════ 5 ESTILOS DE TARJETA CON ALTO CONTRASTE VISUAL ══════ */
             
             /* 1. Glassmorphism */
             .prontera-style-glassmorphism .pn-member-card {
@@ -2143,20 +2143,20 @@ class Prontera_Nosotros {
             .prontera-style-brutalist_card .pn-member-name {
                 font-family: monospace, sans-serif !important;
                 text-transform: uppercase !important;
-                font-weight: 900 !important;
+                font-weight: 600 !important;
                 font-size: 13px !important;
                 color: #fff !important;
             }
             .prontera-style-brutalist_card .pn-member-role {
                 font-family: monospace !important;
                 color: var(--pn-primary, #00d4aa) !important;
-                font-weight: 800 !important;
+                font-weight: 600 !important;
             }
             .prontera-style-brutalist_card .pn-skill-pill {
                 border-radius: 0px !important;
                 background: #ffffff !important;
                 color: #000000 !important;
-                font-weight: 900 !important;
+                font-weight: 600 !important;
                 font-family: monospace !important;
                 border: none !important;
             }
@@ -2313,7 +2313,7 @@ class Prontera_Nosotros {
                 justify-content: center;
                 text-decoration: none;
                 font-size: 12px;
-                transition: all 0.2s ease;
+                transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
             }
             .pn-social-btn:hover {
                 background: var(--pn-primary, #00d4aa);
@@ -2468,10 +2468,10 @@ class Prontera_Nosotros {
                 font-family: inherit;
             }
             .n-nav-bar {
-                background: #0b0c18;
+                background: #1f2937;
                 padding: 12px 16px;
-                border-radius: 12px;
-                border: 1px solid rgba(var(--pn-primary-rgb),0.25);
+                border-radius: 8px;
+                border: 1px solid #374151;
                 margin-bottom: 20px;
                 display: flex;
                 justify-content: space-between;
@@ -2492,33 +2492,33 @@ class Prontera_Nosotros {
                 display: flex;
                 gap: 8px;
                 margin-bottom: 16px;
-                border-bottom: 1px solid rgba(255,255,255,0.08);
+                border-bottom: 1px solid #374151;
                 padding-bottom: 10px;
             }
             .n-subtab-btn {
-                background: #14162a;
-                color: var(--pn-text);
-                border: 1px solid rgba(255,255,255,0.1);
-                border-radius: 20px;
+                background: #1f2937;
+                color: #9ca3af;
+                border: 1px solid #374151;
+                border-radius: 6px;
                 padding: 7px 16px;
                 font-size: 12px;
-                font-weight: 700;
+                font-weight: 600;
                 cursor: pointer;
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
-                transition: all 0.2s ease;
+                transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
             }
             .n-subtab-btn:hover {
                 color: #fff;
-                border-color: rgba(var(--pn-primary-rgb),0.5);
+                border-color: #4b5563;
             }
             .n-subtab-btn.active {
-                background: #00d4aa;
-                color: #0b0c18;
-                border-color: var(--pn-primary);
-                font-weight: 800;
-                box-shadow: 0 0 12px rgba(var(--pn-primary-rgb),0.35);
+                background: #2563eb;
+                color: #ffffff;
+                border-color: #2563eb;
+                font-weight: 600;
+                box-shadow: none;
             }
             .n-subtab-panel {
                 display: none;
@@ -2527,54 +2527,54 @@ class Prontera_Nosotros {
                 display: block;
             }
             .n-panel-card {
-                background: #0b0c18;
-                border: 1px solid rgba(255,255,255,0.08);
-                border-radius: 12px;
+                background: #1f2937;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 16px 18px;
                 margin-bottom: 16px;
             }
             .n-panel-card-title {
                 margin: 0 0 12px 0;
-                color: var(--pn-primary);
+                color: #f3f4f6;
                 font-size: 13px;
                 text-transform: uppercase;
                 letter-spacing: 0.05em;
-                font-weight: 800;
+                font-weight: 700;
                 display: flex;
                 align-items: center;
                 gap: 8px;
             }
             .n-member-card-edit {
-                background: #14162a;
-                border: 1px solid rgba(255,255,255,0.1);
-                border-radius: 10px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 14px;
                 margin-bottom: 12px;
             }
             #n-live-preview-box {
                 position: sticky;
                 top: 32px;
-                background: #090a14;
-                border: 1px solid rgba(var(--pn-primary-rgb), 0.4);
-                border-radius: 16px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 14px;
-                box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             }
         </style>
 
         <div class="n-admin-container">
             <!-- Header -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid #374151; padding-bottom:16px;">
                 <div>
-                    <h2 style="margin:0; color:var(--pn-primary); font-size:20px; display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; color:#f3f4f6; font-size:20px; display:flex; align-items:center; gap:10px;">
                         <span>👥</span> Módulo Nosotros — Presentación Institucional, Manifiesto & Equipo
                     </h2>
-                    <p style="margin:4px 0 0 0; color:var(--pn-text); font-size:13px;">
-                        Ruta virtual: <code style="background:#090a14; color:var(--pn-primary); padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_nosotros' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                    <p style="margin:4px 0 0 0; color:#9ca3af; font-size:13px;">
+                        Ruta virtual: <code style="background:#111827; color:#38bdf8; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_nosotros' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
                     </p>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:8px 16px; border-radius:20px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#ffffff; padding:8px 16px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                         <span>🔗</span> Ver Nosotros en Vivo
                     </a>
                 </div>
@@ -2583,28 +2583,28 @@ class Prontera_Nosotros {
             <!-- Instance Selector Bar -->
             <div class="n-nav-bar">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:800; color:var(--pn-primary); text-transform:uppercase; margin-right:4px;">📂 Páginas Nosotros:</span>
+                    <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:4px;">📂 Páginas Nosotros:</span>
                     <?php foreach ($instances as $inst_key => $inst_data): 
                         $is_act = ($active_id === $inst_key);
                         $cnt = count($inst_data['nosotros_team_members'] ?? []);
                     ?>
-                        <a href="admin.php?page=prontera-spa&tab=nosotros&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; transition:all 0.2s ease; <?php echo $is_act ? 'background:#00d4aa; color:#0b0c18; box-shadow:0 0 12px rgba(var(--pn-primary-rgb),0.4);' : 'background:#14162a; color:#a0a0c0; border:1px solid rgba(255,255,255,0.15);'; ?>">
+                        <a href="admin.php?page=prontera-spa&tab=nosotros&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #2563eb;' : 'background:#1f2937; color:#9ca3af; border:1px solid #374151;'; ?>">
                             👥 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                            <span style="background:<?php echo $is_act ? '#0b0c18' : '#1e293b'; ?>; color:<?php echo $is_act ? '#00d4aa' : '#fff'; ?>; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:800;"><?php echo $cnt; ?> miembros</span>
+                            <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?> miembros</span>
                         </a>
                     <?php endforeach; ?>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="nCreateNewInstance()" style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; border:none; border-radius:8px; padding:7px 14px; font-weight:800; font-size:12px; cursor:pointer;">
+                    <button type="button" onclick="nCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:7px 14px; font-weight:600; font-size:12px; cursor:pointer;">
                         ➕ Nueva Página Nosotros
                     </button>
-                    <button type="button" onclick="nCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
+                    <button type="button" onclick="nCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
                         📋 Shortcode
                     </button>
                     <?php if ($active_id !== 'default'): ?>
-                        <button type="button" onclick="nDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
-                            🗑️ Eliminar
+                        <button type="button" onclick="nDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
+                            🗑Eliminar
                         </button>
                     <?php endif; ?>
                 </div>
@@ -2654,17 +2654,17 @@ class Prontera_Nosotros {
                     <div>
                         <!-- Subtabs Navigation -->
                         <div class="n-subtabs-nav">
-                            <button type="button" class="n-subtab-btn active" data-tab="content">🎛️ 1. Manifiesto & Video</button>
+                            <button type="button" class="n-subtab-btn active" data-tab="content">🎛1. Manifiesto & Video</button>
                             <button type="button" class="n-subtab-btn" data-tab="team">👥 2. Integrantes & Equipo (<span id="n-team-count"><?php echo count($team); ?></span>)</button>
                             <button type="button" class="n-subtab-btn" data-tab="layout">📐 3. Disposición & Estilos</button>
-                            <button type="button" class="n-subtab-btn" data-tab="colors">🎨 4. Paleta de Colores</button>
+                            <button type="button" class="n-subtab-btn" data-tab="colors">4. Paleta de Colores</button>
                         </div>
 
                         <!-- ─── SUB-TAB 1: MANIFIESTO & VIDEO ─── -->
                         <div id="n-tab-content" class="n-subtab-panel active">
                             <!-- Nombre Global de la Instancia -->
                             <div class="n-panel-card">
-                                <div class="n-panel-card-title">🏷️ Nombre de la Instancia</div>
+                                <div class="n-panel-card-title">🏷Nombre de la Instancia</div>
                                 <input type="text" id="n-title-input-global" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($active_cfg['title'] ?? 'Nosotros & Manifiesto'); ?>" placeholder="ej: Nosotros & Manifiesto" class="v-input-text" style="font-weight:700;">
                             </div>
 
@@ -2700,21 +2700,21 @@ class Prontera_Nosotros {
                                         <label class="v-field-label">URL del Video (MP4 / WebM / Reel)</label>
                                         <div style="display:flex; gap:6px;">
                                             <input type="text" id="n-video-url-input" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_video_url]" value="<?php echo esc_attr($active_cfg['nosotros_video_url']); ?>" placeholder="https://.../brand-video.mp4" class="v-input-text" style="flex:1;">
-                                            <button type="button" id="n-pick-video-btn" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🎬 Medios</button>
+                                            <button type="button" id="n-pick-video-btn" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">🎬 Medios</button>
                                         </div>
                                     </div>
                                     <div>
                                         <label class="v-field-label">Poster / Miniatura de Video</label>
                                         <div style="display:flex; gap:6px;">
                                             <input type="text" id="n-poster-url-input" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_video_poster]" value="<?php echo esc_attr($active_cfg['nosotros_video_poster']); ?>" placeholder="https://.../poster.jpg" class="v-input-text" style="flex:1;">
-                                            <button type="button" id="n-pick-poster-btn" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                            <button type="button" id="n-pick-poster-btn" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">Medios</button>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div style="display:flex; gap:16px;">
                                     <label class="v-toggle-row" style="flex:1;">
-                                        <span>▶️ Reproducción Automática (Autoplay)</span>
+                                        <span>▶Reproducción Automática (Autoplay)</span>
                                         <label class="cb-toggle">
                                             <input type="checkbox" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_video_autoplay]" value="1" <?php checked(!empty($active_cfg['nosotros_video_autoplay'])); ?>>
                                             <span class="cb-toggle-slider"></span>
@@ -2732,10 +2732,10 @@ class Prontera_Nosotros {
 
                             <!-- Superposición & Header -->
                             <div class="n-panel-card">
-                                <div class="n-panel-card-title">🕹️ Superposición & Header</div>
+                                <div class="n-panel-card-title">🕹Superposición & Header</div>
                                 <div class="v-toggle-row">
                                     <label style="cursor:pointer;" for="n-behind-header-check">
-                                        <span style="font-weight:700; color:#fff;">✨ Pasar por Detrás del Header (Full Bleed)</span>
+                                        <span style="font-weight:700; color:#fff;">Pasar por Detrás del Header (Full Bleed)</span>
                                         <div style="font-size:11px; color:#94a3b8; margin-top:2px;">El módulo ocupa el 100% de la ventana hasta el borde superior de la pantalla y el menú/header flota con fondo translúcido difuminado por encima (igual que en Videacao).</div>
                                     </label>
                                     <label class="cb-toggle" style="flex-shrink:0;">
@@ -2750,7 +2750,7 @@ class Prontera_Nosotros {
                         <div id="n-tab-team" class="n-subtab-panel">
                             <!-- Visibilidad Global de Redes Sociales -->
                             <div class="n-panel-card" style="margin-bottom:16px;">
-                                <div class="n-panel-card-title">👁️ Visibilidad de Redes Sociales</div>
+                                <div class="n-panel-card-title">👁Visibilidad de Redes Sociales</div>
                                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
                                     <div class="v-toggle-row" style="margin:0; background:rgba(0,0,0,0.2); padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
                                         <span style="font-size:12px; color:#cbd5e1; font-weight:600;">💼 Ocultar LinkedIn</span>
@@ -2777,16 +2777,16 @@ class Prontera_Nosotros {
                             </div>
 
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-                                <span style="font-size:13px; font-weight:700; color:var(--pn-text);">Perfiles del Equipo & Aptitudes</span>
-                                <button type="button" id="n-add-member-btn" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:8px; padding:6px 14px; font-weight:700; font-size:12px; cursor:pointer;">➕ Agregar Integrante</button>
+                                <span style="font-size:13px; font-weight:600; color:#e5e7eb;">Perfiles del Equipo & Aptitudes</span>
+                                <button type="button" id="n-add-member-btn" style="background:#2563eb; color:#ffffff; border:1px solid #2563eb; border-radius:6px; padding:6px 14px; font-weight:600; font-size:12px; cursor:pointer;">➕ Agregar Integrante</button>
                             </div>
 
                             <div id="n-members-list">
                                 <?php foreach ($team as $idx => $m): ?>
                                 <div class="n-member-card-edit" data-idx="<?php echo $idx; ?>">
-                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                                        <strong style="color:var(--pn-primary); font-size:13px;">👤 #<?php echo $idx + 1; ?> — <span class="n-member-name-prev"><?php echo esc_html($m['name'] ?: 'Nuevo Integrante'); ?></span></strong>
-                                        <button type="button" class="n-del-member-btn" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#ef4444; border-radius:4px; padding:3px 8px; font-size:11px; cursor:pointer;">🗑️ Remover</button>
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #374151; padding-bottom:8px;">
+                                        <strong style="color:#f3f4f6; font-size:13px;">👤 #<?php echo $idx + 1; ?> — <span class="n-member-name-prev"><?php echo esc_html($m['name'] ?: 'Nuevo Integrante'); ?></span></strong>
+                                        <button type="button" class="n-del-member-btn" style="background:#dc2626; border:1px solid #dc2626; color:#ffffff; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">🗑Remover</button>
                                     </div>
                                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:8px;">
                                         <div>
@@ -2801,7 +2801,7 @@ class Prontera_Nosotros {
                                             <label class="v-field-label">Avatar / Foto URL</label>
                                             <div style="display:flex; gap:4px;">
                                                 <input type="text" class="n-inp-avatar v-input-text" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_team_members][<?php echo $idx; ?>][avatar]" value="<?php echo esc_attr($m['avatar']); ?>" style="flex:1;">
-                                                <button type="button" class="n-pick-avatar-btn" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🖼️</button>
+                                                <button type="button" class="n-pick-avatar-btn" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;"></button>
                                             </div>
                                         </div>
                                         <div>
@@ -2834,19 +2834,18 @@ class Prontera_Nosotros {
 
                         <!-- ─── SUB-TAB 3: DISPOSICIÓN & ESTILOS ─── -->
                         <div id="n-tab-layout" class="n-subtab-panel">
-                            <!-- Selector Visual: Layout de Diapositiva -->
+                            <!-- Selector Visual: Layout de Diapositiva (Menú Plegable) -->
                             <div class="n-panel-card">
-                                <div class="n-panel-card-title">📐 Disposición Estructural (100vh)</div>
-                                <div class="cb-vgrid cb-vgrid--3col">
-                                    <?php
-                                    $layouts = [
+                                <div class="n-panel-card-title" style="margin-bottom:8px;">📐 Disposición Estructural & Layout (100vh)</div>
+                                <?php
+                                $layouts = [
                                         'apex' => [
                                             'name' => '1. Apex Diagonal',
                                             'sub' => 'Corte Diagonal Asimétrico + Split Dinámico',
                                             'demo' => '<div style="display:flex; height:100%; border-radius:4px; overflow:hidden; position:relative; background:#070913; border:1px solid rgba(255,255,255,0.1);">' .
                                                 '<div style="width:55%; padding:5px; display:flex; flex-direction:column; justify-content:center; gap:2px; z-index:2;">' .
                                                     '<div style="width:25%; height:3px; background:#00d4aa; border-radius:1px;"></div>' .
-                                                    '<div style="font-size:8px; font-weight:900; color:#fff; line-height:1;">APEX</div>' .
+                                                    '<div style="font-size:8px; font-weight: 600; color:#fff; line-height:1;">APEX</div>' .
                                                     '<div style="width:80%; height:2px; background:rgba(255,255,255,0.3); margin-top:2px;"></div>' .
                                                 '</div>' .
                                                 '<div style="position:absolute; right:0; top:0; width:55%; height:100%; background:linear-gradient(135deg, #18223c 0%, #0d1222 100%); clip-path:polygon(20% 0, 100% 0, 100% 100%, 0% 100%); display:flex; align-items:center; justify-content:center; border-left:1px solid #00d4aa;">' .
@@ -2891,12 +2890,12 @@ class Prontera_Nosotros {
                                             'sub' => 'Portal Circular Flotante + Aura de Luz',
                                             'demo' => '<div style="display:grid; grid-template-columns:1.2fr 1fr; gap:4px; height:100%; align-items:center; padding:2px;">' .
                                                 '<div style="display:flex; flex-direction:column; gap:2px;">' .
-                                                    '<div style="width:25%; height:3px; background:#00d4aa; border-radius:2px;"></div>' .
-                                                    '<div style="width:85%; height:5px; background:linear-gradient(135deg,#fff,#00d4aa); border-radius:2px;"></div>' .
+                                                    '<div style="width:25%; height:3px; background:#3b82f6; border-radius:2px;"></div>' .
+                                                    '<div style="width:85%; height:5px; background:linear-gradient(135deg,#fff,#93c5fd); border-radius:2px;"></div>' .
                                                     '<div style="width:65%; height:3px; background:rgba(255,255,255,0.3); border-radius:1px;"></div>' .
                                                 '</div>' .
                                                 '<div style="display:flex; align-items:center; justify-content:center;">' .
-                                                    '<div style="width:30px; height:30px; border-radius:50%; border:2px solid #00d4aa; box-shadow:0 0 10px #00d4aa; background:#111; display:flex; align-items:center; justify-content:center; font-size:8px; color:#00d4aa;">▶</div>' .
+                                                    '<div style="width:30px; height:30px; border-radius:50%; border:2px solid #3b82f6; background:#111827; display:flex; align-items:center; justify-content:center; font-size:8px; color:#3b82f6;">▶</div>' .
                                                 '</div>' .
                                             '</div>'
                                         ],
@@ -2906,7 +2905,7 @@ class Prontera_Nosotros {
                                             'demo' => '<div style="position:relative; height:100%; background:#101424; border-radius:3px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; padding:5px; box-sizing:border-box;">' .
                                                 '<div style="position:absolute; inset:0; opacity:0.25; display:flex; align-items:center; justify-content:center; font-size:16px;">🎬</div>' .
                                                 '<div style="position:relative; z-index:2;">' .
-                                                    '<div style="font-size:10px; font-weight:900; color:#fff; line-height:0.95; letter-spacing:-0.03em;">WE ARE<br>CREATORS</div>' .
+                                                    '<div style="font-size:10px; font-weight: 600; color:#fff; line-height:0.95; letter-spacing:-0.03em;">WE ARE<br>CREATORS</div>' .
                                                     '<div style="width:80%; height:2px; background:rgba(255,255,255,0.4); margin-top:2px;"></div>' .
                                                 '</div>' .
                                                 '<div style="display:flex; gap:3px; position:relative; z-index:2;">' .
@@ -2963,14 +2962,14 @@ class Prontera_Nosotros {
                                         ],
                                         'cosmos' => [
                                             'name' => '9. Cosmos Dark Universe',
-                                            'sub' => 'Nebulosa & Glow Estelar + Portal Video',
-                                            'demo' => '<div style="position:relative; height:100%; background:radial-gradient(ellipse at 70% 30%, #1a2448 0%, #080a14 70%); border-radius:3px; overflow:hidden; display:flex; grid-template-columns:1.2fr 1fr; gap:4px; align-items:center; padding:4px; box-sizing:border-box;">' .
+                                            'sub' => 'Nebulosa & Estilo Espacial + Portal Video',
+                                            'demo' => '<div style="position:relative; height:100%; background:#1f2937; border-radius:3px; overflow:hidden; display:flex; grid-template-columns:1.2fr 1fr; gap:4px; align-items:center; padding:4px; box-sizing:border-box;">' .
                                                 '<div style="flex:1.2; display:flex; flex-direction:column; gap:2px;">' .
-                                                    '<div style="width:30%; height:3px; background:#00d4aa; border-radius:1px; box-shadow:0 0 6px #00d4aa;"></div>' .
-                                                    '<div style="width:85%; height:4px; background:#fff; border-radius:1px; text-shadow:0 0 8px #00d4aa;"></div>' .
+                                                    '<div style="width:30%; height:3px; background:#2563eb; border-radius:1px;"></div>' .
+                                                    '<div style="width:85%; height:4px; background:#fff; border-radius:1px;"></div>' .
                                                 '</div>' .
                                                 '<div style="flex:1; display:flex; align-items:center; justify-content:center;">' .
-                                                    '<div style="width:24px; height:24px; border-radius:8px; border:1px solid #00d4aa; box-shadow:0 0 12px rgba(0,212,170,0.6); background:#0c1020; display:flex; align-items:center; justify-content:center; color:#00d4aa; font-size:7px;">▶</div>' .
+                                                    '<div style="width:24px; height:24px; border-radius:6px; border:1px solid #374151; background:#111827; display:flex; align-items:center; justify-content:center; color:#93c5fd; font-size:7px;">▶</div>' .
                                                 '</div>' .
                                             '</div>'
                                         ],
@@ -2990,72 +2989,103 @@ class Prontera_Nosotros {
                                             'sub' => 'Título Bold Izquierda + Grilla Perfiles Interactiva (como screenshot)',
                                             'demo' => '<div style="display:grid; grid-template-columns:1fr 1.35fr; gap:4px; height:100%; align-items:center; padding:3px; background:#07080f; border-radius:3px; box-sizing:border-box;">' .
                                                 '<div style="display:flex; flex-direction:column; gap:2px;">' .
-                                                    '<div style="font-size:9px; font-weight:900; color:#fff; line-height:0.9; letter-spacing:-1px; text-transform:uppercase;">EQUIPO<br><span style="-webkit-text-stroke:0.5px #fff; color:transparent;">LÍDER</span></div>' .
+                                                    '<div style="font-size:9px; font-weight: 600; color:#fff; line-height:0.9; letter-spacing:-1px; text-transform:uppercase;">EQUIPO<br><span style="-webkit-text-stroke:0.5px #fff; color:transparent;">LÍDER</span></div>' .
                                                     '<div style="width:80%; height:1.5px; background:rgba(255,255,255,0.3); border-radius:1px; margin-top:1px;"></div>' .
                                                 '</div>' .
                                                 '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:2px;">' .
                                                     '<div style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.15); border-radius:3px; padding:2px; display:flex; flex-direction:column; gap:1px;">' .
-                                                        '<div style="font-size:5px; font-weight:900; color:#fff; text-transform:uppercase;">FABRI</div>' .
+                                                        '<div style="font-size:5px; font-weight: 600; color:#fff; text-transform:uppercase;">FABRI</div>' .
                                                         '<div style="flex:1; background:linear-gradient(135deg, #1a1a2e, #2d1b69); border-radius:2px; min-height:12px; display:flex; align-items:center; justify-content:center; font-size:7px;">👤</div>' .
                                                     '</div>' .
                                                     '<div style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.15); border-radius:3px; padding:2px; display:flex; flex-direction:column; gap:1px;">' .
-                                                        '<div style="font-size:5px; font-weight:900; color:#fff; text-transform:uppercase;">LAUTI</div>' .
+                                                        '<div style="font-size:5px; font-weight: 600; color:#fff; text-transform:uppercase;">LAUTI</div>' .
                                                         '<div style="flex:1; background:linear-gradient(135deg, #1a1a2e, #2d1b69); border-radius:2px; min-height:12px; display:flex; align-items:center; justify-content:center; font-size:7px;">👤</div>' .
                                                     '</div>' .
                                                     '<div style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.15); border-radius:3px; padding:2px; display:flex; flex-direction:column; gap:1px;">' .
-                                                        '<div style="font-size:5px; font-weight:900; color:#fff; text-transform:uppercase;">DIE</div>' .
+                                                        '<div style="font-size:5px; font-weight: 600; color:#fff; text-transform:uppercase;">DIE</div>' .
                                                         '<div style="flex:1; background:linear-gradient(135deg, #1a1a2e, #2d1b69); border-radius:2px; min-height:12px; display:flex; align-items:center; justify-content:center; font-size:7px;">👤</div>' .
                                                     '</div>' .
                                                 '</div>' .
                                             '</div>'
                                         ]
                                     ];
-                                    $curr_ly = $active_cfg['nosotros_layout'];
-                                    foreach ($layouts as $lk => $lv):
-                                        $is_sel = ($curr_ly === $lk);
+                                    $curr_ly = $active_cfg['nosotros_layout'] ?? 'equipo_lider';
+                                    $active_ly_info = $layouts[$curr_ly] ?? $layouts['equipo_lider'];
                                     ?>
-                                    <label class="cb-vcard <?php echo $is_sel ? 'active' : ''; ?>" onclick="selectVCard(this)">
-                                        <input type="radio" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_layout]" value="<?php echo esc_attr($lk); ?>" <?php checked($curr_ly, $lk); ?> onchange="updateNosotrosLivePreview()">
-                                        <div style="background:#090a14; border:1px solid rgba(255,255,255,0.1); border-radius:6px; padding:6px; height:78px; display:flex; flex-direction:column; justify-content:center; margin-bottom:6px; box-shadow:inset 0 0 10px rgba(0,0,0,0.5);">
-                                            <?php echo $lv['demo']; ?>
+                                    <div class="prontera-collapsible-picker" id="picker-nosotros-layout">
+                                        <div class="pcp-header" onclick="togglePronteraPicker('picker-nosotros-layout')">
+                                            <div class="pcp-summary">
+                                                <div class="pcp-current-preview" style="width:70px; height:46px;">
+                                                    <?php echo $active_ly_info['demo']; ?>
+                                                </div>
+                                                <div>
+                                                    <div class="pcp-current-title"><?php echo esc_html($active_ly_info['name']); ?></div>
+                                                    <div class="pcp-current-desc"><?php echo esc_html($active_ly_info['sub']); ?></div>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="pcp-toggle-btn">
+                                                <span class="pcp-btn-text" data-text-open="Cambiar Layout (11 variantes)" data-text-close="Plegar Menú">Cambiar Layout (11 variantes)</span>
+                                                <span class="pcp-btn-icon">▼</span>
+                                            </button>
                                         </div>
-                                        <div class="cb-vcard-title" style="font-size:11px;"><?php echo esc_html($lv['name']); ?></div>
-                                        <div style="font-size:9px; color:#888;"><?php echo esc_html($lv['sub']); ?></div>
-                                    </label>
-                                    <?php endforeach; ?>
+                                        <div class="pcp-body">
+                                            <div style="font-size:11px; color:#94a3b8; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
+                                                <span>Haz clic sobre cualquier diseño para aplicarlo a la sección:</span>
+                                                <span style="color:#2563eb; font-weight:700;">11 Diseños Disponibles</span>
+                                            </div>
+                                            <div class="pcp-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));">
+                                                <?php foreach ($layouts as $lk => $lv): 
+                                                    $is_sel = ($curr_ly === $lk);
+                                                ?>
+                                                    <div class="pcp-card <?php echo $is_sel ? 'active' : ''; ?>"
+                                                         data-title="<?php echo esc_attr($lv['name']); ?>"
+                                                         data-desc="<?php echo esc_attr($lv['sub']); ?>"
+                                                         onclick="selectPronteraPickerCard(this, 'picker-nosotros-layout')">
+                                                        <input type="radio" name="prontera_spa_options[nosotros_instances][<?php echo esc_attr($active_id); ?>][nosotros_layout]" value="<?php echo esc_attr($lk); ?>" <?php checked($curr_ly, $lk); ?> onchange="if(typeof updateNosotrosLivePreview==='function') updateNosotrosLivePreview();">
+                                                        <div class="pcp-card-header">
+                                                            <span class="pcp-card-title"><?php echo esc_html($lv['name']); ?></span>
+                                                        </div>
+                                                        <div class="pcp-card-desc"><?php echo esc_html($lv['sub']); ?></div>
+                                                        <div class="pcp-card-preview" style="height:64px;">
+                                                            <?php echo $lv['demo']; ?>
+                                                        </div>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
                             <!-- Selector Visual: Estilo de Tarjetas de Perfil -->
                             <div class="n-panel-card">
-                                <div class="n-panel-card-title">🎨 Estilo de Tarjetas de Integrantes</div>
+                                <div class="n-panel-card-title">Estilo de Tarjetas de Integrantes</div>
                                 <div class="cb-vgrid cb-vgrid--3col">
                                     <?php
                                     $styles = [
                                         'glassmorphism'  => [
-                                            'name' => 'Glassmorphism',
-                                            'sub' => 'Translúcido con desenfoque de cristal',
-                                            'demo' => '<div style="background:rgba(255,255,255,0.08); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,0.2); border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:linear-gradient(135deg,#00d4aa,#3b82f6); border:1px solid #fff;"></div><div><div style="width:40px; height:4px; background:#fff; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#00d4aa; border-radius:1px;"></div></div></div>'
+                                            'name' => 'Glassmorphism [Efecto Cristal]',
+                                            'sub' => 'Translúcido y limpio',
+                                            'demo' => '<div style="background:#1f2937; border:1px solid #374151; border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:#2563eb; border:1px solid #3b82f6;"></div><div><div style="width:40px; height:4px; background:#fff; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#93c5fd; border-radius:1px;"></div></div></div>'
                                         ],
                                         'neon_glow'      => [
-                                            'name' => 'Neón Glow',
-                                            'sub' => 'Borde verde esmeralda y aura',
-                                            'demo' => '<div style="background:#070a12; border:1px solid #00d4aa; box-shadow:0 0 10px rgba(0,212,170,0.4); border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:#00d4aa; border:1px solid #00d4aa; box-shadow:0 0 8px #00d4aa;"></div><div><div style="width:40px; height:4px; background:#fff; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#00d4aa; border-radius:1px;"></div></div></div>'
+                                            'name' => 'Borde Activo [Resaltado]',
+                                            'sub' => 'Borde azul con acento nítido',
+                                            'demo' => '<div style="background:#1f2937; border:1px solid #2563eb; border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:#2563eb; border:1px solid #2563eb;"></div><div><div style="width:40px; height:4px; background:#fff; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#93c5fd; border-radius:1px;"></div></div></div>'
                                         ],
                                         'minimal_dark'   => [
-                                            'name' => 'Dark Minimal',
-                                            'sub' => 'Sobrio, plano y elegante',
+                                            'name' => 'Dark Minimal (Recomendado)',
+                                            'sub' => 'Sobrio, plano y elegante sin brillos',
                                             'demo' => '<div style="background:#111420; border:1px solid rgba(255,255,255,0.08); border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:#252c42;"></div><div><div style="width:40px; height:4px; background:#fff; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#64748b; border-radius:1px;"></div></div></div>'
                                         ],
                                         'brutalist_card' => [
                                             'name' => 'Brutalist Tech',
                                             'sub' => 'Bordes rectos 2px alto impacto',
-                                            'demo' => '<div style="background:#000; border:2px solid #00d4aa; border-radius:0px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:0px; background:#00d4aa;"></div><div><div style="width:40px; height:4px; background:#fff; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#00d4aa;"></div></div></div>'
+                                            'demo' => '<div style="background:#000; border:2px solid #2563eb; border-radius:0px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:0px; background:#2563eb;"></div><div><div style="width:40px; height:4px; background:#fff; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#2563eb;"></div></div></div>'
                                         ],
                                         'gold_luxury'    => [
                                             'name' => 'Gold Luxury',
                                             'sub' => 'Acento dorado satinado premium',
-                                            'demo' => '<div style="background:linear-gradient(135deg, #1a160d 0%, #0c0a06 100%); border:1px solid #c9a84c; box-shadow:0 0 10px rgba(201,168,76,0.3); border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:linear-gradient(135deg, #fef08a, #c9a84c); border:1px solid #fef08a;"></div><div><div style="width:40px; height:4px; background:#fef08a; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#c9a84c; border-radius:1px;"></div></div></div>'
+                                            'demo' => '<div style="background:#1f2937; border:1px solid #c9a84c; border-radius:6px; padding:6px; height:100%; display:flex; align-items:center; gap:6px; box-sizing:border-box;"><div style="width:20px; height:20px; border-radius:50%; background:#c9a84c; border:1px solid #fef08a;"></div><div><div style="width:40px; height:4px; background:#fef08a; border-radius:2px; margin-bottom:3px;"></div><div style="width:25px; height:3px; background:#c9a84c; border-radius:1px;"></div></div></div>'
                                         ],
                                     ];
                                     $curr_st = $active_cfg['nosotros_card_style'];
@@ -3080,9 +3110,9 @@ class Prontera_Nosotros {
                                 <div class="cb-vgrid cb-vgrid--3col">
                                     <?php
                                     $align_opts = [
-                                        'left'   => ['name' => '⬅️ Izquierda', 'sub' => 'Alineación clásica a la izquierda'],
+                                        'left'   => ['name' => '⬅Izquierda', 'sub' => 'Alineación clásica a la izquierda'],
                                         'center' => ['name' => '🎯 Centrado Total', 'sub' => 'Avatar centrado, textos y redes al medio'],
-                                        'right'  => ['name' => '➡️ Derecha', 'sub' => 'Alineación invertida hacia la derecha'],
+                                        'right'  => ['name' => '➡Derecha', 'sub' => 'Alineación invertida hacia la derecha'],
                                     ];
                                     $curr_align = $active_cfg['nosotros_card_align'] ?? 'left';
                                     foreach ($align_opts as $ak => $av):
@@ -3104,12 +3134,12 @@ class Prontera_Nosotros {
                                     <?php
                                     $layout_opts = [
                                         'stacked'    => [
-                                            'name' => '🗂️ Vertical Estándar',
+                                            'name' => '🗂Vertical Estándar',
                                             'sub' => 'Avatar arriba, bio al medio y redes abajo',
                                             'demo' => '<div style="display:flex; flex-direction:column; gap:3px; height:100%; justify-content:center;"><div style="display:flex; align-items:center; gap:4px;"><div style="width:14px; height:14px; border-radius:50%; background:#00d4aa;"></div><div style="width:35px; height:3px; background:#fff; border-radius:1px;"></div></div><div style="width:70%; height:2px; background:rgba(255,255,255,0.3); border-radius:1px;"></div></div>'
                                         ],
                                         'horizontal' => [
-                                            'name' => '↔️ Horizontal Compacta',
+                                            'name' => '↔Horizontal Compacta',
                                             'sub' => 'Formato ancho panorámico 310px',
                                             'demo' => '<div style="display:flex; align-items:center; gap:5px; height:100%;"><div style="width:18px; height:18px; border-radius:50%; background:#3b82f6;"></div><div style="flex:1; display:flex; flex-direction:column; gap:2px;"><div style="width:80%; height:3px; background:#fff; border-radius:1px;"></div><div style="width:60%; height:2px; background:rgba(255,255,255,0.4); border-radius:1px;"></div></div></div>'
                                         ],
@@ -3142,16 +3172,16 @@ class Prontera_Nosotros {
                         <div id="n-tab-colors" class="n-subtab-panel">
                             <!-- Presets Predeterminados -->
                             <div class="n-panel-card" style="margin-bottom:14px;">
-                                <div class="n-panel-card-title">⚡ Paletas Predeterminadas (1-Click Presets)</div>
+                                <div class="n-panel-card-title">Paletas Predeterminadas (1-Click Presets)</div>
                                 <p style="font-size:12px; color:#94a3b8; margin:0 0 14px 0;">Haz clic en cualquiera de las siguientes combinaciones predeterminadas para aplicarla instantáneamente a este módulo:</p>
                                 
                                 <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:10px;">
                                     
                                     <!-- 1. Emerald Mint (Default) -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00d4aa', '#07080f', '#94a3b8', '#3b82f6')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00d4aa', '#07080f', '#94a3b8', '#3b82f6')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
                                             <strong style="font-size:11px; color:#fff;">🌿 Emerald Mint</strong>
-                                            <span style="font-size:8px; background:rgba(0,212,170,0.2); color:#00d4aa; padding:1px 5px; border-radius:4px; font-weight:800;">DEFAULT</span>
+                                            <span style="font-size:8px; background:rgba(0,212,170,0.2); color:#00d4aa; padding:1px 5px; border-radius:4px; font-weight: 600;">DEFAULT</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#07080f; flex:1.2;" title="Fondo (#07080f)"></div>
@@ -3162,10 +3192,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 2. Cyberpunk Neon -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00ffcc', '#0d0221', '#a594f9', '#ff007f')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00ffcc', '#0d0221', '#a594f9', '#ff007f')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
                                             <strong style="font-size:11px; color:#fff;">🔮 Cyberpunk Neon</strong>
-                                            <span style="font-size:8px; background:rgba(255,0,127,0.2); color:#ff007f; padding:1px 5px; border-radius:4px; font-weight:800;">HOT</span>
+                                            <span style="font-size:8px; background:rgba(255,0,127,0.2); color:#ff007f; padding:1px 5px; border-radius:4px; font-weight: 600;">HOT</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#0d0221; flex:1.2;" title="Fondo (#0d0221)"></div>
@@ -3176,10 +3206,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 3. Luxury Gold -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#c9a84c', '#0d0b07', '#d4c5a9', '#fef08a')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#c9a84c', '#0d0b07', '#d4c5a9', '#fef08a')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <strong style="font-size:11px; color:#fef08a;">✨ Luxury Gold</strong>
-                                            <span style="font-size:8px; background:rgba(201,168,76,0.2); color:#c9a84c; padding:1px 5px; border-radius:4px; font-weight:800;">PREMIUM</span>
+                                            <strong style="font-size:11px; color:#fef08a;">Luxury Gold</strong>
+                                            <span style="font-size:8px; background:rgba(201,168,76,0.2); color:#c9a84c; padding:1px 5px; border-radius:4px; font-weight: 600;">PREMIUM</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#0d0b07; flex:1.2;" title="Fondo (#0d0b07)"></div>
@@ -3190,10 +3220,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 4. Sunset Crimson -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#f43f5e', '#0f0709', '#cbd5e1', '#fb923c')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#f43f5e', '#0f0709', '#cbd5e1', '#fb923c')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
                                             <strong style="font-size:11px; color:#fff;">🌅 Sunset Crimson</strong>
-                                            <span style="font-size:8px; background:rgba(244,63,94,0.2); color:#f43f5e; padding:1px 5px; border-radius:4px; font-weight:800;">VIBRANT</span>
+                                            <span style="font-size:8px; background:rgba(244,63,94,0.2); color:#f43f5e; padding:1px 5px; border-radius:4px; font-weight: 600;">VIBRANT</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#0f0709; flex:1.2;" title="Fondo (#0f0709)"></div>
@@ -3204,10 +3234,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 5. Nordic Clean Slate -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#38bdf8', '#0f172a', '#94a3b8', '#818cf8')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#38bdf8', '#0f172a', '#94a3b8', '#818cf8')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <strong style="font-size:11px; color:#fff;">❄️ Nordic Slate</strong>
-                                            <span style="font-size:8px; background:rgba(56,189,248,0.2); color:#38bdf8; padding:1px 5px; border-radius:4px; font-weight:800;">CLEAN</span>
+                                            <strong style="font-size:11px; color:#fff;">❄Nordic Slate</strong>
+                                            <span style="font-size:8px; background:rgba(56,189,248,0.2); color:#38bdf8; padding:1px 5px; border-radius:4px; font-weight: 600;">CLEAN</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#0f172a; flex:1.2;" title="Fondo (#0f172a)"></div>
@@ -3218,10 +3248,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 6. Violet Electric -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#a855f7', '#0a0612', '#c4b5fd', '#ec4899')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#a855f7', '#0a0612', '#c4b5fd', '#ec4899')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <strong style="font-size:11px; color:#fff;">⚡ Violet Electric</strong>
-                                            <span style="font-size:8px; background:rgba(168,85,247,0.2); color:#a855f7; padding:1px 5px; border-radius:4px; font-weight:800;">GLOW</span>
+                                            <strong style="font-size:11px; color:#fff;">Violet Electric</strong>
+                                            <span style="font-size:8px; background:rgba(168,85,247,0.2); color:#a855f7; padding:1px 5px; border-radius:4px; font-weight: 600;">GLOW</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#0a0612; flex:1.2;" title="Fondo (#0a0612)"></div>
@@ -3232,10 +3262,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 7. Monochrome Obsidian -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#ffffff', '#000000', '#a1a1aa', '#71717a')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#ffffff', '#000000', '#a1a1aa', '#71717a')" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
                                             <strong style="font-size:11px; color:#fff;">🖤 Monochrome Noir</strong>
-                                            <span style="font-size:8px; background:rgba(255,255,255,0.15); color:#fff; padding:1px 5px; border-radius:4px; font-weight:800;">MINIMAL</span>
+                                            <span style="font-size:8px; background:rgba(255,255,255,0.15); color:#fff; padding:1px 5px; border-radius:4px; font-weight: 600;">MINIMAL</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#000000; flex:1.2;" title="Fondo (#000000)"></div>
@@ -3246,10 +3276,10 @@ class Prontera_Nosotros {
                                     </div>
 
                                     <!-- 8. Matrix Terminal -->
-                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00ff41', '#020d04', '#86efac', '#22c55e')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:all 0.2s ease;">
+                                    <div class="n-color-preset-card" onclick="applyNosotrosColorPreset(this, '#00ff41', '#020d04', '#86efac', '#22c55e')" style="background:#0c0f1c; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:6px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;">
                                         <div style="display:flex; justify-content:space-between; align-items:center;">
                                             <strong style="font-size:11px; color:#86efac;">💻 Matrix Terminal</strong>
-                                            <span style="font-size:8px; background:rgba(0,255,65,0.2); color:#00ff41; padding:1px 5px; border-radius:4px; font-weight:800;">CODE</span>
+                                            <span style="font-size:8px; background:rgba(0,255,65,0.2); color:#00ff41; padding:1px 5px; border-radius:4px; font-weight: 600;">CODE</span>
                                         </div>
                                         <div style="display:flex; height:18px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.15);">
                                             <div style="background:#020d04; flex:1.2;" title="Fondo (#020d04)"></div>
@@ -3264,7 +3294,7 @@ class Prontera_Nosotros {
 
                             <!-- Selector Manual Personalizado -->
                             <div class="n-panel-card">
-                                <div class="n-panel-card-title">🎛️ Ajuste Fino de Colores (Personalizado)</div>
+                                <div class="n-panel-card-title">🎛Ajuste Fino de Colores (Personalizado)</div>
                                 <p style="font-size:12px; color:#94a3b8; margin:0 0 16px 0;">Edita manualmente cada canal de color según la guía de tu marca. Los cambios impactan en tiempo real en la vista previa y en la página pública:</p>
                                 
                                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
@@ -3332,12 +3362,12 @@ class Prontera_Nosotros {
                 if (pAccent) { pAccent.value = accent; if (pAccent.nextElementSibling) pAccent.nextElementSibling.value = accent; }
 
                 document.querySelectorAll('.n-color-preset-card').forEach(function(c) {
-                    c.style.borderColor = 'rgba(255,255,255,0.12)';
+                    c.style.borderColor = '#374151';
                     c.style.boxShadow = 'none';
                 });
                 if (cardEl) {
-                    cardEl.style.borderColor = primary;
-                    cardEl.style.boxShadow = '0 0 14px ' + primary + '55';
+                    cardEl.style.borderColor = '#2563eb';
+                    cardEl.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
                 }
 
                 if (window.updateNosotrosLivePreview) {
@@ -3391,9 +3421,9 @@ class Prontera_Nosotros {
                     div.className = 'n-member-card-edit';
                     div.setAttribute('data-idx', idx);
                     div.innerHTML = `
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                            <strong style="color:var(--pn-primary); font-size:13px;">👤 #${idx + 1} — <span class="n-member-name-prev">Nuevo Integrante</span></strong>
-                            <button type="button" class="n-del-member-btn" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#ef4444; border-radius:4px; padding:3px 8px; font-size:11px; cursor:pointer;">🗑️ Remover</button>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #374151; padding-bottom:8px;">
+                            <strong style="color:#f3f4f6; font-size:13px;">👤 #${idx + 1} — <span class="n-member-name-prev">Nuevo Integrante</span></strong>
+                            <button type="button" class="n-del-member-btn" style="background:#dc2626; border:1px solid #dc2626; color:#ffffff; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">🗑Remover</button>
                         </div>
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:8px;">
                             <div>
@@ -3408,7 +3438,7 @@ class Prontera_Nosotros {
                                 <label class="v-field-label">Avatar / Foto URL</label>
                                 <div style="display:flex; gap:4px;">
                                     <input type="text" class="n-inp-avatar v-input-text" name="prontera_spa_options[nosotros_instances][${activeInstId}][nosotros_team_members][${idx}][avatar]" value="" style="flex:1;">
-                                    <button type="button" class="n-pick-avatar-btn" style="background:#1e293b; color:var(--pn-primary); border:1px solid #00d4aa; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🖼️</button>
+                                    <button type="button" class="n-pick-avatar-btn" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;"></button>
                                 </div>
                             </div>
                             <div>

@@ -20,7 +20,7 @@ class Prontera_Theme_Wizard {
         return [
             'prontera_dark_glass' => [
                 'id'          => 'prontera_dark_glass',
-                'name'        => '🔥 Prontera Dark Glass (Predeterminado)',
+                'name'        => 'Prontera Dark Glass (Predeterminado)',
                 'description' => 'Estilo futurista translúcido con acentos neón #00d4aa, fondo #0a0a0c, vidrio morfeado y glow sutil.',
                 'author'      => 'Prontera System',
                 'created_at'  => '2026-08-14 00:00:00',
@@ -65,7 +65,7 @@ class Prontera_Theme_Wizard {
             ],
             'editorial_luxury' => [
                 'id'          => 'editorial_luxury',
-                'name'        => '✨ Editorial Luxury & Bodas',
+                'name'        => 'Editorial Luxury & Bodas',
                 'description' => 'Diseño refinado estilo revista con tonos champán #c9a84c, tipografía serif elegante y animaciones suaves.',
                 'author'      => 'Prontera System',
                 'created_at'  => '2026-08-14 00:00:00',
@@ -110,7 +110,7 @@ class Prontera_Theme_Wizard {
             ],
             'cyber_neon' => [
                 'id'          => 'cyber_neon',
-                'name'        => '⚡ Cyber Neon & High Contrast',
+                'name'        => 'Cyber Neon & High Contrast',
                 'description' => 'Diseño futurista brutalista con acentos amarillo neón #eeee22, fuentes geométricas y bordes audaces.',
                 'author'      => 'Prontera System',
                 'created_at'  => '2026-08-14 00:00:00',
@@ -335,7 +335,7 @@ class Prontera_Theme_Wizard {
             ],
             'emerald_royalty' => [
                 'id'          => 'emerald_royalty',
-                'name'        => '💎 Emerald Royalty & Imperial Gold',
+                'name'        => 'Emerald Royalty & Imperial Gold',
                 'description' => 'Diseño suntuoso de alta joyería con verde esmeralda #10b981, oro imperial #fbbf24 y fondo profundo #03140c.',
                 'author'      => 'Prontera System',
                 'created_at'  => '2026-08-14 00:00:00',
@@ -622,21 +622,21 @@ class Prontera_Theme_Wizard {
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
                         <div>
                             <h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px;">
-                                <span>🎨</span> Creador de Temas & Presets Visuales
+                                <span></span> Creador de Temas & Presets Visuales
                             </h2>
                             <p style="color: #94a3b8; font-size: 13px; margin: 4px 0 0 0;">
                                 Diseñá y guardá combinaciones completas de colores, fuentes, layouts de header y animaciones. Podés aplicar cualquier tema guardado con 1 clic.
                             </p>
                         </div>
                         <div>
-                            <button type="button" onclick="openThemeWizard()" style="background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); color: #fff; border: none; border-radius: 10px; padding: 12px 22px; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(168, 85, 247, 0.4); transition: transform 0.2s;">
+                            <button type="button" onclick="openThemeWizard()" style="background: #2563eb; color: #fff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); transition: background 0.15s;">
                                 <span>🪄</span> Abrir Asistente Wizard (Paso a Paso)
                             </button>
                         </div>
                     </div>
 
                     <?php if (!empty($message)): ?>
-                        <div style="background: <?php echo $status === 'success' ? 'rgba(0, 212, 170, 0.15)' : 'rgba(239, 68, 68, 0.15)'; ?>; border: 1px solid <?php echo $status === 'success' ? '#00d4aa' : '#ef4444'; ?>; color: <?php echo $status === 'success' ? '#00d4aa' : '#f87171'; ?>; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: 600;">
+                        <div style="background: <?php echo $status === 'success' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(239, 68, 68, 0.15)'; ?>; border: 1px solid <?php echo $status === 'success' ? '#2563eb' : '#ef4444'; ?>; color: <?php echo $status === 'success' ? '#93c5fd' : '#f87171'; ?>; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-weight: 600;">
                             <?php echo esc_html($message); ?>
                         </div>
                     <?php endif; ?>
@@ -647,15 +647,15 @@ class Prontera_Theme_Wizard {
                             $is_active = ($tid === $active_theme_id);
                             $colors = $theme['colors'] ?? ['bg' => '#0a0a0c', 'card' => '#141418', 'text' => '#fff', 'accent' => '#00d4aa'];
                         ?>
-                            <div style="background: #14162a; border: 2px solid <?php echo $is_active ? '#00d4aa' : 'rgba(255,255,255,0.08)'; ?>; border-radius: 14px; padding: 20px; position: relative; display: flex; flex-direction: column; justify-content: space-between; box-shadow: <?php echo $is_active ? '0 0 20px rgba(0,212,170,0.2)' : 'none'; ?>;">
+                            <div style="background: #1f2937; border: 1px solid <?php echo $is_active ? '#2563eb' : '#374151'; ?>; border-radius: 8px; padding: 20px; position: relative; display: flex; flex-direction: column; justify-content: space-between;">
                                 <?php if ($is_active): ?>
-                                    <span style="position: absolute; top: -12px; right: 16px; background: #00d4aa; color: #000; padding: 3px 10px; border-radius: 12px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-                                        ⚡ Tema Activo
+                                    <span style="position: absolute; top: -10px; right: 16px; background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                                        Tema Activo
                                     </span>
                                 <?php endif; ?>
 
                                 <div>
-                                    <h3 style="margin: 0 0 6px 0; color: #fff; font-size: 16px; font-weight: 800;">
+                                    <h3 style="margin: 0 0 6px 0; color: #fff; font-size: 16px; font-weight: 600;">
                                         <?php echo esc_html($theme['name']); ?>
                                     </h3>
                                     <p style="color: #94a3b8; font-size: 12px; margin: 0 0 16px 0; line-height: 1.4;">
@@ -676,8 +676,8 @@ class Prontera_Theme_Wizard {
                                         <!-- Mini Header Mockup -->
                                         <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
                                             <div style="display: flex; align-items: center; gap: 6px;">
-                                                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: <?php echo esc_attr($accent_clr); ?>; box-shadow: 0 0 8px <?php echo esc_attr($accent_clr); ?>;"></span>
-                                                <span style="font-size: 11px; font-weight: 800; color: <?php echo esc_attr($accent_clr); ?>; letter-spacing: 0.5px; font-family: '<?php echo esc_attr($font_fam); ?>', sans-serif;">PRONTERA</span>
+                                                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: <?php echo esc_attr($accent_clr); ?>;"></span>
+                                                <span style="font-size: 11px; font-weight: 600; color: <?php echo esc_attr($accent_clr); ?>; letter-spacing: 0.5px; font-family: '<?php echo esc_attr($font_fam); ?>', sans-serif;">PRONTERA</span>
                                             </div>
                                             <div style="display: flex; gap: 4px;">
                                                 <span style="background: <?php echo esc_attr($accent_clr); ?>22; color: <?php echo esc_attr($accent_clr); ?>; border: 1px solid <?php echo esc_attr($accent_clr); ?>66; border-radius: 4px; padding: 1px 6px; font-size: 8px; font-weight: 700;">INICIO</span>
@@ -695,16 +695,16 @@ class Prontera_Theme_Wizard {
                                                     Prenda Prontera
                                                 </div>
                                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                                                    <span style="font-size: 11px; font-weight: 800; color: <?php echo esc_attr($price_clr); ?>;">$89.900</span>
-                                                    <span style="background: <?php echo esc_attr($accent_clr); ?>; color: #000; font-size: 8px; font-weight: 900; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.3px;">+ ADD</span>
+                                                    <span style="font-size: 11px; font-weight: 600; color: <?php echo esc_attr($price_clr); ?>;">$89.900</span>
+                                                    <span style="background: <?php echo esc_attr($accent_clr); ?>; color: #000; font-size: 8px; font-weight: 600; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.3px;">+ ADD</span>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
 
                                     <!-- Paleta de Colores Muestra -->
-                                    <div style="display: flex; gap: 8px; margin-bottom: 16px; align-items: center; background: #0c0d18; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-                                        <span style="font-size: 10px; color: #64748b; font-weight: 700; text-transform: uppercase; margin-right: 4px;">Colores:</span>
+                                    <div style="display: flex; gap: 8px; margin-bottom: 16px; align-items: center; background: #111827; padding: 6px 10px; border-radius: 6px; border: 1px solid #374151;">
+                                        <span style="font-size: 10px; color: #9ca3af; font-weight: 600; text-transform: uppercase; margin-right: 4px;">Colores:</span>
                                         <div style="width: 18px; height: 18px; border-radius: 50%; background: <?php echo esc_attr($colors['bg']); ?>; border: 1px solid rgba(255,255,255,0.4);" title="Fondo Principal: <?php echo esc_attr($colors['bg']); ?>"></div>
                                         <div style="width: 18px; height: 18px; border-radius: 50%; background: <?php echo esc_attr($colors['card']); ?>; border: 1px solid rgba(255,255,255,0.4);" title="Tarjetas: <?php echo esc_attr($colors['card']); ?>"></div>
                                         <div style="width: 18px; height: 18px; border-radius: 50%; background: <?php echo esc_attr($colors['accent']); ?>; border: 1px solid rgba(255,255,255,0.4);" title="Acento: <?php echo esc_attr($colors['accent']); ?>"></div>
@@ -719,18 +719,18 @@ class Prontera_Theme_Wizard {
                                             <?php wp_nonce_field('prontera_theme_wizard_nonce'); ?>
                                             <input type="hidden" name="prontera_theme_action" value="apply_theme">
                                             <input type="hidden" name="theme_id" value="<?php echo esc_attr($tid); ?>">
-                                            <button type="submit" style="width: 100%; background: #00d4aa; color: #000; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer;">
-                                                ⚡ Activar Tema
+                                            <button type="submit" style="width: 100%; background: #00d4aa; color: #000; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                                                Activar Tema
                                             </button>
                                         </form>
                                     <?php else: ?>
-                                        <button type="button" disabled style="flex: 1; background: rgba(0,212,170,0.15); color: #00d4aa; border: 1px solid #00d4aa; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 800;">
+                                        <button type="button" disabled style="flex: 1; background: rgba(0,212,170,0.15); color: #00d4aa; border: 1px solid #00d4aa; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600;">
                                             ✓ En Uso Activo
                                         </button>
                                     <?php endif; ?>
 
                                     <button type="button" onclick="openThemeWizard('<?php echo esc_js($tid); ?>')" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer;" title="Editar o personalizar en el Wizard">
-                                        ✏️ Editar
+                                        ✏Editar
                                     </button>
 
                                     <form method="post" action="?page=prontera-spa&tab=themewizard" style="margin: 0;">
@@ -748,8 +748,7 @@ class Prontera_Theme_Wizard {
                                             <input type="hidden" name="prontera_theme_action" value="delete_theme">
                                             <input type="hidden" name="theme_id" value="<?php echo esc_attr($tid); ?>">
                                             <button type="submit" style="background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 8px 10px; font-size: 12px; cursor: pointer;">
-                                                🗑️
-                                            </button>
+                                                🗑</button>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -778,7 +777,7 @@ class Prontera_Theme_Wizard {
             border-radius: 12px;
             padding: 12px;
             cursor: pointer;
-            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
             position: relative;
             display: flex;
             flex-direction: column;
@@ -787,15 +786,14 @@ class Prontera_Theme_Wizard {
         }
         .tw-vcard:hover {
             border-color: rgba(168, 85, 247, 0.5);
-            background: #181b33;
+            background: #374151;
             transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
         }
         .tw-vcard.selected,
         .tw-vcard:has(input[type="radio"]:checked) {
-            border-color: #a855f7;
-            background: rgba(168, 85, 247, 0.12);
-            box-shadow: 0 0 20px rgba(168, 85, 247, 0.3);
+            border-color: #2563eb;
+            background: rgba(37, 99, 235, 0.1);
         }
         .tw-vcard input[type="radio"],
         .tw-vcard input[type="checkbox"] {
@@ -809,23 +807,23 @@ class Prontera_Theme_Wizard {
             right: 8px;
             width: 18px;
             height: 18px;
-            border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.2);
-            background: #0e101f;
+            border-radius: 4px;
+            border: 1px solid #4b5563;
+            background: #111827;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 10px;
-            font-weight: 900;
+            font-weight: 700;
             color: transparent;
-            transition: all 0.2s ease;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
             z-index: 2;
         }
         .tw-vcard.selected .tw-vcard-indicator,
         .tw-vcard:has(input[type="radio"]:checked) .tw-vcard-indicator,
         .tw-vcard:has(input[type="checkbox"]:checked) .tw-vcard-indicator {
-            border-color: #a855f7;
-            background: #a855f7;
+            border-color: #2563eb;
+            background: #2563eb;
             color: #fff;
         }
 
@@ -859,59 +857,59 @@ class Prontera_Theme_Wizard {
 
         /* Preset mini card */
         .tw-preset-pill {
-            background: #121424;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 10px;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 6px;
             padding: 8px 10px;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
         }
         .tw-preset-pill:hover {
-            border-color: #00d4aa;
-            background: rgba(0, 212, 170, 0.08);
+            border-color: #2563eb;
+            background: #374151;
         }
         </style>
 
-        <div id="theme-wizard-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(5, 5, 10, 0.88); backdrop-filter: blur(14px); z-index: 999999; overflow-y: auto; padding: 24px 16px;">
-            <div style="max-width: 920px; margin: 0 auto; background: #0e101f; border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 22px; padding: 32px; box-shadow: 0 24px 70px rgba(0,0,0,0.85); color: #fff; position: relative;">
+        <div id="theme-wizard-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(17, 24, 39, 0.8); z-index: 999999; overflow-y: auto; padding: 24px 16px;">
+            <div style="max-width: 920px; margin: 0 auto; background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 28px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); color: #f9fafb; position: relative;">
                 
-                <button type="button" onclick="closeThemeWizard()" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.08); color: #fff; border: none; border-radius: 50%; width: 36px; height: 36px; font-size: 18px; cursor: pointer; transition: background 0.2s;">
+                <button type="button" onclick="closeThemeWizard()" style="position: absolute; top: 20px; right: 20px; background: #374151; color: #9ca3af; border: none; border-radius: 6px; width: 32px; height: 32px; font-size: 16px; cursor: pointer; transition: background 0.15s;">
                     ✕
                 </button>
 
                 <!-- Wizard Header & Indicator -->
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <span style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); padding: 4px 16px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">
-                        🪄 Asistente Guiado de Temas v1.5 (Selectores 100% Visuales)
+                    <span style="background: #374151; color: #93c5fd; border: 1px solid #4b5563; padding: 4px 12px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                        🪄 Asistente Guiado de Temas (Selectores Visuales)
                     </span>
-                    <h2 style="margin: 10px 0 6px 0; font-size: 24px; color: #fff; font-weight: 800;">
+                    <h2 style="margin: 10px 0 6px 0; font-size: 22px; color: #f9fafb; font-weight: 700;">
                         Construí tu propio Tema Personalizado
                     </h2>
-                    <p style="color: #94a3b8; font-size: 13px; margin: 0;">
+                    <p style="color: #9ca3af; font-size: 13px; margin: 0;">
                         Seleccioná visualmente cada componente antes de aplicarlo.
                     </p>
                 </div>
 
                 <!-- Wizard Progress Bar -->
                 <div style="display: flex; gap: 8px; margin-bottom: 26px; position: relative;">
-                    <div class="tw-step-indicator active" data-step="1" onclick="jumpToWizardStep(1)" style="flex: 1; padding: 10px 6px; background: #181b33; border: 1px solid #a855f7; border-radius: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #a855f7; cursor: pointer;">
-                        1. 🏷️ Identidad
+                    <div class="tw-step-indicator active" data-step="1" onclick="jumpToWizardStep(1)" style="flex: 1; padding: 10px 6px; background: #2563eb; border: 1px solid #1d4ed8; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 600; color: #fff; cursor: pointer;">
+                        1. 🏷Identidad
                     </div>
-                    <div class="tw-step-indicator" data-step="2" onclick="jumpToWizardStep(2)" style="flex: 1; padding: 10px 6px; background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer;">
-                        2. 🏷️ Header
+                    <div class="tw-step-indicator" data-step="2" onclick="jumpToWizardStep(2)" style="flex: 1; padding: 10px 6px; background: #111827; border: 1px solid #374151; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 500; color: #9ca3af; cursor: pointer;">
+                        2. 🏷Header
                     </div>
-                    <div class="tw-step-indicator" data-step="3" onclick="jumpToWizardStep(3)" style="flex: 1; padding: 10px 6px; background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer;">
+                    <div class="tw-step-indicator" data-step="3" onclick="jumpToWizardStep(3)" style="flex: 1; padding: 10px 6px; background: #111827; border: 1px solid #374151; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 500; color: #9ca3af; cursor: pointer;">
                         3. 📐 Cuerpo & Grid
                     </div>
-                    <div class="tw-step-indicator" data-step="4" onclick="jumpToWizardStep(4)" style="flex: 1; padding: 10px 6px; background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer;">
-                        4. 🚀 Efectos
+                    <div class="tw-step-indicator" data-step="4" onclick="jumpToWizardStep(4)" style="flex: 1; padding: 10px 6px; background: #111827; border: 1px solid #374151; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 500; color: #9ca3af; cursor: pointer;">
+                        4. Efectos
                     </div>
-                    <div class="tw-step-indicator" data-step="5" onclick="jumpToWizardStep(5)" style="flex: 1; padding: 10px 6px; background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer;">
-                        5. ✨ Guardar
+                    <div class="tw-step-indicator" data-step="5" onclick="jumpToWizardStep(5)" style="flex: 1; padding: 10px 6px; background: #111827; border: 1px solid #374151; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 500; color: #9ca3af; cursor: pointer;">
+                        5. Guardar
                     </div>
                 </div>
 
@@ -923,7 +921,7 @@ class Prontera_Theme_Wizard {
                     <!-- PASO 1: Identidad -->
                     <div class="tw-step-panel" data-step="1" style="display: block;">
                         <h3 style="color: #a855f7; margin-top: 0; font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-                            <span>🏷️</span> Paso 1: Nombre, Identidad & Plantilla Base
+                            <span>🏷</span> Paso 1: Nombre, Identidad & Plantilla Base
                         </h3>
                         
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px;">
@@ -939,7 +937,7 @@ class Prontera_Theme_Wizard {
 
                         <!-- Selector Visual de Plantillas Preset -->
                         <div style="background: #14162a; padding: 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);">
-                            <label style="display: block; font-size: 12px; font-weight: 700; color: #00d4aa; text-transform: uppercase; margin-bottom: 4px;">⚡ Selector Rápido de Plantillas Preset (1 Clic)</label>
+                            <label style="display: block; font-size: 12px; font-weight: 700; color: #00d4aa; text-transform: uppercase; margin-bottom: 4px;">Selector Rápido de Plantillas Preset (1 Clic)</label>
                             <p style="color: #94a3b8; font-size: 11px; margin: 0 0 14px 0;">Elegí una plantilla base para precargar instantáneamente todos los colores, tipografías y efectos:</p>
                             
                             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 4px;">
@@ -964,7 +962,7 @@ class Prontera_Theme_Wizard {
                     <!-- PASO 2: Header & Menú -->
                     <div class="tw-step-panel" data-step="2" style="display: none;">
                         <h3 style="color: #a855f7; margin-top: 0; font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-                            <span>🏷️</span> Paso 2: Cabecera, Navegación & Header (Selectores Visuales)
+                            <span>🏷</span> Paso 2: Cabecera, Navegación & Header (Selectores Visuales)
                         </h3>
 
                         <!-- Header Layout Visual Radio Cards -->
@@ -975,7 +973,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_layout" value="left_logo" checked>
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup" style="justify-content: space-between; padding: 8px 12px;">
-                                    <span style="font-size: 9px; font-weight: 800; color: #00d4aa; display: flex; align-items: center; gap: 4px;"><span style="width: 5px; height: 5px; border-radius: 50%; background: #00d4aa;"></span> LOGO</span>
+                                    <span style="font-size: 9px; font-weight: 600; color: #00d4aa; display: flex; align-items: center; gap: 4px;"><span style="width: 5px; height: 5px; border-radius: 50%; background: #00d4aa;"></span> LOGO</span>
                                     <span style="display: flex; gap: 4px;">
                                         <span style="background: rgba(0,212,170,0.2); color: #00d4aa; padding: 2px 5px; border-radius: 3px; font-size: 7px; font-weight: 700;">INICIO</span>
                                         <span style="color: #888; padding: 2px 4px; font-size: 7px;">CATÁLOGO</span>
@@ -991,7 +989,7 @@ class Prontera_Theme_Wizard {
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup" style="justify-content: space-between; padding: 8px 10px;">
                                     <span style="color: #888; font-size: 7px;">INICIO</span>
-                                    <span style="font-size: 9px; font-weight: 800; color: #00d4aa; display: flex; align-items: center; gap: 4px;"><span style="width: 5px; height: 5px; border-radius: 50%; background: #00d4aa;"></span> LOGO</span>
+                                    <span style="font-size: 9px; font-weight: 600; color: #00d4aa; display: flex; align-items: center; gap: 4px;"><span style="width: 5px; height: 5px; border-radius: 50%; background: #00d4aa;"></span> LOGO</span>
                                     <span style="color: #888; font-size: 7px;">CATÁLOGO</span>
                                 </div>
                                 <div class="tw-vcard-title">Logo Centro | Menú Dividido</div>
@@ -1003,9 +1001,9 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_layout" value="double_header">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup" style="flex-direction: column; gap: 4px; padding: 6px 10px;">
-                                    <div style="width: 100%; background: rgba(0,212,170,0.15); color: #00d4aa; text-align: center; font-size: 6px; font-weight: 800; border-radius: 2px; padding: 1px 0;">🚀 ENVÍOS A TODO EL PAÍS</div>
+                                    <div style="width: 100%; background: rgba(0,212,170,0.15); color: #00d4aa; text-align: center; font-size: 6px; font-weight: 600; border-radius: 2px; padding: 1px 0;">ENVÍOS A TODO EL PAÍS</div>
                                     <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
-                                        <span style="font-size: 8px; font-weight: 800; color: #fff;">LOGO</span>
+                                        <span style="font-size: 8px; font-weight: 600; color: #fff;">LOGO</span>
                                         <span style="font-size: 7px; color: #00d4aa;">MENÚ ⋯</span>
                                     </div>
                                 </div>
@@ -1022,7 +1020,7 @@ class Prontera_Theme_Wizard {
                                         <span style="background: rgba(0,212,170,0.2); color: #00d4aa; padding: 2px 5px; border-radius: 3px; font-size: 7px; font-weight: 700;">INICIO</span>
                                         <span style="color: #888; padding: 2px 4px; font-size: 7px;">CATÁLOGO</span>
                                     </span>
-                                    <span style="font-size: 9px; font-weight: 800; color: #00d4aa;">LOGO ●</span>
+                                    <span style="font-size: 9px; font-weight: 600; color: #00d4aa;">LOGO ●</span>
                                 </div>
                                 <div class="tw-vcard-title">Logo Derecha | Menú Izquierda</div>
                                 <div class="tw-vcard-desc">Estilo vanguardista e inverso moderno.</div>
@@ -1036,7 +1034,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_btn_style" value="glass_morphism" checked>
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup">
-                                    <span style="background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; font-size: 9px; color: #fff; font-weight: 600;">Glassmorphism</span>
+                                    <span style="background: #374151; border: 1px solid #4b5563; border-radius: 6px; padding: 4px 10px; font-size: 9px; color: #f9fafb; font-weight: 600;">Glassmorphism</span>
                                 </div>
                                 <div class="tw-vcard-title">Glassmorphism</div>
                                 <div class="tw-vcard-desc">Translúcido y moderno.</div>
@@ -1046,7 +1044,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_btn_style" value="outline_accent">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup">
-                                    <span style="border: 1px solid #00d4aa; color: #00d4aa; border-radius: 6px; padding: 4px 10px; font-size: 9px; font-weight: 700;">Outline Acento</span>
+                                    <span style="border: 1px solid #2563eb; color: #93c5fd; border-radius: 6px; padding: 4px 10px; font-size: 9px; font-weight: 700;">Outline Acento</span>
                                 </div>
                                 <div class="tw-vcard-title">Borde Neón</div>
                                 <div class="tw-vcard-desc">Contorno fino y brillante.</div>
@@ -1056,7 +1054,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_btn_style" value="pill_solid">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup">
-                                    <span style="background: #00d4aa; color: #000; border-radius: 20px; padding: 4px 12px; font-size: 9px; font-weight: 800;">Píldora Sólida</span>
+                                    <span style="background: #00d4aa; color: #000; border-radius: 20px; padding: 4px 12px; font-size: 9px; font-weight: 600;">Píldora Sólida</span>
                                 </div>
                                 <div class="tw-vcard-title">Píldora Sólida</div>
                                 <div class="tw-vcard-desc">Botón redondeado con color pleno.</div>
@@ -1066,7 +1064,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_h_btn_style" value="modern_uppercase">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup">
-                                    <span style="color: #fff; letter-spacing: 2px; font-size: 8px; font-weight: 800;">MAYÚSCULAS</span>
+                                    <span style="color: #fff; letter-spacing: 2px; font-size: 8px; font-weight: 600;">MAYÚSCULAS</span>
                                 </div>
                                 <div class="tw-vcard-title">Mayúsculas Tech</div>
                                 <div class="tw-vcard-desc">Tracking amplio minimalista.</div>
@@ -1149,7 +1147,7 @@ class Prontera_Theme_Wizard {
                                 <div class="tw-vcard-mockup">
                                     <div style="width: 50px; height: 42px; background: #181512; border-radius: 4px; border: 1px solid #d4af37; display: flex; flex-direction: column; align-items: center; justify-content: center;">
                                         <span style="font-size: 6px; color: #d4af37; font-family: 'Playfair Display', serif;">VOGUE</span>
-                                        <span style="font-size: 10px;">✨</span>
+                                        <span style="font-size: 10px;"></span>
                                     </div>
                                 </div>
                                 <div class="tw-vcard-title">Editorial Magazine</div>
@@ -1160,7 +1158,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_design" value="brutalist">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup">
-                                    <div style="width: 50px; height: 42px; background: #000; border-radius: 0px; border: 2px solid #00f0ff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 9px; color: #ff007f;">APP</div>
+                                    <div style="width: 50px; height: 42px; background: #000; border-radius: 0px; border: 2px solid #00f0ff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 9px; color: #ff007f;">APP</div>
                                 </div>
                                 <div class="tw-vcard-title">Brutalista / Neón</div>
                                 <div class="tw-vcard-desc">Bordes rectos sólidos, contraste extremo y estética urbana.</div>
@@ -1185,7 +1183,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_single_design" value="immersive">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup" style="padding: 6px 10px;">
-                                    <div style="width: 100%; height: 38px; background: linear-gradient(135deg, #1f2347 0%, #0e101f 100%); border: 1px solid #00d4aa; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px;">✨</div>
+                                    <div style="width: 100%; height: 38px; background: #111827; border: 1px solid #374151; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px;"></div>
                                 </div>
                                 <div class="tw-vcard-title">Immersive Fullscreen Modal</div>
                                 <div class="tw-vcard-desc">Experiencia inmersiva a pantalla completa con imagen protagónica.</div>
@@ -1235,7 +1233,7 @@ class Prontera_Theme_Wizard {
                         <!-- Paleta de Colores & Bordes -->
                         <div style="background: #14162a; padding: 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); margin-top: 14px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <label style="font-size: 11px; font-weight: 700; color: #00d4aa; text-transform: uppercase;">🎨 Paleta Cromática del Tema</label>
+                                <label style="font-size: 11px; font-weight: 700; color: #00d4aa; text-transform: uppercase;">Paleta Cromática del Tema</label>
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <span style="font-size: 10px; color: #94a3b8;">Curvatura Bordes:</span>
                                     <input type="number" name="w_radius" value="12" min="0" max="32" onchange="updateWizardSummary()" style="width: 55px; background: #0c0d18; border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 6px; border-radius: 4px; font-size: 12px; text-align: center;">
@@ -1271,7 +1269,7 @@ class Prontera_Theme_Wizard {
                     <!-- PASO 4: Efectos & Motion -->
                     <div class="tw-step-panel" data-step="4" style="display: none;">
                         <h3 style="color: #a855f7; margin-top: 0; font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-                            <span>🚀</span> Paso 4: Animaciones, Efectos & Motion (Selectores Visuales)
+                            <span></span> Paso 4: Animaciones, Efectos & Motion (Selectores Visuales)
                         </h3>
 
                         <!-- Animación de Textos (Visual Cards) -->
@@ -1280,7 +1278,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="price_unfold">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">✨ ↔️</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">↔</div>
                                 <div class="tw-vcard-title">Despliegue Precio</div>
                                 <div class="tw-vcard-desc">Cápsula resplandeciente que se expande a texto.</div>
                             </label>
@@ -1288,7 +1286,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard selected" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="slide_fade" checked>
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🪄 ↗️</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🪄 ↗</div>
                                 <div class="tw-vcard-title">Slide Fade</div>
                                 <div class="tw-vcard-desc">Desplazamiento vertical suave con desvanecido.</div>
                             </label>
@@ -1296,7 +1294,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="blur_in">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🌫️ 🔍</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🌫🔍</div>
                                 <div class="tw-vcard-title">Blur In</div>
                                 <div class="tw-vcard-desc">Enfoque progresivo desde desenfoque.</div>
                             </label>
@@ -1304,7 +1302,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="mask_reveal">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🪟 ↔️</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🪟 ↔</div>
                                 <div class="tw-vcard-title">Mask Reveal</div>
                                 <div class="tw-vcard-desc">Revelado tipo máscara cinematográfica.</div>
                             </label>
@@ -1312,7 +1310,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="title_overlay">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🏷️ ⬆️</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🏷⬆</div>
                                 <div class="tw-vcard-title">Title Overlay</div>
                                 <div class="tw-vcard-desc">Superposición flotante sobre la foto.</div>
                             </label>
@@ -1328,7 +1326,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="typewriter_glow">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">⌨️ 💡</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">⌨💡</div>
                                 <div class="tw-vcard-title">Typewriter</div>
                                 <div class="tw-vcard-desc">Máquina de escribir con destello neón.</div>
                             </label>
@@ -1344,7 +1342,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="shine_sweep">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🌟 ✨</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🌟 </div>
                                 <div class="tw-vcard-title">Shine Sweep</div>
                                 <div class="tw-vcard-desc">Barrido de haz de luz brillante.</div>
                             </label>
@@ -1352,7 +1350,7 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_text_anim" value="none">
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="font-size: 20px;">🛑 ⏸️</div>
+                                <div class="tw-vcard-mockup" style="font-size: 20px;">🛑 ⏸</div>
                                 <div class="tw-vcard-title">Estático</div>
                                 <div class="tw-vcard-desc">Sin animación previa.</div>
                             </label>
@@ -1364,8 +1362,8 @@ class Prontera_Theme_Wizard {
                             <label class="tw-vcard selected" onclick="selectTwVCard(this)">
                                 <input type="radio" name="w_card_hover" value="glow" checked>
                                 <span class="tw-vcard-indicator">✓</span>
-                                <div class="tw-vcard-mockup" style="box-shadow: inset 0 0 12px rgba(0,212,170,0.6); border-color: #00d4aa;">
-                                    <span style="font-size: 16px;">✨</span>
+                                <div class="tw-vcard-mockup" style="border-color: #2563eb;">
+                                    <span style="font-size: 16px;"></span>
                                 </div>
                                 <div class="tw-vcard-title">Glow Resplandor</div>
                                 <div class="tw-vcard-desc">Aura brillante alrededor de la tarjeta.</div>
@@ -1375,7 +1373,7 @@ class Prontera_Theme_Wizard {
                                 <input type="radio" name="w_card_hover" value="lift_shadow">
                                 <span class="tw-vcard-indicator">✓</span>
                                 <div class="tw-vcard-mockup" style="box-shadow: 0 8px 16px rgba(0,0,0,0.8);">
-                                    <span style="font-size: 16px;">🚀</span>
+                                    <span style="font-size: 16px;"></span>
                                 </div>
                                 <div class="tw-vcard-title">Elevación 3D</div>
                                 <div class="tw-vcard-desc">Flota con sombra profunda.</div>
@@ -1422,8 +1420,14 @@ class Prontera_Theme_Wizard {
                                     <label class="tw-vcard" onclick="selectTwVCard(this)">
                                         <input type="radio" name="w_gal_trans" value="slide">
                                         <span class="tw-vcard-indicator">✓</span>
-                                        <div class="tw-vcard-mockup" style="font-size: 16px;">↔️</div>
+                                        <div class="tw-vcard-mockup" style="font-size: 16px;">↔</div>
                                         <div class="tw-vcard-title" style="font-size: 11px;">Slide</div>
+                                    </label>
+                                    <label class="tw-vcard" onclick="selectTwVCard(this)">
+                                        <input type="radio" name="w_gal_trans" value="video_slide">
+                                        <span class="tw-vcard-indicator">✓</span>
+                                        <div class="tw-vcard-mockup" style="font-size: 16px;">🎬</div>
+                                        <div class="tw-vcard-title" style="font-size: 11px;">Video + Slide</div>
                                     </label>
                                 </div>
                             </div>
@@ -1434,7 +1438,7 @@ class Prontera_Theme_Wizard {
                                     <label class="tw-vcard selected" onclick="selectTwVCard(this)">
                                         <input type="radio" name="w_arrow_style" value="minimal" checked>
                                         <span class="tw-vcard-indicator">✓</span>
-                                        <div class="tw-vcard-mockup" style="font-size: 16px;">⬇️</div>
+                                        <div class="tw-vcard-mockup" style="font-size: 16px;">⬇</div>
                                         <div class="tw-vcard-title" style="font-size: 11px;">Minimal</div>
                                     </label>
                                     <label class="tw-vcard" onclick="selectTwVCard(this)">
@@ -1458,7 +1462,7 @@ class Prontera_Theme_Wizard {
                             <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
                                 <label style="font-size: 13px; color: #fff; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700;">
                                     <input type="checkbox" name="w_glow_enable" value="1" checked style="width: 16px; height: 16px;">
-                                    ✨ Glow Neón en Logo del Header
+                                    Glow Neón en Logo del Header
                                 </label>
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <label style="font-size: 10px; color: #94a3b8; font-weight: 700;">Color Glow:</label>
@@ -1479,72 +1483,71 @@ class Prontera_Theme_Wizard {
                     <!-- PASO 5: Previsualización en Vivo & Guardar -->
                     <div class="tw-step-panel" data-step="5" style="display: none;">
                         <h3 style="color: #a855f7; margin-top: 0; font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-                            <span>✨</span> Paso 5: Simulador Visual en Vivo & Confirmación
+                            <span></span> Paso 5: Simulador Visual en Vivo & Confirmación
                         </h3>
 
                         <div style="background: #14162a; border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 16px; padding: 20px; margin-bottom: 20px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                                 <div>
-                                    <h4 id="tw-preview-name" style="margin: 0; color: #fff; font-size: 18px; font-weight: 800;">Mi Tema Personalizado</h4>
+                                    <h4 id="tw-preview-name" style="margin: 0; color: #fff; font-size: 18px; font-weight: 600;">Mi Tema Personalizado</h4>
                                     <p id="tw-preview-desc" style="color: #94a3b8; font-size: 12px; margin: 2px 0 0 0;">Resumen visual interactivo con tus ajustes seleccionados.</p>
                                 </div>
-                                <span style="background: rgba(0, 212, 170, 0.15); color: #00d4aa; border: 1px solid #00d4aa; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 800;">
+                                <span style="background: #374151; color: #93c5fd; border: 1px solid #4b5563; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;">
                                     LIVE SIMULATOR
                                 </span>
                             </div>
                             
                             <!-- Simulador Visual Live de Tarjeta & Header -->
-                            <div id="tw-live-mockup-card" style="background: #0a0a0c; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px; margin-bottom: 16px; transition: all 0.3s ease;">
+                            <div id="tw-live-mockup-card" style="background: #111827; border: 1px solid #374151; border-radius: 8px; padding: 18px; margin-bottom: 16px; transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, opacity 0.3s ease;">
                                 <!-- Live Header Mock -->
-                                <div id="tw-mock-header" style="background: rgba(255,255,255,0.05); backdrop-filter: blur(12px); border-radius: 10px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.08);">
+                                <div id="tw-mock-header" style="background: #1f2937; border-radius: 6px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border: 1px solid #374151;">
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #00d4aa;" id="tw-mock-dot"></span>
-                                        <span id="tw-mock-logo" style="font-weight: 800; font-size: 14px; color: #00d4aa; letter-spacing: 0.5px;">PRONTERA</span>
+                                        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2563eb;" id="tw-mock-dot"></span>
+                                        <span id="tw-mock-logo" style="font-weight: 700; font-size: 14px; color: #f9fafb; letter-spacing: 0.5px;">PRONTERA</span>
                                     </div>
                                     <div style="display: flex; gap: 8px;" id="tw-mock-nav">
-                                        <span id="tw-mock-btn-1" style="background: rgba(0,212,170,0.15); color: #00d4aa; border: 1px solid #00d4aa; border-radius: 6px; padding: 4px 10px; font-size: 10px; font-weight: 700;">INICIO</span>
-                                        <span id="tw-mock-btn-2" style="color: #a0a0c0; padding: 4px 10px; font-size: 10px; font-weight: 600;">COLECCIÓN</span>
+                                        <span id="tw-mock-btn-1" style="background: #2563eb; color: #fff; border: 1px solid #1d4ed8; border-radius: 4px; padding: 4px 10px; font-size: 10px; font-weight: 600;">INICIO</span>
+                                        <span id="tw-mock-btn-2" style="color: #9ca3af; padding: 4px 10px; font-size: 10px; font-weight: 500;">COLECCIÓN</span>
                                     </div>
                                 </div>
 
                                 <!-- Live Product Card Mock -->
-                                <div style="display: grid; grid-template-columns: 90px 1fr; gap: 16px; background: #141418; border-radius: 12px; padding: 14px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.5);" id="tw-mock-card-body">
-                                    <div style="width: 90px; height: 90px; background: linear-gradient(135deg, rgba(0,212,170,0.2) 0%, rgba(0,0,0,0.6) 100%); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 28px; border: 1px solid rgba(255,255,255,0.08);" id="tw-mock-img">
+                                <div style="display: grid; grid-template-columns: 90px 1fr; gap: 16px; background: #1f2937; border-radius: 8px; padding: 14px; border: 1px solid #374151; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);" id="tw-mock-card-body">
+                                    <div style="width: 90px; height: 90px; background: #111827; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 28px; border: 1px solid #374151;" id="tw-mock-img">
                                         👗
                                     </div>
                                     <div style="display: flex; flex-direction: column; justify-content: center;">
-                                        <span id="tw-mock-product-title" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-bottom: 4px;">Vestido Gala Prontera</span>
-                                        <span id="tw-mock-product-price" style="font-size: 13px; font-weight: 800; color: #a8f0c6; margin-bottom: 10px;">$124.900</span>
+                                        <span id="tw-mock-product-title" style="font-size: 14px; font-weight: 600; color: #f9fafb; margin-bottom: 4px;">Vestido Gala Prontera</span>
+                                        <span id="tw-mock-product-price" style="font-size: 13px; font-weight: 700; color: #2563eb; margin-bottom: 10px;">$124.900</span>
                                         <div style="display: flex; gap: 8px; align-items: center;">
-                                            <button type="button" id="tw-mock-add-btn" style="background: #00d4aa; color: #000; border: none; border-radius: 6px; padding: 5px 12px; font-size: 11px; font-weight: 800; cursor: default; width: fit-content;">
-                                                🛒 Añadir al Carrito
+                                            <button type="button" id="tw-mock-add-btn" style="background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; font-size: 11px; font-weight: 600; cursor: default; width: fit-content;">
+                                                Añadir al Carrito
                                             </button>
-                                            <span id="tw-mock-badge" style="font-size: 9px; color: #94a3b8; font-weight: 600;">6 Cuotas Sin Interés</span>
+                                            <span id="tw-mock-badge" style="font-size: 9px; color: #9ca3af; font-weight: 500;">6 Cuotas Sin Interés</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div style="display: flex; align-items: center; gap: 10px; background: rgba(0,212,170,0.08); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(0,212,170,0.2);">
-                                <label style="font-size: 13px; color: #fff; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700;">
+                            <div style="display: flex; align-items: center; gap: 10px; background: #111827; padding: 12px 16px; border-radius: 6px; border: 1px solid #374151;">
+                                <label style="font-size: 13px; color: #f9fafb; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
                                     <input type="checkbox" name="wizard_activate_immediately" value="1" checked style="width: 18px; height: 18px;">
-                                    🚀 Activar y aplicar este tema inmediatamente en la tienda SPA al guardar
+                                    Activar y aplicar este tema inmediatamente en la tienda SPA al guardar
                                 </label>
                             </div>
                         </div>
                     </div>
 
                     <!-- Wizard Modal Nav Controls -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08);">
-                        <button type="button" id="tw-btn-prev" onclick="changeWizardStep(-1)" style="display: none; background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 18px; font-weight: 700; font-size: 13px; cursor: pointer;">
-                            ⬅️ Anterior
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 18px; border-top: 1px solid #374151;">
+                        <button type="button" id="tw-btn-prev" onclick="changeWizardStep(-1)" style="display: none; background: #374151; color: #f9fafb; border: 1px solid #4b5563; border-radius: 6px; padding: 8px 16px; font-weight: 600; font-size: 13px; cursor: pointer;">
+                            ⬅Anterior
                         </button>
                         <div></div>
-                        <button type="button" id="tw-btn-next" onclick="changeWizardStep(1)" style="background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); color: #fff; border: none; border-radius: 8px; padding: 10px 24px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 14px rgba(168, 85, 247, 0.4);">
-                            Siguiente ➡️
-                        </button>
-                        <button type="submit" id="tw-btn-save" style="display: none; background: linear-gradient(135deg, #00d4aa 0%, #059669 100%); color: #000; border: none; border-radius: 8px; padding: 12px 26px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 4px 18px rgba(0,212,170,0.4);">
-                            ✨ Guardar Tema & Finalizar
+                        <button type="button" id="tw-btn-next" onclick="changeWizardStep(1)" style="background: #2563eb; color: #fff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 8px 20px; font-weight: 600; font-size: 13px; cursor: pointer;">
+                            Siguiente ➡</button>
+                        <button type="submit" id="tw-btn-save" style="display: none; background: #2563eb; color: #fff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 8px 22px; font-weight: 600; font-size: 13px; cursor: pointer;">
+                            Guardar Tema & Finalizar
                         </button>
                     </div>
                 </form>

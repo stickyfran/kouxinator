@@ -541,7 +541,7 @@ class Prontera_Analytics {
         ?>
         <div class="koux-analytics-dashboard">
             <?php if (!empty($save_message)): ?>
-                <div style="background:rgba(0, 212, 170, 0.15); border:1px solid #00d4aa; color:#00d4aa; padding:12px 18px; border-radius:10px; margin-bottom:20px; font-weight:700; display:flex; align-items:center; gap:8px;">
+                <div style="background:rgba(37, 99, 235, 0.15); border:1px solid #2563eb; color:#93c5fd; padding:12px 16px; border-radius:6px; margin-bottom:20px; font-weight:600; display:flex; align-items:center; gap:8px;">
                     <span>✅</span> <?php echo esc_html($save_message); ?>
                 </div>
             <?php endif; ?>
@@ -549,24 +549,24 @@ class Prontera_Analytics {
             <!-- Cabecera y Filtros -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:24px;">
                 <div>
-                    <h2 style="color:#ffffff; font-size:22px; margin:0 0 6px 0; font-weight:800; display:flex; align-items:center; gap:10px;">
+                    <h2 style="color:#ffffff; font-size:22px; margin:0 0 6px 0; font-weight: 600; display:flex; align-items:center; gap:10px;">
                         <span>📊</span> Telemetría de Marca & Interacciones (Prontera SPA)
-                        <span style="font-size:11px; background:linear-gradient(135deg, #f59e0b, #ef4444); color:#000; padding:2px 8px; border-radius:12px; font-weight:800;">EN VIVO</span>
+                        <span style="font-size:11px; background:#374151; color:#f59e0b; border:1px solid #4b5563; padding:2px 8px; border-radius:4px; font-weight:700;">EN VIVO</span>
                     </h2>
                     <p style="color:#94a3b8; margin:0; font-size:13px;">Métricas de tráfico, visualización de camperas, comportamiento de compra y geolocalización.</p>
                 </div>
 
                 <div style="display:flex; gap:10px; align-items:center;">
                     <!-- Rango de fecha -->
-                    <div style="background:#0c0d18; border:1px solid #1e293b; border-radius:24px; padding:3px; display:inline-flex;">
-                        <button type="button" class="koux-range-btn" data-range="today" style="background:transparent; color:#94a3b8; border:none; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; cursor:pointer;">Hoy</button>
-                        <button type="button" class="koux-range-btn" data-range="7d" style="background:transparent; color:#94a3b8; border:none; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; cursor:pointer;">7 Días</button>
-                        <button type="button" class="koux-range-btn active" data-range="30d" style="background:#00d4aa; color:#000000; border:none; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; cursor:pointer;">30 Días</button>
-                        <button type="button" class="koux-range-btn" data-range="all" style="background:transparent; color:#94a3b8; border:none; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; cursor:pointer;">Todo</button>
+                    <div style="background:#111827; border:1px solid #374151; border-radius:6px; padding:3px; display:inline-flex;">
+                        <button type="button" class="koux-range-btn" data-range="today" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">Hoy</button>
+                        <button type="button" class="koux-range-btn" data-range="7d" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">7 Días</button>
+                        <button type="button" class="koux-range-btn active" data-range="30d" style="background:#2563eb; color:#ffffff; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;">30 Días</button>
+                        <button type="button" class="koux-range-btn" data-range="all" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">Todo</button>
                     </div>
 
                     <!-- Botón Exportar CSV -->
-                    <a href="<?php echo admin_url('admin-ajax.php?action=koux_spa_export_csv'); ?>" target="_blank" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; padding:8px 16px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                    <a href="<?php echo admin_url('admin-ajax.php?action=koux_spa_export_csv'); ?>" target="_blank" style="background:#374151; color:#f9fafb; border:1px solid #4b5563; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                         <span>📥</span> Exportar CSV
                     </a>
                 </div>
@@ -574,57 +574,57 @@ class Prontera_Analytics {
 
             <!-- Fila de Tarjetas KPI -->
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:24px;">
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
                         <span>👥 Sesiones Únicas</span>
-                        <span style="color:#00d4aa;">●</span>
+                        <span style="color:#2563eb;">●</span>
                     </div>
-                    <div id="kpi-sessions" style="font-size:28px; font-weight:800; color:#ffffff;">—</div>
+                    <div id="kpi-sessions" style="font-size:28px; font-weight: 600; color:#ffffff;">—</div>
                     <div style="font-size:11px; color:#64748b; margin-top:4px;">Visitantes en el período</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>👁️ Vistas de Camperas</span>
+                        <span>👁Vistas de Camperas</span>
                         <span style="color:#38bdf8;">●</span>
                     </div>
-                    <div id="kpi-product-views" style="font-size:28px; font-weight:800; color:#38bdf8;">—</div>
+                    <div id="kpi-product-views" style="font-size:28px; font-weight: 600; color:#38bdf8;">—</div>
                     <div style="font-size:11px; color:#64748b; margin-top:4px;">Aperturas del visor lateral</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>🛒 Agregados al Carrito</span>
+                        <span>Agregados al Carrito</span>
                         <span style="color:#f59e0b;">●</span>
                     </div>
-                    <div id="kpi-add-to-cart" style="font-size:28px; font-weight:800; color:#f59e0b;">—</div>
+                    <div id="kpi-add-to-cart" style="font-size:28px; font-weight: 600; color:#f59e0b;">—</div>
                     <div id="kpi-cart-rate" style="font-size:11px; color:#64748b; margin-top:4px;">Tasa de conversión: —%</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
                         <span>💳 Checkouts Iniciados</span>
                         <span style="color:#a855f7;">●</span>
                     </div>
-                    <div id="kpi-checkouts" style="font-size:28px; font-weight:800; color:#a855f7;">—</div>
+                    <div id="kpi-checkouts" style="font-size:28px; font-weight: 600; color:#a855f7;">—</div>
                     <div style="font-size:11px; color:#64748b; margin-top:4px;">Intenciones de compra</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>⏱️ Tiempo en Ficha</span>
+                        <span>⏱Tiempo en Ficha</span>
                         <span style="color:#10b981;">●</span>
                     </div>
-                    <div id="kpi-avg-time" style="font-size:28px; font-weight:800; color:#10b981;">—</div>
+                    <div id="kpi-avg-time" style="font-size:28px; font-weight: 600; color:#10b981;">—</div>
                     <div style="font-size:11px; color:#64748b; margin-top:4px;">Promedio mirando fotos/talles</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px;">
+                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
                     <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>🛍️ Pedidos / Ventas</span>
+                        <span>Pedidos / Ventas</span>
                         <span style="color:#ec4899;">●</span>
                     </div>
-                    <div id="kpi-purchases" style="font-size:28px; font-weight:800; color:#ec4899;">—</div>
+                    <div id="kpi-purchases" style="font-size:28px; font-weight: 600; color:#ec4899;">—</div>
                     <div id="kpi-revenue" style="font-size:11px; color:#64748b; margin-top:4px;">Facturación: $0</div>
                 </div>
             </div>
@@ -632,7 +632,7 @@ class Prontera_Analytics {
             <!-- Gráfico de Tendencia & Desglose de Dispositivos -->
             <div style="display:grid; grid-template-columns:2fr 1fr; gap:20px; margin-bottom:24px;">
                 <!-- Gráfico de Actividad Diaria -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
                         <span>📈 Evolución de Visitas y Vistas de Productos</span>
                         <span style="font-size:11px; color:#64748b;">(Sesiones vs Camperas Vistas)</span>
@@ -643,7 +643,7 @@ class Prontera_Analytics {
                 </div>
 
                 <!-- Gráfico de Dispositivos & SO -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px;">
                         📱 Móvil vs Desktop & SO
                     </div>
@@ -659,15 +659,15 @@ class Prontera_Analytics {
             <!-- Ranking de Camperas Más Vistas & Fuentes de Tráfico -->
             <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:20px; margin-bottom:24px;">
                 <!-- Ranking de Camperas -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
                         <span>🧥 Camperas con Mayor Interés</span>
-                        <span style="font-size:11px; color:#00d4aa; font-weight:700;">Top 15</span>
+                        <span style="font-size:11px; background:#374151; color:#93c5fd; border:1px solid #4b5563; padding:2px 8px; border-radius:4px; font-weight:700;">Top 15</span>
                     </div>
                     <div style="overflow-x:auto;">
                         <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                             <thead>
-                                <tr style="border-bottom:1px solid #334155; color:#94a3b8;">
+                                <tr style="border-bottom:1px solid #374151; color:#94a3b8;">
                                     <th style="padding:8px 6px;">Producto</th>
                                     <th style="padding:8px 6px; text-align:center;">Vistas</th>
                                     <th style="padding:8px 6px; text-align:center;">Tiempo Medio</th>
@@ -683,14 +683,14 @@ class Prontera_Analytics {
                 </div>
 
                 <!-- Fuentes de Tráfico & UTMs -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px;">
                         🎯 Fuentes de Tráfico & Campañas
                     </div>
                     <div style="overflow-x:auto;">
                         <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                             <thead>
-                                <tr style="border-bottom:1px solid #334155; color:#94a3b8;">
+                                <tr style="border-bottom:1px solid #374151; color:#94a3b8;">
                                     <th style="padding:8px 6px;">Origen / Campaña</th>
                                     <th style="padding:8px 6px; text-align:center;">Sesiones</th>
                                     <th style="padding:8px 6px; text-align:right;">Carritos</th>
@@ -707,7 +707,7 @@ class Prontera_Analytics {
             <!-- Geolocalización & Explorador de Sesiones -->
             <div style="display:grid; grid-template-columns:1fr 2fr; gap:20px; margin-bottom:30px;">
                 <!-- Geolocalización -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px;">
                         📍 Ciudades y Zonas Top
                     </div>
@@ -717,15 +717,15 @@ class Prontera_Analytics {
                 </div>
 
                 <!-- Explorador de Sesiones en Vivo -->
-                <div style="background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:20px;">
+                <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px;">
                     <div style="font-size:14px; font-weight:700; color:#ffffff; margin-bottom:14px; display:flex; justify-content:space-between;">
-                        <span>⏱️ Sesiones Recientes en Vivo</span>
+                        <span>⏱Sesiones Recientes en Vivo</span>
                         <span style="font-size:11px; color:#64748b;">Últimas 25 visitas</span>
                     </div>
                     <div style="overflow-x:auto; max-height:280px;">
                         <table style="width:100%; border-collapse:collapse; font-size:11px; text-align:left;">
                             <thead>
-                                <tr style="border-bottom:1px solid #334155; color:#94a3b8;">
+                                <tr style="border-bottom:1px solid #374151; color:#94a3b8;">
                                     <th style="padding:6px;">Hora</th>
                                     <th style="padding:6px;">Ubicación</th>
                                     <th style="padding:6px;">Dispositivo</th>
@@ -743,9 +743,9 @@ class Prontera_Analytics {
             </div>
 
             <!-- Configuración e Integraciones Externas -->
-            <div style="background:#0c0d18; border:1px solid #1e293b; border-radius:14px; padding:24px; margin-top:30px;">
+            <div style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:24px; margin-top:30px;">
                 <h3 style="color:#ffffff; font-size:16px; margin:0 0 16px 0; font-weight:700; display:flex; align-items:center; gap:8px;">
-                    <span>⚙️</span> Configuración de Telemetría & Conexión con Plataformas Externas
+                    <span></span> Configuración de Telemetría & Conexión con Plataformas Externas
                 </h3>
 
                 <form method="post" action="">
@@ -754,25 +754,25 @@ class Prontera_Analytics {
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:20px; margin-bottom:20px;">
                         <div>
                             <label style="color:#cbd5e1; font-weight:700; font-size:12px; display:block; margin-bottom:6px;">Google Analytics 4 (Measurement ID)</label>
-                            <input type="text" name="prontera_analytics[ga4_id]" value="<?php echo esc_attr($opts['ga4_id']); ?>" placeholder="ej: G-XXXXXXXXXX" style="width:100%; background:#14162a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:13px;">
+                            <input type="text" name="prontera_analytics[ga4_id]" value="<?php echo esc_attr($opts['ga4_id']); ?>" placeholder="ej: G-XXXXXXXXXX" style="width:100%; background:#111827; color:#fff; border:1px solid #374151; border-radius:6px; padding:8px 12px; font-size:13px;">
                             <span style="color:#64748b; font-size:11px;">Envía eventos automáticamente al dataLayer de Google.</span>
                         </div>
 
                         <div>
                             <label style="color:#cbd5e1; font-weight:700; font-size:12px; display:block; margin-bottom:6px;">Meta Pixel ID (Instagram & Facebook)</label>
-                            <input type="text" name="prontera_analytics[meta_pixel_id]" value="<?php echo esc_attr($opts['meta_pixel_id']); ?>" placeholder="ej: 123456789012345" style="width:100%; background:#14162a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:13px;">
+                            <input type="text" name="prontera_analytics[meta_pixel_id]" value="<?php echo esc_attr($opts['meta_pixel_id']); ?>" placeholder="ej: 123456789012345" style="width:100%; background:#111827; color:#fff; border:1px solid #374151; border-radius:6px; padding:8px 12px; font-size:13px;">
                             <span style="color:#64748b; font-size:11px;">Dispara ViewContent, AddToCart e InitiateCheckout.</span>
                         </div>
 
                         <div>
                             <label style="color:#cbd5e1; font-weight:700; font-size:12px; display:block; margin-bottom:6px;">Microsoft Clarity ID (Heatmaps & Videos)</label>
-                            <input type="text" name="prontera_analytics[clarity_id]" value="<?php echo esc_attr($opts['clarity_id']); ?>" placeholder="ej: abcdefgh12" style="width:100%; background:#14162a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:13px;">
+                            <input type="text" name="prontera_analytics[clarity_id]" value="<?php echo esc_attr($opts['clarity_id']); ?>" placeholder="ej: abcdefgh12" style="width:100%; background:#111827; color:#fff; border:1px solid #374151; border-radius:6px; padding:8px 12px; font-size:13px;">
                             <span style="color:#64748b; font-size:11px;">Graba pantallas y mapas de calor 100% gratis.</span>
                         </div>
 
                         <div>
                             <label style="color:#cbd5e1; font-weight:700; font-size:12px; display:block; margin-bottom:6px;">Retención de Datos en BD</label>
-                            <select name="prontera_analytics[retention_days]" style="width:100%; background:#14162a; color:#fff; border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:13px;">
+                            <select name="prontera_analytics[retention_days]" style="width:100%; background:#111827; color:#fff; border:1px solid #374151; border-radius:6px; padding:8px 12px; font-size:13px;">
                                 <option value="30" <?php selected($opts['retention_days'], 30); ?>>30 Días</option>
                                 <option value="90" <?php selected($opts['retention_days'], 90); ?>>90 Días (Recomendado)</option>
                                 <option value="180" <?php selected($opts['retention_days'], 180); ?>>180 Días (6 Meses)</option>
@@ -800,12 +800,12 @@ class Prontera_Analytics {
                     </div>
 
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <button type="submit" name="koux_save_analytics_settings" value="1" style="background:#00d4aa; color:#000000; border:none; padding:10px 24px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer;">
-                            💾 Guardar Configuración de Analytics
+                        <button type="submit" name="koux_save_analytics_settings" value="1" style="background:#2563eb; color:#ffffff; border:1px solid #1d4ed8; padding:8px 20px; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer;">
+                            Guardar Configuración de Analytics
                         </button>
 
-                        <button type="button" onclick="kouxClearAnalyticsData()" style="background:rgba(239, 68, 68, 0.15); color:#ef4444; border:1px solid #ef4444; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
-                            🗑️ Purgar Datos Antiguos
+                        <button type="button" onclick="kouxClearAnalyticsData()" style="background:#374151; color:#f87171; border:1px solid #ef4444; padding:8px 16px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                            🗑Purgar Datos Antiguos
                         </button>
                     </div>
                 </form>
@@ -896,8 +896,8 @@ class Prontera_Analytics {
                             {
                                 label: 'Sesiones Únicas',
                                 data: sessData,
-                                borderColor: '#00d4aa',
-                                backgroundColor: 'rgba(0, 212, 170, 0.1)',
+                                borderColor: '#2563eb',
+                                backgroundColor: 'rgba(37, 99, 235, 0.1)',
                                 tension: 0.3,
                                 fill: true,
                                 pointRadius: 3
@@ -947,8 +947,8 @@ class Prontera_Analytics {
                         labels: devLabels,
                         datasets: [{
                             data: devCounts,
-                            backgroundColor: ['#00d4aa', '#38bdf8', '#a855f7'],
-                            borderColor: '#0f172a',
+                            backgroundColor: ['#2563eb', '#38bdf8', '#818cf8'],
+                            borderColor: '#1f2937',
                             borderWidth: 2
                         }]
                     },
@@ -967,7 +967,7 @@ class Prontera_Analytics {
                 osContainer.innerHTML = '';
                 osList.forEach(function(o) {
                     var span = document.createElement('span');
-                    span.style.cssText = 'background:#1e293b; color:#cbd5e1; padding:3px 8px; border-radius:10px; font-size:10px; font-weight:700;';
+                    span.style.cssText = 'background:#374151; color:#d1d5db; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:600;';
                     span.textContent = o.os + ': ' + o.count;
                     osContainer.appendChild(span);
                 });
@@ -981,7 +981,7 @@ class Prontera_Analytics {
                 } else {
                     products.forEach(function(p) {
                         var tr = document.createElement('tr');
-                        tr.style.borderBottom = '1px solid #1e293b';
+                        tr.style.borderBottom = '1px solid #374151';
                         var pViewsNum = parseInt(p.views || '0', 10);
                         var pCartsNum = parseInt(p.carts || '0', 10);
                         var convRate = pViewsNum > 0 ? ((pCartsNum / pViewsNum) * 100).toFixed(1) : '0';
@@ -990,7 +990,7 @@ class Prontera_Analytics {
                             '<td style="padding:10px 6px; text-align:center; color:#38bdf8; font-weight:700;">' + pViewsNum + '</td>' +
                             '<td style="padding:10px 6px; text-align:center; color:#10b981;">' + formatDuration(parseFloat(p.avg_duration_ms || '0')) + '</td>' +
                             '<td style="padding:10px 6px; text-align:center; color:#f59e0b; font-weight:700;">' + pCartsNum + '</td>' +
-                            '<td style="padding:10px 6px; text-align:right; font-weight:800; color:' + (parseFloat(convRate) > 10 ? '#00d4aa' : '#cbd5e1') + ';">' + convRate + '%</td>';
+                            '<td style="padding:10px 6px; text-align:right; font-weight: 600; color:' + (parseFloat(convRate) > 10 ? '#38bdf8' : '#cbd5e1') + ';">' + convRate + '%</td>';
                         pTbody.appendChild(tr);
                     });
                 }
@@ -1004,8 +1004,8 @@ class Prontera_Analytics {
                 } else {
                     sources.forEach(function(s) {
                         var tr = document.createElement('tr');
-                        tr.style.borderBottom = '1px solid #1e293b';
-                        tr.innerHTML = '<td style="padding:8px 6px; font-weight:700; color:#f8fafc;">' + s.source + (s.campaign && s.campaign !== '—' ? '<div style="font-size:10px; color:#00d4aa;">' + s.campaign + '</div>' : '') + '</td>' +
+                        tr.style.borderBottom = '1px solid #374151';
+                        tr.innerHTML = '<td style="padding:8px 6px; font-weight:700; color:#f8fafc;">' + s.source + (s.campaign && s.campaign !== '—' ? '<div style="font-size:10px; color:#38bdf8;">' + s.campaign + '</div>' : '') + '</td>' +
                             '<td style="padding:8px 6px; text-align:center; color:#38bdf8;">' + s.sessions + '</td>' +
                             '<td style="padding:8px 6px; text-align:right; color:#f59e0b; font-weight:700;">' + s.carts + '</td>';
                         sTbody.appendChild(tr);
@@ -1021,8 +1021,8 @@ class Prontera_Analytics {
                 } else {
                     cities.forEach(function(c) {
                         var row = document.createElement('div');
-                        row.style.cssText = 'display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #1e293b; font-size:12px;';
-                        row.innerHTML = '<span style="color:#cbd5e1; font-weight:600;">' + c.location + '</span><span style="color:#00d4aa; font-weight:700;">' + c.sessions + ' sesiones</span>';
+                        row.style.cssText = 'display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #374151; font-size:12px;';
+                        row.innerHTML = '<span style="color:#cbd5e1; font-weight:600;">' + c.location + '</span><span style="color:#38bdf8; font-weight:700;">' + c.sessions + ' sesiones</span>';
                         cList.appendChild(row);
                     });
                 }
@@ -1036,14 +1036,14 @@ class Prontera_Analytics {
                 } else {
                     sessionsList.forEach(function(sess) {
                         var tr = document.createElement('tr');
-                        tr.style.borderBottom = '1px solid #1e293b';
+                        tr.style.borderBottom = '1px solid #374151';
                         var timeStr = sess.last_seen ? sess.last_seen.substring(11, 16) : '';
                         tr.innerHTML = '<td style="padding:6px; color:#94a3b8;">' + timeStr + '</td>' +
                             '<td style="padding:6px; color:#cbd5e1; font-weight:600;">' + (sess.city || 'Desconocido') + '</td>' +
                             '<td style="padding:6px; color:#38bdf8;">' + (sess.device_type === 'mobile' ? '📱 ' : '💻 ') + (sess.os_name || '') + '</td>' +
                             '<td style="padding:6px; color:#a855f7;">' + (sess.utm_source || 'Directo') + '</td>' +
-                            '<td style="padding:6px; text-align:center; color:#00d4aa; font-weight:700;">' + sess.products_viewed + '</td>' +
-                            '<td style="padding:6px; text-align:center; font-weight:800; color:' + (parseInt(sess.carts || '0', 10) > 0 ? '#f59e0b' : '#64748b') + ';">' + (parseInt(sess.carts || '0', 10) > 0 ? '✅ Sí' : '—') + '</td>';
+                            '<td style="padding:6px; text-align:center; color:#38bdf8; font-weight:700;">' + sess.products_viewed + '</td>' +
+                            '<td style="padding:6px; text-align:center; font-weight: 600; color:' + (parseInt(sess.carts || '0', 10) > 0 ? '#f59e0b' : '#64748b') + ';">' + (parseInt(sess.carts || '0', 10) > 0 ? '✅ Sí' : '—') + '</td>';
                         sessTbody.appendChild(tr);
                     });
                 }
@@ -1058,8 +1058,8 @@ class Prontera_Analytics {
                         b.style.color = '#94a3b8';
                     });
                     this.classList.add('active');
-                    this.style.background = '#00d4aa';
-                    this.style.color = '#000000';
+                    this.style.background = '#2563eb';
+                    this.style.color = '#ffffff';
                     loadStats(this.getAttribute('data-range'));
                 });
             });

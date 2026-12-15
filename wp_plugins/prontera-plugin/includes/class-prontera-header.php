@@ -125,12 +125,15 @@ class Prontera_Header {
         // ─── Variables de Configuración de Header ───
         $hdr_layout      = $opts['catalogo_beta_header_layout'] ?? 'left_logo';
         $hdr_btn_dt      = $opts['catalogo_beta_header_button_style_dt'] ?? 'minimal';
+        $hdr_btn_mb      = $opts['catalogo_beta_header_button_style_mb'] ?? 'inherit';
+        $pills_shape     = $opts['catalogo_beta_header_pills_shape'] ?? 'pill';
+        $pills_glow_in   = !empty($opts['catalogo_beta_header_pills_glow_inner']);
         $menu_hover_eff  = $opts['catalogo_beta_menu_hover_effect'] ?? 'none';
         $show_cats       = !empty($opts['catalogo_beta_show_category_filter']);
 
         // Topbar
         $hdr_topbar_on   = !empty($opts['catalogo_beta_header_topbar_enabled']);
-        $hdr_topbar_text = $opts['catalogo_beta_header_topbar_text'] ?? '🚀 Envíos a todo el país | 6 Cuotas Sin Interés';
+        $hdr_topbar_text = $opts['catalogo_beta_header_topbar_text'] ?? 'Envíos a todo el país | 6 Cuotas Sin Interés';
 
         // Logotipo Desktop & Móvil
         $default_koux_logo   = 'https://koux.com.ar/wp-content/uploads/2024/02/LogoBlancoTransparente-1.png';
@@ -169,8 +172,8 @@ class Prontera_Header {
         if (empty($logo_mb_col_img_url)) $logo_mb_col_img_url = $default_koux_logo;
 
         // Efectos e interacciones de Logo
-        $logo_fold_eff     = $opts['catalogo_beta_logo_fold_effect'] ?? 'fade';
-        $logo_interact_m   = $opts['catalogo_beta_logo_interact_mode'] ?? 'none';
+        $logo_fold_eff     = $opts['catalogo_beta_logo_fold_effect'] ?? 'fade_shrink';
+        $logo_interact_m   = !empty($opts['catalogo_beta_logo_interaction_mode']) ? $opts['catalogo_beta_logo_interaction_mode'] : ($opts['catalogo_beta_logo_interact_mode'] ?? 'scroll_auto');
         $logo_type         = ($logo_dt_type === 'text_only') ? 'text_only' : 'icon_only';
 
         // Mayorista
@@ -203,6 +206,9 @@ class Prontera_Header {
         // Clases del Header
         $header_classes = [
             'cb-btn-style-' . esc_attr($hdr_btn_dt),
+            'cb-btn-style-mb-' . esc_attr($hdr_btn_mb),
+            'cb-pill-shape-' . esc_attr($pills_shape),
+            ($pills_glow_in ? 'cb-pill-glow-inner' : 'cb-pill-no-glow-inner'),
             'cb-layout-' . esc_attr($hdr_layout),
             'cb-menu-hover-' . esc_attr($menu_hover_eff),
             'cb-logo-type-' . esc_attr($logo_type),
@@ -246,7 +252,7 @@ class Prontera_Header {
                 <div id="cb-logo" class="<?php echo esc_attr(trim($logo_container_class)); ?>">
                     <a href="<?php echo $is_spa_mode ? '#' : esc_url(home_url('/')); ?>" id="cb-logo-link" title="Ver Página de Inicio (Portada)">
 
-                        <!-- 🖥️ DESKTOP LOGO VIEW (> 768px) -->
+                        <!-- 🖥DESKTOP LOGO VIEW (> 768px) -->
                         <div class="cb-logo-view cb-logo-view--desktop <?php echo $logo_dt_merge ? 'has-desktop-merge' : ''; ?>">
                             <!-- Desktop Desplegado (Expanded) -->
                             <div class="cb-logo-state cb-logo-state--expanded">
@@ -538,7 +544,7 @@ class Prontera_Header {
         <!-- ─── Banner Superior Modo Mayorista ──────────────────────────────── -->
         <div class="cb-wholesale-top-strip" style="position: sticky; top: var(--cb-header-h, 50px); left: 0; right: 0; z-index: 85; background: rgba(10, 14, 20, 0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0, 212, 170, 0.35); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: <?php echo esc_attr($ws_color); ?>; color: #050505; font-size: 12px; font-weight: 800; box-shadow: 0 0 10px <?php echo esc_attr($ws_color); ?>;">%</span>
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: <?php echo esc_attr($ws_color); ?>; color: #050505; font-size: 12px; font-weight: 600; box-shadow: 0 0 10px <?php echo esc_attr($ws_color); ?>;">%</span>
                 <div style="line-height: 1.2;">
                     <strong style="color: <?php echo esc_attr($ws_color); ?>; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;"><?php echo esc_html($ws_banner_title); ?></strong>
                     <span style="color: #ffffff; font-size: 11px; opacity: 0.85; margin-left: 6px;"><?php echo esc_html($ws_banner_disc); ?></span>

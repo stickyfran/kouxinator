@@ -309,7 +309,7 @@ html, body {
         </div>
         <div class="kc-ty-row" style="border:none; padding-bottom:0;">
             <span class="kc-ty-row-label">Monto a transferir</span>
-            <span style="font-size:22px; font-weight:800; color:<?php echo $accent; ?>;"><?php echo $cash_fmt; ?></span>
+            <span style="font-size:22px; font-weight: 600; color:<?php echo $accent; ?>;"><?php echo $cash_fmt; ?></span>
         </div>
         <?php if ($transfer_cbu): ?>
         <div style="margin-top:14px;">
@@ -341,7 +341,7 @@ html, body {
         </div>
         <div class="kc-ty-row">
             <span class="kc-ty-row-label">Total</span>
-            <span style="font-size:20px; font-weight:800; color:<?php echo $accent; ?>;"><?php echo $card_fmt; ?></span>
+            <span style="font-size:20px; font-weight: 600; color:<?php echo $accent; ?>;"><?php echo $card_fmt; ?></span>
         </div>
         <div class="kc-ty-row">
             <span class="kc-ty-row-label">En <?php echo $installments; ?> cuotas de</span>
@@ -503,7 +503,8 @@ if ($an_enabled && $order):
     // Telemetría Propia
     try {
         var xhr = new XMLHttpRequest();
-        xhr.open('POST', '<?php echo admin_url('admin-ajax.php?action=koux_spa_event'); ?>', true);
+        var telemetryUrl = (typeof window !== 'undefined' && window.location && window.location.origin) ? (window.location.origin + '/wp-admin/admin-ajax.php?action=koux_spa_event') : '<?php echo admin_url('admin-ajax.php?action=koux_spa_event'); ?>';
+        xhr.open('POST', telemetryUrl, true);
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.send(JSON.stringify({
             event_type: 'purchase',

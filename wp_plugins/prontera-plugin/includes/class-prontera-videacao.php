@@ -486,7 +486,7 @@ class Prontera_Videacao {
             }
 
             #<?php echo $wrapper_id; ?> .btn-view {
-                font-family: var(--font-label); font-size: 14px; font-weight: 800;
+                font-family: var(--font-label); font-size: 14px; font-weight: 600;
                 color: <?php echo esc_html($cfg['cta_color'] ?? '#0b0c18'); ?>; text-transform: uppercase; text-decoration: none;
                 line-height: var(--btn-height); height: var(--btn-height);
                 padding: var(--btn-padding); background: <?php echo esc_html($cfg['cta_bg'] ?? '#00d4aa'); ?>;
@@ -566,7 +566,7 @@ class Prontera_Videacao {
                 border-radius: 0px !important;
                 box-shadow: 5px 5px 0px var(--cta-hover-bg, #00d4aa) !important;
                 font-family: monospace, sans-serif !important;
-                font-weight: 900 !important;
+                font-weight: 600 !important;
                 letter-spacing: 1px !important;
                 transform: none !important;
             }
@@ -1235,11 +1235,11 @@ class Prontera_Videacao {
         ?>
         <style>
             .v-admin-container {
-                background: #121424;
-                border: 1px solid rgba(255,255,255,0.08);
-                border-radius: 14px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 22px;
-                color: #fff;
+                color: #f3f4f6;
                 width: 100%;
                 max-width: 100%;
                 box-sizing: border-box;
@@ -1252,14 +1252,14 @@ class Prontera_Videacao {
                 flex-wrap: wrap;
                 gap: 12px;
                 margin-bottom: 18px;
-                border-bottom: 1px solid rgba(255,255,255,0.08);
+                border-bottom: 1px solid #374151;
                 padding-bottom: 16px;
             }
             .v-nav-bar {
-                background: #0b0c18;
+                background: #1f2937;
                 padding: 12px 16px;
-                border-radius: 12px;
-                border: 1px solid rgba(0,212,170,0.25);
+                border-radius: 8px;
+                border: 1px solid #374151;
                 margin-bottom: 20px;
                 display: flex;
                 justify-content: space-between;
@@ -1280,33 +1280,33 @@ class Prontera_Videacao {
                 display: flex;
                 gap: 8px;
                 margin-bottom: 16px;
-                border-bottom: 1px solid rgba(255,255,255,0.08);
+                border-bottom: 1px solid #374151;
                 padding-bottom: 10px;
             }
             .v-subtab-btn {
-                background: #14162a;
-                color: #94a3b8;
-                border: 1px solid rgba(255,255,255,0.1);
-                border-radius: 20px;
+                background: #1f2937;
+                color: #9ca3af;
+                border: 1px solid #374151;
+                border-radius: 6px;
                 padding: 7px 16px;
                 font-size: 12px;
-                font-weight: 700;
+                font-weight: 600;
                 cursor: pointer;
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
-                transition: all 0.2s ease;
+                transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
             }
             .v-subtab-btn:hover {
                 color: #fff;
-                border-color: rgba(0,212,170,0.5);
+                border-color: #4b5563;
             }
             .v-subtab-btn.active {
-                background: #00d4aa;
-                color: #0b0c18;
-                border-color: #00d4aa;
-                font-weight: 800;
-                box-shadow: 0 0 12px rgba(0,212,170,0.35);
+                background: #2563eb;
+                color: #ffffff;
+                border-color: #2563eb;
+                font-weight: 600;
+                box-shadow: none;
             }
             .v-subtab-panel {
                 display: none;
@@ -1315,28 +1315,28 @@ class Prontera_Videacao {
                 display: block;
             }
             .v-panel-card {
-                background: #0b0c18;
-                border: 1px solid rgba(255,255,255,0.08);
-                border-radius: 12px;
+                background: #1f2937;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 16px 18px;
                 margin-bottom: 16px;
             }
             .v-panel-card-title {
                 margin: 0 0 12px 0;
-                color: #00d4aa;
+                color: #f3f4f6;
                 font-size: 13px;
                 text-transform: uppercase;
                 letter-spacing: 0.05em;
-                font-weight: 800;
+                font-weight: 700;
                 display: flex;
                 align-items: center;
                 gap: 8px;
             }
             .v-pill-group {
                 display: inline-flex;
-                background: #14162a;
-                border: 1px solid rgba(255,255,255,0.12);
-                border-radius: 8px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 6px;
                 padding: 3px;
                 gap: 3px;
             }
@@ -1344,40 +1344,40 @@ class Prontera_Videacao {
                 background: transparent;
                 color: #94a3b8;
                 border: none;
-                border-radius: 6px;
+                border-radius: 4px;
                 padding: 6px 12px;
                 font-size: 12px;
-                font-weight: 700;
+                font-weight: 600;
                 cursor: pointer;
-                transition: all 0.15s ease;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
             }
             .v-pill-btn:hover {
                 color: #fff;
-                background: rgba(255,255,255,0.05);
+                background: #374151;
             }
             .v-pill-btn.active {
-                background: #00d4aa;
-                color: #0b0c18;
-                font-weight: 800;
-                box-shadow: 0 2px 8px rgba(0,212,170,0.3);
+                background: #2563eb;
+                color: #ffffff;
+                font-weight: 600;
+                box-shadow: none;
             }
             .v-toggle-row {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 padding: 8px 12px;
-                background: #14162a;
-                border: 1px solid rgba(255,255,255,0.06);
-                border-radius: 8px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 6px;
                 margin-bottom: 8px;
             }
             .v-toggle-row label {
                 font-size: 12px;
                 font-weight: 600;
-                color: #e2e8f0;
+                color: #e5e7eb;
                 display: flex;
                 align-items: center;
                 gap: 6px;
@@ -1392,9 +1392,9 @@ class Prontera_Videacao {
             }
             .v-input-text {
                 width: 100%;
-                background: #14162a;
-                border: 1px solid rgba(255,255,255,0.15);
-                color: #fff;
+                background: #111827;
+                border: 1px solid #374151;
+                color: #f3f4f6;
                 padding: 8px 12px;
                 border-radius: 6px;
                 font-size: 13px;
@@ -1403,8 +1403,8 @@ class Prontera_Videacao {
             .v-input-color {
                 width: 100%;
                 height: 38px;
-                background: #14162a;
-                border: 1px solid rgba(255,255,255,0.15);
+                background: #111827;
+                border: 1px solid #374151;
                 border-radius: 6px;
                 cursor: pointer;
                 box-sizing: border-box;
@@ -1413,36 +1413,36 @@ class Prontera_Videacao {
             #v-live-preview-box {
                 position: sticky;
                 top: 32px;
-                background: #090a14;
-                border: 1px solid rgba(0, 212, 170, 0.4);
-                border-radius: 16px;
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 padding: 16px;
-                box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+                box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
             }
             .v-slide-card {
-                background: #0b0c18;
-                border: 1px solid rgba(255,255,255,0.1);
-                border-radius: 10px;
+                background: #1f2937;
+                border: 1px solid #374151;
+                border-radius: 8px;
                 margin-bottom: 12px;
                 overflow: hidden;
-                transition: border-color 0.2s ease;
+                transition: border-color 0.15s ease;
             }
             .v-slide-card:hover {
-                border-color: rgba(0,212,170,0.4);
+                border-color: #2563eb;
             }
             .v-slide-card-header {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
                 padding: 10px 14px;
-                background: #14162a;
+                background: #111827;
                 cursor: pointer;
                 user-select: none;
             }
             .v-slide-card-body {
                 padding: 14px;
                 display: block;
-                border-top: 1px solid rgba(255,255,255,0.06);
+                border-top: 1px solid #374151;
             }
             .v-slide-card.collapsed .v-slide-card-body {
                 display: none;
@@ -1453,15 +1453,15 @@ class Prontera_Videacao {
             <!-- Header -->
             <div class="v-admin-header">
                 <div>
-                    <h2 style="margin:0; color:#00d4aa; font-size:20px; display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; color:#ffffff; font-size:20px; display:flex; align-items:center; gap:10px;">
                         <span>🎬</span> Módulo Videacao — Sliders de Videos & Teasers
                     </h2>
                     <p style="margin:4px 0 0 0; color:#94a3b8; font-size:13px;">
-                        Ruta virtual: <code style="background:#090a14; color:#00d4aa; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                        Ruta virtual: <code style="background:#111827; color:#93c5fd; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
                     </p>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:8px 16px; border-radius:20px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#fff; border:1px solid #1d4ed8; padding:7px 14px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                         <span>🔗</span> Ver Slider en Vivo
                     </a>
                 </div>
@@ -1470,28 +1470,28 @@ class Prontera_Videacao {
             <!-- Instance Selector Bar -->
             <div class="v-nav-bar">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:800; color:#00d4aa; text-transform:uppercase; margin-right:4px;">📂 Sliders:</span>
+                    <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:4px;">📂 Sliders:</span>
                     <?php foreach ($instances as $inst_key => $inst_data): 
                         $is_act = ($active_id === $inst_key);
                         $cnt = count($inst_data['slides'] ?? []);
                     ?>
-                        <a href="admin.php?page=prontera-spa&tab=videacao&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; text-decoration:none; transition:all 0.2s ease; <?php echo $is_act ? 'background:#00d4aa; color:#0b0c18; box-shadow:0 0 12px rgba(0,212,170,0.4);' : 'background:#14162a; color:#a0a0c0; border:1px solid rgba(255,255,255,0.15);'; ?>">
+                        <a href="admin.php?page=prontera-spa&tab=videacao&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #1d4ed8;' : 'background:#1f2937; color:#9ca3af; border:1px solid #374151;'; ?>">
                             🎬 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                            <span style="background:<?php echo $is_act ? '#0b0c18' : '#1e293b'; ?>; color:<?php echo $is_act ? '#00d4aa' : '#fff'; ?>; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:800;"><?php echo $cnt; ?></span>
+                            <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="vCreateNewInstance()" style="background:linear-gradient(135deg, #00d4aa 0%, #00b390 100%); color:#000; border:none; border-radius:8px; padding:7px 14px; font-weight:800; font-size:12px; cursor:pointer;">
+                    <button type="button" onclick="vCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #1d4ed8; border-radius:6px; padding:7px 14px; font-weight:600; font-size:12px; cursor:pointer;">
                         ➕ Nuevo Slider
                     </button>
-                    <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
+                    <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#374151; color:#f9fafb; border:1px solid #4b5563; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
                         📋 Shortcode
                     </button>
                     <?php if ($active_id !== 'default'): ?>
-                        <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-weight:700; font-size:12px; cursor:pointer;">
-                            🗑️ Eliminar
+                        <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#374151; color:#f87171; border:1px solid #ef4444; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
+                            🗑Eliminar
                         </button>
                     <?php endif; ?>
                 </div>
@@ -1541,8 +1541,8 @@ class Prontera_Videacao {
                     <div>
                         <!-- Sub-Tabs Navigation -->
                         <div class="v-subtabs-nav">
-                            <button type="button" class="v-subtab-btn active" data-tab="layout">🎛️ 1. Disposición & Botones</button>
-                            <button type="button" class="v-subtab-btn" data-tab="style">🎨 2. Colores & Tipografía</button>
+                            <button type="button" class="v-subtab-btn active" data-tab="layout">🎛1. Disposición & Botones</button>
+                            <button type="button" class="v-subtab-btn" data-tab="style">2. Colores & Tipografía</button>
                             <button type="button" class="v-subtab-btn" data-tab="slides">🎬 3. Diapositivas (<span id="v-slides-count"><?php echo count($slides); ?></span>)</button>
                         </div>
 
@@ -1550,7 +1550,7 @@ class Prontera_Videacao {
                         <div id="v-tab-layout" class="v-subtab-panel active">
                             <!-- Título Global -->
                             <div class="v-panel-card">
-                                <div class="v-panel-card-title">🏷️ Nombre del Slider</div>
+                                <div class="v-panel-card-title">🏷Nombre del Slider</div>
                                 <input type="text" id="v-title-input-global" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title]" value="<?php echo esc_attr($v_title); ?>" placeholder="ej: Galería de Videos Principal" class="v-input-text" style="font-weight:700;">
                             </div>
 
@@ -1560,9 +1560,9 @@ class Prontera_Videacao {
                                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                                     <span style="font-size:12px; color:#94a3b8;">Alineación del bloque textual (Marca, Título, Info):</span>
                                     <div class="v-pill-group" data-target="v-text-align-input">
-                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'left' ? 'active' : ''; ?>" data-val="left">⬅️ Izquierda</button>
-                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'center' ? 'active' : ''; ?>" data-val="center">↔️ Centro</button>
-                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'right' ? 'active' : ''; ?>" data-val="right">➡️ Derecha</button>
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'left' ? 'active' : ''; ?>" data-val="left">⬅Izquierda</button>
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'center' ? 'active' : ''; ?>" data-val="center">↔Centro</button>
+                                        <button type="button" class="v-pill-btn <?php echo $v_talign === 'right' ? 'active' : ''; ?>" data-val="right">➡Derecha</button>
                                     </div>
                                     <input type="hidden" id="v-text-align-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][text_align]" value="<?php echo esc_attr($v_talign); ?>">
                                 </div>
@@ -1587,9 +1587,9 @@ class Prontera_Videacao {
                                         <label class="v-field-label">Alineación del Botón</label>
                                         <div class="v-pill-group" data-target="v-btn-align-input" style="width:100%; display:flex;">
                                             <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'inherit' ? 'active' : ''; ?>" data-val="inherit" style="flex:1;">🔄 Auto</button>
-                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'left' ? 'active' : ''; ?>" data-val="left" style="flex:1;">⬅️ Izq</button>
-                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'center' ? 'active' : ''; ?>" data-val="center" style="flex:1;">↔️ Cen</button>
-                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'right' ? 'active' : ''; ?>" data-val="right" style="flex:1;">➡️ Der</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'left' ? 'active' : ''; ?>" data-val="left" style="flex:1;">⬅Izq</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'center' ? 'active' : ''; ?>" data-val="center" style="flex:1;">↔Cen</button>
+                                            <button type="button" class="v-pill-btn <?php echo $v_btnalign === 'right' ? 'active' : ''; ?>" data-val="right" style="flex:1;">➡Der</button>
                                         </div>
                                         <input type="hidden" id="v-btn-align-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][cta_align]" value="<?php echo esc_attr($v_btnalign); ?>">
                                     </div>
@@ -1611,7 +1611,7 @@ class Prontera_Videacao {
                                     <div>
                                         <label class="v-field-label">Alto del Slider</label>
                                         <select id="v-sheight-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slider_height]" class="v-input-text">
-                                            <option value="100vh" <?php selected($v_sheight, '100vh'); ?>>🖥️ 100vh Fullscreen</option>
+                                            <option value="100vh" <?php selected($v_sheight, '100vh'); ?>>🖥100vh Fullscreen</option>
                                             <option value="700px" <?php selected($v_sheight, '700px'); ?>>📐 700px Destacado</option>
                                             <option value="600px" <?php selected($v_sheight, '600px'); ?>>📐 600px Estándar</option>
                                             <option value="16-9" <?php selected($v_sheight, '16-9'); ?>>🎬 16:9 Cinema</option>
@@ -1620,7 +1620,7 @@ class Prontera_Videacao {
                                     <div>
                                         <label class="v-field-label">Ancho Contenedor</label>
                                         <select id="v-cwidth-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][container_width]" class="v-input-text">
-                                            <option value="full" <?php selected($v_cwidth, 'full'); ?>>↔️ 100% Ancho Completo</option>
+                                            <option value="full" <?php selected($v_cwidth, 'full'); ?>>↔100% Ancho Completo</option>
                                             <option value="boxed_large" <?php selected($v_cwidth, 'boxed_large'); ?>>🔳 Boxed 1400px</option>
                                             <option value="boxed" <?php selected($v_cwidth, 'boxed'); ?>>📦 Boxed 1200px</option>
                                         </select>
@@ -1629,8 +1629,8 @@ class Prontera_Videacao {
                                         <label class="v-field-label">Posición Vertical</label>
                                         <select id="v-cpos-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][content_position]" class="v-input-text">
                                             <option value="centered" <?php selected($v_cpos, 'centered'); ?>>🎯 Centro Vertical</option>
-                                            <option value="behind_header" <?php selected($v_cpos, 'behind_header'); ?>>✨ Por Detrás del Header</option>
-                                            <option value="below_header" <?php selected($v_cpos, 'below_header'); ?>>⬇️ Debajo del Header</option>
+                                            <option value="behind_header" <?php selected($v_cpos, 'behind_header'); ?>>Por Detrás del Header</option>
+                                            <option value="below_header" <?php selected($v_cpos, 'below_header'); ?>>⬇Debajo del Header</option>
                                             <option value="bottom" <?php selected($v_cpos, 'bottom'); ?>>⏬ Parte Inferior</option>
                                         </select>
                                     </div>
@@ -1640,7 +1640,7 @@ class Prontera_Videacao {
                                 <div style="margin-top:10px;">
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                                         <label class="v-field-label" style="margin:0;">🌑 Oscurecimiento de Fondo (Overlay Opacity)</label>
-                                        <span id="v-overlay-badge" style="font-size:11px; font-weight:800; color:#00d4aa; background:#14162a; padding:2px 8px; border-radius:10px;"><?php echo $v_overlay; ?>%</span>
+                                        <span id="v-overlay-badge" style="font-size:11px; font-weight: 600; color:#00d4aa; background:#14162a; padding:2px 8px; border-radius:10px;"><?php echo $v_overlay; ?>%</span>
                                     </div>
                                     <input type="range" id="v-overlay-slider" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][bg_overlay_opacity]" min="0" max="90" step="5" value="<?php echo esc_attr($v_overlay); ?>" style="width:100%; accent-color:#00d4aa; cursor:pointer;" oninput="document.getElementById('v-overlay-badge').textContent=this.value+'%'; updateVLivePreview();">
                                 </div>
@@ -1648,10 +1648,10 @@ class Prontera_Videacao {
 
                             <!-- Controles de Interfaz & Header -->
                             <div class="v-panel-card">
-                                <div class="v-panel-card-title">🕹️ Controles de Interfaz & Superposición</div>
+                                <div class="v-panel-card-title">🕹Controles de Interfaz & Superposición</div>
                                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
                                     <div class="v-toggle-row">
-                                        <label><span>✨ Detrás del Header (Full Bleed)</span></label>
+                                        <label><span>Detrás del Header (Full Bleed)</span></label>
                                         <label class="cb-toggle">
                                             <input type="checkbox" id="v-behind-header-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][behind_header]" value="1" <?php checked($v_behind || $v_cpos === 'behind_header'); ?> onchange="updateVLivePreview()">
                                             <span class="cb-toggle-slider"></span>
@@ -1665,7 +1665,7 @@ class Prontera_Videacao {
                                         </label>
                                     </div>
                                     <div class="v-toggle-row">
-                                        <label><span>⬇️ Flecha Siguiente Slide</span></label>
+                                        <label><span>⬇Flecha Siguiente Slide</span></label>
                                         <label class="cb-toggle">
                                             <input type="checkbox" id="v-show-arrow-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][show_next_arrow]" value="1" <?php checked($v_showarr); ?> onchange="updateVLivePreview()">
                                             <span class="cb-toggle-slider"></span>
@@ -1688,28 +1688,28 @@ class Prontera_Videacao {
                                     $cta_styles = [
                                         'solid_pill' => [
                                             'name' => 'Píldora Sólida',
-                                            'sub' => 'Clásico moderno relleno con sombra',
-                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#00d4aa; color:#0b0c18; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; box-shadow:0 4px 10px rgba(0,0,0,0.4);">VER COMPLETO</div></div>'
+                                            'sub' => 'Clásico moderno relleno',
+                                            'demo' => '<div style="background:#111827; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#2563eb; color:#fff; font-size:10px; font-weight:700; padding:6px 14px; border-radius:6px;">VER COMPLETO</div></div>'
                                         ],
                                         'glassmorphism' => [
-                                            'name' => 'Glassmorphism',
-                                            'sub' => 'Cristal translúcido con desenfoque',
-                                            'demo' => '<div style="background:linear-gradient(135deg,#181a30,#0d0e1c); padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:rgba(255,255,255,0.12); color:#fff; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; border:1px solid rgba(255,255,255,0.35); box-shadow:0 4px 12px rgba(0,0,0,0.3);">VER COMPLETO</div></div>'
+                                            'name' => 'Glassmorphism [Efecto Cristal]',
+                                            'sub' => 'Cristal translúcido y limpio',
+                                            'demo' => '<div style="background:#111827; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#1f2937; color:#fff; font-size:10px; font-weight:700; padding:6px 14px; border-radius:6px; border:1px solid #374151;">VER COMPLETO</div></div>'
                                         ],
                                         'neon_glow' => [
-                                            'name' => 'Neón Cyberpunk',
-                                            'sub' => 'Aura electromagnética brillante',
-                                            'demo' => '<div style="background:#05060b; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#0b0c18; color:#00d4aa; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; border:1.5px solid #00d4aa; box-shadow:0 0 12px #00d4aa; text-shadow:0 0 6px #00d4aa;">VER COMPLETO</div></div>'
+                                            'name' => 'Borde Acento [Resaltado]',
+                                            'sub' => 'Contorno nítido y moderno',
+                                            'demo' => '<div style="background:#111827; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#1f2937; color:#93c5fd; font-size:10px; font-weight:700; padding:6px 14px; border-radius:6px; border:1px solid #2563eb;">VER COMPLETO</div></div>'
                                         ],
                                         'brutalist_tech' => [
                                             'name' => 'Brutalist Tech',
-                                            'sub' => 'Bordes rectos y sombra sólida',
-                                            'demo' => '<div style="background:#000; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#fff; color:#000; font-size:10px; font-weight:900; font-family:monospace; padding:5px 12px; border-radius:0px; box-shadow:3px 3px 0px #00d4aa;">VER COMPLETO</div></div>'
+                                            'sub' => 'Bordes rectos y contraste sólido',
+                                            'demo' => '<div style="background:#000; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:#fff; color:#000; font-size:10px; font-weight: 600; font-family:monospace; padding:5px 12px; border-radius:0px; box-shadow:3px 3px 0px #2563eb;">VER COMPLETO</div></div>'
                                         ],
                                         'minimal_outline' => [
-                                            'name' => 'Minimal Ghost',
-                                            'sub' => 'Contorno ultra sobrio y elegante',
-                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:transparent; color:#fff; font-size:10px; font-weight:700; padding:5px 14px; border-radius:20px; border:1px solid rgba(255,255,255,0.6);">VER COMPLETO</div></div>'
+                                            'name' => 'Minimal Ghost (Recomendado Minimal)',
+                                            'sub' => 'Contorno ultra sobrio y elegante sin brillos',
+                                            'demo' => '<div style="background:#111827; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:transparent; color:#fff; font-size:10px; font-weight:700; padding:5px 14px; border-radius:6px; border:1px solid #4b5563;">VER COMPLETO</div></div>'
                                         ],
                                         'gold_luxury' => [
                                             'name' => 'Gold Luxury',
@@ -1719,7 +1719,7 @@ class Prontera_Videacao {
                                         'magnetic_gradient' => [
                                             'name' => 'Magnetic Sunset',
                                             'sub' => 'Gradiente dinámico en 45 grados',
-                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:linear-gradient(135deg,#00d4aa,#3b82f6); color:#fff; font-size:10px; font-weight:800; padding:6px 14px; border-radius:20px; box-shadow:0 4px 14px rgba(59,130,246,0.4);">VER COMPLETO</div></div>'
+                                            'demo' => '<div style="background:#090a14; padding:8px; border-radius:6px; display:flex; justify-content:center; align-items:center; height:46px;"><div style="background:linear-gradient(135deg,#00d4aa,#3b82f6); color:#fff; font-size:10px; font-weight: 600; padding:6px 14px; border-radius:20px; box-shadow:0 4px 14px rgba(59,130,246,0.4);">VER COMPLETO</div></div>'
                                         ],
                                         'terminal_tag' => [
                                             'name' => 'Terminal Hacker',
@@ -1759,7 +1759,7 @@ class Prontera_Videacao {
                                             'name' => 'Syne Bold',
                                             'sub' => 'Vanguardista hiper-geométrico',
                                             'sample' => 'CINEMA PARADISO',
-                                            'font_style' => "font-family:'Syne', sans-serif; font-weight:800; letter-spacing:-1px;"
+                                            'font_style' => "font-family:'Syne', sans-serif; font-weight: 600; letter-spacing:-1px;"
                                         ],
                                         "'Cinzel', serif" => [
                                             'name' => 'Cinzel Monumental',
@@ -1789,7 +1789,7 @@ class Prontera_Videacao {
                                             'name' => 'Montserrat Bold',
                                             'sub' => 'Sans moderna y nítida',
                                             'sample' => 'DOCUMENTARY REEL',
-                                            'font_style' => "font-family:'Montserrat', sans-serif; font-weight:800;"
+                                            'font_style' => "font-family:'Montserrat', sans-serif; font-weight: 600;"
                                         ],
                                         "'JetBrains Mono', monospace" => [
                                             'name' => 'JetBrains Mono',
@@ -1815,12 +1815,12 @@ class Prontera_Videacao {
                                 <input type="hidden" id="v-tfont-input" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][title_font]" value="<?php echo esc_attr($curr_tfont); ?>">
                             </div>
 
-                            <!-- 🏷️ 3. TIPOGRAFÍAS DE ETIQUETA / MARCA & INFORMACIÓN -->
+                            <!-- 🏷3. TIPOGRAFÍAS DE ETIQUETA / MARCA & INFORMACIÓN -->
                             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px; margin-bottom:14px;">
                                 
                                 <!-- Fuente de Etiqueta / Marca -->
                                 <div class="v-panel-card">
-                                    <div class="v-panel-card-title">🏷️ Tipografía de Etiqueta / Marca</div>
+                                    <div class="v-panel-card-title">🏷Tipografía de Etiqueta / Marca</div>
                                     <div class="cb-vgrid cb-vgrid--2col">
                                         <?php
                                         $label_fonts = [
@@ -1828,7 +1828,7 @@ class Prontera_Videacao {
                                                 'name' => 'Montserrat Tracking',
                                                 'sub' => 'Clásica de marca universal',
                                                 'sample' => 'SALADO CINE',
-                                                'style' => "font-family:'Montserrat', sans-serif; font-weight:800; letter-spacing:2px; color:#00d4aa;"
+                                                'style' => "font-family:'Montserrat', sans-serif; font-weight: 600; letter-spacing:2px; color:#00d4aa;"
                                             ],
                                             "'Space Mono', monospace" => [
                                                 'name' => 'Space Mono',
@@ -1846,7 +1846,7 @@ class Prontera_Videacao {
                                                 'name' => 'Plus Jakarta Sans',
                                                 'sub' => 'Moderna ultra nítida',
                                                 'sample' => 'STUDIO REEL',
-                                                'style' => "font-family:'Plus Jakarta Sans', sans-serif; font-weight:800; letter-spacing:1.5px; color:#00d4aa;"
+                                                'style' => "font-family:'Plus Jakarta Sans', sans-serif; font-weight: 600; letter-spacing:1.5px; color:#00d4aa;"
                                             ]
                                         ];
                                         $curr_lfont = $active_cfg['label_font'] ?? "'Montserrat', sans-serif";
@@ -1868,7 +1868,7 @@ class Prontera_Videacao {
 
                                 <!-- Fuente de Info / Año / Director -->
                                 <div class="v-panel-card">
-                                    <div class="v-panel-card-title">ℹ️ Tipografía de Info / Director / Año</div>
+                                    <div class="v-panel-card-title">ℹTipografía de Info / Director / Año</div>
                                     <div class="cb-vgrid cb-vgrid--2col">
                                         <?php
                                         $info_fonts = [
@@ -1915,11 +1915,11 @@ class Prontera_Videacao {
                                 </div>
                             </div>
 
-                            <!-- 🎨 4. COLORES & TAMAÑOS AVANZADOS -->
+                            <!-- 4. COLORES & TAMAÑOS AVANZADOS -->
                             <div class="v-panel-card">
                                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                                    <div class="v-panel-card-title" style="margin-bottom:0;">🎨 Ajustes Detallados de Color & Tamaño</div>
-                                    <button type="button" id="v-reset-colors-btn" onclick="vResetColorsToDefault()" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s ease;" title="Restaurar todos los colores y tamaños a los valores predeterminados">
+                                    <div class="v-panel-card-title" style="margin-bottom:0;">Ajustes Detallados de Color & Tamaño</div>
+                                    <button type="button" id="v-reset-colors-btn" onclick="vResetColorsToDefault()" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;" title="Restaurar todos los colores y tamaños a los valores predeterminados">
                                         <span>🔄</span> Volver a Predeterminado
                                     </button>
                                 </div>
@@ -1990,14 +1990,14 @@ class Prontera_Videacao {
                                         </div>
                                         <div style="display:flex; align-items:center; gap:6px;">
                                             <div style="display:flex; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; overflow:hidden;">
-                                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆️</button>
-                                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇️</button>
+                                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆</button>
+                                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇</button>
                                             </div>
                                             <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:#a0a0c0; cursor:pointer; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px;">
                                                 <input type="checkbox" class="v-active-check" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][active]" value="1" <?php checked(!isset($slide['active']) || !empty($slide['active'])); ?>> Activa
                                             </label>
                                             <button type="button" class="v-toggle-collapse" title="Expandir/Colapsar detalles" style="background:#090a14; color:#94a3b8; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">▼</button>
-                                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️</button>
+                                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑</button>
                                         </div>
                                     </div>
 
@@ -2026,7 +2026,7 @@ class Prontera_Videacao {
                                                 <label class="v-field-label">Video / Imagen de Fondo (Loop .webm / .mp4)</label>
                                                 <div style="display:flex; gap:6px;">
                                                     <input type="text" class="v-bgvideo-input v-input-text" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slides][<?php echo $idx; ?>][bgVideo]" value="<?php echo esc_attr($slide['bgVideo'] ?? ''); ?>" placeholder="https://.../video.webm" style="flex:1;">
-                                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">Medios</button>
                                                 </div>
                                             </div>
                                             <div>
@@ -2094,7 +2094,7 @@ class Prontera_Videacao {
                                     <span>📋</span> Copiar JSON al Portapapeles
                                 </button>
                                 <button type="button" id="v-download-export-json-btn" style="background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>💾</span> Descargar .json
+                                    <span></span> Descargar .json
                                 </button>
                                 <button type="button" id="v-refresh-export-json-btn" title="Actualizar JSON con los cambios actuales del formulario" style="background: #1e293b; color: #94a3b8; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer;">
                                     🔄
@@ -2117,7 +2117,7 @@ class Prontera_Videacao {
                             
                             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" id="v-apply-import-json-btn" style="background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>⚡</span> Aplicar al Slider Actual ("<?php echo esc_html($active_id); ?>")
+                                    <span></span> Aplicar al Slider Actual ("<?php echo esc_html($active_id); ?>")
                                 </button>
                                 <button type="button" id="v-create-import-json-btn" style="background: #1e293b; color: #38bdf8; border: 1px solid rgba(56,189,248,0.4); border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                     <span>➕</span> Importar como Nuevo Slider
@@ -2375,7 +2375,7 @@ class Prontera_Videacao {
                 if (data.show_cta_button && currentSlide) {
                     btnHTML = `
                         <div class="v-pv-btn-wrap" style="display:flex; justify-content:${btnJustify}; margin-top:14px;">
-                            <span class="v-pv-btn v-pv-btn-${data.cta_style} v-pv-editable" contenteditable="true" data-v-edit="button_text" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar el texto del botón">${escapeHTML(currentSlide.button_text || 'Ver Completo')}</span>
+                            <span class="v-pv-btn v-pv-btn-${data.cta_style} v-pv-editable" contenteditable="true" data-v-edit="button_text" data-card-index="${currentSlide.rawIndex}" title="✏Hacé clic para editar el texto del botón">${escapeHTML(currentSlide.button_text || 'Ver Completo')}</span>
                         </div>
                     `;
                 }
@@ -2384,9 +2384,9 @@ class Prontera_Videacao {
                 if (currentSlide) {
                     slideContentHTML = `
                         <div class="v-pv-slide-content" style="text-align:${tAlign};">
-                            <div class="v-pv-label v-pv-editable" contenteditable="true" data-v-edit="label" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar la etiqueta in situ">${escapeHTML(currentSlide.label || 'Marca / Label...')}</div>
-                            <h2 class="v-pv-title v-pv-editable" contenteditable="true" data-v-edit="title" data-card-index="${currentSlide.rawIndex}" style="color:${data.title_color};" title="✏️ Hacé clic para editar el título in situ">${escapeHTML(currentSlide.title || 'Título Película...')}</h2>
-                            <div class="v-pv-info v-pv-editable" contenteditable="true" data-v-edit="info" data-card-index="${currentSlide.rawIndex}" title="✏️ Hacé clic para editar la información in situ">${escapeHTML(currentSlide.info || 'Año - Director...')}</div>
+                            <div class="v-pv-label v-pv-editable" contenteditable="true" data-v-edit="label" data-card-index="${currentSlide.rawIndex}" title="✏Hacé clic para editar la etiqueta in situ">${escapeHTML(currentSlide.label || 'Marca / Label...')}</div>
+                            <h2 class="v-pv-title v-pv-editable" contenteditable="true" data-v-edit="title" data-card-index="${currentSlide.rawIndex}" style="color:${data.title_color};" title="✏Hacé clic para editar el título in situ">${escapeHTML(currentSlide.title || 'Título Película...')}</h2>
+                            <div class="v-pv-info v-pv-editable" contenteditable="true" data-v-edit="info" data-card-index="${currentSlide.rawIndex}" title="✏Hacé clic para editar la información in situ">${escapeHTML(currentSlide.info || 'Año - Director...')}</div>
                             ${btnHTML}
                         </div>
                     `;
@@ -2448,9 +2448,9 @@ class Prontera_Videacao {
                         .v-pv-tab {
                             background: #14162a; color: #94a3b8; border: 1px solid rgba(255,255,255,0.15);
                             border-radius: 14px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-                            white-space: nowrap; transition: all 0.2s ease;
+                            white-space: nowrap; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
                         }
-                        .v-pv-tab.active { background: #00d4aa; color: #0b0c18; border-color: #00d4aa; font-weight: 800; }
+                        .v-pv-tab.active { background: #00d4aa; color: #0b0c18; border-color: #00d4aa; font-weight: 600; }
                         .v-pv-stage {
                             position: relative; width: 100%; height: 260px; border-radius: 10px; overflow: hidden;
                             background: #050505; display: flex; ${alignCss} justify-content: ${hJustify}; padding: 18px; box-sizing: border-box;
@@ -2465,7 +2465,7 @@ class Prontera_Videacao {
                             position: relative; z-index: 5; width: 100%; max-width: 600px; text-align: ${tAlign}; ${contentMargin}
                         }
                         .v-pv-label {
-                            font-family: ${data.label_font}; color: var(--cta-bg); font-size: 10px; font-weight: 800; text-transform: uppercase;
+                            font-family: ${data.label_font}; color: var(--cta-bg); font-size: 10px; font-weight: 600; text-transform: uppercase;
                             letter-spacing: 2px; margin-bottom: 4px; display: table;
                             ${tAlign === 'center' ? 'margin-left:auto; margin-right:auto;' : (tAlign === 'right' ? 'margin-left:auto; margin-right:0;' : 'margin-right:auto; margin-left:0;')}
                         }
@@ -2477,14 +2477,14 @@ class Prontera_Videacao {
                             font-family: ${data.info_font}; font-size: 11px; color: rgba(255,255,255,0.8); display: block; text-align: ${tAlign};
                         }
                         .v-pv-btn {
-                            display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 7px 18px;
-                            cursor: pointer; transition: all 0.2s ease;
+                            display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; padding: 7px 18px;
+                            cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
                         }
                         /* Live preview button style variations (High contrast & distinct styles) */
                         .v-pv-btn {
                             display: inline-flex; align-items: center; justify-content: center;
-                            font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 8px 20px;
-                            cursor: pointer; transition: all 0.2s ease; user-select: none;
+                            font-size: 11px; font-weight: 600; text-transform: uppercase; padding: 8px 20px;
+                            cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease; user-select: none;
                         }
                         .v-pv-btn-solid_pill {
                             background: var(--cta-bg, #00d4aa) !important;
@@ -2496,61 +2496,60 @@ class Prontera_Videacao {
                         .v-pv-btn-glassmorphism {
                             background: rgba(var(--cta-bg-rgb, 255, 255, 255), 0.18) !important;
                             color: var(--cta-col, #ffffff) !important;
-                            border-radius: var(--cta-rad, 24px) !important;
-                            border: 1.5px solid var(--cta-bg, rgba(255,255,255,0.45)) !important;
-                            backdrop-filter: blur(12px) !important;
-                            box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4) !important;
+                            border-radius: var(--cta-rad, 6px) !important;
+                            border: 1.5px solid var(--cta-bg, #374151) !important;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3) !important;
                         }
                         .v-pv-btn-neon_glow {
-                            background: #090a14 !important;
-                            color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
-                            border-radius: var(--cta-rad, 24px) !important;
-                            border: 2px solid var(--cta-bg, #00d4aa) !important;
-                            box-shadow: 0 0 16px var(--cta-bg, #00d4aa), inset 0 0 8px rgba(var(--cta-bg-rgb, 0,212,170),0.3) !important;
-                            text-shadow: 0 0 6px var(--cta-bg, #00d4aa) !important;
+                            background: #1f2937 !important;
+                            color: var(--cta-col, #93c5fd) !important;
+                            border-radius: var(--cta-rad, 6px) !important;
+                            border: 1.5px solid var(--cta-bg, #2563eb) !important;
+                            box-shadow: none !important;
+                            text-shadow: none !important;
                         }
                         .v-pv-btn-brutalist_tech {
                             background: var(--cta-bg, #ffffff) !important;
                             color: var(--cta-col, #000000) !important;
                             border-radius: 0px !important;
-                            border: 2.5px solid var(--cta-col, #000000) !important;
-                            box-shadow: 4px 4px 0px var(--cta-hover-bg, #00d4aa) !important;
+                            border: 2px solid var(--cta-col, #000000) !important;
+                            box-shadow: 3px 3px 0px var(--cta-hover-bg, #2563eb) !important;
                             font-family: monospace, sans-serif !important;
-                            font-weight: 900 !important;
+                            font-weight: 600 !important;
                             letter-spacing: 1px !important;
                         }
                         .v-pv-btn-minimal_outline {
                             background: transparent !important;
                             color: var(--cta-col, #ffffff) !important;
-                            border-radius: var(--cta-rad, 24px) !important;
-                            border: 1.5px solid var(--cta-bg, rgba(255,255,255,0.7)) !important;
+                            border-radius: var(--cta-rad, 6px) !important;
+                            border: 1.5px solid var(--cta-bg, #4b5563) !important;
                             box-shadow: none !important;
                         }
                         .v-pv-btn-gold_luxury {
-                            background: linear-gradient(135deg, rgba(var(--cta-bg-rgb, 201, 168, 76), 0.25), #151006) !important;
+                            background: #1f2937 !important;
                             color: var(--cta-col, #fef08a) !important;
                             border-radius: var(--cta-rad, 6px) !important;
                             border: 1.5px solid var(--cta-bg, #c9a84c) !important;
-                            box-shadow: 0 6px 18px rgba(var(--cta-bg-rgb, 201, 168, 76), 0.35), inset 0 1px 0 rgba(254,240,138,0.4) !important;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3) !important;
                             font-family: 'Playfair Display', serif !important;
                             font-style: italic !important;
                             letter-spacing: 1px !important;
                         }
                         .v-pv-btn-magnetic_gradient {
-                            background: linear-gradient(135deg, var(--cta-bg, #00d4aa), var(--cta-hover-bg, #3b82f6)) !important;
+                            background: #2563eb !important;
                             color: var(--cta-col, #ffffff) !important;
-                            border-radius: var(--cta-rad, 24px) !important;
-                            border: none !important;
-                            box-shadow: 0 6px 18px rgba(var(--cta-bg-rgb, 0, 212, 170), 0.45) !important;
+                            border-radius: var(--cta-rad, 6px) !important;
+                            border: 1px solid #1d4ed8 !important;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3) !important;
                         }
                         .v-pv-btn-terminal_tag {
-                            background: #090a14 !important;
-                            color: var(--cta-col, var(--cta-bg, #00d4aa)) !important;
-                            border-radius: 3px !important;
-                            border: 1.5px solid var(--cta-bg, #00d4aa) !important;
+                            background: #111827 !important;
+                            color: var(--cta-col, #93c5fd) !important;
+                            border-radius: 4px !important;
+                            border: 1px solid var(--cta-bg, #374151) !important;
                             font-family: monospace !important;
                             letter-spacing: 1.5px !important;
-                            box-shadow: 0 0 10px rgba(var(--cta-bg-rgb, 0,212,170), 0.2) !important;
+                            box-shadow: none !important;
                         }</style>
                     <div class="v-pv-wrapper">
                         <div class="v-pv-badge-bar">
@@ -2744,14 +2743,14 @@ class Prontera_Videacao {
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <div style="display:flex; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; overflow:hidden;">
-                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆️</button>
-                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇️</button>
+                                <button type="button" class="v-move-up" title="Subir" style="background:transparent; color:#00d4aa; border:none; border-right:1px solid rgba(255,255,255,0.1); padding:4px 8px; cursor:pointer; font-size:12px;">⬆</button>
+                                <button type="button" class="v-move-down" title="Bajar" style="background:transparent; color:#00d4aa; border:none; padding:4px 8px; cursor:pointer; font-size:12px;">⬇</button>
                             </div>
                             <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:#a0a0c0; cursor:pointer; background:#090a14; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px;">
                                 <input type="checkbox" class="v-active-check" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][active]" value="1" checked> Activa
                             </label>
                             <button type="button" class="v-toggle-collapse" title="Expandir/Colapsar detalles" style="background:#090a14; color:#94a3b8; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">▼</button>
-                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️</button>
+                            <button type="button" class="v-delete-slide" title="Eliminar" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑</button>
                         </div>
                     </div>
 
@@ -2780,7 +2779,7 @@ class Prontera_Videacao {
                                 <label class="v-field-label">Video / Imagen de Fondo (Loop .webm / .mp4)</label>
                                 <div style="display:flex; gap:6px;">
                                     <input type="text" class="v-bgvideo-input v-input-text" name="prontera_spa_options[videacao_instances][${activeInstId}][slides][${idx}][bgVideo]" value="${bgVal}" placeholder="https://.../video.webm" style="flex:1;">
-                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">🖼️ Medios</button>
+                                    <button type="button" class="v-pick-media-bg" style="background:#1e293b; color:#00d4aa; border:1px solid #00d4aa; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">Medios</button>
                                 </div>
                             </div>
                             <div>

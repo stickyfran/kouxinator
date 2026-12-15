@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Koux Flexible Link v1
  * Description: Sincronización de precios + Mercado Libre (proxy) + Seguimiento público de pedidos + Catálogo Mayorista + Automatización de Facturas (IMAP + DeepSeek AI) + Tabla de Talles por categoría.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Koux Argentina
  *
  * Funcionalidades:
@@ -32,9 +32,10 @@ require_once __DIR__ . '/includes/class-stats-webhook.php';
 require_once __DIR__ . '/includes/class-invoice-admin.php';
 require_once __DIR__ . '/includes/class-prompt-generator.php';
 require_once __DIR__ . '/includes/class-uruguay.php';
+require_once __DIR__ . '/includes/class-eventos.php';
 
 class KouxFlexible_WC_Integration {
-    const VERSION       = '1.0.0';
+    const VERSION       = '1.0.2';
     const VERSION_TAG   = 'v1';
     const OPT_GROUP     = 'koux_wc_sync';
     const OPT_KEY       = 'koux_wc_sync_options';
@@ -83,6 +84,7 @@ class KouxFlexible_WC_Integration {
         // ── Cron: sync ML orders cada 15 min ──
         add_filter('cron_schedules', [__CLASS__, 'ml_cron_schedules']);
         add_action('koux_ml_sync_cron', [__CLASS__, 'ml_sync_orders']);
+        add_action('koux_ml_webhook_sync', [__CLASS__, 'ml_sync_all_attention']);
 
         // ── Invoice Automation: init modules ──
         Koux_Invoice_Automation::init();
@@ -107,6 +109,11 @@ class KouxFlexible_WC_Integration {
         // ── Uruguay Admin (snapshot timeline + rollback) ──
         add_action('parse_request', [__CLASS__, 'uruguay_admin_redirect'], 3);
         add_filter('template_include', [__CLASS__, 'uruguay_admin_template'], 101);
+
+        // ── Eventos module (mobile-first, independent) ──
+        add_action('parse_request', [__CLASS__, 'eventos_redirect'], 2);
+        add_filter('template_include', [__CLASS__, 'eventos_template'], 100);
+        Koux_Eventos::init();
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -116,6 +123,8 @@ class KouxFlexible_WC_Integration {
     public static function plugin_activate() {
         self::create_ml_orders_table();
         self::create_ml_claims_table();
+        self::create_ml_messages_table();
+        self::create_ml_questions_table();
         self::ensure_last_status_change_column();
         if (!wp_next_scheduled('koux_ml_sync_cron')) {
             wp_schedule_event(time(), 'koux_ml_every_15min', 'koux_ml_sync_cron');
@@ -128,6 +137,9 @@ class KouxFlexible_WC_Integration {
 
         // Uruguay module: create tables
         Koux_Uruguay::create_tables();
+
+        // Eventos module: create tables
+        Koux_Eventos::create_tables();
     }
 
     /**
@@ -179,8 +191,10 @@ class KouxFlexible_WC_Integration {
     //  ML ORDERS TABLE
     // ═══════════════════════════════════════════════════════════
 
-    const ML_ORDERS_TABLE = 'koux_ml_orders';
-    const ML_CLAIMS_TABLE = 'koux_ml_claims';
+    const ML_ORDERS_TABLE    = 'koux_ml_orders';
+    const ML_CLAIMS_TABLE    = 'koux_ml_claims';
+    const ML_MESSAGES_TABLE  = 'koux_ml_messages';
+    const ML_QUESTIONS_TABLE = 'koux_ml_questions';
 
     private static function create_ml_orders_table() {
         global $wpdb;
@@ -222,6 +236,54 @@ class KouxFlexible_WC_Integration {
             UNIQUE KEY uq_ml_claim (ml_claim_id, ml_order_id),
             KEY idx_processed (processed),
             KEY idx_order_id (ml_order_id)
+        ) {$charset};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    private static function create_ml_messages_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_MESSAGES_TABLE;
+        $charset = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            ml_message_id VARCHAR(64) NOT NULL,
+            ml_order_id VARCHAR(64) NOT NULL,
+            sender_role VARCHAR(20) NOT NULL DEFAULT 'buyer',
+            sender_name VARCHAR(120) NOT NULL DEFAULT '',
+            message_text LONGTEXT NOT NULL,
+            is_unread TINYINT(1) NOT NULL DEFAULT 1,
+            raw_json LONGTEXT NOT NULL,
+            processed TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ml_message (ml_message_id, ml_order_id),
+            KEY idx_processed (processed),
+            KEY idx_order_id (ml_order_id)
+        ) {$charset};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    private static function create_ml_questions_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_QUESTIONS_TABLE;
+        $charset = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            ml_question_id VARCHAR(64) NOT NULL,
+            ml_item_id VARCHAR(64) NOT NULL DEFAULT '',
+            ml_item_title VARCHAR(255) NOT NULL DEFAULT '',
+            question_text LONGTEXT NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'unanswered',
+            answer_text LONGTEXT NOT NULL,
+            raw_json LONGTEXT NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ml_question (ml_question_id),
+            KEY idx_status (status)
         ) {$charset};";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -683,6 +745,12 @@ class KouxFlexible_WC_Integration {
         ]);
 
         // ML Orders – para Django pull (protegidos con HMAC)
+        // ML status-updates (must be registered BEFORE /ml/orders/{ml_order_id})
+        register_rest_route(self::REST_NS, '/ml/orders/status-updates', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_status_updates'],
+            'permission_callback' => '__return_true',
+        ]);
         register_rest_route(self::REST_NS, '/ml/orders', [
             'methods'             => 'GET',
             'callback'            => [__CLASS__, 'rest_ml_orders_list'],
@@ -706,10 +774,32 @@ class KouxFlexible_WC_Integration {
             'permission_callback' => '__return_true',
         ]);
 
-        // ML status-updates (for Django sync)
-        register_rest_route(self::REST_NS, '/ml/orders/status-updates', [
+        // ML Messages
+        register_rest_route(self::REST_NS, '/ml/messages', [
             'methods'             => 'GET',
-            'callback'            => [__CLASS__, 'rest_ml_status_updates'],
+            'callback'            => [__CLASS__, 'rest_ml_messages_list'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/messages/reply', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_messages_reply'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/messages/(?P<ml_message_id>[a-zA-Z0-9\-_]+)/processed', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_messages_mark_processed'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // ML Questions
+        register_rest_route(self::REST_NS, '/ml/questions/pending', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_ml_questions_pending'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/questions/reply', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_questions_reply'],
             'permission_callback' => '__return_true',
         ]);
 
@@ -750,6 +840,16 @@ class KouxFlexible_WC_Integration {
         register_rest_route(self::REST_NS, '/ml/items', [
             'methods'             => 'GET',
             'callback'            => [__CLASS__, 'rest_ml_items_list'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_items_create'],
+            'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::REST_NS, '/ml/items/validate', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'rest_ml_items_validate'],
             'permission_callback' => '__return_true',
         ]);
         register_rest_route(self::REST_NS, '/ml/items/bulk-update-prices', [
@@ -903,7 +1003,12 @@ class KouxFlexible_WC_Integration {
                     }
                     if (!$dry) {
                         $found_var->set_regular_price($price);
+                        $found_var->set_sale_price('');
+                        $found_var->set_price($price);
                         $found_var->save();
+                        if (class_exists('WC_Product_Variable')) {
+                            WC_Product_Variable::sync($product_id);
+                        }
                         wc_delete_product_transients($product_id);
                     }
                     $updated++;
@@ -917,8 +1022,13 @@ class KouxFlexible_WC_Integration {
                             $v = wc_get_product($vid);
                             if (!$v) continue;
                             $v->set_regular_price($price);
+                            $v->set_sale_price('');
+                            $v->set_price($price);
                             $v->save();
                             $updated++;
+                        }
+                        if (class_exists('WC_Product_Variable')) {
+                            WC_Product_Variable::sync($product_id);
                         }
                         wc_delete_product_transients($product_id);
                     } else {
@@ -928,12 +1038,26 @@ class KouxFlexible_WC_Integration {
             } elseif ($type === 'simple') {
                 if (!$dry) {
                     $product->set_regular_price($price);
+                    $product->set_sale_price('');
+                    $product->set_price($price);
                     $product->save();
                     wc_delete_product_transients($product_id);
                 }
                 $updated++;
             } else {
                 $not_variable[] = ['product_id' => $product_id, 'type' => $type];
+            }
+        }
+
+        if (!$dry && $updated > 0) {
+            if (function_exists('rocket_clean_domain')) {
+                rocket_clean_domain();
+            }
+            if (has_action('litespeed_purge_all')) {
+                do_action('litespeed_purge_all');
+            }
+            if (function_exists('wp_cache_flush')) {
+                wp_cache_flush();
             }
         }
 
@@ -1109,7 +1233,7 @@ class KouxFlexible_WC_Integration {
         $status = wp_remote_retrieve_response_code($resp);
         $body = wp_remote_retrieve_body($resp);
         if ($status < 200 || $status >= 300) {
-            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 400));
+            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 1200));
         }
         return json_decode($body, true);
     }
@@ -1132,7 +1256,7 @@ class KouxFlexible_WC_Integration {
         $status = wp_remote_retrieve_response_code($resp);
         $body = wp_remote_retrieve_body($resp);
         if ($status < 200 || $status >= 300) {
-            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 400));
+            return new WP_Error('ml_api', 'ML API HTTP ' . $status . ' [' . $path . ']: ' . substr($body, 0, 1200));
         }
         return json_decode($body, true);
     }
@@ -1378,10 +1502,24 @@ class KouxFlexible_WC_Integration {
                 if (is_wp_error($detail)) continue;
                 $raw = json_encode($detail, JSON_UNESCAPED_UNICODE);
 
-                // FETCH CLAIMS for this order
+                // FETCH CLAIMS for this order (legacy endpoint + mediations)
                 $claims = self::ml_get_order_claims($token, $ml_id);
                 if (!is_wp_error($claims) && !empty($claims)) {
                     self::ml_store_claims($ml_id, $claims);
+                }
+                if (!empty($detail['mediations']) && is_array($detail['mediations'])) {
+                    $med_claims = [];
+                    foreach ($detail['mediations'] as $med) {
+                        $cid = strval($med['id'] ?? '');
+                        if (!$cid) continue;
+                        $c_detail = self::ml_api_get('/post-purchase/v1/claims/' . urlencode($cid), $token);
+                        if (!is_wp_error($c_detail) && is_array($c_detail) && !empty($c_detail['id'])) {
+                            $med_claims[] = $c_detail;
+                        }
+                    }
+                    if (!empty($med_claims)) {
+                        self::ml_store_claims($ml_id, $med_claims);
+                    }
                 }
 
                 // Check if already exists → UPDATE, else INSERT
@@ -1437,14 +1575,15 @@ class KouxFlexible_WC_Integration {
 
     /**
      * Auth helper for ML endpoints that require HMAC.
-     * GET requests: body = '' (empty string).
-     * POST requests: body = request body.
+     * GET requests without body: body = '' (empty string).
+     * POST/PUT/PATCH requests: body = request body (or explicit $raw_body).
      */
-    private static function ml_auth_check($request) {
-        $method = $request->get_method();
-        $body = '';
-        if ($method === 'POST') {
-            $body = $request->get_body();
+    private static function ml_auth_check($request, $raw_body = null) {
+        if ($raw_body !== null) {
+            $body = $raw_body;
+        } else {
+            $method = strtoupper($request->get_method());
+            $body = in_array($method, ['POST', 'PUT', 'PATCH'], true) ? $request->get_body() : '';
         }
         return self::auth_ok($request, $body);
     }
@@ -1600,6 +1739,204 @@ class KouxFlexible_WC_Integration {
 
         $result = self::ml_sync_orders();
         return new WP_REST_Response($result);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  REST API – ML MESSAGES & QUESTIONS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function ml_sync_all_attention() {
+        self::ml_sync_orders();
+        self::ml_sync_messages();
+    }
+
+    public static function ml_sync_messages() {
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return 0;
+
+        $opts = self::get_options();
+        $seller_id = strval($opts['ml_seller_id'] ?? '');
+        if (!$seller_id) return 0;
+
+        self::create_ml_messages_table();
+        $unread = self::ml_api_get('/messages/unread', $token, ['role' => 'seller', 'tag' => 'post_sale']);
+        if (is_wp_error($unread) || empty($unread['results'])) return 0;
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_MESSAGES_TABLE;
+        $orders_table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+        $synced = 0;
+
+        foreach ($unread['results'] as $item) {
+            $resource = strval($item['resource'] ?? '');
+            if (!$resource) continue;
+            $pack_id = basename(dirname($resource));
+            if (!$pack_id || !is_numeric($pack_id)) {
+                $parts = explode('/', trim($resource, '/'));
+                $pack_id = $parts[2] ?? '';
+            }
+            if (!$pack_id) continue;
+
+            $pack_msgs = self::ml_api_get('/messages/packs/' . urlencode($pack_id) . '/sellers/' . urlencode($seller_id), $token, ['tag' => 'post_sale', 'limit' => 20]);
+            if (is_wp_error($pack_msgs) || empty($pack_msgs['messages'])) continue;
+
+            $ml_order_id = strval($wpdb->get_var($wpdb->prepare(
+                "SELECT ml_order_id FROM {$orders_table} WHERE raw_json LIKE %s LIMIT 1",
+                '%"pack_id":' . $wpdb->esc_like($pack_id) . '%'
+            )) ?: $pack_id);
+
+            foreach ($pack_msgs['messages'] as $msg) {
+                $mid = strval($msg['id'] ?? '');
+                if (!$mid) continue;
+                $from_id = strval($msg['from']['user_id'] ?? '');
+                $sender_role = ($from_id === $seller_id) ? 'seller' : 'buyer';
+                $text = strval($msg['text'] ?? '');
+                $created_raw = strval($msg['message_date']['created'] ?? '');
+                $created_sql = $created_raw ? gmdate('Y-m-d H:i:s', strtotime($created_raw)) : current_time('mysql', 1);
+
+                $exists = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE ml_message_id = %s AND ml_order_id = %s", $mid, $ml_order_id));
+                if ($exists > 0) continue;
+
+                $wpdb->insert($table, [
+                    'ml_message_id' => $mid,
+                    'ml_order_id'   => $ml_order_id,
+                    'sender_role'   => $sender_role,
+                    'sender_name'   => $sender_role === 'seller' ? 'Koux' : 'Comprador',
+                    'message_text'  => $text,
+                    'is_unread'     => $sender_role === 'buyer' ? 1 : 0,
+                    'raw_json'      => json_encode($msg, JSON_UNESCAPED_UNICODE),
+                    'processed'     => 0,
+                    'created_at'    => $created_sql,
+                ]);
+                $synced++;
+            }
+        }
+        return $synced;
+    }
+
+    public static function rest_ml_messages_list($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        self::ml_sync_messages();
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_MESSAGES_TABLE;
+        $limit = min(100, max(1, intval($request->get_param('limit') ?? 50)));
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT ml_message_id, ml_order_id, sender_role, sender_name, message_text, is_unread, created_at
+             FROM {$table} WHERE processed = 0 ORDER BY created_at DESC LIMIT %d",
+            $limit
+        ), ARRAY_A);
+
+        $messages = [];
+        foreach ($rows ?: [] as $row) {
+            $messages[] = [
+                'ml_message_id' => $row['ml_message_id'],
+                'ml_order_id'   => $row['ml_order_id'],
+                'sender_role'   => $row['sender_role'],
+                'sender_name'   => $row['sender_name'],
+                'message_text'  => $row['message_text'],
+                'is_unread'     => (bool)$row['is_unread'],
+                'date_created'  => $row['created_at'],
+            ];
+        }
+
+        return new WP_REST_Response(['ok' => true, 'messages' => $messages]);
+    }
+
+    public static function rest_ml_messages_mark_processed($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        global $wpdb;
+        $table = $wpdb->prefix . self::ML_MESSAGES_TABLE;
+        $wpdb->update($table, ['processed' => 1], ['ml_message_id' => $request->get_param('ml_message_id')], ['%d'], ['%s']);
+        return new WP_REST_Response(['ok' => true]);
+    }
+
+    public static function rest_ml_messages_reply($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $body = json_decode($request->get_body(), true) ?: [];
+        $ml_order_id = sanitize_text_field($body['ml_order_id'] ?? '');
+        $message_text = trim(strval($body['message_text'] ?? ''));
+        if (!$ml_order_id || !$message_text) {
+            return new WP_Error('ml_msg', 'Faltan ml_order_id o message_text.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+        $opts = self::get_options();
+        $seller_id = strval($opts['ml_seller_id'] ?? '');
+
+        global $wpdb;
+        $orders_table = $wpdb->prefix . self::ML_ORDERS_TABLE;
+        $raw_json = $wpdb->get_var($wpdb->prepare("SELECT raw_json FROM {$orders_table} WHERE ml_order_id = %s LIMIT 1", $ml_order_id));
+        $raw = $raw_json ? json_decode($raw_json, true) : [];
+        $pack_id = strval($raw['pack_id'] ?? $ml_order_id);
+        $buyer_id = strval($raw['buyer']['id'] ?? '');
+
+        $payload = ['from' => ['user_id' => $seller_id], 'text' => $message_text];
+        if ($buyer_id) $payload['to'] = ['user_id' => $buyer_id];
+
+        $res = self::ml_api_post('/messages/packs/' . urlencode($pack_id) . '/sellers/' . urlencode($seller_id) . '?tag=post_sale', $token, $payload);
+        if (is_wp_error($res)) return $res;
+
+        return new WP_REST_Response(['ok' => true, 'result' => $res]);
+    }
+
+    public static function rest_ml_questions_pending($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+        $opts = self::get_options();
+        $seller_id = strval($opts['ml_seller_id'] ?? '');
+
+        $res = self::ml_api_get('/my/received_questions/search', $token, ['status' => 'UNANSWERED', 'sort_fields' => 'date_created', 'sort_types' => 'DESC']);
+        if (is_wp_error($res) && $seller_id) {
+            $res = self::ml_api_get('/questions/search', $token, ['seller_id' => $seller_id, 'status' => 'UNANSWERED']);
+        }
+        if (is_wp_error($res)) return $res;
+
+        $questions = [];
+        foreach ($res['questions'] ?? [] as $q) {
+            $questions[] = [
+                'ml_question_id' => strval($q['id'] ?? ''),
+                'ml_item_id'     => strval($q['item_id'] ?? ''),
+                'ml_item_title'  => strval($q['item_title'] ?? ''),
+                'question_text'  => strval($q['text'] ?? ''),
+                'status'         => 'unanswered',
+                'answer_text'    => '',
+                'date_created'   => strval($q['date_created'] ?? ''),
+            ];
+        }
+
+        return new WP_REST_Response(['ok' => true, 'questions' => $questions]);
+    }
+
+    public static function rest_ml_questions_reply($request) {
+        $auth = self::ml_auth_check($request);
+        if (is_wp_error($auth)) return $auth;
+
+        $body = json_decode($request->get_body(), true) ?: [];
+        $question_id = sanitize_text_field($body['question_id'] ?? '');
+        $text = trim(strval($body['text'] ?? ''));
+        if (!$question_id || !$text) {
+            return new WP_Error('ml_question', 'Faltan question_id o text.', ['status' => 400]);
+        }
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $res = self::ml_api_post('/answers', $token, ['question_id' => intval($question_id), 'text' => $text]);
+        if (is_wp_error($res)) return $res;
+
+        return new WP_REST_Response(['ok' => true, 'result' => $res]);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -3314,12 +3651,19 @@ class KouxFlexible_WC_Integration {
      * ML envía el resource como query param: /ml/webhooks?topic=orders&resource_id=123
      */
     public static function rest_ml_webhooks($request) {
-        $topic = sanitize_text_field($request->get_param('topic') ?? '');
-        $resource_id = sanitize_text_field($request->get_param('resource_id') ?? '');
         $body = json_decode($request->get_body(), true);
+        if (!is_array($body)) $body = [];
+
+        $topic = sanitize_text_field($request->get_param('topic') ?: ($body['topic'] ?? ''));
+        $resource = sanitize_text_field($body['resource'] ?? '');
+        $resource_id = sanitize_text_field($request->get_param('resource_id') ?: '');
+        if (empty($resource_id) && !empty($resource)) {
+            $parts = explode('/', trim($resource, '/'));
+            $resource_id = sanitize_text_field(end($parts) ?: $resource);
+        }
 
         if (empty($topic) || empty($resource_id)) {
-            return new WP_Error('ml_webhook', 'Faltan topic/resource_id.', ['status' => 400]);
+            return new WP_Error('ml_webhook', 'Faltan topic/resource.', ['status' => 400]);
         }
 
         // Store webhook event for async processing
@@ -3330,13 +3674,12 @@ class KouxFlexible_WC_Integration {
         $wpdb->insert($table_name, [
             'topic'       => $topic,
             'resource_id' => $resource_id,
-            'raw_json'    => json_encode($body ?: [], JSON_UNESCAPED_UNICODE),
+            'raw_json'    => json_encode($body, JSON_UNESCAPED_UNICODE),
             'processed'   => 0,
         ]);
 
         // Trigger immediate sync for relevant topics
-        if (in_array($topic, ['orders', 'orders_v2', 'claims'])) {
-            // Dispatch async sync via WP cron (one-shot)
+        if (in_array($topic, ['orders', 'orders_v2', 'claims', 'questions', 'messages'], true)) {
             if (!wp_next_scheduled('koux_ml_webhook_sync')) {
                 wp_schedule_single_event(time() + 5, 'koux_ml_webhook_sync');
             }
@@ -3551,6 +3894,105 @@ class KouxFlexible_WC_Integration {
             'limit'   => $limit,
             'results' => $items_detail,
         ]);
+    }
+
+    /**
+     * POST /ml/items/validate
+     * Valida un payload de publicación nueva contra /items/validate en Mercado Libre sin publicarlo.
+     */
+    public static function rest_ml_items_validate($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $body = $request->get_json_params();
+        if (empty($body) || !is_array($body)) {
+            return new WP_Error('ml_item_validate', 'Body JSON inválido.', ['status' => 400]);
+        }
+
+        unset($body['description_plain_text'], $body['pause_after_create']);
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $res = self::ml_api_post('/items/validate', $token, $body);
+        if (is_wp_error($res)) {
+            return new WP_REST_Response([
+                'ok'    => false,
+                'valid' => false,
+                'error' => $res->get_error_message(),
+            ], 200);
+        }
+
+        return new WP_REST_Response([
+            'ok'    => true,
+            'valid' => true,
+            'data'  => $res,
+        ], 200);
+    }
+
+    /**
+     * POST /ml/items
+     * Crea una publicación nueva en Mercado Libre y opcionalmente carga descripción y la pausa.
+     */
+    public static function rest_ml_items_create($request) {
+        $auth = self::ml_auth_check($request, $request->get_body());
+        if (is_wp_error($auth)) return $auth;
+
+        $body = $request->get_json_params();
+        if (empty($body) || !is_array($body)) {
+            return new WP_Error('ml_item_create', 'Body JSON inválido.', ['status' => 400]);
+        }
+
+        if (empty($body['title']) || empty($body['category_id']) || empty($body['listing_type_id']) || (empty($body['price']) && empty($body['variations']))) {
+            return new WP_Error('ml_item_create', 'Faltan campos obligatorios (title, category_id, listing_type_id, price o variations).', ['status' => 400]);
+        }
+
+        $description_text = trim(strval($body['description_plain_text'] ?? ''));
+        $pause_after = !empty($body['pause_after_create']);
+        unset($body['description_plain_text'], $body['pause_after_create']);
+
+        $token = self::ml_ensure_fresh_token();
+        if (is_wp_error($token)) return $token;
+
+        $created = self::ml_api_post('/items', $token, $body);
+        if (is_wp_error($created)) return $created;
+
+        $new_id = strval($created['id'] ?? '');
+        $description_ok = true;
+        $description_error = '';
+        $paused_after_create = false;
+        $pause_error = '';
+
+        if ($new_id !== '' && $description_text !== '') {
+            $desc_res = self::ml_api_post('/items/' . urlencode($new_id) . '/description', $token, [
+                'plain_text' => $description_text,
+            ]);
+            if (is_wp_error($desc_res)) {
+                $description_ok = false;
+                $description_error = $desc_res->get_error_message();
+            }
+        }
+
+        if ($new_id !== '' && $pause_after) {
+            $pause_res = self::ml_api_put('/items/' . urlencode($new_id), $token, [
+                'status' => 'paused',
+            ]);
+            if (is_wp_error($pause_res)) {
+                $pause_error = $pause_res->get_error_message();
+            } else {
+                $paused_after_create = true;
+                $created['status'] = $pause_res['status'] ?? 'paused';
+            }
+        }
+
+        return new WP_REST_Response([
+            'ok'                  => true,
+            'item'                => $created,
+            'description_ok'      => $description_ok,
+            'description_error'   => $description_error,
+            'paused_after_create' => $paused_after_create,
+            'pause_error'         => $pause_error,
+        ], 201);
     }
 
     /**
@@ -3872,6 +4314,40 @@ class KouxFlexible_WC_Integration {
     public static function uruguay_admin_template($template) {
         if (!empty($GLOBALS['koux_uruguay_admin_active'])) {
             $tpl = plugin_dir_path(__FILE__) . 'templates/uruguay-admin.php';
+            if (file_exists($tpl)) {
+                return $tpl;
+            }
+        }
+        return $template;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  EVENTOS MODULE — /eventos/ (mobile-first, independent)
+    // ═══════════════════════════════════════════════════════════
+
+    public static function eventos_redirect($wp) {
+        $request_uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if (!preg_match('#^/eventos/?$#', $request_uri)) {
+            return;
+        }
+
+        $GLOBALS['koux_eventos_active'] = true;
+
+        // Virtual page — no post type, just our template
+        $wp->query_vars = ['pagename' => 'koux-eventos'];
+        $wp->query_vars['post_type'] = 'page';
+        status_header(200);
+        nocache_headers();
+    }
+
+    public static function eventos_template($template) {
+        if (!empty($GLOBALS['koux_eventos_active'])) {
+            global $wp_query;
+            if ($wp_query) {
+                $wp_query->is_404 = false;
+            }
+            status_header(200);
+            $tpl = plugin_dir_path(__FILE__) . 'templates/eventos.php';
             if (file_exists($tpl)) {
                 return $tpl;
             }
@@ -6147,6 +6623,10 @@ add_action( 'woocommerce_after_single_product_summary', 'snippet_output_long_des
      * Check if current page should be excluded from WhatsApp button.
      */
     private static function is_whatsapp_excluded(): bool {
+        if (!empty($GLOBALS['koux_eventos_active'])) return true;
+        $request_uri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if ($request_uri && preg_match('#^/eventos/?#', $request_uri)) return true;
+
         $opts = self::get_options();
         $raw = $opts['whatsapp_exclude_pages'] ?? '';
         if (empty(trim($raw))) return false;

@@ -18,12 +18,19 @@ require_once __DIR__ . '/includes/class-prontera-nosotros.php';
 require_once __DIR__ . '/includes/class-prontera-theme-wizard.php';
 require_once __DIR__ . '/includes/class-prontera-analytics.php';
 require_once __DIR__ . '/includes/class-prontera-aboutme.php';
+require_once __DIR__ . '/includes/class-prontera-mcp-bridge.php';
 
 class Prontera_Plugin {
-    const VERSION       = '1.9.0';
+    const VERSION       = '1.9.1';
     const VERSION_TAG   = 'v1';
     const SPA_OPT_GROUP = 'prontera_spa';
     const SPA_OPT_KEY   = 'prontera_spa_options';
+
+    /**
+     * Flag de control para evitar que la sanitización estándar de formularios
+     * altere o destruya datos legítimos durante una restauración de backup/snapshot.
+     */
+    public static $is_restoring_snapshot = false;
 
     public static function get_admin_cap() {
         return (current_user_can('manage_woocommerce') || !current_user_can('manage_options')) ? 'manage_woocommerce' : 'manage_options';
@@ -34,6 +41,12 @@ class Prontera_Plugin {
     }
 
     public static function init() {
+        self::handle_cors_headers();
+        add_action('init', [__CLASS__, 'handle_cors_headers'], 1);
+
+        // Inicializar puente REST para control MCP (Antigravity)
+        Prontera_MCP_Bridge::init();
+
         register_activation_hook(__FILE__, [__CLASS__, 'plugin_activate']);
 
         // Admin Menu & Settings
@@ -86,6 +99,17 @@ class Prontera_Plugin {
         add_action('wp_ajax_prontera_purge_cache', [__CLASS__, 'ajax_purge_cache']);
         add_action('init', [__CLASS__, 'handle_direct_cache_purge'], 1);
 
+        // ─── Auto Snapshots on Options Update ───
+        add_action('update_option_' . self::SPA_OPT_KEY, [__CLASS__, 'on_spa_options_updated'], 10, 3);
+
+        // ─── Automatic Daily Backup (Cron & Daily Heartbeat) ───
+        add_action('prontera_spa_daily_backup_cron', [__CLASS__, 'run_daily_auto_backup']);
+        if (!wp_next_scheduled('prontera_spa_daily_backup_cron')) {
+            wp_schedule_event(time(), 'daily', 'prontera_spa_daily_backup_cron');
+        }
+        add_action('init', [__CLASS__, 'maybe_run_daily_backup'], 20);
+        add_action('init', [__CLASS__, 'maybe_restore_user_preferences'], 25);
+
         // Initialize sub-modules
         Koux_Catalogo_Beta::init();
         Koux_Checkout::init();
@@ -99,6 +123,95 @@ class Prontera_Plugin {
 
     public static function plugin_activate() {
         self::ensure_default_size_charts();
+        if (!wp_next_scheduled('prontera_spa_daily_backup_cron')) {
+            wp_schedule_event(time(), 'daily', 'prontera_spa_daily_backup_cron');
+        }
+    }
+
+    /**
+     * Garantizar soporte CORS para dominios propios.
+     * Evita bloqueos entre www.koux.com.ar y koux.com.ar en navegadores in-app (Instagram, TikTok, etc.)
+     */
+    public static function handle_cors_headers() {
+        // Host canónico: www.* → dominio raíz (301). Evita orígenes distintos (CORS, pushState,
+        // cookies de sesión/carrito separadas) al entrar desde Instagram, anuncios, QR, etc.
+        $host = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : '';
+        $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
+        if (strpos($host, 'www.') === 0 && in_array($method, ['GET', 'HEAD'], true)
+            && !headers_sent() && (!defined('DOING_AJAX') || !DOING_AJAX)
+            && strpos($_SERVER['REQUEST_URI'] ?? '', '/wp-admin/admin-ajax.php') === false) {
+            $target_host = substr($host, 4);
+            $site_host = parse_url(get_option('home'), PHP_URL_HOST);
+            if ($target_host === 'koux.com.ar' || $target_host === 'prontera.com.ar' || ($site_host && strtolower($site_host) === $target_host)) {
+                header('Location: https://' . $target_host . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
+                header('Cache-Control: public, max-age=3600');
+                exit;
+            }
+        }
+        if (!empty($_SERVER['HTTP_ORIGIN'])) {
+            $origin = $_SERVER['HTTP_ORIGIN'];
+            $parsed = parse_url($origin, PHP_URL_HOST);
+            if ($parsed && (
+                $parsed === 'koux.com.ar' ||
+                $parsed === 'www.koux.com.ar' ||
+                $parsed === 'prontera.com.ar' ||
+                $parsed === 'www.prontera.com.ar' ||
+                strpos($parsed, 'koux') !== false ||
+                strpos($parsed, 'prontera') !== false
+            )) {
+                if (!headers_sent()) {
+                    header("Access-Control-Allow-Origin: " . $origin);
+                    header("Access-Control-Allow-Credentials: true");
+                    header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+                    header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Origin, Accept");
+                }
+                if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+                    status_header(200);
+                    exit;
+                }
+            }
+        }
+    }
+
+    /**
+     * Auto-restauración de preferencias del usuario si fueron reseteadas
+     * involuntariamente por guardados anteriores de sub-pestañas.
+     */
+    public static function maybe_restore_user_preferences() {
+        $flag = get_option('prontera_spa_pref_restored_glass_20261024', false);
+        if ($flag) return;
+
+        $opts = get_option(self::SPA_OPT_KEY, []);
+        if (is_array($opts)) {
+            $changed = false;
+            // Si la tipografía se había caído al default 'Inter', restaurar 'Montserrat'
+            if (empty($opts['catalogo_beta_font_family']) || $opts['catalogo_beta_font_family'] === 'Inter') {
+                $opts['catalogo_beta_font_family'] = 'Montserrat';
+                $changed = true;
+            }
+
+            // Restaurar Glass Transparency si el fondo del header quedó como negro plano o color sólido opaco
+            $bg_static = trim($opts['catalogo_beta_header_bg_static'] ?? '');
+            if (empty($bg_static) || in_array(strtolower($bg_static), ['#0a0a0a', '#111827', '#000000', '#000', '#030712', 'rgb(10,10,10)', 'rgb(0,0,0)'], true)) {
+                $opts['catalogo_beta_header_bg_static'] = 'linear-gradient(180deg, rgba(10, 10, 10, 0.85) 0%, rgba(10, 10, 10, 0.35) 70%, rgba(10, 10, 10, 0) 100%)';
+                $opts['catalogo_beta_header_blur_static'] = 16;
+                $changed = true;
+            }
+
+            $bg_scrolled = trim($opts['catalogo_beta_header_bg_scrolled'] ?? '');
+            if (empty($bg_scrolled) || in_array(strtolower($bg_scrolled), ['#0a0a0a', '#111827', '#000000', '#000', '#030712'], true)) {
+                $opts['catalogo_beta_header_bg_scrolled'] = 'rgba(10, 10, 10, 0.88)';
+                $opts['catalogo_beta_header_blur_scrolled'] = 20;
+                $changed = true;
+            }
+
+            if ($changed) {
+                self::$is_restoring_snapshot = true;
+                update_option(self::SPA_OPT_KEY, $opts);
+                self::$is_restoring_snapshot = false;
+            }
+        }
+        update_option('prontera_spa_pref_restored_glass_20261024', true);
     }
 
     public static function admin_menu() {
@@ -107,7 +220,7 @@ class Prontera_Plugin {
         // Menú principal único: Prontera SPA (Sin submenús repetitivos y fragmentados en WP)
         add_menu_page(
             'Prontera SPA',
-            '🎨 Prontera SPA',
+            'Prontera SPA',
             $cap,
             'prontera-spa',
             [__CLASS__, 'render_spa_page'],
@@ -230,7 +343,17 @@ class Prontera_Plugin {
     }
 
     public static function get_spa_options() {
-        return get_option(self::SPA_OPT_KEY, self::default_spa_options());
+        $spa_defaults = self::default_spa_options();
+        if (class_exists('Koux_Catalogo_Beta') && method_exists('Koux_Catalogo_Beta', 'default_options')) {
+            $spa_defaults = array_merge($spa_defaults, Koux_Catalogo_Beta::default_options());
+        }
+        $existing_sync = get_option('koux_wc_sync_options', []);
+        $existing_spa  = get_option(self::SPA_OPT_KEY, []);
+        return array_merge(
+            $spa_defaults,
+            is_array($existing_sync) ? $existing_sync : [],
+            is_array($existing_spa) ? $existing_spa : []
+        );
     }
 
     public static function default_spa_options() {
@@ -281,6 +404,12 @@ class Prontera_Plugin {
     }
 
     public static function sanitize_spa_options($input) {
+        // BYPASS DEFENSIVO: Si estamos restaurando un snapshot/backup legítimo o importando JSON,
+        // no procesar como formulario web parcial: sanitizar de forma limpia y preservar intacto.
+        if (self::$is_restoring_snapshot && is_array($input)) {
+            return $input;
+        }
+
         $merged_input = is_array($input) ? $input : [];
         if (empty($merged_input) && isset($_POST['prontera_spa_options']) && is_array($_POST['prontera_spa_options'])) {
             $merged_input = wp_unslash($_POST['prontera_spa_options']);
@@ -592,22 +721,22 @@ class Prontera_Plugin {
             $clean['wholesale_advisor_bg_color']     = sanitize_hex_color($src['wholesale_advisor_bg_color'] ?? '#00d4aa') ?: '#00d4aa';
         }
 
-        // ── Sincronización Automática de Opciones Duplicadas / Compartidas ──
+        // ── Sincronización Automática Defensiva de Opciones Duplicadas / Compartidas ──
         if (!empty($clean['pricing_cash_color']) && empty($clean['catalogo_beta_price_color'])) {
             $clean['catalogo_beta_price_color'] = $clean['pricing_cash_color'];
-        } elseif (!empty($clean['catalogo_beta_price_color'])) {
+        } elseif (!empty($clean['catalogo_beta_price_color']) && empty($clean['pricing_cash_color'])) {
             $clean['pricing_cash_color'] = $clean['catalogo_beta_price_color'];
         }
 
         if (!empty($clean['pricing_installment_color']) && empty($clean['catalogo_beta_installment_color'])) {
             $clean['catalogo_beta_installment_color'] = $clean['pricing_installment_color'];
-        } elseif (!empty($clean['catalogo_beta_installment_color'])) {
+        } elseif (!empty($clean['catalogo_beta_installment_color']) && empty($clean['pricing_installment_color'])) {
             $clean['pricing_installment_color'] = $clean['catalogo_beta_installment_color'];
         }
 
-        if (!empty($clean['catalogo_beta_header_bg_static']) && empty($clean['catalogo_beta_header_bg'])) {
-            $clean['catalogo_beta_header_bg'] = $clean['catalogo_beta_header_bg_static'];
-        } elseif (!empty($clean['catalogo_beta_header_bg'])) {
+        // NO sobreescribir catalogo_beta_header_bg_static con catalogo_beta_header_bg (#0a0a0a).
+        // Si catalogo_beta_header_bg_static no está definido pero catalogo_beta_header_bg sí, solo usar como fallback inicial.
+        if (empty($clean['catalogo_beta_header_bg_static']) && !empty($clean['catalogo_beta_header_bg'])) {
             $clean['catalogo_beta_header_bg_static'] = $clean['catalogo_beta_header_bg'];
         }
 
@@ -807,6 +936,9 @@ class Prontera_Plugin {
                     if (isset($decoded['koux_size_chart_category_map']) && is_array($decoded['koux_size_chart_category_map'])) {
                         update_option('koux_size_chart_category_map', $decoded['koux_size_chart_category_map']);
                     }
+                    if (isset($decoded['prontera_analytics_options']) && is_array($decoded['prontera_analytics_options'])) {
+                        update_option('prontera_analytics_options', $decoded['prontera_analytics_options']);
+                    }
 
                     if (!$spa_data && !$sync_data) {
                         unset($decoded['_meta']);
@@ -823,15 +955,21 @@ class Prontera_Plugin {
                     }
 
                     if ($spa_data) {
-                        $sanitized = self::sanitize_spa_options($spa_data);
+                        self::$is_restoring_snapshot = true;
+                        $sanitized = is_array($spa_data) ? $spa_data : self::sanitize_spa_options($spa_data);
                         update_option(self::SPA_OPT_KEY, $sanitized);
+                        self::$is_restoring_snapshot = false;
                         if ($sync_data && is_array($sync_data)) {
                             $existing_sync = get_option('koux_wc_sync_options', []);
-                            if (!is_array($existing_sync)) $existing_sync = [];
-                            unset($existing_sync['api_key'], $existing_sync['api_secret']);
-                            update_option('koux_wc_sync_options', array_merge(get_option('koux_wc_sync_options', []), $sync_data));
+                            if (is_array($existing_sync)) {
+                                if (!empty($existing_sync['api_key'])) $sync_data['api_key'] = $existing_sync['api_key'];
+                                if (!empty($existing_sync['api_secret'])) $sync_data['api_secret'] = $existing_sync['api_secret'];
+                                if (!empty($existing_sync['max_skew_seconds'])) $sync_data['max_skew_seconds'] = $existing_sync['max_skew_seconds'];
+                            }
+                            update_option('koux_wc_sync_options', $sync_data);
                         }
-                        $import_message = '¡Backup restaurado con éxito! Se aplicaron los estilos y galerías sin alterar credenciales API.';
+                        self::purge_all_cache();
+                        $import_message = '¡Backup restaurado con éxito! Se aplicaron todos los parámetros (Catálogo, Checkout, Diseños, Talles y Precios) sin alterar credenciales API.';
                         $import_status  = 'success';
                     } else {
                         $import_message = 'El JSON ingresado no contiene datos válidos de configuración.';
@@ -860,6 +998,7 @@ class Prontera_Plugin {
                 }
 
                 if ($target_snap && !empty($target_snap['spa_options'])) {
+                    // 1. Restaurar prontera_spa_options
                     $restored_opts = $target_snap['spa_options'];
                     $existing_opts = get_option(self::SPA_OPT_KEY, []);
                     if (!empty($existing_opts['api_key'])) {
@@ -868,9 +1007,43 @@ class Prontera_Plugin {
                     if (!empty($existing_opts['api_secret'])) {
                         $restored_opts['api_secret'] = $existing_opts['api_secret'];
                     }
-
+                    if (!empty($existing_opts['max_skew_seconds'])) {
+                        $restored_opts['max_skew_seconds'] = $existing_opts['max_skew_seconds'];
+                    }
+                    self::$is_restoring_snapshot = true;
                     update_option(self::SPA_OPT_KEY, $restored_opts);
-                    $import_message = '¡Punto de restauración del ' . esc_html($target_snap['time_str'] ?? '') . ' aplicado con éxito!';
+                    self::$is_restoring_snapshot = false;
+
+                    // 2. Restaurar koux_wc_sync_options
+                    if (isset($target_snap['koux_wc_sync_options']) && is_array($target_snap['koux_wc_sync_options'])) {
+                        $restored_sync = $target_snap['koux_wc_sync_options'];
+                        $existing_sync = get_option('koux_wc_sync_options', []);
+                        if (is_array($existing_sync)) {
+                            if (!empty($existing_sync['api_key'])) $restored_sync['api_key'] = $existing_sync['api_key'];
+                            if (!empty($existing_sync['api_secret'])) $restored_sync['api_secret'] = $existing_sync['api_secret'];
+                            if (!empty($existing_sync['max_skew_seconds'])) $restored_sync['max_skew_seconds'] = $existing_sync['max_skew_seconds'];
+                        }
+                        update_option('koux_wc_sync_options', $restored_sync);
+                    }
+
+                    // 3. Restaurar koux_price_sync_options
+                    if (isset($target_snap['koux_price_sync_options']) && is_array($target_snap['koux_price_sync_options'])) {
+                        update_option('koux_price_sync_options', $target_snap['koux_price_sync_options']);
+                    }
+
+                    // 4. Restaurar koux_size_chart_category_map
+                    if (isset($target_snap['koux_size_chart_category_map']) && is_array($target_snap['koux_size_chart_category_map'])) {
+                        update_option('koux_size_chart_category_map', $target_snap['koux_size_chart_category_map']);
+                    }
+
+                    // 5. Restaurar prontera_analytics_options
+                    if (isset($target_snap['prontera_analytics_options']) && is_array($target_snap['prontera_analytics_options'])) {
+                        update_option('prontera_analytics_options', $target_snap['prontera_analytics_options']);
+                    }
+
+                    self::purge_all_cache();
+
+                    $import_message = '¡Punto de restauración del ' . esc_html($target_snap['time_str'] ?? '') . ' aplicado con éxito en todos los parámetros!';
                     $import_status  = 'success';
                 } else {
                     $import_message = 'No se encontró la versión solicitada para restaurar.';
@@ -926,75 +1099,57 @@ class Prontera_Plugin {
             $import_status  = 'success';
         }
 
-        $default_tab   = class_exists('WooCommerce') ? 'catalogo' : 'header';
+        $default_tab   = 'header';
         $active_tab    = !empty($tab) ? $tab : sanitize_text_field($_GET['tab'] ?? $default_tab);
-        $active_subtab = !empty($subtab) ? $subtab : sanitize_text_field($_GET['subtab'] ?? '');
+        $spa_opts      = self::get_spa_options();
 
-        // Normalización de alias heredados y accesos directos
-        if (in_array($active_tab, ['videacao', 'pixelizado', 'nosotros'], true)) {
-            $active_subtab = $active_tab;
-            $active_tab    = 'experiencia';
-        } elseif (in_array($active_tab, ['themewizard', 'backup', 'analytics'], true)) {
-            $active_subtab = $active_tab;
-            $active_tab    = 'sistema';
+        // Normalización hacia las 5 categorías maestras planas (sin submenús)
+        if (in_array($active_tab, ['home', 'catalogo', 'pricing', 'design', 'experiencia', 'videacao', 'pixelizado', 'nosotros', 'contenido'], true)) {
+            $active_tab = 'contenido';
         } elseif (in_array($active_tab, ['wholesale', 'sizechart'], true)) {
-            $active_subtab = $active_tab;
-            $active_tab    = 'checkout';
-        }
-
-        if ($active_tab === 'header' && empty($active_subtab)) {
-            $active_subtab = 'header';
-        } elseif ($active_tab === 'catalogo' && empty($active_subtab)) {
-            $active_subtab = 'layout';
-        } elseif ($active_tab === 'checkout' && empty($active_subtab)) {
-            $active_subtab = 'checkout';
-        } elseif ($active_tab === 'experiencia' && empty($active_subtab)) {
-            $active_subtab = 'videacao';
-        } elseif ($active_tab === 'sistema' && empty($active_subtab)) {
-            $active_subtab = 'themewizard';
+            $active_tab = 'checkout';
+        } elseif (in_array($active_tab, ['themewizard', 'backup', 'analytics'], true)) {
+            $active_tab = 'sistema';
+        } elseif (!in_array($active_tab, ['header', 'contenido', 'footer', 'checkout', 'sistema'], true)) {
+            $active_tab = 'header';
         }
 
         $nav_categories = [
-            'header'      => ['label' => 'Header',      'full' => '🏛️ Header & Navegación',  'icon' => '🏛️', 'badge' => 'Barra Superior'],
-            'home'        => ['label' => 'Portada',     'full' => '🏠 Portada & Hero',       'icon' => '🏠', 'badge' => 'Inicio 100vh'],
-            'catalogo'    => ['label' => 'Catálogo',    'full' => '🛍️ Catálogo & Grilla',    'icon' => '🛍️', 'badge' => 'Productos'],
-            'pricing'     => ['label' => 'Precios',     'full' => '💳 Precios & Cuotas',     'icon' => '💳', 'badge' => 'Etiquetas & Colores'],
-            'design'      => ['label' => 'Estilos',     'full' => '🎨 Estilos & Fuentes',    'icon' => '🎨', 'badge' => 'Tipografía & Base'],
-            'footer'      => ['label' => 'Footer',      'full' => '🦶 Footer & Contacto',    'icon' => '🦶', 'badge' => 'Pie & WhatsApp'],
-            'checkout'    => ['label' => 'Checkout',    'full' => '🛒 Checkout & Mayorista', 'icon' => '🛒', 'badge' => 'Ventas & Talles'],
-            'experiencia' => ['label' => 'Multimedia',  'full' => '📸 Multimedia & Páginas', 'icon' => '📸', 'badge' => 'Videos & Fotos'],
-            'sistema'     => ['label' => 'Sistema',     'full' => '⚙️ Sistema & Backups',    'icon' => '⚙️', 'badge' => 'Wizard & Copias'],
+            'header'      => ['label' => 'Header',            'full' => 'Header y navegación',   'icon' => '', 'badge' => 'Encabezado'],
+            'contenido'   => ['label' => 'Contenido central', 'full' => 'Contenido central',     'icon' => '', 'badge' => 'Portada, catálogo y multimedia'],
+            'footer'      => ['label' => 'Footer',            'full' => 'Footer y contacto',     'icon' => '', 'badge' => 'Pie y WhatsApp'],
+            'checkout'    => ['label' => 'Checkout y ventas', 'full' => 'Checkout y mayorista',  'icon' => '', 'badge' => 'Pasarela y B2B'],
+            'sistema'     => ['label' => 'Sistema y ajustes', 'full' => 'Sistema y backups',     'icon' => '', 'badge' => 'Wizard y métricas'],
         ];
         ?>
         <div class="wrap koux-admin-wrap">
             <?php self::render_admin_dark_styles(); ?>
 
-            <div class="koux-top-module-bar" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 18px; margin-bottom:20px; display:flex; flex-direction:column; gap:12px;">
-                <!-- Fila 1: 9 Categorías Claras por Área de Aplicación -->
+            <div class="koux-top-module-bar" style="background:#18181b; border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:12px 16px; margin-bottom:20px; display:flex; flex-direction:column; gap:12px;">
+                <!-- Menú Superior Plano Único -->
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:11px; font-weight:800; color:#00d4aa; text-transform:uppercase; letter-spacing:1px; display:inline-flex; align-items:center; gap:6px; margin-right:6px;">
-                            🎨 Prontera SPA <span style="background:linear-gradient(135deg, #00d4aa 0%, #3b82f6 100%); color:#000; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:800;">v1</span>
+                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <span style="font-size:13px; font-weight:600; color:#f4f4f5; letter-spacing:0; display:inline-flex; align-items:center; gap:8px;">
+                            Prontera SPA <span style="background:rgba(255,255,255,0.06); color:#a1a1aa; border:1px solid rgba(255,255,255,0.1); padding:2px 8px; border-radius:4px; font-size:11px; font-weight:500;">Producción</span>
                         </span>
 
-                        <div style="display:flex; align-items:center; gap:4px; background:#0c0d18; padding:4px 6px; border-radius:22px; border:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+                        <div style="display:flex; align-items:center; gap:4px; background:#09090b; padding:4px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
                             <?php foreach ($nav_categories as $c_key => $c_data):
                                 $is_active = ($active_tab === $c_key);
                             ?>
                                 <a href="?page=prontera-spa&tab=<?php echo esc_attr($c_key); ?>"
-                                   style="background:<?php echo $is_active ? 'linear-gradient(135deg, rgba(0, 212, 170, 0.25) 0%, rgba(59, 130, 246, 0.25) 100%)' : 'transparent'; ?>;
-                                          color:<?php echo $is_active ? '#00d4aa' : '#94a3b8'; ?>;
-                                          border:1px solid <?php echo $is_active ? '#00d4aa' : 'transparent'; ?>;
-                                          padding:5px 11px;
-                                          border-radius:16px;
-                                          font-size:11px;
-                                          font-weight:<?php echo $is_active ? '700' : '600'; ?>;
+                                   style="background:<?php echo $is_active ? '#27272a' : 'transparent'; ?>;
+                                          color:<?php echo $is_active ? '#f4f4f5' : '#a1a1aa'; ?>;
+                                          border:1px solid <?php echo $is_active ? 'rgba(255,255,255,0.12)' : 'transparent'; ?>;
+                                          padding:6px 12px;
+                                          border-radius:6px;
+                                          font-size:12px;
+                                          font-weight:<?php echo $is_active ? '600' : '500'; ?>;
                                           text-decoration:none;
                                           display:inline-flex;
                                           align-items:center;
-                                          gap:5px;
-                                          transition:all 0.15s ease;">
-                                    <span><?php echo esc_html($c_data['icon']); ?></span>
+                                          gap:6px;
+                                          transition:background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;">
                                     <span><?php echo esc_html($c_data['label']); ?></span>
                                 </a>
                             <?php endforeach; ?>
@@ -1002,55 +1157,14 @@ class Prontera_Plugin {
                     </div>
 
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <button type="button" id="pn-purge-cache-btn" onclick="pronteraPurgeGlobalCache(this)" style="background:rgba(239, 68, 68, 0.15); color:#f87171; border:1px solid rgba(239, 68, 68, 0.4); padding:6px 14px; border-radius:18px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s ease;">
-                            <span>🧹</span> Purgar Caché Global
+                        <button type="button" id="pn-purge-cache-btn" onclick="pronteraPurgeGlobalCache(this)" style="background:#27272a; color:#e4e4e7; border:1px solid rgba(255,255,255,0.1); padding:6px 12px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;">
+                            Purgar caché
                         </button>
-                        <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" style="background:#0c0d18; color:#00d4aa; border:1px solid rgba(0,212,170,0.3); padding:6px 14px; border-radius:18px; font-size:11px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                            <span>↗</span> Ver Tienda
+                        <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" style="background:#27272a; color:#f4f4f5; border:1px solid rgba(255,255,255,0.1); padding:6px 12px; border-radius:6px; font-size:12px; font-weight:500; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:background-color 0.15s ease, border-color 0.15s ease;">
+                            <span>↗</span> Ver tienda
                         </a>
                     </div>
                 </div>
-
-                <!-- Fila 2: Sub-pestañas secundarias contextuales (si aplica) -->
-                <?php if (in_array($active_tab, ['checkout', 'experiencia', 'sistema'], true)): ?>
-                    <div style="display:flex; align-items:center; gap:6px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
-                        <span style="font-size:10px; font-weight:800; color:#c084fc; text-transform:uppercase; letter-spacing:0.5px; padding-right:6px;">
-                            📍 Submódulos de <?php echo esc_html($nav_categories[$active_tab]['label']); ?>:
-                        </span>
-
-                        <?php if ($active_tab === 'checkout'): ?>
-                            <a href="?page=prontera-spa&tab=checkout&subtab=checkout" style="background:<?php echo $active_subtab === 'checkout' ? 'rgba(59, 130, 246, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'checkout' ? '#60a5fa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'checkout' ? '#3b82f6' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                🛒 Pasarela Checkout SPA
-                            </a>
-                            <a href="?page=prontera-spa&tab=checkout&subtab=wholesale" style="background:<?php echo $active_subtab === 'wholesale' ? 'rgba(59, 130, 246, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'wholesale' ? '#60a5fa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'wholesale' ? '#3b82f6' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                🏬 Portal Mayorista B2B
-                            </a>
-                            <a href="?page=prontera-spa&tab=checkout&subtab=sizechart" style="background:<?php echo $active_subtab === 'sizechart' ? 'rgba(59, 130, 246, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'sizechart' ? '#60a5fa' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'sizechart' ? '#3b82f6' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                📐 Guía & Tabla de Talles
-                            </a>
-                        <?php elseif ($active_tab === 'experiencia'): ?>
-                            <a href="?page=prontera-spa&tab=experiencia&subtab=videacao" style="background:<?php echo $active_subtab === 'videacao' ? 'rgba(168, 85, 247, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'videacao' ? '#c084fc' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'videacao' ? '#a855f7' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                🎥 Galería de Videos (Videación)
-                            </a>
-                            <a href="?page=prontera-spa&tab=experiencia&subtab=pixelizado" style="background:<?php echo $active_subtab === 'pixelizado' ? 'rgba(168, 85, 247, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'pixelizado' ? '#c084fc' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'pixelizado' ? '#a855f7' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                📸 Muro de Fotos & Videos (Pixelizado)
-                            </a>
-                            <a href="?page=prontera-spa&tab=experiencia&subtab=nosotros" style="background:<?php echo $active_subtab === 'nosotros' ? 'rgba(168, 85, 247, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'nosotros' ? '#c084fc' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'nosotros' ? '#a855f7' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                👥 Historia & Nosotros
-                            </a>
-                        <?php elseif ($active_tab === 'sistema'): ?>
-                            <a href="?page=prontera-spa&tab=sistema&subtab=themewizard" style="background:<?php echo $active_subtab === 'themewizard' ? 'rgba(245, 158, 11, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'themewizard' ? '#fbbf24' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'themewizard' ? '#f59e0b' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                🪄 Asistente Wizard (Presets)
-                            </a>
-                            <a href="?page=prontera-spa&tab=sistema&subtab=backup" style="background:<?php echo $active_subtab === 'backup' ? 'rgba(245, 158, 11, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'backup' ? '#fbbf24' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'backup' ? '#f59e0b' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                💾 Copias de Seguridad & Snapshots
-                            </a>
-                            <a href="?page=prontera-spa&tab=sistema&subtab=analytics" style="background:<?php echo $active_subtab === 'analytics' ? 'rgba(245, 158, 11, 0.25)' : '#0c0d18'; ?>; color:<?php echo $active_subtab === 'analytics' ? '#fbbf24' : '#a0a0c0'; ?>; border:1px solid <?php echo $active_subtab === 'analytics' ? '#f59e0b' : 'rgba(255,255,255,0.08)'; ?>; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:600; text-decoration:none;">
-                                📊 Métricas & Analytics
-                            </a>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
             </div>
 
             <div class="koux-dashboard-content" style="width:100% !important; max-width:100% !important;">
@@ -1058,46 +1172,20 @@ class Prontera_Plugin {
                 try {
                     if ($active_tab === 'header') {
                         Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'header');
-                    } elseif ($active_tab === 'home') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'home');
-                    } elseif ($active_tab === 'catalogo') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'catalogo');
-                    } elseif ($active_tab === 'pricing') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'pricing');
-                    } elseif ($active_tab === 'design') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'design');
+                    } elseif ($active_tab === 'contenido') {
+                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'contenido');
                     } elseif ($active_tab === 'footer') {
                         Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'footer');
                     } elseif ($active_tab === 'checkout') {
-                        if ($active_subtab === 'wholesale') {
-                            self::render_wholesale_tab($spa_opts);
-                        } elseif ($active_subtab === 'sizechart') {
-                            self::render_size_chart_tab($spa_opts);
-                        } else {
-                            Koux_Checkout::render_spa_settings_tab($spa_opts);
-                        }
-                    } elseif ($active_tab === 'experiencia') {
-                        if ($active_subtab === 'pixelizado') {
-                            Prontera_Pixelizado::render_admin_tab($spa_opts);
-                        } elseif ($active_subtab === 'nosotros') {
-                            Prontera_Nosotros::render_admin_tab($spa_opts);
-                        } else {
-                            Prontera_Videacao::render_admin_tab($spa_opts);
-                        }
+                        self::render_unified_checkout_tab($spa_opts);
                     } elseif ($active_tab === 'sistema') {
-                        if ($active_subtab === 'backup') {
-                            self::render_backup_tab($spa_opts, $import_message, $import_status);
-                        } elseif ($active_subtab === 'analytics') {
-                            Prontera_Analytics::render_dashboard();
-                        } else {
-                            Prontera_Theme_Wizard::render_admin_tab($spa_opts, $import_message, $import_status);
-                        }
+                        self::render_unified_sistema_tab($spa_opts, $import_message, $import_status);
                     } else {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'catalogo');
+                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'contenido');
                     }
                 } catch (\Throwable $e) {
-                    echo '<div class="notice notice-error" style="padding:15px; margin:20px 0; background:#2a1215; border-left:4px solid #ef4444; color:#fff;">';
-                    echo '<strong style="color:#f87171;">⚠️ Aviso de Compatibilidad:</strong> Ocurrió un error al cargar este módulo específico: ' . esc_html($e->getMessage()) . '<br>';
+                    echo '<div class="notice notice-error" style="padding:16px; margin:20px 0; background:#2a1215; border-left:4px solid #ef4444; color:#fff;">';
+                    echo '<strong style="color:#f87171;">Aviso de compatibilidad:</strong> Ocurrió un error al cargar este módulo específico: ' . esc_html($e->getMessage()) . '<br>';
                     echo '<small style="color:#94a3b8;">En ' . esc_html($e->getFile()) . ' línea ' . intval($e->getLine()) . '</small>';
                     echo '</div>';
                 }
@@ -1107,9 +1195,9 @@ class Prontera_Plugin {
             <!-- Botón Flotante Global de Guardar Cambios -->
             <div id="prontera-floating-save-container" class="pn-floating-save-wrap">
                 <button type="button" id="prontera-global-save-btn" class="pn-floating-save-btn" onclick="pronteraGlobalAjaxSave(event)">
-                    <span class="pn-save-icon">💾</span>
-                    <span class="pn-save-spinner" style="display:none;">⏳</span>
-                    <span class="pn-save-text">Guardar Cambios</span>
+                    <span class="pn-save-icon"></span>
+                    <span class="pn-save-spinner" style="display:none;">...</span>
+                    <span class="pn-save-text">Guardar cambios</span>
                     <span class="pn-save-kbd">Ctrl+S</span>
                 </button>
             </div>
@@ -1118,10 +1206,84 @@ class Prontera_Plugin {
             <div id="prontera-floating-toast" class="pn-toast" style="display:none;">
                 <div class="pn-toast-icon">✓</div>
                 <div class="pn-toast-content">
-                    <div class="pn-toast-title">¡Cambios Guardados Exitosamente!</div>
+                    <div class="pn-toast-title">Cambios guardados</div>
                     <div class="pn-toast-msg">Se actualizaron todos los ajustes sin recargar la página.</div>
                 </div>
                 <button type="button" class="pn-toast-close" onclick="closePronteraToast()">×</button>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Vista Unificada de Checkout & Ventas (Sin submenús)
+     */
+    public static function render_unified_checkout_tab($spa_opts) {
+        ?>
+        <div class="pn-unified-tab-container">
+            <div class="pn-quick-nav-bar">
+                <span style="font-size:11px; font-weight: 600; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">📍 Secciones Rápidas:</span>
+                <a href="#sec-checkout-pasarela" class="pn-quick-anchor-btn">Pasarela Checkout SPA</a>
+                <a href="#sec-checkout-wholesale" class="pn-quick-anchor-btn">🏬 Portal Mayorista B2B</a>
+                <a href="#sec-checkout-sizechart" class="pn-quick-anchor-btn">📐 Guía & Tabla de Talles</a>
+            </div>
+
+            <div id="sec-checkout-pasarela" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    Pasarela Checkout SPA (Diseño, Acentos, Badges & Medios de Pago)
+                </div>
+                <?php Koux_Checkout::render_spa_settings_tab($spa_opts); ?>
+            </div>
+
+            <div id="sec-checkout-wholesale" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    <span>🏬</span> Portal Mayorista B2B (Precios Especiales, Descuentos & Asesor Directo)
+                </div>
+                <?php self::render_wholesale_tab($spa_opts); ?>
+            </div>
+
+            <div id="sec-checkout-sizechart" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    <span>📐</span> Guía & Tabla de Talles SVG Interactivas por Categoría
+                </div>
+                <?php self::render_size_chart_tab($spa_opts); ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Vista Unificada de Sistema & Ajustes (Sin submenús)
+     */
+    public static function render_unified_sistema_tab($spa_opts, $import_message = null, $import_status = null) {
+        ?>
+        <div class="pn-unified-tab-container">
+            <div class="pn-quick-nav-bar">
+                <span style="font-size:11px; font-weight: 600; color:#fbbf24; text-transform:uppercase; letter-spacing:0.5px;">📍 Secciones Rápidas:</span>
+                <a href="#sec-sistema-wizard" class="pn-quick-anchor-btn">🪄 Asistente Wizard (Presets)</a>
+                <a href="#sec-sistema-backup" class="pn-quick-anchor-btn">Copias de seguridad y snapshots</a>
+                <a href="#sec-sistema-analytics" class="pn-quick-anchor-btn">📊 Métricas & Telemetría SPA</a>
+            </div>
+
+            <div id="sec-sistema-wizard" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    <span>🪄</span> Asistente Wizard & Presets Visuales
+                </div>
+                <?php Prontera_Theme_Wizard::render_admin_tab($spa_opts, $import_message, $import_status); ?>
+            </div>
+
+            <div id="sec-sistema-backup" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    Copias de seguridad, exportación y snapshots
+                </div>
+                <?php self::render_backup_tab($spa_opts, $import_message, $import_status); ?>
+            </div>
+
+            <div id="sec-sistema-analytics" class="pn-unified-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:20px; margin-bottom:24px;">
+                <div style="font-size:15px; font-weight: 600; color:#fff; margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+                    <span>📊</span> Telemetría, Eventos de Compra & Métricas SPA
+                </div>
+                <?php Prontera_Analytics::render_dashboard(); ?>
             </div>
         </div>
         <?php
@@ -1132,6 +1294,7 @@ class Prontera_Plugin {
         $sync_opts       = get_option('koux_wc_sync_options', []);
         $price_sync_opts = get_option('koux_price_sync_options', []);
         $sc_map          = get_option('koux_size_chart_category_map', []);
+        $analytics_opts  = get_option('prontera_analytics_options', []);
 
         // Excluir claves API y credenciales privadas del archivo exportado
         if (is_array($spa_opts)) {
@@ -1147,7 +1310,7 @@ class Prontera_Plugin {
         $export_payload = [
             '_meta' => [
                 'app'         => 'Prontera SPA',
-                'version'     => '1.0.0',
+                'version'     => self::VERSION,
                 'exported_at' => date('Y-m-d H:i:s'),
                 'site_url'    => get_site_url(),
             ],
@@ -1155,6 +1318,7 @@ class Prontera_Plugin {
             'koux_wc_sync_options'         => $sync_opts,
             'koux_price_sync_options'      => $price_sync_opts,
             'koux_size_chart_category_map' => $sc_map,
+            'prontera_analytics_options'   => $analytics_opts,
         ];
         
         $json_export = json_encode($export_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1162,46 +1326,46 @@ class Prontera_Plugin {
         <div class="koux-split-container">
             <div class="koux-controls-column" style="flex: 1; min-width: 100%;">
                 <div class="card">
-                    <h2>💾 Guardar y Cargar Configuraciones (Backup & Restore)</h2>
+                    <h2>Guardar y cargar configuraciones</h2>
                     <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
-                       Exportá toda la apariencia y comportamiento de la SPA (Catálogo, Checkout, Tabla de Talles y Precios) en un archivo JSON seguro.
-                       Podés respaldar tu diseño antes de realizar actualizaciones o migrarlo a otra tienda.
+                       Exportá toda la apariencia y comportamiento de la SPA (Catálogo, Checkout, Diseños, Galerías, Tabla de Talles, Precios y Telemetría) en un archivo JSON seguro.
+                       Podés respaldar tu configuración antes de realizar modificaciones o migrarla a otra tienda.
                     </p>
 
                     <?php if (!empty($import_message)): ?>
-                        <div style="background: <?php echo $import_status === 'success' ? 'rgba(0, 212, 170, 0.15)' : 'rgba(239, 68, 68, 0.15)'; ?>; border: 1px solid <?php echo $import_status === 'success' ? '#00d4aa' : '#ef4444'; ?>; color: <?php echo $import_status === 'success' ? '#00d4aa' : '#f87171'; ?>; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: 600;">
+                        <div style="background: <?php echo $import_status === 'success' ? '#064e3b' : '#7f1d1d'; ?>; border: 1px solid <?php echo $import_status === 'success' ? '#059669' : '#dc2626'; ?>; color: <?php echo $import_status === 'success' ? '#6ee7b7' : '#fca5a5'; ?>; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-weight: 600; font-size: 13px;">
                             <?php echo esc_html($import_message); ?>
                         </div>
                     <?php endif; ?>
 
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
                         
                         <!-- Columna Exportar -->
-                        <div style="background: #14162a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px;">
-                            <h3 style="margin-top: 0; color: #00d4aa; font-size: 16px; display: flex; align-items: center; gap: 8px;">
+                        <div style="background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
+                            <h3 style="margin-top: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                                 <span>📤</span> Exportar Configuración Actual
                             </h3>
-                            <p style="color: #94a3b8; font-size: 12px; margin-bottom: 12px;">
+                            <p style="color: #9ca3af; font-size: 12px; margin-bottom: 12px;">
                                 Copiá este código JSON o descargalo para guardar un respaldo completo de tu tienda SPA.
                             </p>
-                            <textarea id="prontera-export-json" readonly style="width: 100%; height: 260px; font-family: monospace; font-size: 11px; background: #0c0d18; color: #a0a0c0; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; resize: vertical; margin-bottom: 14px;"><?php echo esc_textarea($json_export); ?></textarea>
+                            <textarea id="prontera-export-json" readonly style="width: 100%; height: 260px; font-family: monospace; font-size: 11px; background: #111827; color: #d1d5db; border: 1px solid #374151; border-radius: 6px; padding: 12px; resize: vertical; margin-bottom: 14px;"><?php echo esc_textarea($json_export); ?></textarea>
                             
                             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button type="button" onclick="copyPronteraExportJson()" style="background: #00d4aa; color: #000; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <button type="button" onclick="copyPronteraExportJson()" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                     <span>📋</span> Copiar al Portapapeles
                                 </button>
-                                <button type="button" onclick="downloadPronteraExportJson()" style="background: #1a1d30; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <button type="button" onclick="downloadPronteraExportJson()" style="background: #374151; color: #f9fafb; border: 1px solid #4b5563; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                     <span>📥</span> Descargar Archivo JSON
                                 </button>
                             </div>
                         </div>
 
                         <!-- Columna Importar -->
-                        <div style="background: #14162a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px;">
-                            <h3 style="margin-top: 0; color: #3b82f6; font-size: 16px; display: flex; align-items: center; gap: 8px;">
+                        <div style="background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
+                            <h3 style="margin-top: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                                 <span>📥</span> Restaurar / Cargar Backup
                             </h3>
-                            <p style="color: #94a3b8; font-size: 12px; margin-bottom: 12px;">
+                            <p style="color: #9ca3af; font-size: 12px; margin-bottom: 12px;">
                                 Pegá un código JSON guardado previamente o seleccioná un archivo `.json` de backup.
                             </p>
 
@@ -1210,12 +1374,12 @@ class Prontera_Plugin {
                                 <input type="hidden" name="prontera_spa_import_action" value="1">
 
                                 <div style="margin-bottom: 10px;">
-                                    <input type="file" id="prontera-import-file-input" accept=".json" style="font-size: 12px; color: #94a3b8;" onchange="loadBackupFile(event)">
+                                    <input type="file" id="prontera-import-file-input" accept=".json" style="font-size: 12px; color: #9ca3af;" onchange="loadBackupFile(event)">
                                 </div>
 
-                                <textarea id="prontera-import-json" name="prontera_backup_json" placeholder="Pegá aquí el JSON de backup..." style="width: 100%; height: 215px; font-family: monospace; font-size: 11px; background: #0c0d18; color: #38bdf8; border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; padding: 12px; resize: vertical; margin-bottom: 14px;" required></textarea>
+                                <textarea id="prontera-import-json" name="prontera_backup_json" placeholder="Pegá aquí el JSON de backup..." style="width: 100%; height: 215px; font-family: monospace; font-size: 11px; background: #111827; color: #93c5fd; border: 1px solid #374151; border-radius: 6px; padding: 12px; resize: vertical; margin-bottom: 14px;" required></textarea>
 
-                                <button type="submit" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(59,130,246,0.3);">
+                                <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 9px 18px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                     <span>🔄</span> Restaurar Configuración Ahora
                                 </button>
                             </form>
@@ -1229,44 +1393,44 @@ class Prontera_Plugin {
                     if (!is_array($history)) $history = [];
                     self::purge_old_snapshots($history);
                     ?>
-                    <div style="margin-top: 30px; background: #14162a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px;">
+                    <div style="margin-top: 24px; background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                             <div>
-                                <h3 style="margin: 0; color: #a855f7; font-size: 16px; display: flex; align-items: center; gap: 8px;">
+                                <h3 style="margin: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                                     <span>📜</span> Historial de Versiones Automáticas (Puntos de Restauración)
                                 </h3>
-                                <p style="color: #94a3b8; font-size: 12px; margin: 4px 0 0 0;">
-                                    Cada cambio realizado crea una versión automática. Se conservan <strong>todas las versiones de hoy</strong> y <strong>al menos 1 versión por día</strong> de días anteriores (purga intradía automática).
+                                <p style="color: #9ca3af; font-size: 12px; margin: 4px 0 0 0;">
+                                    Cada cambio realizado o el backup diario automático crea una versión. Se conservan <strong>todas las versiones de hoy</strong> y <strong>al menos 1 versión por día</strong> de días anteriores, hasta <strong>100 copias</strong> en el historial.
                                 </p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <form method="post" action="?page=prontera-spa&tab=backup" style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                     <?php wp_nonce_field('prontera_manual_snap_nonce'); ?>
                                     <input type="hidden" name="prontera_create_manual_snapshot" value="1">
-                                    <input type="text" name="manual_snapshot_name" placeholder="Nombre del backup (opcional)..." style="background: #0c0d18; border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 20px; padding: 6px 14px; font-size: 11px; width: 220px;">
-                                    <button type="submit" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                                    <input type="text" name="manual_snapshot_name" placeholder="Nombre del backup (opcional)..." style="background: #111827; border: 1px solid #374151; color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 12px; width: 220px;">
+                                    <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
                                         ➕ Crear Backup
                                     </button>
                                 </form>
-                                <span style="background: #0c0d18; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700;">
-                                    <?php echo count($history); ?> Versiones
+                                <span style="background: #374151; border: 1px solid #4b5563; color: #9ca3af; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;">
+                                    <?php echo count($history); ?> / 100 Versiones
                                 </span>
                             </div>
                         </div>
 
                         <?php if (empty($history)): ?>
-                            <div style="background: #0c0d18; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px; padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">
-                                ℹ️ Aún no hay versiones automáticas registradas. Se creará una versión automáticamente la próxima vez que guardes o modifiques alguna opción.
+                            <div style="background: #111827; border: 1px dashed #374151; border-radius: 6px; padding: 24px; text-align: center; color: #9ca3af; font-size: 13px;">
+                                ℹAún no hay versiones automáticas registradas. Se creará una versión diaria automáticamente y cada vez que guardes o modifiques alguna opción.
                             </div>
                         <?php else: ?>
                             <div style="overflow-x: auto;">
                                 <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
                                     <thead>
-                                        <tr style="background: #0c0d18; color: #94a3b8; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
+                                        <tr style="background: #111827; color: #9ca3af; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
                                             <th style="padding: 10px 14px; border-radius: 6px 0 0 6px;">📅 Fecha y Hora</th>
                                             <th style="padding: 10px 14px;">📝 Nombre / Nota de Backup</th>
-                                            <th style="padding: 10px 14px;">🏷️ Retención</th>
-                                            <th style="padding: 10px 14px; text-align: right; border-radius: 0 6px 6px 0;">⚡ Acciones</th>
+                                            <th style="padding: 10px 14px;">🏷Retención</th>
+                                            <th style="padding: 10px 14px; text-align: right; border-radius: 0 6px 6px 0;">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1276,51 +1440,55 @@ class Prontera_Plugin {
                                             $is_today = ($snap['date_str'] ?? '') === $today;
                                             $snap_payload = [
                                                 '_meta' => [
-                                                    'app' => 'Prontera SPA (Snapshot)',
-                                                    'timestamp' => $snap['timestamp'],
+                                                    'app'         => 'Prontera SPA (Snapshot)',
+                                                    'timestamp'   => $snap['timestamp'],
                                                     'exported_at' => $snap['time_str'],
+                                                    'site_url'    => get_site_url(),
                                                 ],
-                                                'prontera_spa_options' => $snap['spa_options'],
+                                                'prontera_spa_options'         => $snap['spa_options'],
+                                                'koux_wc_sync_options'         => $snap['koux_wc_sync_options'] ?? [],
+                                                'koux_price_sync_options'      => $snap['koux_price_sync_options'] ?? [],
+                                                'koux_size_chart_category_map' => $snap['koux_size_chart_category_map'] ?? [],
+                                                'prontera_analytics_options'   => $snap['prontera_analytics_options'] ?? [],
                                             ];
                                             $snap_json = json_encode($snap_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
                                         ?>
-                                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding: 12px 14px; font-family: monospace; font-weight: 700; color: #fff;">
+                                            <tr style="border-bottom: 1px solid #374151; transition: background 0.15s;" onmouseover="this.style.background='#374151'" onmouseout="this.style.background='transparent'">
+                                                <td style="padding: 12px 14px; font-family: monospace; font-weight: 600; color: #fff;">
                                                     <?php echo esc_html($snap['time_str'] ?? ''); ?>
                                                 </td>
-                                                <td style="padding: 12px 14px; color: #e2e8f0; font-weight: 600;">
+                                                <td style="padding: 12px 14px; color: #e5e7eb; font-weight: 500;">
                                                     <?php echo esc_html($snap['note'] ?? 'Modificación'); ?>
                                                 </td>
                                                 <td style="padding: 12px 14px;">
                                                     <?php if ($is_today): ?>
-                                                        <span style="background: rgba(0, 212, 170, 0.15); color: #00d4aa; border: 1px solid rgba(0, 212, 170, 0.3); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700;">
-                                                            ✨ Hoy (Intradía)
+                                                        <span style="background: #064e3b; color: #6ee7b7; border: 1px solid #059669; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600;">
+                                                            Hoy
                                                         </span>
                                                     <?php else: ?>
-                                                        <span style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700;">
-                                                            📌 Resumen Diario (1/día)
+                                                        <span style="background: #1e3a8a; color: #93c5fd; border: 1px solid #2563eb; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600;">
+                                                            📌 Diario (1/día)
                                                         </span>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td style="padding: 12px 14px; text-align: right;">
-                                                    <div style="display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end;">
+                                                    <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
                                                         <form method="post" action="?page=prontera-spa&tab=backup" style="margin:0;" onsubmit="return confirm('¿Estás seguro de que deseas restaurar la configuración al punto: <?php echo esc_js($snap['time_str']); ?>?');">
                                                             <?php wp_nonce_field('prontera_restore_snapshot_nonce'); ?>
                                                             <input type="hidden" name="prontera_restore_snapshot_action" value="1">
                                                             <input type="hidden" name="prontera_restore_snapshot_id" value="<?php echo esc_attr($snap['id']); ?>">
-                                                            <button type="submit" style="background: #a855f7; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                                            <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                                                                 🔄 Restaurar
                                                             </button>
                                                         </form>
-                                                        <button type="button" onclick="promptRenameSnap('<?php echo esc_js($snap['id']); ?>', '<?php echo esc_js($snap['note'] ?? ''); ?>')" style="background: #1a1d30; color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Renombrar este backup">
-                                                            ✏️ Renombrar
+                                                        <button type="button" onclick="promptRenameSnap('<?php echo esc_js($snap['id']); ?>', '<?php echo esc_js($snap['note'] ?? ''); ?>')" style="background: #374151; color: #d1d5db; border: 1px solid #4b5563; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Renombrar este backup">
+                                                            ✏Renombrar
                                                         </button>
-                                                        <button type="button" onclick="downloadSingleSnap('<?php echo esc_js($snap['id']); ?>')" style="background: #1e293b; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                                        <button type="button" onclick="downloadSingleSnap('<?php echo esc_js($snap['id']); ?>')" style="background: #374151; color: #d1d5db; border: 1px solid #4b5563; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                                                             📥 JSON
                                                         </button>
-                                                        <a href="<?php echo esc_url(wp_nonce_url('?page=prontera-spa&tab=backup&action=delete_snapshot&snap_id=' . $snap['id'], 'delete_snap_' . $snap['id'])); ?>" onclick="return confirm('¿Eliminar este snapshot del historial?');" style="background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 6px 8px; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center;">
-                                                            🗑️
-                                                        </a>
+                                                        <a href="<?php echo esc_url(wp_nonce_url('?page=prontera-spa&tab=backup&action=delete_snapshot&snap_id=' . $snap['id'], 'delete_snap_' . $snap['id'])); ?>" onclick="return confirm('¿Eliminar este snapshot del historial?');" style="background: #7f1d1d; color: #fca5a5; border: 1px solid #b91c1c; border-radius: 6px; padding: 5px 8px; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center;">
+                                                            🗑</a>
                                                     </div>
                                                     <script>
                                                         if (!window.snapData) window.snapData = {};
@@ -1415,13 +1583,22 @@ class Prontera_Plugin {
 
         $tab = sanitize_key($_GET['tab'] ?? 'catalogo');
         $tab_names = [
-            'catalogo'   => 'Catálogo Beta',
-            'videacao'   => 'Módulo Videación',
-            'pixelizado' => 'Módulo Pixelizado',
-            'checkout'   => 'Checkout SPA',
-            'sizechart'  => 'Tabla de Talles',
-            'pricing'    => 'Precios',
-            'backup'     => 'Restauración Manual',
+            'header'      => 'Header & Logos',
+            'home'        => 'Portada & Inicio',
+            'catalogo'    => 'Catálogo Beta',
+            'pricing'     => 'Precios & Cuotas',
+            'design'      => 'Diseño & Colores',
+            'footer'      => 'Pie de Página',
+            'checkout'    => 'Checkout SPA',
+            'sizechart'   => 'Tabla de Talles',
+            'wholesale'   => 'Modo Mayorista',
+            'videacao'    => 'Módulo Videación',
+            'pixelizado'  => 'Módulo Pixelizado',
+            'nosotros'    => 'Módulo Nosotros',
+            'experiencia' => 'Experiencia SPA',
+            'sistema'     => 'Sistema & Temas',
+            'analytics'   => 'Telemetría',
+            'backup'      => 'Restauración Manual',
         ];
         $note = 'Modificación en ' . ($tab_names[$tab] ?? 'Configuración');
 
@@ -1546,6 +1723,38 @@ class Prontera_Plugin {
         delete_transient('koux_cat_beta_categories');
     }
 
+    public static function maybe_run_daily_backup() {
+        if (defined('WP_INSTALLING') && WP_INSTALLING) {
+            return;
+        }
+
+        $today = date('Y-m-d');
+        $last_daily = get_option('prontera_spa_last_daily_backup_date', '');
+        if ($last_daily === $today) {
+            return;
+        }
+
+        $history = get_option('prontera_spa_backups_history', []);
+        if (is_array($history) && !empty($history)) {
+            $first_snap_date = $history[0]['date_str'] ?? (!empty($history[0]['timestamp']) ? date('Y-m-d', $history[0]['timestamp']) : '');
+            if ($first_snap_date === $today) {
+                update_option('prontera_spa_last_daily_backup_date', $today, 'no');
+                return;
+            }
+        }
+
+        self::run_daily_auto_backup();
+    }
+
+    public static function run_daily_auto_backup() {
+        $today = date('Y-m-d');
+        $current_opts = get_option(self::SPA_OPT_KEY, self::default_spa_options());
+        if (is_array($current_opts) && !empty($current_opts)) {
+            self::create_snapshot($current_opts, 'Backup Diario Automático');
+            update_option('prontera_spa_last_daily_backup_date', $today, 'no');
+        }
+    }
+
     public static function create_snapshot($spa_options, $note = 'Versión Automática') {
         if (!is_array($spa_options) || empty($spa_options)) {
             return;
@@ -1563,13 +1772,27 @@ class Prontera_Plugin {
         }
 
         $snap_id = 'snap_' . $now . '_' . substr(md5(uniqid()), 0, 4);
+
+        $sync_opts = get_option('koux_wc_sync_options', []);
+        if (is_array($sync_opts)) {
+            unset($sync_opts['api_key'], $sync_opts['api_secret'], $sync_opts['max_skew_seconds']);
+        }
+        $price_opts = get_option('koux_price_sync_options', []);
+        if (is_array($price_opts)) {
+            unset($price_opts['api_key'], $price_opts['api_secret']);
+        }
+
         $new_snap = [
-            'id'          => $snap_id,
-            'timestamp'   => $now,
-            'date_str'    => date('Y-m-d', $now),
-            'time_str'    => date('Y-m-d H:i:s', $now),
-            'note'        => $note,
-            'spa_options' => $clean_opts,
+            'id'                           => $snap_id,
+            'timestamp'                    => $now,
+            'date_str'                     => date('Y-m-d', $now),
+            'time_str'                     => date('Y-m-d H:i:s', $now),
+            'note'                         => $note,
+            'spa_options'                  => $clean_opts,
+            'koux_wc_sync_options'         => $sync_opts,
+            'koux_price_sync_options'      => $price_opts,
+            'koux_size_chart_category_map' => get_option('koux_size_chart_category_map', []),
+            'prontera_analytics_options'   => get_option('prontera_analytics_options', []),
         ];
 
         array_unshift($history, $new_snap);
@@ -1615,7 +1838,7 @@ class Prontera_Plugin {
             return ($b['timestamp'] ?? 0) <=> ($a['timestamp'] ?? 0);
         });
 
-        $history = array_slice($purged, 0, 60);
+        $history = array_slice($purged, 0, 100);
     }
 
     public static function render_admin_dark_styles() {
@@ -1626,101 +1849,95 @@ class Prontera_Plugin {
             #wpbody-content,
             #wpcontent,
             #wpwrap {
-                background-color: #0b0b14 !important;
-                color: #e0e0e0 !important;
+                background-color: #09090b !important;
+                color: #f4f4f5 !important;
             }
-            .koux-admin-wrap { color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-            .koux-admin-wrap .card { background: #121424; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 24px; color: #e2e8f0; }
-            .koux-admin-wrap h2, .koux-admin-wrap h3 { color: #ffffff; font-weight: 700; }
-            .koux-admin-wrap table.form-table th { color: #cbd5e1; }
+            .koux-admin-wrap { color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+            .koux-admin-wrap .card { background: #18181b; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px; color: #f4f4f5; }
+            .koux-admin-wrap h2, .koux-admin-wrap h3 { color: #f4f4f5; font-weight: 600; }
+            .koux-admin-wrap table.form-table th { color: #a1a1aa; font-size: 13px; font-weight: 500; }
             .koux-admin-wrap input[type=text], .koux-admin-wrap input[type=number], .koux-admin-wrap input[type=url], .koux-admin-wrap select, .koux-admin-wrap textarea {
-                background: #1a1d30; border: 1px solid rgba(255,255,255,0.12); color: #ffffff; border-radius: 8px; padding: 8px 12px;
+                background: #27272a !important; border: 1px solid rgba(255,255,255,0.1) !important; color: #f4f4f5 !important; border-radius: 8px !important; padding: 8px 12px !important; font-size: 13px !important;
             }
-            .koux-split-container { display: flex; gap: 24px; flex-wrap: wrap; }
+            .koux-admin-wrap input[type=text]:focus, .koux-admin-wrap input[type=number]:focus, .koux-admin-wrap input[type=url]:focus, .koux-admin-wrap select:focus, .koux-admin-wrap textarea:focus {
+                border-color: #3b82f6 !important; outline: none !important; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
+            }
+            .koux-split-container { display: flex; gap: 20px; flex-wrap: wrap; }
             .koux-controls-column { flex: 1; min-width: 320px; }
             .koux-preview-column { width: 380px; min-width: 300px; position: sticky; top: 32px; align-self: flex-start; }
-            /* ══════ 💾 BOTÓN FLOTANTE GLOBAL & NOTIFICACIÓN TOAST ══════ */
+            
+            /* Botón Flotante Global de Guardar */
             .pn-floating-save-wrap {
                 position: fixed;
-                bottom: 28px;
-                right: 28px;
+                bottom: 24px;
+                right: 24px;
                 z-index: 999999;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                animation: pnFadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-            @keyframes pnFadeInUp {
-                from { opacity: 0; transform: translateY(16px); }
-                to { opacity: 1; transform: translateY(0); }
+                gap: 8px;
             }
             .pn-floating-save-btn {
-                background: linear-gradient(135deg, #00d4aa 0%, #00a884 100%);
-                color: #05060b !important;
-                font-weight: 800;
+                background: #f4f4f5;
+                color: #09090b !important;
+                font-weight: 600;
                 font-size: 13px;
-                padding: 12px 22px;
-                border-radius: 30px;
-                border: none;
+                padding: 8px 16px;
+                border-radius: 8px;
+                border: 1px solid rgba(255,255,255,0.2);
                 cursor: pointer;
-                box-shadow: 0 8px 24px rgba(0, 212, 170, 0.4), 0 2px 6px rgba(0,0,0,0.6);
+                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
                 display: inline-flex;
                 align-items: center;
                 gap: 8px;
-                transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                letter-spacing: 0.02em;
+                transition: background-color 0.15s ease, transform 0.15s ease;
             }
             .pn-floating-save-btn:hover {
-                transform: translateY(-3px) scale(1.03);
-                box-shadow: 0 12px 30px rgba(0, 212, 170, 0.55), 0 4px 10px rgba(0,0,0,0.7);
-                background: linear-gradient(135deg, #0bf0c2 0%, #00c49b 100%);
+                background: #e4e4e7;
             }
             .pn-floating-save-btn:active {
-                transform: translateY(0) scale(0.98);
+                transform: scale(0.98);
             }
             .pn-floating-save-btn.pn-saving {
-                background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
-                color: #ffffff !important;
+                background: #3f3f46;
+                color: #f4f4f5 !important;
+                border-color: rgba(255,255,255,0.12);
                 cursor: wait;
-                box-shadow: 0 8px 24px rgba(56, 189, 248, 0.4);
             }
             .pn-floating-save-btn.pn-saved {
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                background: #059669;
                 color: #ffffff !important;
-                box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+                border-color: #047857;
             }
             .pn-save-kbd {
-                background: rgba(0, 0, 0, 0.25);
-                color: inherit;
-                font-size: 10px;
-                font-weight: 700;
+                background: rgba(0, 0, 0, 0.12);
+                color: #52525b;
+                font-size: 11px;
+                font-weight: 500;
                 padding: 2px 6px;
-                border-radius: 6px;
+                border-radius: 4px;
                 margin-left: 4px;
-                border: 1px solid rgba(0, 0, 0, 0.15);
+                border: 1px solid rgba(0, 0, 0, 0.1);
             }
 
             /* Toast Notificación Flotante */
             .pn-toast {
                 position: fixed;
-                bottom: 86px;
-                right: 28px;
+                bottom: 80px;
+                right: 24px;
                 z-index: 999999;
-                background: rgba(12, 14, 24, 0.96);
-                backdrop-filter: blur(16px);
-                -webkit-backdrop-filter: blur(16px);
-                border: 1px solid #00d4aa;
-                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(0, 212, 170, 0.3);
-                border-radius: 14px;
-                padding: 14px 18px;
+                background: #18181b;
+                border: 1px solid rgba(255,255,255,0.12);
+                box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+                border-radius: 8px;
+                padding: 12px 16px;
                 display: flex;
                 align-items: center;
-                gap: 14px;
-                max-width: 420px;
-                color: #fff;
-                transform: translateY(20px);
+                gap: 12px;
+                max-width: 400px;
+                color: #f4f4f5;
+                transform: translateY(16px);
                 opacity: 0;
-                transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+                transition: transform 0.2s ease-out, opacity 0.2s ease-out;
                 pointer-events: auto;
             }
             .pn-toast.pn-toast--show {
@@ -1728,54 +1945,342 @@ class Prontera_Plugin {
                 opacity: 1;
             }
             .pn-toast-icon {
-                width: 32px;
-                height: 32px;
-                border-radius: 50%;
-                background: rgba(0, 212, 170, 0.15);
-                border: 1px solid #00d4aa;
-                color: #00d4aa;
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                background: rgba(37, 99, 235, 0.15);
+                border: 1px solid #2563eb;
+                color: #60a5fa;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 16px;
-                font-weight: 900;
+                font-size: 14px;
+                font-weight: 700;
                 flex-shrink: 0;
             }
             .pn-toast-title {
                 font-size: 13px;
-                font-weight: 800;
-                color: #fff;
+                font-weight: 600;
+                color: #f9fafb;
                 margin-bottom: 2px;
             }
             .pn-toast-msg {
                 font-size: 11px;
-                color: #94a3b8;
+                color: #9ca3af;
                 line-height: 1.35;
             }
             .pn-toast-close {
                 background: transparent;
                 border: none;
-                color: #64748b;
+                color: #9ca3af;
                 font-size: 18px;
                 cursor: pointer;
                 padding: 0 4px;
                 line-height: 1;
-                transition: color 0.2s;
+                transition: color 0.15s;
             }
             .pn-toast-close:hover {
-                color: #fff;
+                color: #ffffff;
             }
             .pn-toast.pn-toast--error {
-                border-color: #ef4444;
-                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(239, 68, 68, 0.3);
+                border-color: #991b1b;
             }
             .pn-toast.pn-toast--error .pn-toast-icon {
-                background: rgba(239, 68, 68, 0.15);
-                border-color: #ef4444;
-                color: #ef4444;
+                background: rgba(220, 38, 38, 0.15);
+                border-color: #dc2626;
+                color: #f87171;
+            }
+
+            /* ══════ 🎛PRONTERA ACCORDION PICKER FLOWBITE STYLE ══════ */
+            .prontera-collapsible-picker {
+                background: #1f2937;
+                border: 1px solid #374151;
+                border-radius: 8px;
+                margin-bottom: 16px;
+                overflow: hidden;
+                transition: border-color 0.15s;
+            }
+            .prontera-collapsible-picker.is-open {
+                border-color: #3b82f6;
+            }
+            .pcp-header {
+                padding: 12px 16px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 14px;
+                cursor: pointer;
+                background: #111827;
+                user-select: none;
+                transition: background 0.15s;
+            }
+            .pcp-header:hover {
+                background: #1e293b;
+            }
+            .pcp-current-info {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                flex: 1;
+            }
+            .pcp-current-badge {
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #93c5fd;
+                background: #1e3a8a;
+                border: 1px solid #1d4ed8;
+                padding: 2px 6px;
+                border-radius: 4px;
+                align-self: flex-start;
+            }
+            .pcp-current-title {
+                font-size: 13px;
+                font-weight: 600;
+                color: #f9fafb;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .pcp-current-desc {
+                font-size: 11px;
+                color: #9ca3af;
+            }
+            .pcp-current-preview {
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 6px;
+                padding: 6px 12px;
+                min-width: 130px;
+                height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .pcp-toggle-btn {
+                background: #374151;
+                border: 1px solid #4b5563;
+                color: #f9fafb;
+                padding: 6px 12px;
+                border-radius: 6px;
+                font-size: 11px;
+                font-weight: 600;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+                white-space: nowrap;
+            }
+            .pcp-header:hover .pcp-toggle-btn {
+                background: #2563eb;
+                border-color: #1d4ed8;
+                color: #ffffff;
+            }
+            .pcp-body {
+                padding: 16px;
+                background: #1f2937;
+                border-top: 1px solid #374151;
+                display: none;
+            }
+            .prontera-collapsible-picker.is-open .pcp-body {
+                display: block;
+            }
+            .pcp-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+                gap: 12px;
+            }
+            .pcp-card {
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 8px;
+                padding: 12px;
+                cursor: pointer;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+                position: relative;
+            }
+            .pcp-card:hover {
+                border-color: #4b5563;
+                background: #1f2937;
+            }
+            .pcp-card.active {
+                border-color: #3b82f6;
+                background: rgba(37, 99, 235, 0.1);
+                box-shadow: 0 0 0 1px #3b82f6;
+            }
+            .pcp-card input[type=radio] {
+                position: absolute;
+                opacity: 0;
+                pointer-events: none;
+            }
+            .pcp-card-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .pcp-card-title {
+                font-size: 12px;
+                font-weight: 600;
+                color: #f9fafb;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .pcp-card-badge {
+                font-size: 9px;
+                font-weight: 700;
+                background: #374151;
+                color: #9ca3af;
+                padding: 2px 6px;
+                border-radius: 4px;
+            }
+            .pcp-card.active .pcp-card-badge {
+                background: #1e3a8a;
+                color: #93c5fd;
+            }
+            .pcp-card-desc {
+                font-size: 11px;
+                color: #9ca3af;
+                line-height: 1.35;
+            }
+            .pcp-card-preview {
+                background: #111827;
+                border: 1px solid #374151;
+                border-radius: 6px;
+                padding: 6px;
+                height: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+            }
+            .pn-quick-nav-bar {
+                background: #1f2937;
+                border: 1px solid #374151;
+                border-radius: 8px;
+                padding: 10px 16px;
+                margin-bottom: 20px;
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+                position: sticky;
+                top: 48px;
+                z-index: 99;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            }
+            .pn-quick-anchor-btn {
+                background: #111827;
+                color: #9ca3af;
+                border: 1px solid #374151;
+                padding: 5px 12px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 500;
+                text-decoration: none;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+            }
+            .pn-quick-anchor-btn:hover {
+                background: #374151;
+                color: #ffffff;
+                border-color: #4b5563;
+            }
+
+            /* Keyframes de Demostración Real en Vivo */
+            @keyframes vAnimPriceUnfold {
+                0%, 100% { max-width: 32px; opacity: 0.7; }
+                50% { max-width: 140px; opacity: 1; }
+            }
+            @keyframes vAnimTitleOverlay {
+                0%, 10% { transform: translateY(-16px); color: #ffd700; opacity: 0; }
+                50%, 90% { transform: translateY(0); color: #ffffff; opacity: 1; }
+                100% { transform: translateY(0); opacity: 1; }
+            }
+            @keyframes vAnimSlideFade {
+                0%, 10% { transform: translateY(12px); opacity: 0; }
+                40%, 90% { transform: translateY(0); opacity: 1; }
+                100% { transform: translateY(0); opacity: 1; }
+            }
+            @keyframes vAnimBlurIn {
+                0%, 10% { filter: blur(4px); opacity: 0.2; color: #93c5fd; }
+                40%, 90% { filter: blur(0); opacity: 1; color: #ffffff; }
+                100% { filter: blur(0); opacity: 1; }
+            }
+            @keyframes vAnimMaskReveal {
+                0%, 10% { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); opacity: 0.3; }
+                40%, 90% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+                100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+            }
+            @keyframes vAnimElasticPop {
+                0%, 10% { transform: scale(0.5); opacity: 0; }
+                45% { transform: scale(1.15); opacity: 1; }
+                60%, 90% { transform: scale(1); opacity: 1; }
+                100% { transform: scale(1); }
+            }
+            @keyframes vAnimTypewriterGlow {
+                0%, 10% { width: 0; opacity: 0.5; color: #93c5fd; }
+                50%, 90% { width: 100px; opacity: 1; color: #ffffff; }
+                100% { width: 100px; }
+            }
+            @keyframes vAnimFlip3D {
+                0%, 10% { transform: perspective(250px) rotateX(90deg); opacity: 0; }
+                45%, 90% { transform: perspective(250px) rotateX(0deg); opacity: 1; }
+                100% { transform: perspective(250px) rotateX(0deg); }
+            }
+            @keyframes vAnimShineSweep {
+                0%, 10% { background-position: -120px 0; }
+                50%, 90% { background-position: 120px 0; }
+                100% { background-position: 120px 0; }
             }
         </style>
         <script>
+        window.togglePronteraPicker = function(pickerId) {
+            var el = document.getElementById(pickerId);
+            if (!el) return;
+            var isOpen = el.classList.toggle('is-open');
+            var btnText = el.querySelector('.pcp-btn-text');
+            var btnIcon = el.querySelector('.pcp-btn-icon');
+            if (btnIcon) btnIcon.textContent = isOpen ? '▲' : '▼';
+            if (btnText && btnText.getAttribute('data-text-close')) {
+                btnText.textContent = isOpen ? btnText.getAttribute('data-text-close') : btnText.getAttribute('data-text-open');
+            }
+        };
+
+        window.selectPronteraPickerCard = function(cardEl, pickerId) {
+            if (!cardEl) return;
+            var picker = document.getElementById(pickerId);
+            if (!picker) return;
+            var radio = cardEl.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+                picker.querySelectorAll('.pcp-card').forEach(function(c) { c.classList.remove('active'); });
+                cardEl.classList.add('active');
+
+                // Actualizar resumen en la cabecera
+                var titleText = cardEl.getAttribute('data-title') || cardEl.querySelector('.pcp-card-title')?.innerText || '';
+                var descText  = cardEl.getAttribute('data-desc') || cardEl.querySelector('.pcp-card-desc')?.innerText || '';
+                var demoHtml  = cardEl.querySelector('.pcp-card-preview')?.innerHTML || '';
+
+                var curTitle = picker.querySelector('.pcp-current-title');
+                var curDesc  = picker.querySelector('.pcp-current-desc');
+                var curPrev  = picker.querySelector('.pcp-current-preview');
+
+                if (curTitle) curTitle.innerHTML = titleText;
+                if (curDesc) curDesc.innerText = descText;
+                if (curPrev) curPrev.innerHTML = demoHtml;
+
+                if (typeof updateCBPreview === 'function') updateCBPreview();
+                if (typeof updateNosotrosLivePreview === 'function') updateNosotrosLivePreview();
+                try {
+                    radio.dispatchEvent(new Event('change', { bubbles: true }));
+                } catch(err){}
+            }
+        };
         window.selectVCard = function(cardEl, ev) {
             if (!cardEl) return;
             var radio = cardEl.querySelector('input[type="radio"]');
@@ -1843,7 +2348,7 @@ class Prontera_Plugin {
             }
         });
 
-        // ══════ 💾 TRACKING DE CAMBIOS & FORMATEO DE HORA ESPAÑOL ══════
+        // ══════ TRACKING DE CAMBIOS & FORMATEO DE HORA ESPAÑOL ══════
         var pronteraModifiedFeatures = new Set();
 
         function getFieldFriendlyName(el) {
@@ -1887,7 +2392,7 @@ class Prontera_Plugin {
             return strHours + ':' + minutes + ':' + seconds + ' ' + ampm;
         }
 
-        // ══════ 💾 GUARDADO ASÍNCRONO AJAX GLOBAL SIN RECARGA ══════
+        // ══════ GUARDADO ASÍNCRONO AJAX GLOBAL SIN RECARGA ══════
         window.pronteraGlobalAjaxSave = function(e) {
             if (e && e.preventDefault) e.preventDefault();
 
@@ -1922,7 +2427,27 @@ class Prontera_Plugin {
                 try { prepareAdminSubmit(); } catch(err) {}
             }
 
+            // Aislamiento hermético: deshabilitar temporalmente inputs dentro de secciones ocultas (.hidden-by-filter)
+            // para que new FormData() solo serialice los controles visibles de la pestaña actual.
+            var disabledInputs = [];
+            var hiddenSections = activeForm.querySelectorAll('.hidden-by-filter');
+            hiddenSections.forEach(function(sec) {
+                var els = sec.querySelectorAll('input, select, textarea');
+                els.forEach(function(el) {
+                    if (!el.disabled) {
+                        el.disabled = true;
+                        disabledInputs.push(el);
+                    }
+                });
+            });
+
             var formData = new FormData(activeForm);
+
+            // Re-habilitar los elementos para no afectar la interfaz visual ni búsquedas live
+            disabledInputs.forEach(function(el) {
+                el.disabled = false;
+            });
+
             var actionUrl = activeForm.getAttribute('action') || 'options.php';
 
             fetch(actionUrl, {
@@ -1949,7 +2474,7 @@ class Prontera_Plugin {
 
                     setTimeout(function() {
                         btn.classList.remove('pn-saved');
-                        if (icon) icon.textContent = '💾';
+                        if (icon) icon.textContent = '';
                         if (text) text.textContent = 'Guardar Cambios';
                     }, 2500);
                 }
@@ -1980,7 +2505,7 @@ class Prontera_Plugin {
                     if (spin) spin.style.display = 'none';
                     if (icon) {
                         icon.style.display = 'inline';
-                        icon.textContent = '⚠️';
+                        icon.textContent = '!';
                     }
                     if (text) text.textContent = 'Reintentar';
                 }
@@ -2000,7 +2525,7 @@ class Prontera_Plugin {
             var titleEl = toast.querySelector('.pn-toast-title');
             var msgEl = toast.querySelector('.pn-toast-msg');
 
-            if (iconEl) iconEl.textContent = (type === 'error' ? '⚠️' : '✓');
+            if (iconEl) iconEl.textContent = (type === 'error' ? '!' : '✓');
             if (titleEl) titleEl.textContent = title || (type === 'error' ? 'Error al guardar' : '¡Cambios Guardados Exitosamente!');
             if (msgEl) msgEl.textContent = msg;
 
@@ -2044,7 +2569,7 @@ class Prontera_Plugin {
                     btn.disabled = false;
                     btn.innerHTML = '<span>✓</span> ¡Caché Purgada!';
                     setTimeout(function() {
-                        btn.innerHTML = '<span>🧹</span> Purgar Caché Global';
+                        btn.textContent = 'Purgar caché';
                     }, 3000);
                 }
                 showPronteraToast('Caché global purgada exitosamente en LiteSpeed & Hostinger CDN. Los visitantes verán la tienda actualizada.', 'success', '¡Caché Purgada!');
@@ -2052,7 +2577,7 @@ class Prontera_Plugin {
             .catch(function(err) {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<span>🧹</span> Purgar Caché Global';
+                    btn.textContent = 'Purgar caché';
                 }
                 showPronteraToast('Error al conectar para purgar la caché.', 'error');
             });
@@ -2112,7 +2637,7 @@ private static function render_size_chart_tab($opts) {
                            Si una categoría tiene una guía configurada, se mostrará el botón en la ficha individual y modal del producto.
                         </p>
 
-                        <h3>🎨 Personalización del Botón</h3>
+                        <h3>Personalización del Botón</h3>
                         <table class="form-table" role="presentation">
                             <tr>
                                 <th scope="row"><label for="size_chart_button_text">Texto del botón</label></th>
@@ -2197,7 +2722,7 @@ private static function render_size_chart_tab($opts) {
                                                 <option value="html_masculino" <?php selected($preset_val, 'html_masculino'); ?>>👔 Masculino (Tabla HTML Elegante)</option>
                                                 <option value="html_ramona" <?php selected($preset_val, 'html_ramona'); ?>>👗 Femenino — Modelo Ramona (Tabla HTML Elegante)</option>
                                                 <option value="none" <?php selected($preset_val, 'none'); ?>>🚫 Ninguna (Sin Tabla de Talles)</option>
-                                                <option value="custom" <?php selected($preset_val, 'custom'); ?>>🖼️ URL de Imagen / HTML Personalizado</option>
+                                                <option value="custom" <?php selected($preset_val, 'custom'); ?>>URL de Imagen / HTML Personalizado</option>
                                             </select>
                                             <br>
                                             <input type="text"
@@ -2217,21 +2742,21 @@ private static function render_size_chart_tab($opts) {
                 <div class="koux-preview-column">
                     <div class="koux-preview-card">
                         <div class="koux-preview-badge">
-                            <span>✨ Previsualización en Vivo</span>
+                            <span>Previsualización en Vivo</span>
                         </div>
                         <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
                             Así es exactamente como se verá el botón en la ficha individual de tu producto en WooCommerce / Prontera SPA:
                         </p>
 
-                        <div class="koux-preview-canvas" style="background:#131525;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);">
-                            <div style="width:100%;max-width:320px;background:#0d0e1a;border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05);text-align:left;">
-                                <div style="width:100%;height:140px;background:#1a1d30;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
+                        <div class="koux-preview-canvas" style="background:#1f2937;padding:24px;border-radius:8px;border:1px solid #374151;">
+                            <div style="width:100%;max-width:320px;background:#111827;border-radius:8px;padding:16px;border:1px solid #374151;text-align:left;">
+                                <div style="width:100%;height:140px;background:#1f2937;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:32px;margin-bottom:12px;">
                                     👕
                                 </div>
                                 <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Campera de Cuero Koux</div>
-                                <div style="color:#00d4aa;font-weight:700;font-size:16px;margin-bottom:12px;">$ 185.000 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
+                                <div style="color:#2563eb;font-weight:700;font-size:16px;margin-bottom:12px;">$ 185.000 <span style="font-size:12px;color:#64748b;font-weight:normal;">(en efectivo)</span></div>
                                 
-                                <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+                                <button type="button" id="size-chart-live-btn" style="width:100%;padding:12px;background:<?php echo esc_attr($btn_bg); ?>;color:<?php echo esc_attr($btn_color); ?>;border:none;border-radius:6px;font-weight:600;font-size:13px;cursor:pointer;transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;box-shadow:0 1px 2px rgba(0,0,0,0.2);">
                                     <?php echo esc_html($btn_text); ?>
                                 </button>
                             </div>
@@ -2241,29 +2766,29 @@ private static function render_size_chart_tab($opts) {
             </div>
 
             <!-- ═════════════════════════════════════════════════════════════════════ -->
-            <!-- 🎛️ PANEL DE CONTROL DE LÍNEAS DE CORTE Y DESTAQUES SVG                -->
+            <!-- 🎛PANEL DE CONTROL DE LÍNEAS DE CORTE Y DESTAQUES SVG                -->
             <!-- ═════════════════════════════════════════════════════════════════════ -->
-            <div class="card" style="margin-top:24px;background:#121526;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:24px;">
+            <div class="card" style="margin-top:24px;background:#1f2937;border:1px solid #374151;border-radius:8px;padding:24px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:20px;">
                     <div>
                         <h2 style="margin:0 0 6px 0;color:#fff;font-size:18px;display:flex;align-items:center;gap:8px;">
-                            <span>🎛️</span> Calibrador de Líneas de Corte y Destaques SVG
+                            <span>🎛</span> Calibrador de Líneas de Corte y Destaques SVG
                         </h2>
                         <p style="color:#94a3b8;font-size:13px;margin:0;">
                             Ajustá en tiempo real las cotas, alturas y radios de cada medida sobre los diagramas vectoriales para que calcen exacto con las prendas.
                         </p>
                     </div>
-                    <div style="display:flex;gap:10px;align-items:center;">
+                    <div style="display:gap:10px;align-items:center;">
                         <!-- Selector de Silueta -->
-                        <div class="koux-sc-model-toggle" style="background:#0a0c16;padding:4px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);display:flex;gap:4px;">
-                            <button type="button" class="sc-tab-btn active" data-model="fem" onclick="switchSizeChartModel('fem')" style="padding:7px 14px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">
+                        <div class="koux-sc-model-toggle" style="background:#111827;padding:4px;border-radius:6px;border:1px solid #374151;display:flex;gap:4px;">
+                            <button type="button" class="sc-tab-btn active" data-model="fem" onclick="switchSizeChartModel('fem')" style="padding:7px 14px;border-radius:4px;border:none;background:#2563eb;color:#fff;font-weight:600;font-size:12px;cursor:pointer;">
                                 👗 Femenino (Ramona)
                             </button>
-                            <button type="button" class="sc-tab-btn" data-model="masc" onclick="switchSizeChartModel('masc')" style="padding:7px 14px;border-radius:8px;border:none;background:transparent;color:#94a3b8;font-weight:700;font-size:12px;cursor:pointer;">
+                            <button type="button" class="sc-tab-btn" data-model="masc" onclick="switchSizeChartModel('masc')" style="padding:7px 14px;border-radius:4px;border:none;background:transparent;color:#94a3b8;font-weight:600;font-size:12px;cursor:pointer;">
                                 👔 Masculino
                             </button>
                         </div>
-                        <button type="button" onclick="resetCurrentModelCoords()" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:#ef4444;font-size:12px;font-weight:700;cursor:pointer;">
+                        <button type="button" onclick="resetCurrentModelCoords()" style="padding:8px 14px;border-radius:6px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:#ef4444;font-size:12px;font-weight:600;cursor:pointer;">
                             ↺ Restablecer Valores
                         </button>
                     </div>
@@ -2272,10 +2797,10 @@ private static function render_size_chart_tab($opts) {
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;" id="koux-sc-calibration-grid">
                     <!-- Columna Izquierda: Sliders / Controles de Coordenadas -->
                     <div id="koux-sc-controls-fem" class="sc-controls-panel" style="display:block;">
-                        <h3 style="color:#00d4aa;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
+                        <h3 style="color:#93c5fd;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
                             Medidas Femeninas (ViewBox: 185 × 185)
                         </h3>
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">1. Contorno de Busto (Elipse)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Centro Y: <span id="val_fem_busto_cy">66</span>
@@ -2287,7 +2812,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">2. Contorno de Cintura (Elipse)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Centro Y: <span id="val_fem_cintura_cy">86</span>
@@ -2299,7 +2824,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">3. Contorno de Cadera (Elipse)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Centro Y: <span id="val_fem_cadera_cy">118</span>
@@ -2311,7 +2836,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">4. Espalda (Línea Horizontal)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Altura Y: <span id="val_fem_espalda_y">44</span>
@@ -2323,7 +2848,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">5. Largo Manga (Cota Lateral)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Extremo Superior Y1: <span id="val_fem_mangas_y1">46</span>
@@ -2335,7 +2860,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">6. Largo Prenda (Cota Vertical)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Inicio Cuello Y1: <span id="val_fem_prenda_y1">16</span>
@@ -2350,10 +2875,10 @@ private static function render_size_chart_tab($opts) {
 
                     <!-- Columna Izquierda: Sliders Masculino -->
                     <div id="koux-sc-controls-masc" class="sc-controls-panel" style="display:none;">
-                        <h3 style="color:#00d4aa;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
+                        <h3 style="color:#93c5fd;font-size:14px;margin-top:0;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px;">
                             Medidas Masculinas (ViewBox: 360 × 300)
                         </h3>
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">1. Hombros / Espalda</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Altura Y: <span id="val_masc_hombros_y">72</span>
@@ -2365,7 +2890,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">2. Espalda (Ancho de Pecho)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Altura Y: <span id="val_masc_espalda_y">120</span>
@@ -2377,7 +2902,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">3. Largo Mangas (Cota Lateral)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Inicio Hombro Y1: <span id="val_masc_mangas_y1">82</span>
@@ -2389,7 +2914,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;margin-bottom:12px;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">4. Largo Prenda (Cota Central)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Inicio Cuello Y1: <span id="val_masc_prenda_y1">36</span>
@@ -2401,7 +2926,7 @@ private static function render_size_chart_tab($opts) {
                             </div>
                         </div>
 
-                        <div class="sc-param-group" style="background:#171a2e;padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">
+                        <div class="sc-param-group" style="background:#111827;padding:14px;border-radius:6px;border:1px solid #374151;">
                             <strong style="color:#fff;font-size:13px;display:block;margin-bottom:8px;">5. Contorno Cadera (Ruedo Inferior)</strong>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:#cbd5e1;">
                                 <label>Altura Y: <span id="val_masc_cadera_y">266</span>
@@ -2415,7 +2940,7 @@ private static function render_size_chart_tab($opts) {
                     </div>
 
                     <!-- Columna Derecha: Canvas Visual Interactivo SVG -->
-                    <div style="background:#090b14;padding:20px;border-radius:14px;border:1px solid rgba(255,255,255,0.06);text-align:center;">
+                    <div style="background:#111827;padding:20px;border-radius:8px;border:1px solid #374151;text-align:center;">
                         <div style="font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px;font-weight:700;">
                             Previsualización de Silueta & Destaques en Vivo
                         </div>
@@ -3005,9 +3530,9 @@ private static function render_size_chart_tab($opts) {
         ?>
         <div class="koux-size-guide-modal-content">
             <div class="koux-size-guide-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                <h3 class="koux-sg-title" style="margin:0; font-size:18px; font-weight:800; color:#fff;"><?php echo esc_html($atts['titulo']); ?></h3>
+                <h3 class="koux-sg-title" style="margin:0; font-size:18px; font-weight: 600; color:#fff;"><?php echo esc_html($atts['titulo']); ?></h3>
                 <div class="koux-sg-unit-toggle" style="display:flex; gap:6px; background:rgba(255,255,255,0.08); padding:3px; border-radius:20px;">
-                    <button type="button" class="koux-sg-unit-btn active" data-unit="cm" style="background:#c9a84c; color:#000; font-weight:800; border:none; padding:4px 12px; border-radius:16px; cursor:pointer; font-size:12px;">CM</button>
+                    <button type="button" class="koux-sg-unit-btn active" data-unit="cm" style="background:#c9a84c; color:#000; font-weight: 600; border:none; padding:4px 12px; border-radius:16px; cursor:pointer; font-size:12px;">CM</button>
                     <button type="button" class="koux-sg-unit-btn" data-unit="in" style="background:transparent; color:#fff; font-weight:600; border:none; padding:4px 12px; border-radius:16px; cursor:pointer; font-size:12px;">IN</button>
                 </div>
             </div>
@@ -3022,10 +3547,10 @@ private static function render_size_chart_tab($opts) {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">S</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="14 cm" data-in="5.5 in">14 cm</td><td style="padding:10px;" data-cm="5 cm" data-in="2.0 in">5 cm</td></tr>
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">M</td><td style="padding:10px;" data-cm="22 cm" data-in="8.6 in">22 cm</td><td style="padding:10px;" data-cm="16 cm" data-in="6.3 in">16 cm</td><td style="padding:10px;" data-cm="6 cm" data-in="2.3 in">6 cm</td></tr>
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">L</td><td style="padding:10px;" data-cm="25 cm" data-in="9.8 in">25 cm</td><td style="padding:10px;" data-cm="18 cm" data-in="7.0 in">18 cm</td><td style="padding:10px;" data-cm="7 cm" data-in="2.7 in">7 cm</td></tr>
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight:800; color:var(--cb-accent, #c9a84c);">XL</td><td style="padding:10px;" data-cm="28 cm" data-in="11.0 in">28 cm</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="8 cm" data-in="3.1 in">8 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight: 600; color:var(--cb-accent, #c9a84c);">S</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="14 cm" data-in="5.5 in">14 cm</td><td style="padding:10px;" data-cm="5 cm" data-in="2.0 in">5 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight: 600; color:var(--cb-accent, #c9a84c);">M</td><td style="padding:10px;" data-cm="22 cm" data-in="8.6 in">22 cm</td><td style="padding:10px;" data-cm="16 cm" data-in="6.3 in">16 cm</td><td style="padding:10px;" data-cm="6 cm" data-in="2.3 in">6 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight: 600; color:var(--cb-accent, #c9a84c);">L</td><td style="padding:10px;" data-cm="25 cm" data-in="9.8 in">25 cm</td><td style="padding:10px;" data-cm="18 cm" data-in="7.0 in">18 cm</td><td style="padding:10px;" data-cm="7 cm" data-in="2.7 in">7 cm</td></tr>
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:10px; font-weight: 600; color:var(--cb-accent, #c9a84c);">XL</td><td style="padding:10px;" data-cm="28 cm" data-in="11.0 in">28 cm</td><td style="padding:10px;" data-cm="20 cm" data-in="7.8 in">20 cm</td><td style="padding:10px;" data-cm="8 cm" data-in="3.1 in">8 cm</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -3055,7 +3580,7 @@ private static function render_size_chart_tab($opts) {
         <div class="koux-split-container">
             <div class="koux-controls-column">
                 <div class="card">
-                    <h2>🎨 Precios & Estilos Visuales</h2>
+                    <h2>Precios & Estilos Visuales</h2>
                     <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
                         Personalización estética de etiquetas, cuotas y colores de precios en la tienda y catálogo SPA.
                     </p>
@@ -3063,7 +3588,7 @@ private static function render_size_chart_tab($opts) {
                     <form method="post" action="options.php">
                         <?php settings_fields(self::SPA_OPT_GROUP); ?>
 
-                        <h3>🎨 Formato y Colores en Tienda</h3>
+                        <h3>Formato y Colores en Tienda</h3>
                         <table class="form-table" role="presentation">
                             <tr>
                                 <th scope="row"><label for="pricing_cash_label">Texto "en efectivo"</label></th>
@@ -3129,14 +3654,14 @@ private static function render_size_chart_tab($opts) {
             <div class="koux-preview-column">
                 <div class="koux-preview-card">
                     <div class="koux-preview-badge">
-                        <span>👁️ Previsualización de Precios en Tienda</span>
+                        <span>👁Previsualización de Precios en Tienda</span>
                     </div>
                     <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
                         Así se formateará el bloque de precios en tus productos individuales y catálogo:
                     </p>
 
-                    <div class="koux-preview-canvas" style="background:#0a0b14;padding:24px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);align-items:flex-start;">
-                        <div style="background:#121424;padding:20px;border-radius:12px;width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.05);">
+                    <div class="koux-preview-canvas" style="background:#111827;padding:24px;border-radius:8px;border:1px solid #374151;align-items:flex-start;">
+                        <div style="background:#1f2937;padding:20px;border-radius:8px;width:100%;box-sizing:border-box;border:1px solid #374151;">
                             <span style="display:block;margin-bottom:6px;">
                                 <strong id="live-cash-price" style="color:<?php echo esc_attr($cash_color); ?>;font-weight:700;font-size:24px;">
                                     <?php echo $currency . self::pricing_format_number($precio_ejemplo); ?>
@@ -3411,12 +3936,12 @@ private static function render_size_chart_tab($opts) {
         ?>
         <div class="koux-split-container">
             <div class="koux-controls-column">
-                <div class="card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px;">
+                <div class="card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:24px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
-                        <h2 style="margin:0; font-size:20px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px;">
+                        <h2 style="margin:0; font-size:20px; font-weight: 600; color:#fff; display:flex; align-items:center; gap:8px;">
                             <span>🏬</span> Portal Mayorista B2B (Prontera SPA)
                         </h2>
-                        <span style="background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800; border:1px solid rgba(0,212,170,0.3);">
+                        <span style="background:#374151; color:#93c5fd; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #4b5563;">
                             SPA V1.9
                         </span>
                     </div>
@@ -3427,10 +3952,10 @@ private static function render_size_chart_tab($opts) {
                     <form id="prontera-wholesale-form" method="post" action="options.php">
                         <?php settings_fields(self::SPA_OPT_GROUP); ?>
 
-                        <!-- ⚙️ SECCIÓN 1: REGLAS Y PRECIOS -->
-                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:18px; margin-bottom:20px;">
-                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:0.5px;">
-                                ⚙️ Parámetros del Catálogo Mayorista
+                        <!-- SECCIÓN 1: REGLAS Y PRECIOS -->
+                        <div style="background:#111827; border:1px solid #374151; border-radius:8px; padding:18px; margin-bottom:20px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#f9fafb; text-transform:uppercase; letter-spacing:0.5px;">
+                                Parámetros del Catálogo Mayorista
                             </h3>
 
                             <table class="form-table" role="presentation" style="margin:0;">
@@ -3449,7 +3974,7 @@ private static function render_size_chart_tab($opts) {
                                     <td style="padding:10px 0;">
                                         <div style="display:flex; align-items:center; gap:6px;">
                                             <span style="color:#64748b; font-family:monospace;">/</span>
-                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_slug]" id="wholesale_slug" type="text" value="<?php echo esc_attr($ws_slug); ?>" style="width:160px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-weight:600;" oninput="updateWSPreview()" />
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_slug]" id="wholesale_slug" type="text" value="<?php echo esc_attr($ws_slug); ?>" style="width:160px; background:#1f2937; border:1px solid #374151; color:#fff; padding:6px 10px; border-radius:6px; font-weight:600;" oninput="updateWSPreview()" />
                                             <span style="color:#64748b; font-family:monospace;">/</span>
                                         </div>
                                         <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Ej: <code>mayorista</code> → <code>/mayorista/</code> y <code>/mayorista/{categoria}/</code></p>
@@ -3459,8 +3984,8 @@ private static function render_size_chart_tab($opts) {
                                     <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_discount_percent">% Descuento Mayorista</label></th>
                                     <td style="padding:10px 0;">
                                         <div style="display:flex; align-items:center; gap:8px;">
-                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_discount_percent]" id="wholesale_discount_percent" type="number" min="0" max="100" step="1" value="<?php echo esc_attr($ws_discount); ?>" style="width:90px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-weight:700; font-size:15px;" oninput="updateWSPreview()" />
-                                            <span style="font-weight:800; color:#00d4aa;">% OFF</span>
+                                            <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_discount_percent]" id="wholesale_discount_percent" type="number" min="0" max="100" step="1" value="<?php echo esc_attr($ws_discount); ?>" style="width:90px; background:#1f2937; border:1px solid #374151; color:#fff; padding:6px 10px; border-radius:6px; font-weight:700; font-size:15px;" oninput="updateWSPreview()" />
+                                            <span style="font-weight:700; color:#3b82f6;">% OFF</span>
                                         </div>
                                         <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Se calcula automáticamente sobre el precio base en efectivo de cada producto.</p>
                                     </td>
@@ -3468,7 +3993,7 @@ private static function render_size_chart_tab($opts) {
                                 <tr>
                                     <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_label">Etiqueta de Precio</label></th>
                                     <td style="padding:10px 0;">
-                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_label]" id="wholesale_label" type="text" value="<?php echo esc_attr($ws_label); ?>" style="width:240px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
+                                        <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_label]" id="wholesale_label" type="text" value="<?php echo esc_attr($ws_label); ?>" style="width:240px; background:#1f2937; border:1px solid #374151; color:#fff; padding:6px 10px; border-radius:6px;" oninput="updateWSPreview()" />
                                         <p class="description" style="color:#64748b; font-size:11px; margin-top:4px;">Texto mostrado junto al importe (ej: "Precio mayorista" o "X Mayor").</p>
                                     </td>
                                 </tr>
@@ -3477,7 +4002,7 @@ private static function render_size_chart_tab($opts) {
                                     <td style="padding:10px 0;">
                                         <div style="display:flex; align-items:center; gap:10px;">
                                             <input name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_price_color]" id="wholesale_price_color" type="color" value="<?php echo esc_attr($ws_color); ?>" style="width:44px; height:36px; border:none; border-radius:6px; cursor:pointer; background:none;" oninput="updateWSPreview()" />
-                                            <input type="text" id="wholesale_price_color_hex" value="<?php echo esc_attr($ws_color); ?>" style="width:100px; background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px; font-family:monospace;" oninput="document.getElementById('wholesale_price_color').value = this.value; updateWSPreview();" />
+                                            <input type="text" id="wholesale_price_color_hex" value="<?php echo esc_attr($ws_color); ?>" style="width:100px; background:#1f2937; border:1px solid #374151; color:#fff; padding:6px 10px; border-radius:6px; font-family:monospace;" oninput="document.getElementById('wholesale_price_color').value = this.value; updateWSPreview();" />
                                         </div>
                                     </td>
                                 </tr>
@@ -3485,8 +4010,8 @@ private static function render_size_chart_tab($opts) {
                         </div>
 
                         <!-- 💬 SECCIÓN 2: BOTÓN DE ASESOR / COMUNICARSE EN EL HEADER (REEMPLAZA AL CARRITO) -->
-                        <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(0,212,170,0.25); border-radius:12px; padding:18px; margin-bottom:20px;">
-                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#00d4aa; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">
+                        <div style="background:#111827; border:1px solid #374151; border-radius:8px; padding:18px; margin-bottom:20px;">
+                            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:700; color:#f9fafb; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">
                                 <span>💬</span> Botón de Asesor en el Header (Reemplazo de Carrito en Mayorista)
                             </h3>
                             <p style="color:#94a3b8; font-size:12px; margin-top:-6px; margin-bottom:16px;">
@@ -3618,16 +4143,16 @@ private static function render_size_chart_tab($opts) {
 
             <!-- COLUMNA DERECHA: PREVISUALIZACIÓN Y RUTAS -->
             <div class="koux-preview-column">
-                <div class="koux-preview-card" style="background:#121424; border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:24px; position:sticky; top:20px;">
-                    <div class="koux-preview-badge" style="margin-bottom:14px; display:inline-flex; align-items:center; gap:6px; background:rgba(0,212,170,0.15); color:#00d4aa; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">
-                        <span>👁️ Previsualización Mayorista en Tiempo Real</span>
+                <div class="koux-preview-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:24px; position:sticky; top:20px;">
+                    <div class="koux-preview-badge" style="margin-bottom:14px; display:inline-flex; align-items:center; gap:6px; background:#374151; color:#93c5fd; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #4b5563;">
+                        <span>👁Previsualización Mayorista en Tiempo Real</span>
                     </div>
 
                     <!-- Header Preview with Advisor Button -->
-                    <div style="background:#0a0c16; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;">
-                        <div style="font-size:12px; font-weight:900; letter-spacing:0.1em; color:#fff;">KOUX</div>
+                    <div style="background:#111827; border:1px solid #374151; border-radius:6px; padding:10px 14px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;">
+                        <div style="font-size:12px; font-weight: 600; letter-spacing:0.1em; color:#fff;">KOUX</div>
                         <div id="ws-prev-header-btn-wrap">
-                            <a id="ws-prev-header-btn" href="javascript:void(0);" style="display:inline-flex; align-items:center; gap:6px; background:<?php echo esc_attr($adv_bg); ?>; color:<?php echo esc_attr($adv_txt_col); ?>; border-radius:100px; padding:5px 12px; font-size:11px; font-weight:700; text-decoration:none; box-shadow:0 2px 8px rgba(0,212,170,0.3);">
+                            <a id="ws-prev-header-btn" href="javascript:void(0);" style="display:inline-flex; align-items:center; gap:6px; background:<?php echo esc_attr($adv_bg); ?>; color:<?php echo esc_attr($adv_txt_col); ?>; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; text-decoration:none;">
                                 <span id="ws-prev-header-icon">
                                     <?php if ($adv_icon === 'chat'): ?>💬<?php elseif ($adv_icon === 'support'): ?>🎧<?php else: ?>🟢<?php endif; ?>
                                 </span>
@@ -3637,32 +4162,32 @@ private static function render_size_chart_tab($opts) {
                     </div>
 
                     <!-- Mini Banner Preview -->
-                    <div id="ws-preview-banner" style="background:#181828; border:1px solid rgba(0,212,170,0.3); border-radius:10px; padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                    <div id="ws-preview-banner" style="background:#111827; border:1px solid #374151; border-radius:6px; padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
                         <div>
-                            <div id="ws-prev-banner-title" style="font-size:13px; font-weight:800; color:#fff; letter-spacing:0.5px;"><?php echo esc_html($b_title); ?></div>
+                            <div id="ws-prev-banner-title" style="font-size:13px; font-weight: 600; color:#fff; letter-spacing:0.5px;"><?php echo esc_html($b_title); ?></div>
                             <div id="ws-prev-banner-disc" style="font-size:11px; font-weight:700; color:<?php echo esc_attr($ws_color); ?>; margin-top:2px;"><?php echo esc_html($b_disc_text); ?></div>
                         </div>
-                        <span id="ws-prev-banner-btn" style="background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight:800; font-size:10px; padding:5px 10px; border-radius:6px; text-transform:uppercase; letter-spacing:0.5px;">
+                        <span id="ws-prev-banner-btn" style="background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight: 600; font-size:10px; padding:5px 10px; border-radius:6px; text-transform:uppercase; letter-spacing:0.5px;">
                             <?php echo esc_html($b_btn_text); ?>
                         </span>
                     </div>
 
                     <!-- Card Preview -->
-                    <div style="background:#0a0b14; border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px; max-width:280px; margin:0 auto 20px auto; position:relative; overflow:hidden;">
+                    <div style="background:#111827; border:1px solid #374151; border-radius:6px; padding:16px; max-width:280px; margin:0 auto 20px auto; position:relative; overflow:hidden;">
                         <!-- Badge -->
-                        <div id="ws-prev-card-badge" style="position:absolute; top:12px; left:12px; background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight:800; font-size:10px; padding:3px 7px; border-radius:4px; z-index:4; letter-spacing:0.04em; text-transform:uppercase;">
+                        <div id="ws-prev-card-badge" style="position:absolute; top:12px; left:12px; background:<?php echo esc_attr($ws_color); ?>; color:#0a0a0a; font-weight: 600; font-size:10px; padding:3px 7px; border-radius:4px; z-index:4; letter-spacing:0.04em; text-transform:uppercase;">
                             <span id="ws-prev-badge-pct"><?php echo esc_html($ws_discount); ?></span>% OFF MAYORISTA
                         </div>
 
                         <!-- Card Image -->
-                        <div style="width:100%; aspect-ratio:3/4; background:#1c1d2e; border-radius:8px; display:flex; align-items:center; justify-content:center; margin-bottom:12px; color:#64748b; font-size:36px;">
+                        <div style="width:100%; aspect-ratio:3/4; background:#1f2937; border-radius:6px; display:flex; align-items:center; justify-content:center; margin-bottom:12px; color:#64748b; font-size:36px;">
                             🧥
                         </div>
 
                         <!-- Card Info -->
                         <div style="font-size:13px; font-weight:700; color:#fff; margin-bottom:6px;">CAMPERA BOMBER KOUX</div>
                         <div style="display:flex; align-items:baseline; gap:8px;">
-                            <span id="ws-prev-card-price" style="font-size:18px; font-weight:800; color:<?php echo esc_attr($ws_color); ?>;">
+                            <span id="ws-prev-card-price" style="font-size:18px; font-weight: 600; color:<?php echo esc_attr($ws_color); ?>;">
                                 <?php echo $currency . number_format($precio_ws, 0, ',', '.'); ?>
                             </span>
                             <span id="ws-prev-card-label" style="font-size:11px; font-weight:600; color:<?php echo esc_attr($ws_color); ?>;">
@@ -3675,12 +4200,12 @@ private static function render_size_chart_tab($opts) {
                     </div>
 
                     <!-- URLs Table -->
-                    <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:14px;">
-                        <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
+                    <div style="background:#111827; border:1px solid #374151; border-radius:6px; padding:14px;">
+                        <div style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">
                             🔗 URLs Activas del Portal Mayorista
                         </div>
                         <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
-                            <a id="ws-prev-url-home" href="<?php echo esc_url(home_url('/' . $ws_slug . '/')); ?>" target="_blank" style="color:#00d4aa; text-decoration:none; word-break:break-all; display:flex; align-items:center; gap:6px;">
+                            <a id="ws-prev-url-home" href="<?php echo esc_url(home_url('/' . $ws_slug . '/')); ?>" target="_blank" style="color:#60a5fa; text-decoration:none; word-break:break-all; display:flex; align-items:center; gap:6px;">
                                 <span>↗</span> <code>/<?php echo esc_html($ws_slug); ?>/</code> (Catálogo Completo)
                             </a>
                             <a id="ws-prev-url-cat" href="<?php echo esc_url(home_url('/' . $ws_slug . '/camperas/')); ?>" target="_blank" style="color:#94a3b8; text-decoration:none; word-break:break-all; display:flex; align-items:center; gap:6px;">
